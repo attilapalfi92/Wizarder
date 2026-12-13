@@ -407,7 +407,9 @@ public sealed class Courtyard : MonoBehaviour
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
             var timer=System.Diagnostics.Stopwatch.StartNew();
             int frames=0;
-            for(int cycle=0;cycle<4;cycle++)
+            int stressFrame=0;
+            double stressStart=0;
+            for(int cycle=0;cycle<5;cycle++)
             {
                 if(cycle==1)
                 {
@@ -428,9 +430,25 @@ public sealed class Courtyard : MonoBehaviour
                     Travel(0,-281,180);
                     Select(3); BeginCast();
                 }
+                else if(cycle==4)
+                {
+                    third=false;
+                    ResetCourt();
+                    Travel(0,-17,180);
+                    pitch=7;
+                    stressFrame=frames;
+                    stressStart=timer.Elapsed.TotalSeconds;
+                    for(int j=0;j<CreatureArt.Catalog.Length;j++)
+                    {
+                        var mob=props.hunt.At(j);
+                        float x=(j-3)*1.06f;
+                        mob.root.position=new(x,Marches.Height(x,-23),-23);
+                        props.hunt.Hit(mob.hitbox,mob.hp,Vector3.back);
+                    }
+                }
                 else spell.Begin();
                 float start=Time.unscaledTime;
-                while(cycle>=2?Time.unscaledTime-start<(cycle==3?1.5f:2.5f):spell.Charging || spell.Age<.9f)
+                while(cycle>=2?Time.unscaledTime-start<(cycle==2?2.5f:1.5f):spell.Charging || spell.Age<.9f)
                 {
                     if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
                     if(elements.Charging && Time.unscaledTime-start>=.42f) ReleaseCast();
@@ -447,6 +465,7 @@ public sealed class Courtyard : MonoBehaviour
             sync.ReadPixels(new Rect(0,0,1,1),0,0);
             RenderTexture.active=null;
             timer.Stop();
+            Debug.Log($"Courtyard benchmark: seven deaths, scale {scale:F3}, {(frames-stressFrame)/(timer.Elapsed.TotalSeconds-stressStart):F1} fps");
             Debug.Log($"Courtyard benchmark: scale {scale:F3}, {frames / timer.Elapsed.TotalSeconds:F1} fps, {timer.Elapsed.TotalMilliseconds/frames:F2} ms/frame");
         }
         cam.targetTexture=null;
