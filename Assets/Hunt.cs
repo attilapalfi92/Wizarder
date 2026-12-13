@@ -16,6 +16,8 @@ internal sealed class Hunt
         public Renderer[] render;
         public string[] parts;
         public Transform[] joints;
+        public Vector3[] bind;
+        public float incline,bank,gaze;
         public int hp;
         public float ice,stun,lastHit=-100,stride,angle;
         public bool Alive=>hp>0;
@@ -69,7 +71,8 @@ internal sealed class Hunt
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
         m.joints=new Transform[m.root.childCount];
         m.parts=new string[m.joints.Length];
-        for(int k=0;k<m.joints.Length;k++) {m.joints[k]=m.root.GetChild(k);m.parts[k]=m.joints[k].name;}
+        m.bind=new Vector3[m.joints.Length];
+        for(int k=0;k<m.joints.Length;k++) {m.joints[k]=m.root.GetChild(k);m.parts[k]=m.joints[k].name;m.bind[k]=m.joints[k].localPosition;}
         return m;
     }
     public Mob At(int i)=>pack[i];
@@ -79,6 +82,9 @@ internal sealed class Hunt
         for(int i=0;i<pack.Count;i++)
         {
             var m=pack[i];
+            m.incline=m.bank=m.gaze=0;
+            for(int j=0;j<m.joints.Length;j++)
+                m.joints[j].SetLocalPositionAndRotation(m.bind[j],Quaternion.identity);
             m.hp=m.data.Health; m.ice=m.stun=0; m.lastHit=-100;m.angle=i*2.4f;m.stride=i;
             m.root.SetPositionAndRotation(Floor(m,m.home),Quaternion.identity);
             foreach(var r in m.render)r.SetPropertyBlock(null);
@@ -127,16 +133,38 @@ internal sealed class Hunt
                 advance=Vector3.Cross(wall.normal,Vector3.up).normalized;
                 if(!stalk)m.angle+=dt;
             }
+            if(m.species==Species.Colossus)speed*=.65f+.67f*Abs(Cos(m.stride));
             p+=advance*speed*dt;
+            m.stride+=speed*dt*(m.species==Species.Colossus?4.4f:6.1f);
             p.z=Clamp(p.z,-387,-12);p.x=Clamp(p.x,-116,116);
-            m.stride+=speed*dt*6;
             m.root.position=Floor(m,p);
             Vector3 look=stalk?v:advance;
-            if(look.sqrMagnitude>.001f)m.root.rotation=Quaternion.Slerp(m.root.rotation,Quaternion.LookRotation(look),dt*5);
+            float turn=m.species==Species.Colossus?2.8f:5.5f;
+            if(look.sqrMagnitude>.001f)
+            {
+                var facing=Quaternion.LookRotation(look);
+                // Lean with the grade of the ground, but keep hovering creatures upright.
+                bool grounded=m.species!=Species.Mourner && m.species!=Species.Drake;
+                if(grounded && d<35*35)
+                {
+                    float Grade(Vector3 axis)
+                    {
+                        var a=p+axis*.52f;var b=p-axis*.52f;
+                        return Clamp((Marches.Height(a.x,a.z)-Marches.Height(b.x,b.z))*48,-19,19);
+                    }
+                    m.incline=-Grade(facing*Vector3.forward);
+                    m.bank=Grade(facing*Vector3.right);
+                    if(m.species==Species.Colossus){m.incline*=.48f;m.bank*=.36f;}
+                    facing*=Quaternion.Euler(m.incline,0,m.bank);
+                }
+                m.root.rotation=Quaternion.Slerp(m.root.rotation,facing,dt*turn);
+            }
+            float pitch=stalk?Atan2(m.Center.y-player.y-1.36f,Max(1,v.magnitude))*Rad2Deg:0;
+            m.gaze=Lerp(m.gaze,Clamp(pitch,-18,22),dt*4);
             Animate(m);
         }
     }
-    internal void Animate(Mob m)
+    internal void Animate(Mob m,bool moving=true)
     {
         float hit=Time.time-m.lastHit;
         if(hit<3)
@@ -148,17 +176,34 @@ internal sealed class Hunt
         for(int i=0;i<m.joints.Length;i++)
         {
             var joint=m.joints[i];
-            float sign=Sign(joint.localPosition.x);
-            float wave=Sin(m.stride+PI*(i%2))*sign;
+            var rest=m.bind[i];
+            float sign=Sign(rest.x);
             bool crawl=m.species==Species.Weaver||m.species==Species.Scourge;
+            bool heavy=m.species==Species.Colossus;
+            float wave=Sin(m.stride)*sign;
+            float breath=Sin(m.stride*.31f);
             if(m.parts[i]=="Leg")
             {
-                joint.localRotation=crawl?Quaternion.Euler(0,14*wave,sign*Max(0,wave)*11):Quaternion.Euler(21*Sin(m.stride+PI*(i%2)),0,0);
+                if(!moving){joint.SetLocalPositionAndRotation(rest,Quaternion.identity); continue;}
+                float phase=m.stride+(sign<0?PI:0)+(crawl?rest.z*11.7f:rest.z>.1f?PI:0);
+                float swing=Sin(phase);
+                float lift=Max(0,Cos(phase));
+                float roll=crawl?sign*lift*7:0;
+                float pitch=crawl?0:swing*(heavy?11:16);
+                joint.localRotation=Quaternion.Euler(pitch,crawl?-sign*swing*12:0,roll);
+                joint.localPosition=rest+Vector3.up*(lift*(heavy?.085f:.049f)-.023f*swing*swing);
+            }
+            if(m.parts[i]=="Body")
+            {
+                float bob=moving?.022f*Abs(Cos(m.stride)):0;
+                joint.localPosition=rest+Vector3.up*(.014f*breath+bob);
+                joint.localRotation=Quaternion.Euler(breath,0,(moving?Sin(m.stride):0)*(heavy?3:1.5f));
             }
             if(m.parts[i]=="Head")
             {
                 float tilt=m.species==Species.Mourner?14*Sin(m.stride*.22f)+9:0;
-                joint.localRotation=Quaternion.Euler(4*Sin(m.stride*.5f)-22*Exp(-hit*7),6*Sin(m.stride*.32f),tilt);
+                joint.localPosition=rest+Vector3.up*(.022f*breath+(moving?.026f*Cos(m.stride*2):0));
+                joint.localRotation=Quaternion.Euler(m.gaze+3*Sin(m.stride*.5f)-22*Exp(-hit*7),5*Sin(m.stride*.32f),tilt);
             }
             if(m.parts[i]=="Wing")
             {

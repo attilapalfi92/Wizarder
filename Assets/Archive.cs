@@ -16,7 +16,7 @@ internal sealed class Archive
     readonly string[] notes={
         "A court sorcerer in embroidered silk, with a steel focus and an ivory surcoat.",
         "Asymmetric antlers crown a bare skull. Strips of hide still cling to the ribs.",
-        "Four pairs of hooked legs carry a low body beneath the hanging silk of the crypts.",
+        "Pale sacs cling to its back. Fine bristles tremble at the joints of its eight hooked legs.",
         "The sound of the bell beneath its jaw once warned the valley of a passing flock.",
         "Its stone plates carry the same lichen that grows on the fallen watchtowers.",
         "Twin pairs of tusks part the briars. A ridge of coarse spines runs down its back.",
@@ -99,10 +99,7 @@ internal sealed class Archive
             float offset=fly?.94f:species==CreatureArt.Species.Mourner?.14f:0;
             m.root.SetPositionAndRotation(stage+Vector3.up*offset,Quaternion.Euler(0,turn,0));
             m.stride+=Time.unscaledDeltaTime*(action?10:fly?2.5f:.28f);
-            hunt.Animate(m);
-            if(!action)
-                for(int i=0;i<m.joints.Length;i++)
-                    if(m.parts[i]=="Leg")m.joints[i].localRotation=Quaternion.identity;
+            hunt.Animate(m,action);
             center=m.data.Size*m.data.Height*.5f+offset;
             span=Max(2.86f,center*2.75f);
             if(species==CreatureArt.Species.Colossus)center=1.69f;

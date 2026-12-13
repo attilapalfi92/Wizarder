@@ -153,23 +153,31 @@ internal static partial class CreatureArt
                 if(flyer)
                 {
                     var wing=new Shape();
-                    var wrist=new Vector3(s*.91f,.74f,.09f);
-                    wing.Spindle(Vector3.zero,wrist,.105f,.068f,ash,12);
-                    wing.Curve(wrist,wrist+new Vector3(.061f*s,.162f,.06f),wrist+new Vector3(.17f*s,.143f,.21f),.069f,0,bone);
-                    wing.Ball(wrist,new(.109f,.078f,.105f),iron);
+                    var wrist=new Vector3(s*.969f,.717f,.13f);
+                    Tendon(wing,hide,21,11,.68f,new(0,0,0,.139f),new(.43f*s,.191f,-.011f,.112f),
+                        new(.67f*s,.434f,.09f,.065f),new(wrist.x,wrist.y,wrist.z,.069f));
+                    wing.Curve(wrist,wrist+new Vector3(.061f*s,.162f,.06f),wrist+new Vector3(.17f*s,.143f,.21f),.069f,0,skull);
                     Vector3 last=Vector3.zero;
-                    for(int j=0;j<6;j++)
+                    for(int j=0;j<7;j++)
                     {
-                        float t=j*.314f;
-                        var tip=new Vector3(s*(.24f+2.16f*Cos(t)),.38f-.38f*t,-.17f-1.26f*Sin(t));
-                        wing.Spindle(wrist,tip,.044f,.002f,claw);
-                        var prior=last;
-                        for(int panel=1;panel<=9;panel++)
+                        float t=j*PI/12;
+                        var tip=new Vector3(s*(.024f+2.51f*Cos(t)),.549f-.521f*t,-.11f-1.458f*Sin(t));
+                        wing.Curve(wrist,Vector3.Lerp(wrist,tip,.51f)+Vector3.up*.053f,tip,.039f,.004f,claw);
+                        // The finger bones support a curved membrane with veins and irregular trailing edges.
+                        Vector3 Skin(float u,float v)
                         {
-                            var mid=Vector3.Lerp(last,tip,panel/9f)+new Vector3(-.22f*s,.15f,.19f)*Sin(PI*panel/9);
-                            wing.Ribbon(wrist,prior,mid,wrist,fur);
-                            wing.Spindle(wrist,mid,.011f,.001f,claw,4);
-                            prior=mid;
+                            float wave=Sin(u*PI),ragged=wave*Pow(v,7)*(.114f+.069f*Sin(u*41+j)+.035f*Sin(u*77));
+                            Vector3 p=Vector3.Lerp(wrist,Vector3.Lerp(last,tip,u),v-ragged);
+                            p.y+=Sin(v*PI)*(.047f+.091f*wave)+.063f*v*wave;
+                            p.z+=.057f*wave*v;
+                            return p;
+                        }
+                        wing.Surface(24,14,false,Skin,new(.169f,.041f,.023f,.26f),
+                            (u,v)=>.45f+.6f*Sin(PI*u)+.101f*Sin(24*u+4*v),s>0);
+                        for(int k=0;k<7;k++)
+                        {
+                            float a=.071f+k*.14f;
+                            wing.Seam(v=>Skin(a+.039f*Sin(v*5+k),v*.85f),9,.0033f,gum,4);
                         }
                         last=tip;
                     }
@@ -181,18 +189,42 @@ internal static partial class CreatureArt
         else if(kind==Species.Weaver || kind==Species.Scourge)
         {
             bool scorpion=kind==Species.Scourge;
-            Color hide=scorpion?iron:shell;
-            body.Ball(new(0,.61f,-.46f),new(.446f,.389f,.612f),hide,22);
-            body.Ball(new(0,.52f,.092f),new(.37f,.258f,.439f),coal,18);
-            neck=new(0,.57f,.484f);
-            face.Ball(Vector3.zero,new(.286f,.163f,.222f),hide,18);
-            Eyes(.031f,.212f,.075f,.024f,scorpion?eyes:frost);
-            Eyes(.081f,.142f,.161f,.018f,eyes);
-            Eyes(.111f,.167f,.067f,.013f,eyes);
-            for(int i=0;i<8;i++)
+            var hide=scorpion?new Color(.088f,.046f,.028f,.69f):new Color(.026f,.019f,.023f,.47f);
+            Carve(body,hide,1.3f,new(-1.181f,.011f,.006f,.666f),new(-1.049f,.275f,.292f,.633f),
+                new(-.711f,.491f,scorpion?.263f:.475f,scorpion?.56f:.735f),
+                new(-.375f,.42f,.311f,.639f),new(-.154f,.238f,.182f,.546f),
+                new(.12f,.373f,.271f,.558f),new(.361f,.266f,.171f,.532f),new(.541f,.051f,.038f,.55f));
+            neck=new(0,.57f,.434f);
+            Carve(face,hide,.83f,new(-.193f,.081f,.112f,0),new(-.102f,.306f,.208f,0),
+                new(.067f,.296f,.189f,.009f),new(.184f,.207f,.142f,-.002f),new(.241f,.036f,.047f,0));
+            Eyes(.023f,.228f,.059f,.014f,scorpion?eyes:frost);
+            Eyes(.061f,.191f,.152f,.012f,eyes);
+            Eyes(.087f,.199f,.073f,.009f,eyes);
+            if(scorpion)
             {
-                float z=i*.111f-.81f;
-                body.Ball(new(0,.76f-.24f*Abs(z+.5f),z),new(.35f,.216f,.139f),i%2==0?hide:ash);
+                for(int j=0;j<9;j++)
+                {
+                    float z=.125f-j*.127f;
+                    float r=.248f+.177f*Sin(PI*j/9);
+                    body.Surface(29,8,false,(u,t)=>{
+                        float a=u*PI;
+                        float size=r+.091f*Sin(PI*t*.59f);
+                        return new(Cos(a)*size,.61f+.7f*size*Sin(a),z-.17f*t+.115f*Sin(a));
+                    },j%3==0?claw:hide,(u,t)=>.23f+.95f*Sin(t*PI));
+                }
+            }
+            else
+            {
+                // Pale, thin-walled sacs cluster along the abdomen.
+                for(int j=0;j<69;j++)
+                {
+                    float a=Grain(j+312)*PI,z=Grain(j*5+3)*.64f-.31f;
+                    float r=.428f*Sqrt(1-z*z*2.6f);
+                    Vector3 p=new(Cos(a)*r,.747f+Sin(a)*r,z-.737f);
+                    float size=.042f+.062f*Grain(j*3);
+                    body.Ball(p,new(size,size*1.27f,size),j%4==0?gum:Dye(skull,.29f+.71f*Grain(j)),10);
+                    body.Curve(p+Vector3.up*.043f,p+Vector3.up*.12f,p+new Vector3(.026f,.136f,-.17f),.012f,.001f,soot,6,4);
+                }
             }
             foreach(int s in new[]{-1,1})
             {
@@ -211,48 +243,66 @@ internal static partial class CreatureArt
                     var p=new Vector3(s*(.149f+.041f*Cos(a)),-.078f-.028f*Sin(a),.163f+.0013f*j);
                     face.Spindle(p,p+new Vector3(s*.048f*Cos(a),-.134f*Abs(Sin(a)),.117f+.043f*Sin(j)),.006f,0,coal,4);
                 }
-                face.Curve(new(s*.098f,-.089f,.102f),new(s*.265f,-.189f,.396f),new(s*.039f,-.343f,.257f),.087f,0,bone);
+                face.Curve(new(s*.098f,-.089f,.102f),new(s*.265f,-.189f,.396f),new(s*.031f,-.421f,.277f),.083f,0,scorpion?skull:gristle);
                 for(int j=0;j<4;j++)
                 {
                     var limb=new Shape();
                     float z=(j-1.6f)*.39f;
-                    var knee=new Vector3(s*(.53f+.148f*Sin(j)),.45f+.18f*Sin(j),z);
-                    var end=new Vector3(s*(1.07f+.075f*Sin(j)),-.539f,z*1.74f);
-                    limb.Spindle(Vector3.zero,knee,.089f,.056f,hide,10);
-                    limb.Ball(knee,Vector3.one*.086f,coal);
-                    limb.Spindle(knee*.76f,knee,.07f,.098f,ash,8);
-                    var bend=knee+new Vector3(s*.46f,-.416f,z*.45f);
-                    limb.Curve(knee,bend,end,.072f,.005f,hide,14);
-                    for(int k=0;k<5;k++)
+                    var knee=new Vector3(s*(.565f+.183f*Sin(j)),.406f+.218f*Sin(j),z);
+                    var end=new Vector3(s*(1.055f+.119f*Sin(j)),-.539f,z*1.87f);
+                    var origin=knee*.42f+Vector3.down*.074f;
+                    Tendon(limb,hide,19,10,.87f,new(0,0,0,.083f),new(origin.x,origin.y,origin.z,.106f),
+                        new(.83f*knee.x,.83f*knee.y,.83f*knee.z,.054f),new(knee.x,knee.y,knee.z,.081f));
+                    var bend=knee+new Vector3(s*.467f,-.419f,z*.39f);
+                    var heel=Vector3.Lerp(bend,end,.77f);
+                    Tendon(limb,scorpion?iron:soot,23,10,1,new(knee.x,knee.y,knee.z,.079f),
+                        new((bend.x+knee.x)*.5f,(bend.y+knee.y)*.5f,(bend.z+knee.z)*.5f,.067f),
+                        new(bend.x,bend.y,bend.z,.044f),new(heel.x,heel.y,heel.z,.037f),new(end.x,end.y,end.z,.003f));
+                    for(int k=0;k<25;k++)
                     {
-                        float t=.135f*(k+1);
-                        var rootPoint=Vector3.Lerp(Vector3.Lerp(knee,bend,t),Vector3.Lerp(bend,end,t),t);
-                        limb.Spindle(rootPoint,rootPoint+new Vector3(s*.073f,.11f,0),.022f,0,claw);
+                        var rootPoint=Vector3.Lerp(knee,bend,k/25f);
+                        float n=Grain(1324*j+k);
+                        limb.Curve(rootPoint,rootPoint+new Vector3(s*.126f,.064f,.17f*(n-.5f)),
+                            rootPoint+new Vector3(s*(.124f+.075f*n),n*.076f,.24f*(n-.5f)),.009f,.001f,claw,4,4);
                     }
-                    limb.Spindle(knee,knee+new Vector3(s*.087f,.231f,z*.3f),.051f,0,bone);
+                    limb.Curve(knee,knee+new Vector3(s*.068f,.129f,z*.16f),
+                        knee+new Vector3(s*.065f,.19f,z*.28f),.051f,0,scorpion?skull:hide,8);
                     Limb(limb,new(s*.211f,.54f,z*.46f),"Leg");
                 }
                 if(!scorpion) continue;
                 var pincer=new Shape();
                 var knuckle=new Vector3(.346f*s,.11f,.471f);
                 pincer.Spindle(Vector3.zero,knuckle,.086f,.135f,iron);
-                pincer.Ball(knuckle,new(.202f,.191f,.27f),hide);
-                for(int j=-1;j<=1;j+=2)pincer.Curve(knuckle,knuckle+new Vector3(j*.3f,0,.2f),knuckle+new Vector3(j*.054f,.035f,.51f),.134f,.006f,claw);
+                pincer.Ball(knuckle,new(.177f,.151f,.241f),hide,19);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    Tendon(pincer,hide,25,12,1.2f,new(knuckle.x,.11f,.47f,.124f),
+                        new(knuckle.x+j*.143f,.14f,.676f,.114f),new(knuckle.x+j*.167f,.11f,.911f,.082f),
+                        new(knuckle.x+j*.116f,.031f,1.087f,.049f),new(knuckle.x+j*.039f,-.037f,1.182f,.002f));
+                    for(int k=0;k<8;k++)
+                    {
+                        var p=knuckle+new Vector3(j*.138f,-k*.004f,.191f+k*.047f);
+                        pincer.Spindle(p,p+new Vector3(-j*.121f,0,-.045f),.038f,.001f,skull);
+                    }
+                }
                 Limb(pincer,new(s*.22f,.506f,.338f),"Claw");
             }
             if(scorpion)
             {
                 var tail=new Shape();
-                var last=Vector3.zero;
-                for(int k=1;k<14;k++)
+                Vector3 Point(float t)=>new(.159f*Sin(t*1.29f),.528f*(1-Cos(t))+.115f*t,-.704f*Sin(t)+.177f*t);
+                for(int k=0;k<10;k++)
                 {
-                    float t=k*.239f;
-                    Vector3 at=new(0,.56f*(1-Cos(t))+.13f*t,-.621f*Sin(t)+.17f*t);
-                    tail.Spindle(last,at,.116f,.081f,iron,10);
-                    tail.Ball(at,new(.122f,.12f,.136f),hide);
-                    last=at;
+                    float t=k*.32f;
+                    var a=Point(t);var b=Point(t+.14f);var d=Point(t+.33f);
+                    float r=.153f-.0071f*k;
+                    Tendon(tail,hide,11,11,1.2f,new(a.x,a.y,a.z,r*.68f),new(b.x,b.y,b.z,r),new(d.x,d.y,d.z,r*.72f));
+                    for(int sign=-1;sign<=1;sign+=2)
+                        tail.Curve(b,b+new Vector3(r*sign,0,-.057f),d+new Vector3(r*sign,.012f,-.164f),r*.5f,.001f,iron,8);
                 }
-                tail.Curve(last,last+new Vector3(0,.051f,.548f),last+new Vector3(0,-.375f,.58f),.131f,0,bone);
+                var tip=Point(3.2f);
+                Tendon(tail,claw,27,12,.46f,new(tip.x,tip.y,tip.z,.062f),new(-.126f,1.526f,.172f,.173f),
+                    new(-.092f,1.531f,.397f,.112f),new(.004f,1.316f,.606f,.053f),new(0,1.013f,.597f,.002f));
                 Limb(tail,new(0,.634f,-.751f),"Tail");
             }
         }
