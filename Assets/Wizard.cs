@@ -8,10 +8,10 @@ internal sealed class Wizard
     readonly Transform root,torso,skirt,head,focus;
     readonly Transform[] arms=new Transform[2], elbows=new Transform[2],boots=new Transform[2];
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
-    static readonly Color silk=new(.029f,.021f,.062f,.07f), velvet=new(.076f,.037f,.119f,.13f),
-        plate=new(.074f,.084f,.123f,.81f), gold=new(.68f,.389f,.129f,.86f),
-        silver=new(.52f,.57f,.65f,.86f), jewel=new(.48f,.14f,1.25f,.69f),
-        hair=new(.65f,.617f,.55f,.24f), skin=new(.64f,.42f,.31f,.05f);
+    static readonly Color silk=new(.015f,.011f,.036f,.07f), velvet=new(.036f,.022f,.073f,.13f),
+        plate=new(.074f,.084f,.123f,.81f), gold=new(.51f,.312f,.129f,.86f),
+        silver=new(.52f,.57f,.65f,.86f), jewel=new(.29f,.118f,.68f,.69f),
+        hair=new(.48f,.453f,.42f,.24f), skin=new(.64f,.42f,.31f,.05f);
     float stride,pace;
     public bool Visible=>root.gameObject.activeSelf;
     public Vector3 Hand=>focus.position+root.forward*.34f;
@@ -95,6 +95,17 @@ internal sealed class Wizard
             robe.Spindle(top-Vector3.forward*.038f,end-Vector3.forward*.018f,.009f,.005f,gold);
             robe.Gem(end,.041f,silver);
         }
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            for(int i=0;i<8;i++)
+            {
+                float a=i/8f;
+                Vector3 p=new(sign*(.16f-.072f*a),-.06f-.56f*a,-.126f-.195f*a);
+                Vector3 q=new(sign*(.151f-.072f*a),-.13f-.56f*a,-.15f-.195f*a);
+                robe.Spindle(p,q,.006f,.005f,silver);
+                robe.Spindle(q,q+new Vector3(sign*.045f,.039f,.013f),.005f,.001f,gold);
+            }
+        }
         skirt=robe.Mount(root,Vector3.up*.975f,material,"Pleated train");
         var coat=new Shape();
         coat.Band(velvet,40,.022f,(-.07f,.189f,.154f,0),(.09f,.144f,.117f,0),(.37f,.234f,.153f,0),(.48f,.216f,.13f,0),(.526f,.087f,.09f,0));
@@ -152,6 +163,15 @@ internal sealed class Wizard
             boot.Band(plate,14,0,(-.492f,.081f,.175f,.064f),(-.426f,.079f,.173f,.065f),(-.35f,.066f,.079f,0),(0,.085f,.09f,0));
             boots[k]=boot.Mount(root,new(.124f*sign,.51f,0),material,"Boot");
         }
+        for(int j=0;j<21;j++)
+        {
+            float angle=j*.131f-1.31f;
+            var start=new Vector3(.069f*Sin(angle),.233f,-.065f*Cos(angle));
+            var mid=new Vector3(.116f*Sin(angle),.117f,-.15f*Cos(angle));
+            var end=new Vector3(.103f*Sin(angle),-.166f+.07f*Cos(j*2),-.213f*Cos(angle));
+            elf.Spindle(start,mid,.015f,.022f,hair);
+            elf.Spindle(mid,end,.024f,.001f,hair);
+        }
         head=elf.Mount(torso,Vector3.up*.553f,material,"Silver hair");
         var blade=new Shape();
         blade.Spindle(new(0,0,-.21f),new(0,0,.16f),.024f,.026f,gold);
@@ -174,9 +194,10 @@ internal sealed class Wizard
         pace=MoveTowards(pace,Clamp01(move.magnitude),Time.unscaledDeltaTime*7);
         stride+=Time.deltaTime*9*pace;
         float step=Sin(stride)*pace;
-        float reach=Exp(-elapsed*5);
+        float reach=Exp(-elapsed*4.1f);
         float lift=SmoothStep(0,1,charge);
-        float draw=lift*(1-reach);
+        float draw=Max(lift,1-SmoothStep(0,1,elapsed/.145f));
+        reach*=SmoothStep(0,1,elapsed/.095f);
         torso.localPosition=Vector3.up*(.975f+.009f*Sin(Time.time*3)+.031f*Abs(step)-draw*.08f);
         torso.localRotation=Quaternion.Euler(6*pace+reach*18,-draw*29+reach*18+step*5,draw*-5);
         head.localRotation=Quaternion.Euler(pitch*.51f,draw*26,0);
@@ -188,6 +209,6 @@ internal sealed class Wizard
             arms[k].localRotation=Quaternion.Euler(-9+sign*step*24-draw*(k==1?88:59)-reach*(97-pitch*.6f),-sign*17,sign*(14+draw*36));
             elbows[k].localRotation=Quaternion.Euler(-18-draw*(k==1?43:24),0,-sign*9);
         }
-        focus.localRotation=Quaternion.Euler(-16+draw*62+reach*98,13+draw*19,fire?35:0);
+        focus.localRotation=Quaternion.Euler(-21+draw*64+reach*98,62-draw*41-reach*26,fire?35:0);
     }
 }

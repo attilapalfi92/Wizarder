@@ -31,6 +31,8 @@ Shader "Wizarder/Vestment"
        c+=metal*(.1+i.tint.rgb)*(.43*pow(abs(r.y),5)+2.6*pow(saturate(dot(r,l)),24));
        c+=float3(.27,.33,.46)*rim*(.22+metal);
        c+=i.tint.rgb*FireLight(i.world)*.48;
+       float thread=sin(i.local.x*452+i.local.y*54)*sin(i.local.z*374-i.local.y*107);
+       c*=.78+.19*Sunlight(_WorldSpaceCameraPos)+.083*thread;
        return float4(c,1);
    }
    ENDHLSL

@@ -111,10 +111,10 @@ internal sealed partial class Masonry
         Barrier(new(0,-.38f,0),new(20,.4f,20));
         foreach(int sign in new[]{-1,1})
         {
-            Barrier(new(8*sign,2,0),new(.86f,4,16));
-            Barrier(new(4.9f*sign,2,-8),new(6.2f,4,.86f));
+            Barrier(new(8*sign,1,0),new(.86f,2,16));
+            Barrier(new(4.9f*sign,1,-8),new(6.2f,2,.86f));
         }
-        Barrier(new(0,2,8),new(16,4,.86f));
+        Barrier(new(0,1,8),new(16,2,.86f));
         return world;
     }
 }

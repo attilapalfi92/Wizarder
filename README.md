@@ -36,7 +36,7 @@ After building, launch with `-batchmode -veilTest` to check early cancellation, 
 
 The PC profile starts at native resolution with SMAA. **F1** selects 67% render scale, **F2** selects 83% and **F3** restores native resolution. At 1920 × 1200 these correspond to approximately 1280 × 800, 1600 × 1000 and 1920 × 1200.
 
-Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and three full charge and release cycles per sample covering both spells, the courtyard and the valley. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
+Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and three full charge and release cycles per sample covering both cameras, both spells, the courtyard and the valley. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
 The courtyard uses 2K diffuse, OpenGL normal and packed occlusion, roughness and metalness maps from Poly Haven, released under CC0. Source assets are [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement), [Medieval Blocks 02](https://polyhaven.com/a/medieval_blocks_02) and [Dark Rock](https://polyhaven.com/a/dark_rock).
 

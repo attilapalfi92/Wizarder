@@ -116,13 +116,31 @@ public sealed class Courtyard : MonoBehaviour
         transform.position=pivot;
         if(third)
         {
-            Vector3 offset=transform.rotation*new Vector3(.72f,.38f,-3.18f);
+            Vector3 offset=transform.rotation*new Vector3(1.04f,.12f,-3.24f);
             if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
                 offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
             transform.position+=offset;
         }
         mage.Pose(walker.transform.position,yaw,moveInput,Charge,Time.unscaledTime-gesture,
                   third && Vector3.Distance(transform.position,pivot)>.78f,fire,pitch);
+    }
+
+    void ToggleCamera()
+    {
+        // Preserve the world point under the reticle across a change of viewpoint.
+        Vector3 target=Physics.Raycast(transform.position,transform.forward,out var hit,150)
+            ?hit.point:transform.position+transform.forward*150;
+        third=!third;
+        for(int i=0;i<4;i++)
+        {
+            PositionCamera();
+            var delta=target-transform.position;
+            if(delta.sqrMagnitude<.01f) break;
+            var angles=Quaternion.LookRotation(delta).eulerAngles;
+            yaw=angles.y;
+            pitch=Mathf.Clamp(Mathf.DeltaAngle(0,angles.x)+recoil,-89,89);
+        }
+        PositionCamera();
     }
 
     void Update()
@@ -143,14 +161,14 @@ public sealed class Courtyard : MonoBehaviour
             if(mouse.leftButton.wasPressedThisFrame) Cursor.lockState=CursorLockMode.Locked;
             return;
         }
-        if(keys.vKey.wasPressedThisFrame) third=!third;
+        if(keys.vKey.wasPressedThisFrame) ToggleCamera();
         if(keys.rKey.wasPressedThisFrame) ResetCourt();
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
         var delta=mouse.delta.ReadValue();
         yaw+=delta.x*.105f;
-        pitch=Mathf.Clamp(pitch-delta.y*.105f,-76,78);
+        pitch=Mathf.Clamp(pitch-delta.y*.105f,-89,89);
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
         moveInput=move;
@@ -320,6 +338,7 @@ public sealed class Courtyard : MonoBehaviour
         QualitySettings.vSyncCount=0;
         foreach(float scale in new[]{1f,.8333f,.667f})
         {
+            third=false; fire=false;
             UniversalRenderPipeline.asset.renderScale=scale;
             ResetCourt();
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
@@ -334,14 +353,20 @@ public sealed class Courtyard : MonoBehaviour
                     walker.transform.position=new Vector3(3,Marches.Height(3,-44),-44);
                     walker.enabled=true;
                 }
-                if(cycle==2) {ResetCourt();pyre.Begin();}
+                if(cycle==2)
+                {
+                    fire=true;
+                    ResetCourt();
+                    ToggleCamera();
+                    BeginCast();
+                }
                 else spell.Begin();
                 float start=Time.unscaledTime;
                 while(cycle==2?Time.unscaledTime-start<2.5f:spell.Charging || spell.Age<.9f)
                 {
                     if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
-                    if(pyre.Charging && Time.unscaledTime-start>=.95f) pyre.Release();
-                    yaw=cycle==2?0:(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
+                    if(pyre.Charging && Time.unscaledTime-start>=.95f) ReleaseCast();
+                    if(cycle!=2) yaw=(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
                     PositionCamera();
                     yield return null;
                     cam.Render();
@@ -492,10 +517,9 @@ public sealed class Courtyard : MonoBehaviour
         fireOk &= pyre.Flying;
         ResetCourt();
         fireOk &= !pyre.Flying && pyre.Ready;
-        third=true; fire=true;
+        third=false; fire=true;
         ResetCourt();
-        pitch=1; yaw=-4;
-        PositionCamera();
+        ToggleCamera();
         Capture("Shoulder");
         var line=Aim();
         bool shoulder=Physics.Raycast(line,out var locked,20) && locked.rigidbody==pieces[0].body;
@@ -510,6 +534,9 @@ public sealed class Courtyard : MonoBehaviour
         Capture("ShoulderFire");
         yield return new WaitForSecondsRealtime(.63f);
         shoulder &= pieces.Count==2;
+        ResetCourt();
+        ToggleCamera();
+        shoulder &= !third;
         ResetCourt();
         third=false;
         pitch=-65;
@@ -549,8 +576,8 @@ public sealed class Courtyard : MonoBehaviour
         ResetCourt();
         collapse &= floor.obj.activeSelf && floor.above[0].obj.activeSelf && floor.collider.sharedMesh==floor.original;
         var pier=structures.Find("Aqueduct pier");
-        var targetPoint=pier.collider.bounds.center;
-        transform.position=targetPoint-Vector3.forward*14-Vector3.up*3;
+        var targetPoint=pier.collider.bounds.center+Vector3.up*1.1f;
+        transform.position=new Vector3(targetPoint.x,Marches.Height(targetPoint.x,targetPoint.z+12)+2.3f,targetPoint.z+12);
         transform.LookAt(targetPoint);
         Capture("PierBefore");
         BeginCast();
@@ -558,6 +585,7 @@ public sealed class Courtyard : MonoBehaviour
         ReleaseCast();
         yield return new WaitForSecondsRealtime(.91f);
         collapse &= pier.damage>0;
+        yield return new WaitForSecondsRealtime(.85f);
         Capture("PierAfter");
         Debug.Log($"Marches exit checks: shoulder={shoulder}, overlap={overlap}, collapse={collapse}, sections={structures.Count}");
         ResetCourt();
