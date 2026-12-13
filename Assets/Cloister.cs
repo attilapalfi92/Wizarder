@@ -96,31 +96,12 @@ internal sealed partial class Masonry
         }
     }
 
-    void Branch(Vector3 root,Vector3 trunk,float radius,int count)
-    {
-        var end=root+trunk;
-        Vector3 knot=root+trunk*.46f+Vector3.Cross(trunk,Vector3.forward)*(.096f*Sin(root.y*17));
-        Rib(root,knot+trunk*.014f,radius,radius*.81f,iron);
-        Rib(knot,end,radius*.81f,radius*.66f,iron);
-        if(count==0) return;
-        Vector3 bend=Random.insideUnitSphere;
-        Branch(end,(trunk+bend*trunk.magnitude*.53f).normalized*trunk.magnitude*.79f,radius*.71f,count-1);
-        Vector3 fork=new Vector3(Random.value<.5f?-1:1,Random.Range(-.45f,.85f),Random.Range(-.6f,.6f));
-        Branch(end,(trunk.normalized+fork*1.7f).normalized*trunk.magnitude*.7f,radius*.58f,count-1);
-    }
-
     void Details()
     {
         Random.InitState(118);
         for(int i=0;i<4;i++)
         {
             Quaternion r=Quaternion.Euler(0,i*90,0);
-            foreach(int side in new[]{-1,1})
-            {
-                Vector3 root=r*new Vector3(6.7f*side,0,7.55f);
-                Branch(root,r*new Vector3(-side*.32f,2.35f,.1f),.26f,8);
-                Branch(root+Vector3.up*1.23f,r*new Vector3(-side*.85f,.82f,.02f),.11f,6);
-            }
             for(int j=0;j<56;j++)
             {
                 float scale=Random.Range(.055f,.35f);

@@ -71,50 +71,6 @@ internal sealed partial class Masonry
         }
     }
 
-    void Tower(Vector3 foot, float w, float h)
-    {
-        void Tier(float y,float width,float height, Color c,float taper=1,int n=4)
-            => Block(foot+Vector3.up*(y+height*.5f),new Vector3(width,height,width),c,taper,n);
-        Tier(-1,w,h+1,rock*.6f);
-        Tier(h,w*1.13f,.35f,rock);
-        Tier(h-.36f,w*1.06f,.13f,rock);
-        Tier(h+.36f,w*1.08f,.26f,iron);
-        Tier(h+.35f,w*.94f,w*1.65f,iron,.01f,8);
-        for(int k=0;k<8;k++)
-        {
-            float a=(k+.5f)*PI/4;
-            var rim=new Vector3(Cos(a),0,Sin(a))*w*.51f;
-            Rib(foot+rim+Vector3.up*(h+.33f),foot+Vector3.up*(h+w*1.65f+.35f),.086f,.012f,rock);
-        }
-        Tier(h+w*1.65f,.11f,1.4f,iron,.1f);
-        for(int i=0;i<4;i++)
-        {
-            var r=Quaternion.Euler(0,90*i,0);
-            var corner=foot+r*new Vector3(.48f*w,0,.48f*w);
-            Block(corner+Vector3.up*h*.5f,new Vector3(.48f,h+.6f,.48f),rock);
-            Block(corner+Vector3.up*(h+1.45f),new Vector3(.56f,2.5f,.56f),iron,.02f);
-            for(float y=2;y<h-1;y+=4)
-            {
-                Block(foot+Vector3.up*(y-1.4f),new Vector3(w+.18f,.18f,w+.18f),rock);
-                for(int j=-1;j<=1;j++)
-                {
-                    Vector3 p=foot+r*new Vector3(j*w*.22f,y,w*.502f+.03f);
-                    Color window=Random.value<.34f ? fire*Random.Range(.18f,.7f) : iron*.18f;
-                    Block(p,new Vector3(.38f,1.8f,.08f),window,1,4,i*90);
-                    Block(p+Vector3.up*1.18f,new Vector3(.38f,.56f,.08f),window,.01f,4,i*90);
-                    Block(p,new Vector3(.045f,1.9f,.12f),iron);
-                    Block(p+Vector3.up*.3f,new Vector3(.42f,.045f,.12f),iron,1,4,i*90);
-                    foreach(int s in new[]{-1,1})
-                    {
-                        Vector3 post=p+r*new Vector3(.23f*s,0,.01f);
-                        Rib(post-Vector3.up*.96f,post+Vector3.up*.89f,.065f,.063f,rock);
-                        Rib(post+Vector3.up*.89f,p+Vector3.up*1.55f,.063f,.048f,rock);
-                    }
-                }
-            }
-        }
-    }
-
     internal GameObject Construct(Material mat)
     {
         Random.InitState(482);
@@ -126,11 +82,17 @@ internal sealed partial class Masonry
             Cloister(rot);
             void Place(float x,float y,float w,float h,float depth,Color c,float taper=1,int count=4)
                 => Block(rot*new Vector3(x,y,8),new(w,h,depth),c,taper,count,90*side);
-            Place(0,.38f,16,.76f,.7f,rock);
-            Place(0,.78f,16,.13f,.86f,rock*1.4f);
-            Place(0,1.56f,16,.06f,.075f,iron);
+            bool entrance=side==2;
+            foreach(float center in entrance ? new[]{-4.89f,4.89f} : new[]{0f})
+            {
+                float span=entrance?6.22f:16;
+                Place(center,.38f,span,.76f,.7f,rock);
+                Place(center,.78f,span,.13f,.86f,rock*1.4f);
+                Place(center,1.56f,span,.06f,.075f,iron);
+            }
             for(int k=-40;k<=40;k++)
             {
+                if(entrance && Abs(k)<9) continue;
                 float length=(k+side*7)%17==3 ? 1.01f : 1.12f+.026f*Sin(4.15f*k);
                 Place(k*.2f,.79f+length*.5f,.029f,length,.029f,iron);
                 Place(k*.2f,.79f+length,.064f,.06f,.064f,iron);
@@ -138,25 +100,16 @@ internal sealed partial class Masonry
             }
             for(int k=-2;k<=2;k++)
             {
+                if(entrance && k==0) continue;
                 Place(4*k,1,.65f,2,.65f,rock);
                 Place(4*k,2,.83f,.16f,.83f,rock);
                 Place(4*k,2.55f,.56f,.96f,.56f,rock,.04f);
-                var foot=rot*new Vector3(k*6,0,Random.Range(14f,23f));
-                float width=Random.Range(3f,5f);
-                float height=side==0 && k==0 ? 4.1f : Random.Range(7f,16f);
-                if(side==0 && k==1)
-                {
-                    foot.x=7.6f;
-                    height=5.1f;
-                    width=3.2f;
-                }
-                Tower(foot,width,height);
             }
             for(int k=-4;k<=4;k++)
             {
                 var p=rot*new Vector3(k*6,0,Random.Range(28f,40f));
                 float h=Random.Range(7f,24f);
-                if(side==0 && k>=0 && k<=2) h=3+k;
+                if(side==0 && Abs(k)<=2) h=4+k;
                 Block(p+Vector3.up*h*.5f,new(5,h,5),iron);
                 float peak=4+3*Cos(k*3.6f+side);
                 Block(p+Vector3.up*(h+peak*.5f),new(5,peak,5),iron,.06f,8);
@@ -194,6 +147,7 @@ internal sealed partial class Masonry
             lamp.size=new(.38f,3,.38f);
         }
         Details();
+        Relics(mat);
         var world=Build("Cathedral close",mat);
         void Barrier(Vector3 pos,Vector3 size)
         {

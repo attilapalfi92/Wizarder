@@ -2,6 +2,7 @@ Shader "Wizarder/Close"
 {
  Properties {
    _Sky ("Sky dome", Float) = 0
+   _Relic ("Relic albedo", 2D) = "white" {}
    [HideInInspector] _Cull ("Cull", Float) = 2
  }
  SubShader
@@ -23,13 +24,15 @@ Shader "Wizarder/Close"
    Texture2D _Road_diff, _Road_nor_gl, _Road_arm;
    Texture2D _Rock_diff, _Rock_nor_gl, _Rock_arm;
    Texture2D _Wall_diff, _Wall_nor_gl, _Wall_arm;
-   struct V { float4 pos:SV_POSITION; float3 world:TEXCOORD0; float3 n:TEXCOORD1; float3 local:TEXCOORD2; float tag:TEXCOORD3; float3 tint:COLOR; };
+   Texture2D _Relic;
+   struct V { float4 pos:SV_POSITION; float3 world:TEXCOORD0; float3 n:TEXCOORD1; float3 local:TEXCOORD2; float tag:TEXCOORD3; float3 tint:COLOR; float2 modelUV:TEXCOORD4; };
    float4 _Slice;
    float4 _Gas[4];
+   float4 _Lanterns[3];
    CBUFFER_START(UnityPerMaterial)
    float _Sky;
    CBUFFER_END
-   V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float4 c:COLOR)
+   V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 modelUV:TEXCOORD1,float4 c:COLOR)
    {
        V o;
        o.world=TransformObjectToWorld(p);
@@ -38,6 +41,7 @@ Shader "Wizarder/Close"
        o.local=p;
        o.tint=c.rgb;
        o.tag=uv.x;
+       o.modelUV=modelUV;
        return o;
    }
    float hash(float2 p)
@@ -91,6 +95,11 @@ Shader "Wizarder/Close"
        float wet=road ? smoothstep(.16,.6,noise(q.xz*.87)*.52+.59*(1-arm.g)) : .1;
        n=normalize(n+TransformObjectToWorldDir(u*bump.x+v*bump.y,false)*(road?1.42:stone?.65:.52)*(1-wet*.57));
        float3 base=albedo*i.tint*(stone?4.8:road?2.8:3.7);
+       if(i.tag < -5.5)
+       {
+           base=_Relic.Sample(sampler_TrilinearRepeat,i.modelUV).rgb*1.45;
+           n=normalize(lerp(n,i.n,.84));
+       }
        base=lerp(base,dot(base,float3(.25,.65,.10)).xxx,.49);
        base*=1-.36*wet;
        float3 L=normalize(float3(.38,.77,1));
@@ -99,6 +108,13 @@ Shader "Wizarder/Close"
        float3 lighting=float3(.115,.154,.185)*(.58+.42*n.y)*ao+float3(.54,.69,.79)*saturate(dot(n,L))*shade;
        float3 glow=0;
        float3 reflectDir=reflect(ray,n);
+       [unroll] for(int j=0;j<3;j++)
+       {
+           float3 l=_Lanterns[j].xyz-p;
+           float light=pow(saturate(1-dot(l,l)*.36),2)/(1+dot(l,l)*6);
+           lighting+=float3(5.8,2.31,.52)*light*(.27+saturate(dot(n,normalize(l))))*ao;
+           glow+=float3(.21,.084,.024)*light;
+       }
        float fresnel=pow(1-saturate(dot(-ray,n)),4);
        float rough=saturate(arm.g-.33*wet);
        float gloss=lerp(118,9,rough);
@@ -165,6 +181,7 @@ Shader "Wizarder/Close"
            float glass=(.12+.78*noise(uv*48))*(.28+.72*smoothstep(.012,.105,lead));
            glow=flame>0 ? float3(8.8,4,1.22)*flame*flame*(.48+noise(uv*110)) : i.tint*glass*.35;
        }
+       if(i.tag < -6.5) glow=i.tint*(.65+.09*sin(_Time.y*8))*(.45+noise(i.modelUV*82));
        float dist=distance(p,eye);
        float drift=cloud(p.xz*.34+min(2,p.y)*1.45+_Time.y*.065);
        float fog=1-exp(-max(0,dist-5)*(.031+.18*drift*drift*exp(-abs(p.y)*.91)));
