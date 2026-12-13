@@ -1,0 +1,148 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static UnityEngine.Mathf;
+
+// Isolate the turntable outside the camera range of the playable landscape.
+internal sealed class Archive
+{
+    static readonly Vector3 stage=new(0,900,-91);
+    readonly Camera camera;
+    readonly Wizard mage;
+    readonly Hunt hunt;
+    readonly Renderer vault;
+    readonly Material sky,backdrop;
+    readonly Transform dais;
+    readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length];
+    readonly string[] notes={
+        "A court sorcerer in embroidered silk, with a steel focus and an ivory surcoat.",
+        "Five tines branch from each antler. The pale skull sits above a heavy mantle of bristles.",
+        "Four pairs of hooked legs carry a low body beneath the hanging silk of the crypts.",
+        "The sound of the bell beneath its jaw once warned the valley of a passing flock.",
+        "Its stone plates carry the same lichen that grows on the fallen watchtowers.",
+        "Twin pairs of tusks part the briars. A ridge of coarse spines runs down its back.",
+        "A rusted carapace shields the joints of this low, fast hunter.",
+        "A figure in mourning silk drifts above the old processional roads."
+    };
+    int index;
+    float zoom,turn,height,fov;
+    GUIStyle type;
+    public bool Open{get;private set;}
+    public Archive(Camera camera,Renderer vault,Wizard mage,Hunt hunt)
+    {
+        this.camera=camera;this.mage=mage;this.hunt=hunt;this.vault=vault;
+        sky=vault.sharedMaterial;
+        var floor=new Material(Resources.Load<Shader>("Archive"));
+        floor.SetTexture("_Stone",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
+        backdrop=new Material(floor);
+        backdrop.SetFloat("_Backdrop",1);
+        var plate=new Shape();
+        plate.Ribbon(new(-5,0,-5),new(-5,0,5),new(5,0,5),new(5,0,-5),Color.white);
+        dais=plate.Mount(null,stage,floor,"Archive floor");
+        dais.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        dais.gameObject.SetActive(false);
+    }
+    public void Enter()
+    {
+        Open=true;
+        fov=camera.fieldOfView;
+        camera.fieldOfView=36;
+        vault.sharedMaterial=backdrop;
+        dais.gameObject.SetActive(true);
+        Show(index);
+    }
+    public void Leave()
+    {
+        Hide();
+        camera.fieldOfView=fov;
+        vault.sharedMaterial=sky;
+        dais.gameObject.SetActive(false);
+        Open=false;
+    }
+    void Hide()
+    {
+        if(index>0)studies[index-1].root.gameObject.SetActive(false);
+        else mage.Pose(stage,0,Vector3.zero,0,10,false,false,0);
+    }
+    public void Show(int page)
+    {
+        Hide();
+        index=(page+studies.Length+1)%(studies.Length+1);
+        zoom=1;turn=index==0?15:27;height=0;
+        if(index>0)
+        {
+            var sample=studies[index-1]??=hunt.Instance((CreatureArt.Species)(index-1));
+            sample.hitbox.enabled=false;
+            sample.root.gameObject.SetActive(true);
+        }
+        Pose(false);
+    }
+    public void Browse(Keyboard keys,Mouse mouse)
+    {
+        if(keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame)Show(index-1);
+        if(keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame)Show(index+1);
+        if(keys.rKey.wasPressedThisFrame)Show(index);
+        var delta=mouse.delta.ReadValue();
+        turn+=delta.x*.22f;
+        height=Clamp(height+delta.y*.0013f/zoom,-.51f,.59f);
+        zoom=Clamp(zoom*Pow(1.19f,Clamp(mouse.scroll.ReadValue().y,-1,1)),.76f,3.75f);
+        Pose(mouse.leftButton.isPressed);
+    }
+    void Pose(bool action)
+    {
+        float span=2.4f,center=.91f;
+        if(index==0) mage.Pose(stage,turn,Vector3.zero,action?1:0,10,true,false,0);
+        else
+        {
+            var m=studies[index-1];
+            var species=m.species;
+            bool fly=species==CreatureArt.Species.Drake;
+            float offset=fly?.94f:species==CreatureArt.Species.Mourner?.14f:0;
+            m.root.SetPositionAndRotation(stage+Vector3.up*offset,Quaternion.Euler(0,turn,0));
+            m.stride+=Time.unscaledDeltaTime*(action?10:fly?2.5f:.28f);
+            hunt.Animate(m);
+            if(!action)
+                for(int i=0;i<m.joints.Length;i++)
+                    if(m.parts[i]=="Leg")m.joints[i].localRotation=Quaternion.identity;
+            center=m.data.Size*m.data.Height*.5f+offset;
+            span=Max(2.86f,center*2.75f);
+            if(species==CreatureArt.Species.Hart){center=1.18f;span=3.35f;}
+            if(species==CreatureArt.Species.Weaver){center=.69f;span=3.83f;}
+            if(species==CreatureArt.Species.Mourner){center=1.34f;span=3.38f;}
+            if(species==CreatureArt.Species.Tusk){center=.9f;span=3.28f;}
+            if(species==CreatureArt.Species.Scourge){center=1.32f;span=4.54f;}
+            if(fly){center=2.22f;span=4.82f;}
+            span*=Max(1,1.51f/camera.aspect);
+        }
+        float distance=span/(2*Tan(camera.fieldOfView*Deg2Rad*.5f)*zoom);
+        var target=stage+new Vector3(.098f*camera.aspect*span/zoom,center+height*span,0);
+        target.y=Max(stage.y+.09f,target.y);
+        camera.transform.SetPositionAndRotation(target+new Vector3(0,.153f,1).normalized*distance,Quaternion.Euler(8.7f,180,0));
+    }
+    public void Draw(float w,float h)
+    {
+        type??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleLeft,wordWrap=true};
+        var gold=new Color(.87f,.71f,.46f);
+        var white=new Color(.95f,.923f,.84f);
+        var grey=new Color(.71f,.749f,.756f);
+        float left=w*.055f, width=Min(296,w*.235f), top=h*.34f;
+        void Text(float y,int size,Color tint,string text,float tall=33)
+        {
+            type.fontSize=size;GUI.color=tint;
+            GUI.Label(new Rect(left,y,width,tall),text,type);
+        }
+        var meta=index==0?null:studies[index-1].data;
+        Text(42,14,gold,"W I Z A R D E R      /      A R C H I V E");
+        Text(top-42,14,gold,index==0?"01     /     HUMAN":"0"+(index+1)+"     /     BESTIARY");
+        Text(top,Min(34,(int)(width*.116f)),white,meta?.Title??"Aurel",47);
+        GUI.color=new Color(.67f,.491f,.287f,.68f);
+        GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);
+        Text(top+75,16,gold,index==0?"Court sorcerer":meta.Health+" HP      /      "+meta.Pace.ToString("0.00")+" m/s");
+        Text(top+109,16,grey,notes[index],100);
+        Text(h-153,15,white,"A   /   D      Browse");
+        Text(h-123,15,grey,"Mouse      Rotate and pan");
+        Text(h-95,15,grey,"Wheel      Zoom");
+        Text(h-67,15,grey,index==0?"Hold LMB      Casting pose":"Hold LMB      Movement");
+        GUI.color=gold;type.fontSize=15;
+        GUI.Label(new Rect(w-249,h-65,224,32),"R    Recenter      /      F8    Return",type);
+    }
+}

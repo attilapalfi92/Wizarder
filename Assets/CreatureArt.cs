@@ -267,10 +267,12 @@ internal static class CreatureArt
                     limb.Spindle(Vector3.zero,knee,.089f,.056f,hide,10);
                     limb.Ball(knee,Vector3.one*.086f,coal);
                     limb.Spindle(knee*.76f,knee,.07f,.098f,ash,8);
-                    limb.Curve(knee,knee+new Vector3(s*.46f,-.416f,z*.45f),end,.072f,.005f,hide);
+                    var bend=knee+new Vector3(s*.46f,-.416f,z*.45f);
+                    limb.Curve(knee,bend,end,.072f,.005f,hide,14);
                     for(int k=0;k<5;k++)
                     {
-                        var rootPoint=knee+new Vector3(s*.118f*(k+1),-.163f*(k+1),z*.083f*(k+1));
+                        float t=.135f*(k+1);
+                        var rootPoint=Vector3.Lerp(Vector3.Lerp(knee,bend,t),Vector3.Lerp(bend,end,t),t);
                         limb.Spindle(rootPoint,rootPoint+new Vector3(s*.073f,.11f,0),.022f,0,claw);
                     }
                     limb.Spindle(knee,knee+new Vector3(s*.087f,.231f,z*.3f),.051f,0,bone);

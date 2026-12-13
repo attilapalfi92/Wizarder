@@ -26,6 +26,8 @@ public sealed class Courtyard : MonoBehaviour
     int Selected=>quick>=0?quick+2:fire?1:0;
     Vector3 Palm=>third && mage.Visible?mage.Hand:transform.position+transform.forward*.82f+transform.right*.28f-transform.up*.22f;
     Wizard mage;
+    Archive archive;
+    Renderer skyRenderer;
     readonly List<Pyre> discs=new();
     readonly List<Cleave> waves=new();
     readonly List<Veil> veils=new();
@@ -75,7 +77,8 @@ public sealed class Courtyard : MonoBehaviour
         var skyMat=new Material(stone);
         skyMat.SetFloat("_Sky",1);
         skyMat.SetFloat("_Cull",1);
-        sky.GetComponent<MeshRenderer>().sharedMaterial=skyMat;
+        skyRenderer=sky.GetComponent<MeshRenderer>();
+        skyRenderer.sharedMaterial=skyMat;
         sky.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         walker=new GameObject("Walker").AddComponent<CharacterController>();
         walker.gameObject.layer=2; // Ignore the caster in camera and spell queries.
@@ -166,13 +169,35 @@ public sealed class Courtyard : MonoBehaviour
         PositionCamera();
     }
 
+    void ToggleArchive()
+    {
+        archive??=new Archive(GetComponent<Camera>(),skyRenderer,mage,props.hunt);
+        if(archive.Open)
+        {
+            archive.Leave();
+            PositionCamera();
+        }
+        else
+        {
+            ClearEffects();
+            archive.Enter();
+        }
+    }
+
     void Update()
     {
         if(testing) return;
-        props.hunt.Tick(walker.transform.position);
         var keys=Keyboard.current;
         var mouse=Mouse.current;
         if(keys==null || mouse==null) return;
+        if(archive?.Open==true)
+        {
+            if(keys.escapeKey.wasPressedThisFrame || keys.f8Key.wasPressedThisFrame)ToggleArchive();
+            else if(Cursor.lockState==CursorLockMode.Locked)archive.Browse(keys,mouse);
+            else if(mouse.leftButton.wasPressedThisFrame)Cursor.lockState=CursorLockMode.Locked;
+            return;
+        }
+        props.hunt.Tick(walker.transform.position);
         if(keys.escapeKey.wasPressedThisFrame)
         {
             if(Charging) { if(quick>=0) elements.Cancel(); else if(fire) pyre.Clear(); else spell.Clear(); }
@@ -185,6 +210,7 @@ public sealed class Courtyard : MonoBehaviour
             if(mouse.leftButton.wasPressedThisFrame) Cursor.lockState=CursorLockMode.Locked;
             return;
         }
+        if(keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
         if(keys.vKey.wasPressedThisFrame) ToggleCamera();
         if(keys.rKey.wasPressedThisFrame) ResetCourt();
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
@@ -310,6 +336,7 @@ public sealed class Courtyard : MonoBehaviour
         float s=Mathf.Max(.8f, Screen.height/900f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float w=Screen.width/s, h=Screen.height/s;
+        if(archive?.Open==true) {archive.Draw(w,h);return;}
         GUI.color=Ready || Charging ? new Color(1,.94f,.83f) : new Color(.47f,.4f,.35f);
         void Line(float x,float y,float width,float height) =>
             GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
@@ -317,7 +344,7 @@ public sealed class Courtyard : MonoBehaviour
         Line(w/2-1,h/2-1,2,2);
         label??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter};
         GUI.color=new Color(.01f,.02f,.04f,.64f);
-        Line(w/2-325,h-82,650,64);
+        Line(w/2-361,h-82,722,64);
         GUI.color=new Color(.94f,.82f,.62f);
         if(Charging) Line(w/2-Charge*120,h-52,Charge*240,2);
         if(transform.position.z>-8 && Time.time<15)
@@ -327,7 +354,7 @@ public sealed class Courtyard : MonoBehaviour
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-5   Spell    |    Hold LMB    |    V   View    |    WASD   Move    |    Shift   Run    |    R   Reset    |    Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-5   Spell   |   Hold LMB   |   V   View   |   WASD   Move   |   Shift   Run   |   R   Reset   |   F8   Archive   |   Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -699,7 +726,28 @@ public sealed class Courtyard : MonoBehaviour
             ResetCourt();
             basin &= hub.obj.activeSelf && hub.above.TrueForAll(r=>r.obj.activeSelf);
         }
-        Debug.Log($"Veil test: basin={basin}, elements={magic}, pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(basin && magic && wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        Travel(0,-16,180);
+        for(int i=0;i<CreatureArt.Catalog.Length;i++)
+        {
+            var target=hunt.At(i);
+            hunt.Hit(target.hitbox,target.hp,Vector3.back);
+        }
+        wildlife &= hunt.Kills==CreatureArt.Catalog.Length && hunt.ActiveRemains==88;
+        var oldView=transform.position;
+        var oldFov=GetComponent<Camera>().fieldOfView;
+        ToggleArchive();
+        Capture("CourtSorcerer");
+        for(int index=1;index<=CreatureArt.Catalog.Length;index++)
+        {
+            archive.Show(index);
+            Capture("Study"+((CreatureArt.Species)(index-1)).ToString());
+        }
+        ToggleArchive();
+        bool gallery=GetComponent<Camera>().fieldOfView==oldFov && Vector3.Distance(transform.position,oldView)<.01f && !archive.Open && hunt.Kills==CreatureArt.Catalog.Length && !prey.Alive;
+        ResetCourt();
+        gallery &= prey.Alive && hunt.ActiveRemains==0 && hunt.Kills==0;
+        Debug.Log($"Bestiary: seven deaths, remains budget and reset={wildlife}");
+        Debug.Log($"Veil test: archive={gallery}, basin={basin}, elements={magic}, pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
+        Application.Quit(gallery && basin && magic && wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }

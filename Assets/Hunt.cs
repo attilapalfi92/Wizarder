@@ -28,6 +28,7 @@ internal sealed class Hunt
     readonly GameObject[] originals=new GameObject[Catalog.Length];
     internal Mob Last;
     internal int Kills;
+    internal int ActiveRemains=>gore.Active;
     public Hunt()
     {
         var saved=Random.state;
@@ -56,13 +57,20 @@ internal sealed class Hunt
     }
     void Spawn(Species type,float x,float z)
     {
+        var m=Instance(type);
+        m.home=new(x,0,z);
+        lookup.Add(m.hitbox,m); pack.Add(m);
+    }
+    // The archive reuses these meshes without registering a combatant.
+    internal Mob Instance(Species type)
+    {
         var obj=Object.Instantiate(originals[(int)type]);
-        var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],home=new(x,0,z),
+        var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
         m.joints=new Transform[m.root.childCount];
         m.parts=new string[m.joints.Length];
         for(int k=0;k<m.joints.Length;k++) {m.joints[k]=m.root.GetChild(k);m.parts[k]=m.joints[k].name;}
-        lookup.Add(m.hitbox,m); pack.Add(m);
+        return m;
     }
     public Mob At(int i)=>pack[i];
     public void Reset()
@@ -128,7 +136,7 @@ internal sealed class Hunt
             Animate(m);
         }
     }
-    void Animate(Mob m)
+    internal void Animate(Mob m)
     {
         float hit=Time.time-m.lastHit;
         if(hit<3)

@@ -2,6 +2,8 @@
 
 The Windows player assembles the world from shared meshes, local textures and C# builders at startup. Open the [Courtyard scene](Assets/Scenes/Courtyard.unity) to play. The builders produce runtime objects. They are available for reuse in code and do not depend on a network connection.
 
+Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the wizard and creates display instances of creatures as needed. These instances have disabled colliders and stay outside the combat registry. The player reuses each one on subsequent visits. See [the controls](README.md#character-archive).
+
 ## Find an asset
 
 | Collection | Source | How it is used |
@@ -21,7 +23,7 @@ The Windows player assembles the world from shared meshes, local textures and C#
 
 1. Append a species and matching definition in the same order. Set health, pace, scale, height, radius and the surface file stem. Add a build branch in `CreatureArt.Build`.
 2. Use separate mounted parts for moving or detachable pieces. Match the joint names in `Hunt.Animate` and mount the head last. Reuse shared materials so per-hit tinting works.
-3. Add an explicit spawn in `Hunt` for a repeatable preview. The first seven spawns double as the bestiary camera subjects. Keep the main route clear and check the capsule from each side.
+3. Add a description and check the framing in `Archive`. Add an explicit spawn in `Hunt` for a repeatable preview. The first seven spawns double as the bestiary camera subjects. Keep the main route clear and check the capsule from each side.
 4. Verify the first hit, a second cast while the first is in flight, death and reset. The current limits are 88 physical remains and 24 persistent stains. Creatures stop animating beyond 62 m and deactivate beyond 103 m.
 
 ## Source materials
@@ -32,4 +34,4 @@ Keep credits alongside the build. See [head and surface provenance](Assets/Strea
 
 ## Review a build
 
-Run the Windows player with `-batchmode -veilTest`. Check the exit code and inspect the PNGs in `Logs`, particularly Human, Shoulder, Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Rupture, Rime, Storm, Shale, Observatory and Fossils. Rupture and some impact captures contain gore. Run `-batchmode -veilBench` separately to compare render scales without screenshot encoding.
+Run the Windows player with `-batchmode -veilTest`. Check the exit code and inspect the PNGs in `Logs`, particularly Human, Shoulder, Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Rupture, Rime, Storm, Shale, Observatory, Fossils, CourtSorcerer and the Study captures. Rupture and some impact captures contain gore. Run `-batchmode -veilBench` separately to compare render scales without screenshot encoding.

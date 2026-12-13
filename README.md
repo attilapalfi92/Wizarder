@@ -75,6 +75,12 @@ The following models are available under [CC0](https://creativecommons.org/publi
 
 The original glTF models were converted to static meshes, with foliage removed and fine branch clusters pruned for the winter trees. The architecture uses the courtyard's own stone and glass shader. `Assets/Editor/RelicImporter.cs` imports the packed meshes under `Assets/Resources/Relics`. Each little-endian file starts with 32-bit vertex and index counts, followed by nine floats per vertex (position, normal, UV, surface ID) and 32-bit triangle indices. To adjust placement, edit `Assets/Relics.cs`.
 
+## Character archive
+
+Press **F8** to inspect the human sorcerer and all seven creatures. Use **A** and **D** or the arrow keys to browse. Move the mouse sideways to turn the model, move it vertically to pan and scroll to zoom. **Hold LMB** for a casting pose or creature movement. **R** recenters the current model.
+
+**F8** or **Esc** returns to the field. Opening the archive clears active spells. Creature health, kills and structural damage are preserved.
+
 ## Reusable content
 
 See [the library guide](LIBRARY.md) for the characters, spells, environments and material sources. [Library credits](Assets/StreamingAssets/LibraryCredits.txt) ship with the game.
