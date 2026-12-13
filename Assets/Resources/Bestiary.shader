@@ -16,6 +16,7 @@ Shader "Wizarder/Bestiary"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
+   #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -67,6 +68,8 @@ Shader "Wizarder/Bestiary"
        float rim=pow(1-saturate(abs(dot(n,v))),3);
        float gloss=pow(saturate(dot(normalize(l+v),n)),lerp(22,87,saturate(pat)));
        c+=i.tint.a*(rim*float3(.22,.245,.294)+gloss*lit*.63*shade)*(.16+saturate(.57*pat));
+       float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
+       c*=lerp(1,contact,.83);
        if(i.tint.r>1.5)c=i.tint.rgb*(.53+.7*pat);
        c=lerp(c,float3(.44,.74,.89)*(.41+pat+rim),_Frost*.75);
        c+=float3(.92,.105,.025)*_Wound;
@@ -77,5 +80,6 @@ Shader "Wizarder/Bestiary"
   }
   UsePass "Universal Render Pipeline/Lit/ShadowCaster"
   UsePass "Universal Render Pipeline/Lit/DepthOnly"
+  UsePass "Universal Render Pipeline/Lit/DepthNormals"
  }
 }

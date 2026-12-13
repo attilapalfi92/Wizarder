@@ -19,6 +19,7 @@ Shader "Wizarder/Downs"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
+   #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -67,6 +68,8 @@ Shader "Wizarder/Downs"
        float3 warm=float3(.24,.24,.25)+float3(1.08,.94,.71)*diffuse*shade;
        float3 cold=float3(.15,.19,.27)*(.4+.66*diffuse*shade);
        float3 col=lerp(dot(base,float3(.25,.64,.11)).xxx,base,.32+.68*day)*lerp(cold,warm,day);
+       float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
+       col*=lerp(1,contact,.89);
        col+=base*FireLight(i.p);
        col*=.82+.18*sin(i.p.x*.41+sin(i.p.z*.39))*cos(i.p.z*.24);
        float fog=1-exp(-max(0,d-8)*lerp(.029,.0095,day));

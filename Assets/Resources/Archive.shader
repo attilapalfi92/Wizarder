@@ -13,6 +13,7 @@ Shader "Wizarder/Archive"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
+   #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -51,10 +52,13 @@ Shader "Wizarder/Archive"
        float3 gold=float3(.37,.214,.075)*(.29+patina*2.12);
        float3 c=lerp(slate,gold,saturate(band));
        float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
-       c*=(.22+.78*shadow)*smoothstep(0,.72,r);
+       float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
+       c*=(.22+.78*shadow)*smoothstep(0,.72,r)*contact;
        return float4(lerp(c,field,smoothstep(1.84,3.86,r)),1);
    }
    ENDHLSL
   }
+  UsePass "Universal Render Pipeline/Lit/DepthOnly"
+  UsePass "Universal Render Pipeline/Lit/DepthNormals"
  }
 }

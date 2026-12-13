@@ -11,7 +11,7 @@ young_caucasian_male and brown_eye. MakeHuman Community, CC0.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 Tools/Pack-Head.cjs extracts the head and neck, morphs attachments, and retains UV seams.
 
-Scanned surface textures from Poly Haven. CC0, https://polyhaven.com/license
+Scanned surface textures from Poly Haven, including 1K normal and packed ARM maps for jacquard and leather. CC0, https://polyhaven.com/license
 https://polyhaven.com/a/quatrefoil_jacquard_fabric
 https://polyhaven.com/a/brown_leather
 https://polyhaven.com/a/mud_cracked_dry_03

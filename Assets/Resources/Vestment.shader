@@ -15,6 +15,7 @@ Shader "Wizarder/Vestment"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
+   #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -67,11 +68,13 @@ Shader "Wizarder/Vestment"
        c+=(metal*1.21+leather*.19+.045)*gloss*direct*shadow*(.35+grain+polish);
        c+=rim*(.035+.154*leather+.4*metal)*float3(.52,.65,.86);
        c+=metal*pigment*pow(abs(reflect(-v,n).y),4)*.82;
-       return float4(c,1);
+       float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
+       return float4(c*lerp(1,contact,.81),1);
    }
    ENDHLSL
   }
   UsePass "Universal Render Pipeline/Lit/ShadowCaster"
   UsePass "Universal Render Pipeline/Lit/DepthOnly"
+  UsePass "Universal Render Pipeline/Lit/DepthNormals"
  }
 }

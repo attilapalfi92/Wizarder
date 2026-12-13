@@ -24,8 +24,8 @@ internal static partial class CreatureArt
     };
     static readonly Color bone=new(.55f,.426f,.273f,.28f),claw=new(.069f,.04f,.028f,.61f),
         fur=new(.119f,.059f,.038f,.21f),ash=new(.12f,.139f,.156f,.54f),
-        shell=new(.069f,.031f,.027f,.84f),eyes=new(4.5f,.42f,.028f,0),
-        coal=new(.018f,.014f,.022f,.35f),garnet=new(.31f,.016f,.012f,.51f),
+        eyes=new(4.5f,.42f,.028f,0),
+        coal=new(.018f,.014f,.022f,.35f),
         frost=new(2.2f,3.5f,4.6f,0),iron=new(.21f,.119f,.057f,.85f);
     // Bell drakes have a long, plated muzzle, swept horns and a hanging throat bell.
     static void Dragon(Shape face,Shape body,Color hide)

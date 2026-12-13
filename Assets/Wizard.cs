@@ -9,7 +9,7 @@ internal sealed class Wizard
     static readonly Color silk=new(.014f,.013f,.019f,.045f), velvet=new(.024f,.023f,.028f,.105f),
         plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
         silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
-        jewel=new(.076f,.16f,.32f,.86f), hair=new(.074f,.037f,.021f,.105f),skin=new(.62f,.349f,.22f,.025f);
+        jewel=new(.076f,.16f,.32f,.86f);
     float stride,pace,sideStep,forwardStep;
     public bool Visible=>root.gameObject.activeSelf;
     public Vector3 Hand=>focus.position+root.forward*.34f;
@@ -17,7 +17,7 @@ internal sealed class Wizard
     const float Tau=2*PI;
     static float Bell(float t)=>Exp(-t*t);
     static readonly Color trim=new(.48f,.325f,.167f,.73f),shadow=new(.009f,.006f,.005f,.29f),
-        leather=new(.037f,.022f,.014f,.33f),thread=new(.49f,.408f,.292f,.21f), pewter=new(.181f,.146f,.115f,.77f);
+        leather=new(.037f,.022f,.014f,.33f), pewter=new(.181f,.146f,.115f,.77f);
     // Compression ridges run diagonally into the seams and die away across the joint.
     static float Fold(float a,float t,float seed)
     {
@@ -80,6 +80,16 @@ internal sealed class Wizard
                     coat.Ball(jewelAt+Vector3.forward*face*.009f,new(.027f,.036f,.014f),plate,18);
                     coat.Ball(jewelAt+Vector3.forward*face*.014f,new(.019f,.029f,.014f),jewel,16);
                 }
+            }
+        }
+        // Two stitched lapel edges follow the curved chest and run into the belt.
+        foreach(int side in new[]{-1,1})
+        {
+            for(int k=0;k<27;k++)
+            {
+                float t=k/28f;
+                Vector3 Stitch(float f)=>Fit(PI*.5f+side*(.31f+.28f*f+.16f*Sin(PI*f)),.101f+.757f*f,.007f);
+                coat.Spindle(Stitch(t),Stitch(t+.017f),.0016f,.0016f,pewter,5);
             }
         }
         coat.Seam(t=>Fit(PI*.5f,.092f+t*.49f,.007f),28,.0031f,pewter);
@@ -201,10 +211,10 @@ internal sealed class Wizard
         boot.Surface(40,54,true,(u,t)=>Radial(Shape.Profile(shin,t),Tau*u,.0036f*Fold(Tau*u,t,s)),leather,
             (u,t)=>.81f+.19f*Fold(Tau*u,t,s));
         // Last, instep and heel rise independently along the length of the foot.
-        Vector4[] last={new(-.084f,.019f,.044f,.023f),new(-.067f,.045f,.106f,.023f),
+        Vector4[] last={new(-.084f,.0002f,.002f,.035f),new(-.067f,.045f,.106f,.023f),
             new(-.022f,.054f,.133f,.023f),new(.034f,.052f,.142f,.023f),
             new(.081f,.056f,.102f,.014f),new(.142f,.062f,.075f,.008f),new(.184f,.052f,.06f,.009f),
-            new(.214f,.028f,.047f,.01f),new(.222f,.002f,.023f,.013f)};
+            new(.214f,.028f,.047f,.01f),new(.223f,.00025f,.001f,.021f)};
         Vector3 Shoe(float u,float t)
         {
             var p=Shape.Profile(last,t);
@@ -275,17 +285,17 @@ internal sealed class Wizard
         Surface("Chestnut","ChestnutHair",2);
         Surface("Brows","BrowHair",3);
         var locks=new Shape();
-        for(int i=0;i<78;i++)
+        for(int i=0;i<55;i++)
         {
-            float f=i/78f,n=Sin(i*47),d=Cos(i*37);
+            float f=i/55f,n=Sin(i*47),d=Cos(i*37);
             var tone=new Color(.042f+.014f*n,.019f+.008f*n,.009f+.005f*n,.24f);
             locks.Curve(new(.049f-f*.052f,.205f+n*.006f,.065f),
-                new(.032f-f*.076f,.167f+d*.017f,.126f-.023f*f),
-                new(.017f-f*.108f+n*.006f,.151f+.013f*n+.007f*d-.012f*f,.088f-.041f*f*f),
-                .0016f,.00008f,tone,13,4);
+                new(.032f-f*.067f,.171f+d*.012f,.118f-.023f*f),
+                new(.017f-f*.102f+n*.006f,.153f+.008f*n+.005f*d-.012f*f,.09f-.041f*f*f),
+                .0025f,.00044f,tone,13,5);
             int s=i%2==0?1:-1;
             locks.Curve(new(s*.059f,.21f,-.021f),new(.092f*s,.164f,.107f*f-.103f),
-                new((.074f+.005f*d)*s,.043f+.029f*n+.064f*f,.087f*f-.093f),.003f,.0001f,tone,10,4);
+                new((.072f+.004f*d)*s,.049f+.021f*n+.061f*f,.087f*f-.093f),.0038f,.00054f,tone,10,4);
         }
         locks.Mount(head,Vector3.zero,material,"Loose hair");
         for(int i=0;i<2;i++)

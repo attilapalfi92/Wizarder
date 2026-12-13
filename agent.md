@@ -32,13 +32,15 @@ Use Shader Graph, particles and a small number of short-lived lights for early e
 
 The target PC has an Intel Core Ultra 7 155H, integrated Intel Arc graphics, 32 GB RAM and a 1920 × 1200 display. Start at native resolution with SMAA. F2 and F1 reduce internal resolution to about 1600 × 1000 and 1280 × 800. Aim for 45–60 FPS during normal play and at least 30 FPS during major collapses.
 
-Two standalone Windows runs of `-batchmode -veilBench` with 73 creatures placed across the world gave the following mean FPS. The seven-death scene places one of each species in front of the camera and fills the 88-piece debris pool. Its time is included in the full run.
+Before the character and creature art pass, two standalone Windows runs of `-batchmode -veilBench` with 73 creatures placed across the world gave the following mean FPS. The seven-death scene places one of each species in front of the camera and fills the 88-piece debris pool. Its time is included in the full run.
 
 | Render scale | All scenes, run 1 / run 2 | Seven deaths, run 1 / run 2 |
 | --- | --- | --- |
 | 100% | 57.6 / 99.0 | 59.7 / 94.8 |
 | 83% | 73.7 / 105.3 | 68.4 / 111.0 |
 | 67% | 90.3 / 109.9 | 76.5 / 109.6 |
+
+With the textured adult head, new creature meshes, terrain-aware movement and screen-space occlusion on characters and landscape, the 14 December 2026 standalone run averaged 95.2 FPS at native, 118.3 FPS at 83% and 145.6 FPS at 67%. The seven-death scene averaged 92.8, 110.8 and 129.9 FPS respectively.
 
 Treat these as short offscreen measurements. Window presentation, long sessions and minimum frame rates still need separate testing. Run-to-run variance was substantial. Keep the GPU synchronization every three frames and at each scene boundary. A single readback at the end charged earlier rendering work to the last scene.
 
@@ -73,6 +75,8 @@ The long-term goal is to let players cut, breach or collapse buildings, props an
 ## Resource library
 
 The human court sorcerer wears a tailored black and ivory coat with gold embroidery, dark trousers and a steel focus blade. Preserve the legible shoulder silhouette, unhooded brown hair and human proportions. Review front, rear and casting poses. Keep each bestiary silhouette distinct even at a distance. Check moving creatures against uneven ground, hit reactions and the direction of ejected remains.
+
+Use the `-batchmode -artCheck` player option to review the face at portrait distance, the shoulder view, and the seven species in both archive and landscape lighting. Check that eyes remain legible under the fringe, collar geometry stays closed, and antler branches, claws and wing membranes join the moving parts.
 
 Open the archive with F8. Rotate each study and check the full silhouette, joint attachments and surface response. Test opening and closing it after a kill. Preserve world damage and camera framing when returning to play.
 
