@@ -27,6 +27,54 @@ internal static class CreatureArt
         shell=new(.069f,.031f,.027f,.84f),eyes=new(4.5f,.42f,.028f,0),
         coal=new(.018f,.014f,.022f,.35f),garnet=new(.31f,.016f,.012f,.51f),
         frost=new(2.2f,3.5f,4.6f,0),iron=new(.21f,.119f,.057f,.85f);
+    // Bell drakes have a long, plated muzzle, swept horns and a hanging throat bell.
+    static void Dragon(Shape face,Shape body,Color hide)
+    {
+        var brass=new Color(.43f,.216f,.071f,.78f);
+        var scales=new Color(.076f,.029f,.025f,.56f);
+        var fire=new Color(3.7f,.39f,.018f,.2f);
+        face.Ball(Vector3.zero,new(.238f,.209f,.312f),scales,22);
+        face.Ball(new(0,-.036f,.305f),new(.14f,.1f,.36f),hide,24,Quaternion.Euler(8,0,0));
+        face.Ball(new(0,-.177f,.319f),new(.137f,.037f,.302f),coal,18,Quaternion.Euler(11,0,0));
+        face.Ball(new(0,-.268f,.31f),new(.113f,.058f,.307f),scales,20,Quaternion.Euler(21,0,0));
+        face.Curve(new(0,-.104f,.52f),new(0,-.045f,.69f),new(0,-.234f,.687f),.091f,.001f,claw,12,10);
+        for(int j=0;j<9;j++)
+        {
+            float t=j/8f;
+            face.Spindle(new(0,.014f+.13f*t,.49f-.73f*t),new(0,.07f+.35f*t,.433f-.94f*t),.049f+.026f*t,.002f,iron,9);
+        }
+        foreach(int s in new[]{-1,1})
+        {
+            face.Ball(new(.127f*s,-.062f,.517f),new(.027f,.031f,.048f),coal);
+            face.Curve(new(.1f*s,.064f,.172f),new(.336f*s,.18f,-.257f),new(.273f*s,.39f,-.712f),.099f,0,brass,19,11);
+            for(int j=0;j<8;j++)
+            {
+                float t=j/8f;
+                face.Curve(new(.182f*s,.074f-.21f*t,.17f),new(.365f*s,.148f-.27f*t,-.02f),new((.377f+.054f*Sin(t*PI))*s,.184f-.5f*t,-.5f+.3f*t),.048f,0,j%3==0?iron:scales,9);
+                float z=.24f+t*.38f;
+                face.Spindle(new(s*(.146f-.053f*t),-.111f-.058f*t,z),new(s*(.134f-.054f*t),-.179f-.094f*t,z+.016f),.021f,0,bone);
+                face.Spindle(new(s*(.108f-.052f*t),-.18f-.151f*t,z),new(s*(.12f-.054f*t),-.126f-.176f*t,z+.031f),.016f,0,bone);
+            }
+            face.Curve(new(.14f*s,.077f,.32f),new(.235f*s,.149f,.133f),new(.223f*s,.085f,-.17f),.042f,.066f,brass);
+            face.Curve(new(.078f*s,-.29f,.37f),new(.133f*s,-.42f,.23f),new(.131f*s,-.444f,.04f),.035f,0,brass);
+        }
+        face.Spindle(new(0,-.134f,.029f),new(0,-.416f,.029f),.07f,.026f,iron);
+        face.Spindle(new(0,-.392f,.029f),new(0,-.554f,.029f),.062f,.147f,brass,18);
+        face.Spindle(new(0,-.542f,.029f),new(0,-.564f,.029f),.152f,.154f,claw,18);
+        face.Ball(new(0,-.567f,.029f),Vector3.one*.045f,fire);
+        for(int j=0;j<11;j++)
+        {
+            float z=j*.119f-.588f;
+            float rad=.36f*Sqrt(1-z*z/1.04f);
+            for(int k=-4;k<=4;k++)
+            {
+                float a=k*.382f;
+                var p=new Vector3((rad+.013f)*Sin(a),.879f+rad*Cos(a),z);
+                body.Ball(p,new(.092f,.032f,.16f),k==0?iron:(j+k)%3==0?hide:scales,8,Quaternion.Euler(17,0,-a*Rad2Deg));
+            }
+        }
+    }
+
     internal static GameObject Build(Species kind)
     {
         var spec=Catalog[(int)kind];
@@ -62,34 +110,40 @@ internal static class CreatureArt
         if(kind==Species.Hart || kind==Species.Tusk || flyer)
         {
             bool boar=kind==Species.Tusk;
-            Color hide=boar?new(.11f,.103f,.091f,.16f):flyer?new(.21f,.031f,.023f,.39f):fur;
+            Color hide=boar?new(.11f,.103f,.091f,.16f):flyer?new(.174f,.032f,.014f,.38f):fur;
             body.Ball(new(0,.83f,0),new(boar?.49f:.36f,boar?.47f:.365f,.85f),hide,24);
             body.Ball(new(0,.92f,.34f),new(.399f,.42f,.44f),hide,20);
-            neck=new(0,boar?.82f:1.16f,.698f);
+            neck=flyer?new(0,1.26f,.876f):new(0,boar?.82f:1.16f,.698f);
             body.Curve(new(0,.91f,.31f),neck+Vector3.up*.013f,neck,.34f,.233f,hide);
-            face.Ball(Vector3.zero,new(.25f,.249f,.306f),boar?hide:bone,20);
-            face.Ball(new(0,-.056f,.275f),new(.136f,.124f,.278f),boar?hide:bone,18);
-            // Nasal cavity, maxilla and paired cheek ridges.
-            for(int s=-1;s<=1;s+=2)
+            if(flyer)
             {
-                face.Curve(new(.033f*s,.192f,.126f),new(.078f*s,.14f,.361f),new(.077f*s,-.091f,.551f),.043f,.012f,boar?ash:bone);
-                face.Ball(new(.033f*s,-.057f,.526f),new(.028f,.046f,.029f),coal,10,Quaternion.Euler(0,s*14,s*19));
-                face.Curve(new(.215f*s,.046f,.139f),new(.282f*s,-.082f,.24f),new(.103f*s,-.153f,.39f),.057f,.023f,boar?ash:bone);
-                face.Curve(new(.185f*s,-.046f,.211f),new(.165f*s,-.164f,.205f),new(.122f*s,-.206f,.158f),.028f,.003f,claw);
-                for(int j=0;j<6;j++)
-                {
-                    float z=.462f-j*.044f;
-                    face.Spindle(new(.106f*s,-.12f,z),new((.114f+.013f*j)*s,-.199f-.023f*Sin(j),z),.019f,.001f,bone);
-                }
-                for(int j=0;j<25;j++)
-                {
-                    float t=j*.118f;
-                    face.Curve(new(s*.211f,.047f*Cos(t),.036f+Sin(t)*.134f),new(.279f*s,-.14f+Cos(t)*.189f,-.096f),
-                               new((.313f+.068f*Sin(9*t))*s,-.27f+Cos(t)*.24f,-.165f-.14f*Sin(t)),.036f,.001f,claw);
-                }
+                Dragon(face,body,hide);
+                Eyes(.04f,.22f,.156f,.043f,eyes);
             }
-            if(!flyer)
+            else
             {
+                face.Ball(Vector3.zero,new(.25f,.249f,.306f),boar?hide:bone,20);
+                face.Ball(new(0,-.056f,.275f),new(.136f,.124f,.278f),boar?hide:bone,18);
+                // Nasal cavity, maxilla and paired cheek ridges.
+                for(int s=-1;s<=1;s+=2)
+                {
+                    face.Curve(new(.033f*s,.192f,.126f),new(.078f*s,.14f,.361f),new(.077f*s,-.091f,.551f),.043f,.012f,boar?ash:bone);
+                    face.Ball(new(.033f*s,-.057f,.526f),new(.028f,.046f,.029f),coal,10,Quaternion.Euler(0,s*14,s*19));
+                    face.Curve(new(.215f*s,.046f,.139f),new(.282f*s,-.082f,.24f),new(.103f*s,-.153f,.39f),.057f,.023f,boar?ash:bone);
+                    face.Curve(new(.185f*s,-.046f,.211f),new(.165f*s,-.164f,.205f),new(.122f*s,-.206f,.158f),.028f,.003f,claw);
+                    for(int j=0;j<6;j++)
+                    {
+                        float z=.462f-j*.044f;
+                        face.Spindle(new(.106f*s,-.12f,z),new((.114f+.013f*j)*s,-.199f-.023f*Sin(j),z),.019f,.001f,bone);
+                    }
+                    for(int j=0;j<25;j++)
+                    {
+                        float t=j*.118f;
+                        face.Curve(new(s*.211f,.047f*Cos(t),.036f+Sin(t)*.134f),new(.279f*s,-.14f+Cos(t)*.189f,-.096f),
+                                   new((.313f+.068f*Sin(9*t))*s,-.27f+Cos(t)*.24f,-.165f-.14f*Sin(t)),.036f,.001f,claw);
+                    }
+                }
+
                 // Separate clumps follow the shoulder and flank instead of a uniform mane.
                 for(int k=0;k<480;k++)
                 {
@@ -100,10 +154,10 @@ internal static class CreatureArt
                     Vector3 end=start+new Vector3(.076f*Cos(a),.096f*Sin(a)-.075f,-.18f-.092f*Sin(k*64));
                     body.Spindle(start,end,.032f,.001f,k%6==0?ash:hide,4);
                 }
+                face.Ball(new(0,-.2f,.306f),new(.151f,.047f,.219f),claw);
+                Teeth(-.157f,.508f,.122f,9);
+                Eyes(.02f,.222f,.143f,.029f,eyes);
             }
-            face.Ball(new(0,-.2f,.306f),new(.151f,.047f,.219f),claw);
-            Teeth(-.157f,.508f,.122f,9);
-            Eyes(.02f,.222f,.143f,.029f,eyes);
             for(int k=0;k<13;k++)
             {
                 float z=.51f-k*.094f;
@@ -111,49 +165,63 @@ internal static class CreatureArt
             }
             foreach(int s in new[]{-1,1})
             {
-                face.Curve(new(.052f*s,.044f,.292f),new(.219f*s,.141f,.221f),new(.293f*s,.159f,.07f),.042f,.005f,boar?ash:bone);
-                face.Spindle(new(s*.18f,.136f,0),new(s*.43f,.296f,-.137f),.089f,.001f,hide);
-                if(boar)
+                if(flyer)
                 {
-                    face.Curve(new(s*.12f,-.18f,.34f),new(s*.48f,-.13f,.5f),new(s*.31f,.23f,.45f),.061f,0,bone,14);
-                    face.Curve(new(s*.178f,-.148f,.25f),new(s*.38f,-.025f,.3f),new(s*.356f,.142f,.266f),.046f,0,bone);
+                    var talon=new Shape();
+                    talon.Ball(new(0,-.09f,-.026f),new(.128f,.206f,.187f),hide);
+                    talon.Spindle(new(0,-.16f,.04f),new(.071f*s,-.281f,-.47f),.105f,.063f,iron,10);
+                    for(int digit=-1;digit<=1;digit++)
+                        talon.Curve(new(.061f*s,-.25f,-.38f),new(.066f*s+.12f*digit,-.461f,-.61f),new(.064f*s+.088f*digit,-.532f,-.339f),.054f,.002f,claw,11);
+                    Limb(talon,new(.222f*s,.798f,-.43f),"Talon");
                 }
                 else
                 {
-                    face.Curve(new(.117f*s,.17f,0),new(.49f*s,.31f,-.14f),new(.61f*s,flyer?.48f:1.01f,-.36f),.085f,.001f,bone,14);
-                    for(int k=0;k<(flyer?2:5);k++)
+                    face.Curve(new(.052f*s,.044f,.292f),new(.219f*s,.141f,.221f),new(.293f*s,.159f,.07f),.042f,.005f,boar?ash:bone);
+                    face.Spindle(new(s*.18f,.136f,0),new(s*.43f,.296f,-.137f),.089f,.001f,hide);
+                    if(boar)
                     {
-                        float t=k*.131f;
-                        face.Curve(new((.25f+t*.58f)*s,.259f+t,-.065f-t*.46f),new((.44f+t*.65f)*s,.316f+t,-.13f),
-                            new((.55f+t*.6f)*s,.54f+t,.06f-.49f*t),.039f,.001f,bone);
+                        face.Curve(new(s*.12f,-.18f,.34f),new(s*.48f,-.13f,.5f),new(s*.31f,.23f,.45f),.061f,0,bone,14);
+                        face.Curve(new(s*.178f,-.148f,.25f),new(s*.38f,-.025f,.3f),new(s*.356f,.142f,.266f),.046f,0,bone);
                     }
-                }
-                for(int j=0;j<2;j++)
-                {
-                    var leg=new Shape();
-                    float bend=j==0?.112f:-.154f;
-                    leg.Ball(new(0,-.139f,0),new(.157f,.274f,.195f),hide);
-                    leg.Spindle(new(0,-.24f,0),new(0,-.502f,bend),.129f,.069f,hide,12);
-                    leg.Ball(new(0,-.5f,bend),new(.088f,.107f,.084f),claw);
-                    leg.Spindle(new(0,-.5f,bend),new(.022f*s,-.777f,.035f),.069f,.051f,claw,12);
-                    for(int toe=-1;toe<=1;toe++)leg.Curve(new(.036f*toe,-.767f,.038f),new(.054f*toe,-.805f,.163f),new(.058f*toe,-.84f,.186f),.056f,.01f,coal);
-                    Limb(leg,new(s*.259f,.842f,j==0?-.47f:.41f),"Leg");
+                    else
+                    {
+                        face.Curve(new(.117f*s,.17f,0),new(.49f*s,.31f,-.14f),new(.61f*s,1.01f,-.36f),.085f,.001f,bone,14);
+                        for(int k=0;k<5;k++)
+                        {
+                            float t=k*.131f;
+                            face.Curve(new((.25f+t*.58f)*s,.259f+t,-.065f-t*.46f),new((.44f+t*.65f)*s,.316f+t,-.13f),
+                                new((.55f+t*.6f)*s,.54f+t,.06f-.49f*t),.039f,.001f,bone);
+                        }
+                    }
+                    for(int j=0;j<2;j++)
+                    {
+                        var leg=new Shape();
+                        float bend=j==0?.112f:-.154f;
+                        leg.Ball(new(0,-.139f,0),new(.157f,.274f,.195f),hide);
+                        leg.Spindle(new(0,-.24f,0),new(0,-.502f,bend),.129f,.069f,hide,12);
+                        leg.Ball(new(0,-.5f,bend),new(.088f,.107f,.084f),claw);
+                        leg.Spindle(new(0,-.5f,bend),new(.022f*s,-.777f,.035f),.069f,.051f,claw,12);
+                        for(int toe=-1;toe<=1;toe++)leg.Curve(new(.036f*toe,-.767f,.038f),new(.054f*toe,-.805f,.163f),new(.058f*toe,-.84f,.186f),.056f,.01f,coal);
+                        Limb(leg,new(s*.259f,.842f,j==0?-.47f:.41f),"Leg");
+                    }
                 }
                 if(flyer)
                 {
                     var wing=new Shape();
-                    var wrist=new Vector3(s*.91f,.61f,-.16f);
+                    var wrist=new Vector3(s*.91f,.74f,.09f);
                     wing.Spindle(Vector3.zero,wrist,.105f,.068f,ash,12);
+                    wing.Curve(wrist,wrist+new Vector3(.061f*s,.162f,.06f),wrist+new Vector3(.17f*s,.143f,.21f),.069f,0,bone);
+                    wing.Ball(wrist,new(.109f,.078f,.105f),iron);
                     Vector3 last=Vector3.zero;
                     for(int j=0;j<6;j++)
                     {
                         float t=j*.314f;
-                        var tip=new Vector3(s*(.24f+1.92f*Cos(t)),.43f-.38f*t,-.17f-1.22f*Sin(t));
+                        var tip=new Vector3(s*(.24f+2.16f*Cos(t)),.38f-.38f*t,-.17f-1.26f*Sin(t));
                         wing.Spindle(wrist,tip,.044f,.002f,claw);
                         var prior=last;
                         for(int panel=1;panel<=9;panel++)
                         {
-                            var mid=Vector3.Lerp(last,tip,panel/9f)+new Vector3(-.16f*s,.14f,.13f)*Sin(PI*panel/9);
+                            var mid=Vector3.Lerp(last,tip,panel/9f)+new Vector3(-.22f*s,.15f,.19f)*Sin(PI*panel/9);
                             wing.Ribbon(wrist,prior,mid,wrist,fur);
                             wing.Spindle(wrist,mid,.011f,.001f,claw,4);
                             prior=mid;

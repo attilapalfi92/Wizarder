@@ -95,24 +95,30 @@ internal sealed class Wizard
         var locks=new Shape();
         locks.Ball(new(0,.204f,.001f),new(.097f,.056f,.112f),hair,32);
         locks.Ball(new(0,.122f,-.042f),new(.098f,.117f,.076f),hair,32);
-        for(int i=0;i<118;i++)
+        locks.Ball(new(0,.134f,-.045f),new(.099f,.128f,.081f),hair,34);
+        for(int i=0;i<154;i++)
         {
-            float a=i*2*PI/118;
+            float a=i*2*PI/154;
             float x=Sin(a),z=Cos(a),strand=Sin(53*a);
             Color tint=hair*(.5f+.53f*Abs(Sin(a*19)));
             float front=SmoothStep(0,1,(z-.32f)*2);
-            var end=new Vector3(x*.104f+.006f*strand-.013f*front,.012f+.155f*front+.017f*strand+.008f*z,.118f*z+.007f*strand);
+            var end=new Vector3(x*.107f+.005f*strand-.026f*front,.012f+.143f*front+.013f*strand+.012f*z+.018f*x*front,.126f*z+.005f*strand);
             var peak=new Vector3(x*.135f+.016f,.228f,.155f*z);
-            locks.Curve(new(.028f,.251f,.017f),peak,end,.016f,.0004f,tint,11,5);
+            locks.Curve(new(.036f,.25f,.017f),peak,end,.018f,.0012f,tint,11,5);
         }
-        for(int i=0;i<15;i++)
-            locks.Curve(new(.045f,.239f,.042f),new(.035f-i*.008f,.21f,.141f),new(-.003f-i*.005f,.138f+.002f*i,.111f-i*.002f),.011f,.0003f,hair*(.7f+i*.035f));
+        for(int i=0;i<21;i++)
+            locks.Curve(new(.045f,.239f,.042f),new(.04f-i*.006f,.20f,.149f),new(-.001f-i*.004f,.124f+.00135f*i,.119f-i*.0015f),.011f,.0003f,hair*(.7f+i*.035f));
         for(int i=0;i<2;i++)
         {
             int s=2*i-1;
-            locks.Ball(new(s*.035f,.125f,.078f),new(.015f,.014f,.015f),ivory,14);
-            locks.Ball(new(s*.035f,.124f,.092f),new(.006f,.0065f,.003f),silk);
-            locks.Curve(new(s*.015f,.138f,.101f),new(s*.036f,.149f,.101f),new(s*.062f,.14f,.086f),.003f,.001f,hair);
+            var eye=new Vector3(s*.035f,.125f,.093f);
+            locks.Ball(eye-Vector3.forward*.015f,new(.015f,.013f,.015f),new(.42f,.337f,.263f,.021f),18);
+            locks.Ball(eye,new(.0062f,.0065f,.0028f),new(.046f,.022f,.012f,.018f));
+            locks.Ball(eye+Vector3.forward*.002f,new(.0033f,.005f,.0014f),silk);
+            locks.Ball(eye+new Vector3(.0013f,.002f,.0032f),Vector3.one*.00091f,ivory,8);
+            locks.Curve(new(s*.017f,.124f,.096f),new(s*.034f,.136f,.101f),new(s*.051f,.126f,.088f),.0017f,.0012f,hair);
+            locks.Curve(new(s*.012f,.137f,.101f),new(s*.037f,.147f,.101f),new(s*.062f,.139f,.086f),.0041f,.0011f,hair);
+            locks.Curve(new(s*.016f,.134f,.099f),new(s*.036f,.145f,.102f),new(s*.056f,.14f,.088f),.0025f,.0005f,hair);
         }
         head=locks.Mount(torso,Vector3.up*.541f,material,"Chestnut hair");
         var faceMesh=Object.Instantiate(Resources.Load<Mesh>("Library/Human"));
@@ -121,7 +127,13 @@ internal sealed class Wizard
         {
             var p=positions[k];
             float lip=Exp(-Pow((p.y-.051f)*170,2)-Pow(p.x*42,2));
-            pigment[k]=Color.Lerp(skin,new Color(.33f,.079f,.053f,.05f),lip);
+            float socket=Exp(-Pow((Abs(p.x)-.035f)*46,2)-Pow((p.y-.128f)*67,2));
+            float cheek=Exp(-Pow((Abs(p.x)-.054f)*53,2)-Pow((p.y-.082f)*41,2));
+            float undercut=.27f*Exp(-Pow((p.y-.03f)*39,2))+.42f*SmoothStep(0,1,(p.y-.14f)*31);
+            var complexion=Color.Lerp(skin,new Color(.52f,.186f,.128f,.025f),cheek*.64f);
+            complexion*=1-.57f*socket-undercut;
+            pigment[k]=Color.Lerp(complexion,new Color(.31f,.075f,.05f,.025f),lip);
+            pigment[k].a=.025f;
         }
         faceMesh.colors=pigment;
         var faceObj=new GameObject("Human");
@@ -152,11 +164,26 @@ internal sealed class Wizard
                 hand.Gem(At(.094f,a,-.219f),.018f,gold);
             }
             hand.Ball(new(0,-.29f,0),new(.047f,.074f,.045f),plate);
-            for(int f=-2;f<=2;f++)hand.Curve(new(f*.015f,-.31f,.007f),new(f*.016f,-.39f,.008f),new(f*.013f,-.371f,.044f),.01f,.007f,skin);
+            for(int f=0;f<4;f++)
+            {
+                float z=.032f-.021f*f;
+                hand.Curve(new(.024f*s,-.317f,z),new(.032f*s,-.382f+.005f*f,z),new(-.015f*s,-.365f+.003f*f,z+.003f),.013f,.009f,skin,10);
+            }
+            hand.Curve(new(-.028f*s,-.297f,.009f),new(-.041f*s,-.343f,.053f),new(-.01f*s,-.348f,.04f),.016f,.01f,skin);
             elbows[i]=hand.Mount(arms[i],Vector3.down*.307f,material,"Embroidered cuff");
             var thigh=new Shape();
             thigh.Band(velvet,32,.027f,(-.452f,.081f,.079f,0),(-.325f,.109f,.102f,0),(-.118f,.116f,.127f,0),(0,.09f,.101f,0));
             thigh.Band(silver,28,.018f,(-.229f,.118f,.121f,0),(-.22f,.119f,.122f,0));
+            foreach(int side in new[]{-1,1})
+            {
+                Vector3 Stitch(float a,float y)=>new(.117f*Sin(a),y,side*.13f*Cos(a));
+                for(int j=-2;j<2;j++)
+                {
+                    float a=.68f*j;
+                    thigh.Curve(Stitch(a,-.231f),Stitch(a+.21f,-.254f),Stitch(a+.34f,-.295f),.004f,.005f,silver);
+                    thigh.Curve(Stitch(a+.34f,-.295f),Stitch(a+.52f,-.261f),Stitch(a+.68f,-.231f),.005f,.004f,silver);
+                }
+            }
             legs[i]=thigh.Mount(root,new(s*.103f,.94f,0),material,"Breeches");
             var boot=new Shape();
             boot.Band(silk,32,.015f,(-.486f,.074f,.157f,.053f),(-.412f,.077f,.159f,.056f),(-.353f,.062f,.078f,0),(-.29f,.067f,.068f,0),(-.12f,.099f,.092f,0),(.06f,.088f,.084f,0));

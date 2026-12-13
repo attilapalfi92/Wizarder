@@ -92,6 +92,11 @@ internal sealed class Hunt
             if(!m.Alive)continue;
             var p=m.root.position;
             float d=(player-p).sqrMagnitude;
+            // Only movement and posing pause in the distance. Status timers still expire.
+            float oldIce=m.ice;
+            m.ice=Max(0,m.ice-dt);m.stun=Max(0,m.stun-dt);
+            if((oldIce>0 && m.ice==0) || (m.lastHit>=0 && Time.time-m.lastHit>=3 && Time.time-dt-m.lastHit<3))
+                foreach(var r in m.render)r.SetPropertyBlock(null);
             if(d>103*103)
             {
                 if(m.root.gameObject.activeSelf)m.root.gameObject.SetActive(false);
@@ -120,7 +125,6 @@ internal sealed class Hunt
             m.root.position=Floor(m,p);
             Vector3 look=stalk?v:advance;
             if(look.sqrMagnitude>.001f)m.root.rotation=Quaternion.Slerp(m.root.rotation,Quaternion.LookRotation(look),dt*5);
-            m.ice=Max(0,m.ice-dt);m.stun=Max(0,m.stun-dt);
             Animate(m);
         }
     }
@@ -144,7 +148,12 @@ internal sealed class Hunt
                 joint.localRotation=crawl?Quaternion.Euler(0,14*wave,sign*Max(0,wave)*11):Quaternion.Euler(21*Sin(m.stride+PI*(i%2)),0,0);
             }
             if(i==m.joints.Length-1) joint.localRotation=Quaternion.Euler(5*Sin(m.stride*.5f)-22*Exp(-hit*7),9*Sin(m.stride*.32f),0);
-            if(m.parts[i]=="Wing")joint.localRotation=Quaternion.Euler(0,0,sign*41*Sin(m.stride*.53f));
+            if(m.parts[i]=="Wing")
+            {
+                float beat=m.stride*.53f;
+                joint.localRotation=Quaternion.Euler(8*Cos(beat),sign*(7+8*Cos(beat)),sign*(11+39*Sin(beat)));
+            }
+            if(m.parts[i]=="Talon")joint.localRotation=Quaternion.Euler(9*Sin(m.stride*.53f),0,sign*8);
             if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(10*Sin(m.stride),12*Sin(m.stride*.53f),0);
             if(m.parts[i]=="Claw")joint.localRotation=Quaternion.Euler(21*wave,0,sign*23);
         }

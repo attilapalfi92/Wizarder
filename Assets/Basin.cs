@@ -62,8 +62,12 @@ internal sealed partial class Marches
             brazier.Block(Vector3.up*1.97f,new(.39f,.41f,.39f),bronze,2.71f,12);
             for(int i=0;i<9;i++)
             {
+                float a=i*2*PI/9;
+                Vector3 arm=new Vector3(Cos(a),0,Sin(a));
+                brazier.Rib(Vector3.up*1.78f+arm*.176f,Vector3.up*2.21f+arm*.53f,.069f,.036f,bronze,7);
+                brazier.Rib(Vector3.up*2.21f+arm*.53f,Vector3.up*2.51f+arm*.5f,.044f,.003f,bronze,7);
                 var p=insideUnitCircle*.34f;
-                brazier.Block(new(p.x,2.23f,p.y),new(.23f,Range(.32f,.72f),.24f),new Color(5,.81f,.088f),.03f,6);
+                brazier.Block(new(p.x,2.23f,p.y),new(.23f,Range(.32f,.72f),.24f),new Color(2.1f,.36f,.037f),.03f,6);
             }
             Install(brazier,"Censer",x,z,0);
         }
@@ -71,7 +75,22 @@ internal sealed partial class Marches
         // Nested bronze meridians, each a separate target with its own collision surface.
         var axis=new Masonry();
         axis.Block(Vector3.up*4,new(1.91f,8,1.91f),bronze,.24f,8);
-        axis.Block(Vector3.up*9,new(2.45f,3.6f,2.45f),new Color(5,1.48f,.29f),.06f,8);
+        var amber=new Color(2.3f,.61f,.085f);
+        axis.Block(Vector3.up*7.98f,new(.18f,2.04f,.18f),amber,13.5f,8);
+        axis.Block(Vector3.up*10.02f,new(2.43f,2.04f,2.43f),amber,.074f,8);
+        for(int k=0;k<16;k++)
+        {
+            float a=PI*k/8;
+            var radial=new Vector3(Cos(a),0,Sin(a));
+            var belt=Vector3.up*9+radial*1.35f;
+            var next=Vector3.up*9+new Vector3(Cos(a+PI/8),0,Sin(a+PI/8))*1.35f;
+            axis.Rib(belt,next,.083f,.083f,bronze,8);
+            if(k%2==0)
+            {
+                axis.Rib(belt,Vector3.up*11.23f,.082f,.044f,bronze,8);
+                axis.Rib(belt,Vector3.up*6.77f,.082f,.044f,bronze,8);
+            }
+        }
         var hub=Install(axis,"Sunstone",-1,-319,5);
         for(int j=0;j<3;j++)
         {

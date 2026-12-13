@@ -208,7 +208,15 @@ Shader "Wizarder/Close"
            float2 pane=uv*float2(30,18);
            float lead=min(abs(frac(pane.x+pane.y)-.5),abs(frac(pane.x-pane.y)-.5));
            float glass=(.12+.78*noise(uv*48))*(.28+.72*smoothstep(.012,.105,lead));
-           glow=p.z< -246 ? i.tint*(.65+glass+.26*sin(_Time.y*6)) : flame>0 ? float3(8.8,4,1.22)*flame*flame*(.48+noise(uv*110)) : i.tint*glass*.35;
+           if(p.z< -246)
+           {
+               float2 plume=float2(p.x+p.z,p.y-_Time.y*.92);
+               float flicker=noise(plume*5)+.4*noise(plume*10);
+               float heat=q.y>4 ? .62+.26*sin(_Time.y*3)+.48*glass : .23+.91*flicker;
+               base*=.06;
+               glow=i.tint*heat*float3(1,.68,.38);
+           }
+           else glow=flame>0 ? float3(8.8,4,1.22)*flame*flame*(.48+noise(uv*110)) : i.tint*glass*.35;
        }
        if(i.tag < -7.5)
        {

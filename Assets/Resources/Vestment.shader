@@ -38,7 +38,16 @@ Shader "Wizarder/Vestment"
        c+=float3(.27,.33,.46)*rim*(.22+metal);
        c+=i.tint.rgb*FireLight(i.world)*.48;
        float thread=sin(i.local.x*452+i.local.y*54)*sin(i.local.z*374-i.local.y*107);
-       c*=.78+.19*Sunlight(_WorldSpaceCameraPos)+.083*thread;
+       if(abs(metal-.025)<.0005)
+       {
+           // A warmer, softer key for skin. The robe's weave stops at the collar.
+           float3 key=normalize(float3(-.46,.84,.62));
+           float lit=.43+.77*saturate(dot(n,key))+.29*Sunlight(_WorldSpaceCameraPos);
+           c=i.tint.rgb*(lit+.055*grain+FireLight(i.world)*.5);
+           c+=float3(.21,.13,.087)*pow(saturate(dot(r,key)),38)*.45;
+       }
+       else
+           c*=.78+.19*Sunlight(_WorldSpaceCameraPos)+.083*thread;
        return float4(c,1);
    }
    ENDHLSL
