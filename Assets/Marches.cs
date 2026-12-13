@@ -28,7 +28,8 @@ internal sealed class Marches
     {
         var go=place(id,At(x,z,lift),scale,yaw);
         go.layer=id=="Marigold"?10:id=="Tree"||id=="Log"||id=="Stump"?8:9;
-        if(cut) props.Add(go);
+        if(id=="Buttress") props.buildings.Register(go,3);
+        else if(cut) props.Add(go);
         else if(go.layer!=10) go.AddComponent<MeshCollider>();
         return go;
     }
@@ -65,6 +66,25 @@ internal sealed class Marches
             Prop("Lantern",sign*1.9f,-11,1.65f,0,0);
         }
         Camps();
+        // Split-rail wayside shrines and stacked supplies flank both cross trails.
+        for(int lane=0;lane<2;lane++)
+        for(int i=-5;i<=5;i++)
+        {
+            float x=18*i+5;
+            float z=lane==0?-79-Sin(x*.07f)*7:-171-Sin(x*.05f)*12;
+            Prop("Cask",x,z+3.7f,1.22f,17);
+            Prop("Pail",x+1,z+3.4f,1.31f,65);
+            Prop("Coffer",x-1.2f,z+3.4f,1.55f,8);
+            var post=new Masonry();
+            for(int j=0;j<5;j++)
+                post.Block(new(0,.1f+.2f*j,0),new(.95f-.076f*j,.2f,.95f-.076f*j),new Color(.22f,.21f,.2f),.91f,8);
+            post.Block(new(0,1.58f,0),new(.43f,1.2f,.43f),new Color(.19f,.17f,.15f),.82f,8);
+            post.Block(new(0,2.23f,0),new(.63f,.19f,.63f),new Color(.31f,.27f,.21f),1.12f,8);
+            var plinth=post.Build("Way shrine",stone);
+            plinth.transform.position=At(x,z-3.5f);
+            var stand=props.Add(plinth);
+            props.Add(place("Lantern",plinth.transform.position+Vector3.up*2.33f,1.3f,29),stand);
+        }
         Landmarks();
         for(int i=0;i<135;i++)
         {
@@ -110,14 +130,17 @@ internal sealed class Marches
     void Landmarks()
     {
         // The eastern aqueduct crosses a hollow. Individual footings follow the slope.
-        var arch=new Masonry();
+
         for(int j=0;j<=10;j++)
         {
+            var arch=new Masonry();
             float x=17+8*j,z=-118;
             float top=11.6f, foot=Height(x,z)-1;
             arch.Block(new(x,(foot+top)/2,z),new(2,top-foot,3),new(.33f,.28f,.21f),.82f);
             for(int k=0;k<3;k++) arch.Block(new(x,top-k*.29f,z),new(2.5f-.19f*k,.27f,3.5f),new(.38f,.34f,.25f));
+            var support=props.buildings.Register(arch.Build("Aqueduct pier",stone),5);
             if(j==10) break;
+            arch=new Masonry();
             arch.Block(new(x+4,16.3f,z),new(8,1.44f,3.4f),new(.28f,.24f,.19f));
             arch.Block(new(x+4,17,z),new(8,.22f,3.8f),new(.41f,.37f,.29f));
             for(int k=0;k<22;k++)
@@ -127,20 +150,21 @@ internal sealed class Marches
                 var w=new Vector3(.29f*Sin(a),.29f*Cos(a),0);
                 arch.Rib(pos-w,pos+w,.81f,.81f,new(.36f,.31f,.24f),8);
             }
+            props.buildings.Register(arch.Build("Aqueduct arch",stone),4,support);
         }
-        arch.Build("Processional aqueduct",stone).AddComponent<MeshCollider>();
         foreach(var site in new Vector2[]{new(-60,-72),new(-47,-159),new(66,-189),new(9,-219),new(-85,-120)})
         {
             float x=site.x,z=site.y;
             for(int sign=-1;sign<=1;sign+=2)
             {
                 float s=Range(.95f,1.48f);
+                Structures.Section support=null;
                 for(int k=0;k<3;k++) Tower("Tower",4*k);
                 Tower("Belfry",12); Tower("Spire",16);
                 void Tower(string id,float y)
                 {
                     var go=place(id,At(x+sign*7,z,y*s-.55f),s,180);
-                    if(y==0) go.AddComponent<MeshCollider>();
+                    support=props.buildings.Register(go,y<12?5:3,support);
                 }
             }
             for(int i=0;i<6;i++) Prop("Buttress",x+(i%2==0?-4:4),z+5+i/2*4,1.2f,90,-.28f,false);

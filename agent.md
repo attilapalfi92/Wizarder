@@ -1,6 +1,6 @@
 # Wizarder
 
-Wizarder is a first-person wizard game set in an original Gothic horror world. The player should feel powerful enough to reshape the streets they walk through. Spectacular magic and a fully destructible environment are the core of the game.
+Wizarder is a wizard game with first-person and over-the-shoulder camera options set in an original Gothic horror world. The player should feel powerful enough to reshape the streets they walk through. Spectacular magic and a fully destructible environment are the core of the game.
 
 ## Current priority
 
@@ -32,7 +32,7 @@ Use Shader Graph, particles and a small number of short-lived lights for early e
 
 The target PC has an Intel Core Ultra 7 155H, integrated Intel Arc graphics, 32 GB RAM and a 1920 × 1200 display. Start at 1280 × 800 internal resolution and upscale to the display. Aim for 45–60 FPS during normal play and at least 30 FPS during major collapses. These are provisional goals pending benchmarks.
 
-## Future structural destruction milestone
+## Structural destruction goals
 
 Build a compact Gothic courtyard with a two-storey stone house, a timber floor and a visibly load-bearing wall.
 
@@ -43,7 +43,7 @@ Build a compact Gothic courtyard with a two-storey stone house, a timber floor a
 
 ## Destruction design
 
-The long-term goal is to let players cut, breach or collapse buildings, props and terrain anywhere in the playable space. Keep structural destruction as a separate milestone. Today the courtyard paving and selected props can break. The larger terrain and landmarks remain static.
+The long-term goal is to let players cut, breach or collapse buildings, props and terrain anywhere in the playable space. Keep structural destruction as a separate milestone. Courtyard paving and many props can break. Buildings now have individual damageable sections, local mesh removal and assigned supports. Test repeated hits, dependent collapse, fresh collision and reset. Terrain remains static.
 
 - Prototype chunked volumetric data for local damage and a support graph for structural collapse. Keep intact geometry inexpensive. Rebuild only affected meshes and colliders.
 - Keep damage operations independent of individual spells. Allow for both a localized blast and a broad planar cut. Avoid relying exclusively on predetermined break points.
@@ -52,13 +52,17 @@ The long-term goal is to let players cut, breach or collapse buildings, props an
 
 ## Spell direction
 
-**Reality Fracture** uses horizontal mesh cuts, brief suspension and delayed separation. Preserve its full-screen charge lens and the link between wave travel and damage. Test previously separated fragments and rows of supported props.
+**Reality Fracture** uses cuts aligned with the full 3D aim direction, brief suspension and delayed separation. Preserve its full-screen charge lens and the link between wave travel and damage. Test previously separated fragments and rows of supported props.
 
-**Cinder Halo** uses the same full-charge input. Give the fire disc visible spin, banking and a luminous rim. Keep the held disc below the aiming point. Impact should read as expanding fire, embers and smoke with a brief flash. Protect color and texture in the brightest areas and keep the impact audio distinct from the launch.
+**Cinder Halo** uses the same full-charge input. Keep the leading edge facing the direction of travel. Give the fire disc visible spin, banking and a luminous rim. Keep the held disc below the aiming point. Impact should read as expanding fire, embers and smoke with a brief flash. Protect color and texture in the brightest areas and keep the impact audio distinct from the launch.
 
 **The Marches** extend south through the open gate behind spawn. The west has fog, graves and bare trees. The brighter eastern valley has grass, amber canopies and a raised aqueduct. Check new art against both lighting conditions. Keep the open route clear and test it with the actual character controller.
 
 Other ideas include fireballs, chain lightning, frost that makes stone brittle, telekinesis, a vortex, a solar beam and a singularity. Explore combinations once the first build runs, starting with freezing a wall and shattering it or lifting fallen masonry with gravity.
+
+## Camera and casting
+
+Keep both camera modes available for comparison with V. Test that fire and fracture aim from the caster to the camera reticle, respect nearby cover and allow immediate recharging after release. A flying spell must retain its own trajectory, timing and effects while another spell charges. Keep character designs, equipment and animation original.
 
 ## Working practices
 

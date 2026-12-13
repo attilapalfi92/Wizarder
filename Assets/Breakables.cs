@@ -4,6 +4,7 @@ using Object=UnityEngine.Object;
 
 internal sealed class Breakables
 {
+    public readonly Structures buildings=new();
     public const float Reach=30, HalfWidth=1.9f;
     internal sealed class Part
     {
@@ -56,6 +57,7 @@ internal sealed class Breakables
     }
     public void Reset()
     {
+        buildings.Reset();
         foreach(var p in parts) if(!p.original) Delete(p);
         parts.Clear();
         foreach(var p in originals) {p.obj.SetActive(true); parts.Add(p);}
@@ -120,7 +122,7 @@ internal sealed class Breakables
 
     (Mesh lower,Mesh upper) Cut(Part part,Plane plane,out bool carryCrown)
     {
-        carryCrown=part.tree && part.original && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
+        carryCrown=part.tree && part.original && plane.normal.y>.65f && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
         if(carryCrown) return MeshCut.Divide(trunk,plane);
         if(!part.hasCanopy) return MeshCut.Divide(part.mesh,plane);
         var whole=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
@@ -145,7 +147,7 @@ internal sealed class Breakables
         Strike(center,Vector3.forward,Vector3.right,center.y,Vector3.up*3,blast:true);
     }
 
-    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false)
+    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null)
     {
         int hits=0;
         var snapshot=pending ?? Targets();
@@ -155,7 +157,9 @@ internal sealed class Breakables
             var part=snapshot[index];
             if(!part.obj || !part.obj.activeSelf) {snapshot.RemoveAt(index); continue;}
             var b=part.box.bounds;
-            if(!blast && Vector3.Dot(b.center-origin,forward)>distance) continue;
+            float depth=Vector3.Dot(b.center-origin,forward);
+            float Support(Vector3 axis)=>Mathf.Abs(axis.x)*b.extents.x+Mathf.Abs(axis.y)*b.extents.y+Mathf.Abs(axis.z)*b.extents.z;
+            if(!blast && depth-Support(forward)>distance) continue;
             snapshot.RemoveAt(index);
             var normal=Vector3.up;
             var point=Vector3.up*height;
@@ -167,6 +171,14 @@ internal sealed class Breakables
                 point=b.center;
                 if(part.tree) point.y=Mathf.Clamp(origin.y,b.min.y+.46f,b.max.y-.1f);
                 else normal=(Vector3.up+Vector3.Cross(away,Vector3.up)*.8f).normalized;
+            }
+            else if(sliceNormal.HasValue)
+            {
+                normal=sliceNormal.Value;
+                point=origin;
+                var delta=b.center-origin;
+                if(depth+Support(forward)<0 || Mathf.Abs(Vector3.Dot(delta,right))>HalfWidth+Support(right)
+                    || Mathf.Abs(Vector3.Dot(delta,normal))>=Support(normal)-.015f) continue;
             }
             else if(!InPath(b.center,origin,forward,right,Mathf.Min(.42f,b.extents.x)) ||
                height<=b.min.y+.018f || height>=b.max.y-.018f) continue;

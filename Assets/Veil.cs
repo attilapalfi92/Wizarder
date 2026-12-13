@@ -15,6 +15,8 @@ internal sealed class Veil
     readonly AudioSource[] voices=new AudioSource[3];
     int nextVoice;
     readonly Transform view;
+    readonly bool ambient;
+    public bool Dominant=true;
     Vector3 center, right, forward, origin;
     readonly Breakables props;
     readonly AudioSource rumble;
@@ -27,9 +29,10 @@ internal sealed class Veil
     Vector3 contact;
     static readonly Color tint=new(2.2f,2.05f,1.8f);
 
-    internal Veil(Transform camera,Breakables props)
+    internal Veil(Transform camera,Breakables props,bool ambient=true)
     {
         this.props=props;
+        this.ambient=ambient;
         moon=Object.FindFirstObjectByType<Light>();
         rest=moon.transform.rotation;
         wave=GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
@@ -132,13 +135,12 @@ internal sealed class Veil
 
     internal void CancelCharge() => rumble.Stop();
 
-    internal void Sweep(Vector3 point)
+    internal void Sweep(Vector3 start,Vector3 direction,Vector3 lateral)
     {
         rumble.Stop();
-        origin=view.position;
-        center=point;
-        right=view.right;
-        forward=Vector3.Cross(right,Vector3.up);
+        origin=start;
+        right=lateral;
+        forward=direction;
         Play(castSound,.73f);
     }
 
@@ -170,20 +172,20 @@ internal sealed class Veil
         float impact=Mathf.Exp(-sinceHit*6);
         float stress=charge*.57f+pulse+impact;
         float flicker=Mathf.Clamp01(stress*(.65f+.33f*Mathf.Sin(time*49)));
-        moon.transform.rotation=Quaternion.Euler(stress*3,stress*-5,0)*rest;
-        Shader.SetGlobalVector("_Pressure",new Vector4(flicker,.34f*charge+.17f*impact,.82f*impact,0));
+        if(Dominant) moon.transform.rotation=Quaternion.Euler(stress*3,stress*-5,0)*rest;
+        if(Dominant) Shader.SetGlobalVector("_Pressure",new Vector4(flicker,.34f*charge+.17f*impact,.82f*impact,0));
         if(charge>0)
         {
             rumble.volume=.58f*charge;
         }
-        foreach(var source in props.Gas)
+        if(ambient) foreach(var source in props.Gas)
         {
             Vector3 p=source;
             var front=p+(view.position-p).normalized*.265f;
             Quad(front,x*1.62f,y*1.62f,new Color(.35f,.162f,.054f)*source.w*(1-flicker));
             Quad(front,x*.86f,y*.04f,new Color(.51f,.28f,.122f)*source.w*(1-flicker));
         }
-        foreach(var m in motes)
+        if(ambient) foreach(var m in motes)
         {
             var p=m+new Vector3(.47f*Mathf.Sin(time*.45f+m.z),.32f*Mathf.Cos(time*.6f+m.x),0);
             Quad(p,x*.024f,y*.038f,new Color(.7f,.84f,1)*(.6f+.45f*Mathf.Sin(m.y*14+time)));
@@ -194,9 +196,8 @@ internal sealed class Veil
         {
             float travel=Mathf.Max(1.25f,distance);
             var pos=origin+forward*travel;
-            pos.y=Mathf.Lerp(origin.y,center.y,Mathf.Clamp01(travel/Mathf.Max(.5f,Vector3.Dot(center-origin,forward))));
             wave.position=pos;
-            wave.rotation=Quaternion.LookRotation(forward);
+            wave.rotation=Quaternion.LookRotation(forward,Vector3.Cross(forward,right));
             float scale=Mathf.SmoothStep(.38f,1,travel/4);
             wave.localScale=new Vector3(5.25f,3.55f,1)*scale;
             rift.SetVector("_Phase",new Vector4(0,t,Mathf.Clamp01((.83f-t)*7),1));
@@ -208,7 +209,7 @@ internal sealed class Veil
             wave.rotation=view.rotation;
             wave.localScale=Vector3.one;
             rift.SetVector("_Phase",new Vector4(charge,time,charge*.8f,0));
-            Shader.SetGlobalVector("_Slice",Vector4.zero);
+            if(Dominant) Shader.SetGlobalVector("_Slice",Vector4.zero);
         }
         float lift=charge>0?charge:Mathf.Clamp01(1-t*1.35f);
         for(int i=0;i<shards.Length;i++)

@@ -19,6 +19,12 @@ internal sealed class Pyre
     public bool Charging {get;private set;}
     public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/.65f):0;
     public bool Flying=>flying;
+    public Vector3 Position=>position;
+    public Vector3 Direction=>direction;
+    public Vector4 Glow {get;private set;}
+    public bool Shoulder;
+    public Vector3 Hand;
+    public float SinceImpact=>Time.unscaledTime-impact;
     public bool Ready=>!Charging && !flying && Time.unscaledTime-impact>1.12f;
     public float Kick=>2.3f*Mathf.Exp(-7*(Time.unscaledTime-launchTime))*Mathf.Sin(17*(Time.unscaledTime-launchTime))
         +Mathf.Exp(-6*(Time.unscaledTime-impact))*Mathf.Sin(50*(Time.unscaledTime-impact))*2.1f;
@@ -75,16 +81,17 @@ internal sealed class Pyre
         kindle.volume=0;
         kindle.Play();
     }
-    public void Release()
+    public void Release(Ray? aim=null)
     {
         if(!Charging) return;
         bool full=Charge>=1;
         Charging=false;
         kindle.Stop();
         if(!full) return;
-        direction=eye.forward;
-        right=eye.right;
-        position=eye.position;
+        var ray=aim??new Ray(eye.position,eye.forward);
+        direction=ray.direction;
+        right=Vector3.ProjectOnPlane(eye.right,direction).normalized;
+        position=ray.origin;
         launchTime=last=Time.unscaledTime;
         travel=0;
         flying=true;
@@ -100,7 +107,7 @@ internal sealed class Pyre
         if(burst) burst.Stop();
         if(sparks) sparks.Clear();
         foreach(var sheet in sheets) if(sheet) sheet.gameObject.SetActive(false);
-        Shader.SetGlobalVector("_Ember",Vector4.zero);
+        Glow=Vector4.zero;
     }
     void Emit(Vector3 p,Vector3 v,float lifetime,float scale)
     {
@@ -121,6 +128,7 @@ internal sealed class Pyre
         for(int i=0;i<245;i++)
             Emit(position,Random.onUnitSphere*Random.Range(2f,12f)+Vector3.up*2,Random.Range(.44f,1.76f),Random.Range(.035f,.127f));
         if(!solid) return;
+        props.buildings.Blast(position);
         props.Blast(position);
         paving.Break(position,direction);
         for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)
@@ -138,6 +146,7 @@ internal sealed class Pyre
     public void Tick()
     {
         float now=Time.unscaledTime;
+        if(!Charging && !flying && SinceImpact>2 && !sheets[0].gameObject.activeSelf) {Glow=Vector4.zero;return;}
         if(flying)
         {
             float step=Mathf.Min(95-travel,(now-last)*23);
@@ -159,7 +168,7 @@ internal sealed class Pyre
         float strength=Charging?Charge:1;
         if(Charging)
         {
-            position=eye.position+eye.forward*1.44f-eye.up*.39f+eye.right*.28f;
+            position=Shoulder?Hand:eye.position+eye.forward*1.44f-eye.up*.39f+eye.right*.28f;
             direction=eye.forward;
             right=eye.right;
             kindle.volume=.61f*strength;
@@ -175,10 +184,15 @@ internal sealed class Pyre
             if(active)
             {
                 float t=now-began;
-                float radius=Charging?.59f*strength:Mathf.Lerp(.59f,1.63f,Mathf.Clamp01(travel/6));
+                float radius=Charging?(Shoulder?.43f:.59f)*strength:Mathf.Lerp(.59f,1.63f,Mathf.Clamp01(travel/6));
                 var at=Charging?position:position+direction*Mathf.Max(0,1.42f-travel);
-                sheet.SetPositionAndRotation(at,Quaternion.LookRotation(direction,up)*
-                    Quaternion.Euler(30+19*Mathf.Sin(t*4),20*Mathf.Sin(5*t),t*177));
+                // The plane contains the flight vector. Bank around that axis,
+                // with a shallow wobble to keep the spinning face visible from behind.
+                float flight=now-launchTime;
+                var pose=Charging?Quaternion.LookRotation(direction,up)*Quaternion.Euler(32,12,t*177):
+                    Quaternion.LookRotation(direction,up)*Quaternion.AngleAxis(13+22*Mathf.Sin(flight*4),Vector3.forward)*
+                    Quaternion.Euler(79+4*Mathf.Sin(flight*7),0,t*260);
+                sheet.SetPositionAndRotation(at,pose);
                 sheet.localScale=Vector3.one*radius*2;
                 fire[i].SetVector("_Burn",new Vector4(t,strength,0,0));
                 carry+=Mathf.Min(.05f,Time.unscaledDeltaTime)*(Charging?156:385);
@@ -186,7 +200,7 @@ internal sealed class Pyre
                 {
                     var v=Random.insideUnitCircle.normalized;
                     var rim=(sheet.right*v.x+sheet.up*v.y)*radius*.54f;
-                    Emit(at+rim,Vector3.Cross(direction,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.56f),.048f*strength);
+                    Emit(at+rim,Vector3.Cross(sheet.forward,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.56f),.048f*strength);
                 }
             }
             else
@@ -199,6 +213,6 @@ internal sealed class Pyre
             }
         }
         float light=active?strength*(1.55f+.31f*Mathf.Sin(now*39)):12*Mathf.Exp(-age*4.2f);
-        Shader.SetGlobalVector("_Ember",new Vector4(position.x,position.y,position.z,light));
+        Glow=new Vector4(position.x,position.y,position.z,light);
     }
 }

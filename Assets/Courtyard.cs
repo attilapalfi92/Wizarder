@@ -15,9 +15,16 @@ public sealed class Courtyard : MonoBehaviour
     float yaw, pitch;
     Cleave spell;
     Pyre pyre;
-    bool fire;
+    bool fire,third;
+    Wizard mage;
+    readonly List<Pyre> discs=new();
+    readonly List<Cleave> waves=new();
+    readonly List<Veil> veils=new();
+    float fixedStep,gesture=-10;
+    Vector3 moveInput;
+    float recoil;
     bool Charging=>pyre.Charging || spell.Charging;
-    bool Ready=>pyre.Ready && spell.Ready;
+    bool Ready=>!Charging;
     float Charge=>fire?pyre.Charge:spell.Charge;
     bool testing;
     GUIStyle label;
@@ -61,13 +68,21 @@ public sealed class Courtyard : MonoBehaviour
         sky.GetComponent<MeshRenderer>().sharedMaterial=skyMat;
         sky.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         walker=new GameObject("Walker").AddComponent<CharacterController>();
+        walker.gameObject.layer=2; // Ignore the caster in camera and spell queries.
         walker.height=1.78f;
         walker.radius=.29f;
         walker.center=Vector3.up*.9f;
         walker.stepOffset=.22f;
-        veil=new Veil(transform,props);
-        pyre=new Pyre(transform,props,paving,pieces);
-        spell=new Cleave(props,paving,pieces,veil,transform);
+        fixedStep=Time.fixedDeltaTime;
+        mage=new Wizard();
+        for(int i=0;i<2;i++)
+        {
+            var fx=new Veil(transform,props,i==0);
+            veils.Add(fx);
+            waves.Add(new Cleave(props,paving,pieces,fx,transform));
+        }
+        spell=waves[0]; veil=veils[0];
+        pyre=NewDisc();
         ResetCourt();
         if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
         {
@@ -80,8 +95,7 @@ public sealed class Courtyard : MonoBehaviour
 
     void ResetCourt()
     {
-        spell.Clear();
-        pyre.Clear();
+        ClearEffects();
         props.Reset();
         paving.Reset();
         foreach(var part in pieces) part.Remove();
@@ -97,8 +111,18 @@ public sealed class Courtyard : MonoBehaviour
 
     void PositionCamera()
     {
-        transform.position=walker.transform.position+Vector3.up*1.6f;
-        transform.rotation=Quaternion.Euler(pitch-spell.Kick-pyre.Kick,yaw,0);
+        var pivot=walker.transform.position+Vector3.up*1.6f;
+        transform.rotation=Quaternion.Euler(pitch-recoil,yaw,0);
+        transform.position=pivot;
+        if(third)
+        {
+            Vector3 offset=transform.rotation*new Vector3(.72f,.38f,-3.18f);
+            if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
+                offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
+            transform.position+=offset;
+        }
+        mage.Pose(walker.transform.position,yaw,moveInput,Charge,Time.unscaledTime-gesture,
+                  third && Vector3.Distance(transform.position,pivot)>.78f,fire,pitch);
     }
 
     void Update()
@@ -109,7 +133,7 @@ public sealed class Courtyard : MonoBehaviour
         if(keys==null || mouse==null) return;
         if(keys.escapeKey.wasPressedThisFrame)
         {
-            if(Charging) {spell.Clear();pyre.Clear();}
+            if(Charging) { if(fire) pyre.Clear(); else spell.Clear(); }
             Cursor.lockState=CursorLockMode.None;
             if(!Application.isEditor) Application.Quit();
             return;
@@ -119,6 +143,7 @@ public sealed class Courtyard : MonoBehaviour
             if(mouse.leftButton.wasPressedThisFrame) Cursor.lockState=CursorLockMode.Locked;
             return;
         }
+        if(keys.vKey.wasPressedThisFrame) third=!third;
         if(keys.rKey.wasPressedThisFrame) ResetCourt();
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
@@ -128,6 +153,7 @@ public sealed class Courtyard : MonoBehaviour
         pitch=Mathf.Clamp(pitch-delta.y*.105f,-76,78);
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
+        moveInput=move;
         walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*(keys.leftShiftKey.isPressed?9f:3.9f));
         PositionCamera();
         if(Ready)
@@ -137,17 +163,90 @@ public sealed class Courtyard : MonoBehaviour
             if(mouse.scroll.y.ReadValue()!=0) fire=!fire;
             if(mouse.leftButton.wasPressedThisFrame)
             {
-                if(fire) pyre.Begin(); else spell.Begin();
+                BeginCast();
             }
         }
         if(mouse.leftButton.wasReleasedThisFrame)
         {
-            if(fire) pyre.Release(); else spell.Release();
+            ReleaseCast();
         }
     }
 
-    void LateUpdate() { spell.Tick(); pyre.Tick(); }
-    void OnDisable() { spell?.Clear(); pyre?.Clear(); }
+    Pyre NewDisc()
+    {
+        var disc=new Pyre(transform,props,paving,pieces);
+        discs.Add(disc);
+        return disc;
+    }
+
+    void BeginCast()
+    {
+        if(!Ready) return;
+        if(fire)
+        {
+            pyre=discs.Find(d=>d.Ready && d.SinceImpact>1.8f)??NewDisc();
+            pyre.Begin();
+        }
+        else
+        {
+            int index=waves[0].Age>=waves[1].Age?0:1;
+            spell=waves[index]; veil=veils[index];
+            spell.Begin();
+        }
+    }
+
+    Ray Aim()
+    {
+        var ray=new Ray(transform.position,transform.forward);
+        if(!third) return ray;
+        Vector3 from=walker.transform.position+Vector3.up*1.6f;
+        Vector3 target=Physics.Raycast(ray,out var hit,150)?hit.point:ray.GetPoint(150);
+        // Cover between the shoulder and the reticle still blocks the shot.
+        var direction=target-from;
+        return new Ray(from,direction.sqrMagnitude>.0001f?direction.normalized:transform.forward);
+    }
+
+    void ReleaseCast()
+    {
+        if(!Charging) return;
+        if(Charge>=1) gesture=Time.unscaledTime;
+        if(fire) pyre.Release(Aim()); else spell.Release(Aim());
+    }
+
+    void ClearEffects()
+    {
+        foreach(var wave in waves) wave.Clear();
+        foreach(var disc in discs) disc.Clear();
+        recoil=0; gesture=-10; moveInput=Vector3.zero;
+        Time.timeScale=1;
+        if(fixedStep>0) Time.fixedDeltaTime=fixedStep;
+    }
+
+    void LateUpdate()
+    {
+        float speed=1;
+        recoil=0;
+        for(int i=0;i<waves.Count;i++)
+        {
+            veils[i].Dominant=waves[i]==spell;
+            waves[i].Tick();
+            speed=Mathf.Min(speed,waves[i].Dilation);
+            recoil+=waves[i].Kick;
+        }
+        Time.timeScale=speed;
+        Time.fixedDeltaTime=fixedStep*speed;
+        Vector4 light=Vector4.zero;
+        foreach(var disc in discs)
+        {
+            disc.Shoulder=third && mage.Visible;
+            disc.Hand=mage.Hand;
+            disc.Tick();
+            recoil+=disc.Kick;
+            if(disc.Glow.w>light.w) light=disc.Glow;
+        }
+        Shader.SetGlobalVector("_Ember",light);
+    }
+    void OnDisable() => ClearEffects();
     void OnApplicationFocus(bool focused)
     {
         if(!focused && !testing && spell!=null && Charging) { spell.Clear(); pyre.Clear(); }
@@ -174,7 +273,7 @@ public sealed class Courtyard : MonoBehaviour
         GUI.Label(new Rect(0,h-80,w,30),(fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1 / 2   Spell   |   LMB   Hold and release   |   WASD   Move   |   Shift   Run   |   R   Reset   |   Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1 / 2   Spell    |    Hold LMB    |    V   View    |    WASD   Move    |    Shift   Run    |    R   Reset    |    Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -182,7 +281,7 @@ public sealed class Courtyard : MonoBehaviour
     string delayedPath;
     void Capture(string name,bool delay=false)
     {
-        spell.Tick(); pyre.Tick();
+        LateUpdate();
         var cam=GetComponent<Camera>();
         var rt=RenderTexture.GetTemporary(1920,1200,24);
         var old=RenderTexture.active;
@@ -393,7 +492,76 @@ public sealed class Courtyard : MonoBehaviour
         fireOk &= pyre.Flying;
         ResetCourt();
         fireOk &= !pyre.Flying && pyre.Ready;
+        third=true; fire=true;
+        ResetCourt();
+        pitch=1; yaw=-4;
+        PositionCamera();
+        Capture("Shoulder");
+        var line=Aim();
+        bool shoulder=Physics.Raycast(line,out var locked,20) && locked.rigidbody==pieces[0].body;
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.7f);
+        PositionCamera();
+        Capture("Conjure");
+        yield return null; yield return null;
+        ReleaseCast();
+        yield return new WaitForSecondsRealtime(.12f);
+        PositionCamera();
+        Capture("ShoulderFire");
+        yield return new WaitForSecondsRealtime(.63f);
+        shoulder &= pieces.Count==2;
+        ResetCourt();
+        third=false;
+        pitch=-65;
+        PositionCamera();
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.68f);
+        ReleaseCast();
+        var first=pyre;
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.68f);
+        ReleaseCast();
+        bool overlap=first!=pyre && first.Flying && pyre.Flying;
+        fire=false;
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.68f);
+        ReleaseCast();
+        overlap &= spell.Direction.y>.88f && first.Flying && pyre.Flying;
+        var previousWave=spell;
+        BeginCast();
+        pitch=35; PositionCamera();
+        yield return new WaitForSecondsRealtime(.69f);
+        ReleaseCast();
+        overlap &= spell.Direction.y<-.5f && previousWave!=spell && previousWave.Age<.83f;
+        ResetCourt();
+        var structures=props.buildings;
+        var floor=structures.Find("Tower");
+        var bounds=floor.collider.bounds;
+        Vector3 face=bounds.center-Vector3.forward*bounds.extents.z;
+        structures.Damage(floor,face,Vector3.forward,Vector3.zero);
+        bool collapse=floor.damage==1 && floor.obj.activeSelf && floor.collider.sharedMesh!=floor.original;
+        for(int hitIndex=1;hitIndex<floor.capacity;hitIndex++)
+        {
+            structures.Damage(floor,face+Vector3.up*(hitIndex%2),Vector3.forward,Vector3.zero);
+            yield return null;
+        }
+        collapse &= !floor.obj.activeSelf && !floor.above[0].obj.activeSelf;
+        ResetCourt();
+        collapse &= floor.obj.activeSelf && floor.above[0].obj.activeSelf && floor.collider.sharedMesh==floor.original;
+        var pier=structures.Find("Aqueduct pier");
+        var targetPoint=pier.collider.bounds.center;
+        transform.position=targetPoint-Vector3.forward*14-Vector3.up*3;
+        transform.LookAt(targetPoint);
+        Capture("PierBefore");
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.7f);
+        ReleaseCast();
+        yield return new WaitForSecondsRealtime(.91f);
+        collapse &= pier.damage>0;
+        Capture("PierAfter");
+        Debug.Log($"Marches exit checks: shoulder={shoulder}, overlap={overlap}, collapse={collapse}, sections={structures.Count}");
+        ResetCourt();
         Debug.Log($"Veil test: pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        Application.Quit(shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }

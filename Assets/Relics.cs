@@ -34,24 +34,25 @@ internal sealed partial class Masonry
         {
             var rot=Quaternion.Euler(0,yaw,0);
             Vector3 At(float x,float y,float z)=>center+rot*new Vector3(x,y,z)*scale;
-            Place("Cathedral",center,scale,yaw);
-            Place("Gate",At(0,0,.1f),scale,yaw);
+            var nave=props.buildings.Register(Place("Cathedral",center,scale,yaw),9);
+            props.buildings.Register(Place("Gate",At(0,0,.1f),scale,yaw),3,nave);
             foreach(int sign in new[]{-1,1})
             {
                 float x=sign*6.52f;
+                Structures.Section support=null;
                 for(int floor=0;floor<3;floor++)
-                    Place("Tower",At(x,4*floor,1),scale,yaw);
-                Place("Belfry",At(x,12,1),scale,yaw);
-                Place("Spire",At(x,16,1),scale,yaw);
-                Place("Buttress",At(x,-.1f,-1),scale,yaw+90);
-                Place("Buttress",At(x+2*sign,0,1),scale,yaw+(sign==1?0:180));
+                    support=props.buildings.Register(Place("Tower",At(x,4*floor,1),scale,yaw),5,support);
+                support=props.buildings.Register(Place("Belfry",At(x,12,1),scale,yaw),4,support);
+                props.buildings.Register(Place("Spire",At(x,16,1),scale,yaw),3,support);
+                props.buildings.Register(Place("Buttress",At(x,-.1f,-1),scale,yaw+90),3);
+                props.buildings.Register(Place("Buttress",At(x+2*sign,0,1),scale,yaw+(sign==1?0:180)),3);
             }
         }
         Abbey(new(-6.36f,0,15.5f),-4,1.025f);
         Abbey(new(16,0,4),90,1.08f);
         Abbey(new(-16,0,-2),-90,1.24f);
 
-        Place("Cathedral",new(11.88f,-.6f,18),1.07f,19);
+        props.buildings.Register(Place("Cathedral",new(11.88f,-.6f,18),1.07f,19),9);
 
 
         // The canopy overhangs the paving, but the trunks stay at the boundary.

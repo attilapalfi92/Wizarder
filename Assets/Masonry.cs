@@ -77,7 +77,12 @@ internal sealed partial class Masonry
         for(int side=0;side<4;side++)
         {
             var rot=Quaternion.Euler(0,side*90,0);
-            if(side!=2) Cloister(rot);
+            if(side!=2)
+            {
+                var arcade=new Masonry();
+                arcade.Cloister(rot);
+                props.buildings.Register(arcade.Build("Cloister",mat),9);
+            }
             Railing(rot,side==2);
             for(int k=-4;k<=4 && side!=2;k++)
             {
@@ -85,11 +90,13 @@ internal sealed partial class Masonry
                 var p=rot*new Vector3(k*6,0,Random.Range(28f,40f));
                 float h=Random.Range(7f,24f);
                 if(side==0 && Abs(k)<=2) h=4+k;
-                Block(p+Vector3.up*h*.5f,new(5,h,5),iron);
+                var stack=new Masonry();
+                stack.Block(p+Vector3.up*h*.5f,new(5,h,5),iron);
                 float peak=4+3*Cos(k*3.6f+side);
-                Block(p+Vector3.up*(h+peak*.5f),new(5,peak,5),iron,.06f,8);
-                Block(p+Vector3.up*(h+peak),new(.18f,2,.18f),iron,.1f);
-                Block(p+Vector3.up*h,new(5.46f,.45f,5.46f),rock);
+                stack.Block(p+Vector3.up*(h+peak*.5f),new(5,peak,5),iron,.06f,8);
+                stack.Block(p+Vector3.up*(h+peak),new(.18f,2,.18f),iron,.1f);
+                stack.Block(p+Vector3.up*h,new(5.46f,.45f,5.46f),rock);
+                props.buildings.Register(stack.Build("Watchtower",mat),7);
             }
         }
         for(int i=0;i<Lamps.Length;i++) new Masonry().Gaslight(mat,props,i);

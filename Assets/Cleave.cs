@@ -10,12 +10,15 @@ internal sealed class Cleave
     readonly List<Stone> pending=new();
     List<Breakables.Part> targets;
     readonly List<(Rigidbody body,Vector3 velocity,Vector3 spin,float until)> held=new();
-    readonly float fixedStep=Time.fixedDeltaTime;
+    internal float Dilation {get;private set;}=1;
     readonly Veil veil;
     readonly Transform eye;
     float began, fired=-10, impact=-10;
     bool active,ground;
-    Vector3 origin,forward,right,point,impulse;
+    Vector3 origin,forward,right,point,impulse,normal;
+    readonly HashSet<Collider> walls=new();
+    float previous;
+    public Vector3 Direction=>forward;
     public bool Charging {get;private set;}
     public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/.65f):0;
     public float Age=>Time.unscaledTime-fired;
@@ -37,7 +40,7 @@ internal sealed class Cleave
         veil.Prime();
     }
 
-    internal void Release()
+    internal void Release(Ray? aim=null)
     {
         if(!Charging) return;
         if(Charge<1)
@@ -49,17 +52,21 @@ internal sealed class Cleave
         Charging=false;
         fired=Time.unscaledTime;
         impact=-10;
-        origin=eye.position;
-        right=eye.right;
-        forward=Vector3.Cross(right,Vector3.up);
-        point=Physics.Raycast(origin,eye.forward,out var hit,Breakables.Reach)?hit.point:origin+eye.forward*8;
-        ground=point.y<=.025f && eye.forward.y<0;
+        var ray=aim??new Ray(eye.position,eye.forward);
+        origin=ray.origin;
+        forward=ray.direction;
+        right=Vector3.ProjectOnPlane(eye.right,forward).normalized;
+        normal=Vector3.Cross(forward,right).normalized;
+        walls.Clear();
+        previous=0;
+        ground=Physics.Raycast(ray,out var hit,Breakables.Reach) && hit.point.y<=.025f && forward.y<0;
+        point=ground?hit.point:ray.GetPoint(Breakables.Reach);
         impulse=(right*3.5f+Vector3.up*2.15f+forward*1.1f)*1.23f;
         targets=props.Targets();
         pending.Clear();
         pending.AddRange(stones);
         active=true;
-        veil.Sweep(point);
+        veil.Sweep(origin,forward,right);
     }
 
     void Suspend(Rigidbody body)
@@ -73,9 +80,15 @@ internal sealed class Cleave
     void Advance(float distance)
     {
         props.onLaunch=Suspend;
-        int hits=props.Strike(origin,forward,right,point.y,impulse,targets,distance);
+        int hits=props.Strike(origin,forward,right,point.y,impulse,targets,distance,sliceNormal:normal);
         props.onLaunch=null;
         var at=hits>0?props.FirstContact:point;
+        if(props.buildings.Sweep(origin,forward,right,previous,distance,walls,out var wall))
+        {
+            if(hits==0) at=wall;
+            hits++;
+        }
+        previous=distance;
         if(ground && Vector3.Dot(point-origin,forward)<=distance)
         {
             ground=false;
@@ -84,11 +97,12 @@ internal sealed class Cleave
         for(int i=pending.Count-1;i>=0 && stones.Count<32;i--)
         {
             var part=pending[i];
+            if(!part.body || !stones.Contains(part)) {pending.RemoveAt(i); continue;}
             var center=part.body.worldCenterOfMass;
             if(Vector3.Dot(center-origin,forward)>distance) continue;
             pending.RemoveAt(i);
             if(!Breakables.InPath(center,origin,forward,right)) continue;
-            if(!part.Split(new Plane(Vector3.up,point),impulse,stones)) continue;
+            if(!part.Split(new Plane(normal,origin),impulse,stones)) continue;
             stones.Remove(part);
             Suspend(stones[^1].body);
             Suspend(stones[^2].body);
@@ -98,7 +112,7 @@ internal sealed class Cleave
         if(hits>0 && impact<0)
         {
             impact=Time.unscaledTime;
-            at.y=point.y;
+            at=new Plane(normal,origin).ClosestPointOnPlane(at);
             veil.Contact(at);
             foreach(var collider in Physics.OverlapSphere(at,3.8f))
             {
@@ -128,8 +142,7 @@ internal sealed class Cleave
             held.RemoveAt(i);
         }
         float recovery=Mathf.SmoothStep(0,1,(Time.unscaledTime-impact-.14f)/.23f);
-        Time.timeScale=1-.76f*(1-recovery);
-        Time.fixedDeltaTime=fixedStep*Time.timeScale;
+        Dilation=1-.76f*(1-recovery);
         veil.Draw(Charge,Age,distance,Time.unscaledTime-impact);
     }
 
@@ -139,8 +152,7 @@ internal sealed class Cleave
         held.Clear();
         active=Charging=false;
         fired=impact=-10;
-        Time.timeScale=1;
-        Time.fixedDeltaTime=fixedStep;
+        Dilation=1;
         veil.Clear();
     }
 }
