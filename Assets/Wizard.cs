@@ -10,7 +10,7 @@ internal sealed class Wizard
         plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
         silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
         jewel=new(.076f,.16f,.32f,.86f), hair=new(.074f,.037f,.021f,.105f),skin=new(.62f,.349f,.22f,.025f);
-    float stride,pace;
+    float stride,pace,sideStep,forwardStep;
     public bool Visible=>root.gameObject.activeSelf;
     public Vector3 Hand=>focus.position+root.forward*.34f;
 
@@ -216,6 +216,17 @@ internal sealed class Wizard
             var p=Shape.Profile(last,t);
             return new((p.y+.004f)*Cos(Tau*u)+s*.009f*Sin(PI*t),-.51f+p.w+.014f*Sin(Tau*u),p.x);
         },shadow,null,true);
+        for(int j=0;j<4;j++)
+        {
+            float t=.369f+j*.062f;
+            Vector3 Eyelet(float side,float f)=>Shoe(.25f+side*.105f,f)+Vector3.up*.001f;
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                var stud=Eyelet(sign,t);
+                boot.Ball(stud,new(.0056f,.0039f,.0064f),trim,8);
+                boot.Curve(stud,Shoe(.25f,t+.03f)+Vector3.up*.025f,Eyelet(-sign,t+.062f),.0027f,.0027f,leather);
+            }
+        }
         boot.Ball(new(0,-.497f,-.027f),new(.054f,.022f,.062f),shadow,16);
         for(int j=0;j<3;j++)
         {
@@ -234,6 +245,11 @@ internal sealed class Wizard
         root=new GameObject("Aurel • human sorcerer").transform;
         material.SetTexture("_Weave",Resources.Load<Texture2D>("Library/quatrefoil_jacquard_fabric"));
         material.SetTexture("_Hide",Resources.Load<Texture2D>("Library/brown_leather"));
+        foreach(var map in new[]{"nor_gl","arm"})
+        {
+            material.SetTexture("_Silk_"+map,Resources.Load<Texture2D>("Library/quatrefoil_jacquard_fabric_"+map+"_1k"));
+            material.SetTexture("_Calf_"+map,Resources.Load<Texture2D>("Library/brown_leather_"+map+"_1k"));
+        }
         var tails=new Shape();
         CoatTails(tails);
         skirt=tails.Mount(root,Vector3.up*.968f,material,"Split coat");
@@ -259,13 +275,13 @@ internal sealed class Wizard
         Surface("Chestnut","ChestnutHair",2);
         Surface("Brows","BrowHair",3);
         var locks=new Shape();
-        for(int i=0;i<92;i++)
+        for(int i=0;i<78;i++)
         {
-            float f=i/92f,n=Sin(i*47),d=Cos(i*37);
+            float f=i/78f,n=Sin(i*47),d=Cos(i*37);
             var tone=new Color(.042f+.014f*n,.019f+.008f*n,.009f+.005f*n,.24f);
             locks.Curve(new(.049f-f*.052f,.205f+n*.006f,.065f),
                 new(.032f-f*.076f,.167f+d*.017f,.126f-.023f*f),
-                new(.014f-f*.108f+n*.006f,.148f+.014f*n+.009f*d-.019f*f,.088f-.041f*f*f),
+                new(.017f-f*.108f+n*.006f,.151f+.013f*n+.007f*d-.012f*f,.088f-.041f*f*f),
                 .0016f,.00008f,tone,13,4);
             int s=i%2==0?1:-1;
             locks.Curve(new(s*.059f,.21f,-.021f),new(.092f*s,.164f,.107f*f-.103f),
@@ -296,7 +312,10 @@ internal sealed class Wizard
         if(!visible) return;
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
         pace=MoveTowards(pace,Clamp01(move.magnitude),Time.unscaledDeltaTime*7);
-        stride+=Time.deltaTime*9*pace;
+        var travel=move.normalized;
+        sideStep=MoveTowards(sideStep,travel.x,Time.deltaTime*8);
+        forwardStep=MoveTowards(forwardStep,travel.z,Time.deltaTime*8);
+        stride+=Time.deltaTime*10.7f*pace;
         float step=Sin(stride)*pace;
         float reach=Exp(-elapsed*4.1f);
         float lift=SmoothStep(0,1,charge);
@@ -304,14 +323,15 @@ internal sealed class Wizard
         reach*=SmoothStep(0,1,elapsed/.095f);
         float rest=(1-pace)*(1-draw)*(1-reach), breath=Sin(Time.time*2.57f);
         torso.localPosition=new(.013f*rest,.968f+.004f*breath+.016f*Abs(step)-draw*.045f,.007f*pace);
-        torso.localRotation=Quaternion.Euler(5*pace+reach*15,-draw*29+reach*18+step*5+rest*9,draw*-5+rest*1.52f);
+        torso.localRotation=Quaternion.Euler(6*forwardStep+reach*15,-draw*29+reach*18+step*5+rest*9+sideStep*10,draw*-5+rest*1.52f-sideStep*5);
         head.localRotation=Quaternion.Euler(pitch*.51f+rest*(4+breath*.51f),draw*26-rest*8,-rest*1.35f);
-        skirt.localRotation=Quaternion.Euler(3*pace,step*6+rest*3,step*3);
+        skirt.localPosition=new(0,.968f+.016f*Abs(step)-draw*.026f,0);
+        skirt.localRotation=Quaternion.Euler(4*forwardStep,step*6+rest*3+sideStep*9,step*3);
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
-            legs[k].localRotation=Quaternion.Euler(step*sign*29-5*pace+rest*(sign*6-3),sign*(9+3*rest),sign*(4.8f+draw*4)+rest*1.6f);
-            boots[k].localRotation=Quaternion.Euler(Max(0,sign*Cos(stride))*pace*36+rest*(3-sign*6),0,-sign*4.8f-rest*1.6f);
+            legs[k].localRotation=Quaternion.Euler(step*sign*31*forwardStep-6*pace+rest*(sign*6-3),sign*(9+3*rest),sign*(4.8f+draw*4)+rest*1.6f-sign*step*sideStep*19);
+            boots[k].localRotation=Quaternion.Euler(Max(0,sign*Cos(stride))*pace*39+rest*(3-sign*6),0,-sign*4.8f-rest*1.6f);
             arms[k].localRotation=Quaternion.Euler(4+rest*(sign*7+breath*1.25f)+sign*step*24-draw*(k==1?88:59)-reach*(97-pitch*.6f),-sign*12,sign*(11+draw*36+rest*(sign*2+breath)));
             elbows[k].localRotation=Quaternion.Euler(-21+rest*(sign*4-4)-draw*(k==1?43:24),0,-sign*9);
         }

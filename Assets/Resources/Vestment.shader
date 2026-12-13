@@ -1,6 +1,11 @@
 Shader "Wizarder/Vestment"
 {
- Properties { _Weave ("Weave",2D)="white"{} _Hide ("Leather",2D)="white"{} }
+ Properties {
+  _Silk_nor_gl ("Brocade relief",2D)="bump"{}
+  _Calf_nor_gl ("Leather relief",2D)="bump"{}
+  _Silk_arm ("Brocade response",2D)="white"{}
+  _Calf_arm ("Leather response",2D)="white"{}
+  _Weave ("Weave",2D)="white"{} _Hide ("Leather",2D)="white"{} }
  SubShader
  {
   Tags {"RenderPipeline"="UniversalPipeline"}
@@ -15,6 +20,7 @@ Shader "Wizarder/Vestment"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    Texture2D _Weave,_Hide;
+   Texture2D _Silk_nor_gl,_Calf_nor_gl,_Silk_arm,_Calf_arm;
    struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float4 tint:COLOR;float3 local:TEXCOORD2;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
@@ -35,22 +41,30 @@ Shader "Wizarder/Vestment"
        float metal=smoothstep(.44,.65,m);
        float leather=smoothstep(.24,.30,m)*(1-metal);
        float2 uv=float2(i.local.x+i.local.z*.53,i.local.y+i.local.z*.19);
-       float brocade=_Weave.Sample(sampler_TrilinearRepeat,uv*2.12).r;
-       float grain=_Hide.Sample(sampler_TrilinearRepeat,uv*2.66).r;
-       float detail=lerp(brocade,grain,leather+metal);
-       float3 dx=ddx(i.world),dy=ddy(i.world);
-       float3 x=cross(dy,n),y=cross(n,dx);
-       float det=dot(dx,x);
-       float3 gradient=(ddx(detail)*x+ddy(detail)*y)*sign(det)/max(.00000001,abs(det));
-       n=normalize(n-.0017*gradient);
+       float brocade=_Weave.Sample(sampler_TrilinearRepeat,uv*1.09).r;
+       float grain=_Hide.Sample(sampler_TrilinearRepeat,uv*1.43).r;
+       float leatherOrMetal=saturate(leather+metal);
+       float detail=lerp(brocade,grain,leatherOrMetal);
+       float3 arm=lerp(_Silk_arm.Sample(sampler_TrilinearRepeat,uv*1.09).rgb,
+                _Calf_arm.Sample(sampler_TrilinearRepeat,uv*1.43).rgb,leatherOrMetal);
+       float2 weave=lerp(_Silk_nor_gl.Sample(sampler_TrilinearRepeat,uv*1.09).xy,
+                _Calf_nor_gl.Sample(sampler_TrilinearRepeat,uv*1.43).xy,leatherOrMetal)*2-1;
+       // Reconstruct the tangent frame from the same local projection as the albedo.
+       float3 dpdx=ddx(i.world),dpdy=ddy(i.world);
+       float2 a=ddx(uv),b=ddy(uv);
+       float3 x=cross(dpdy,n),y=cross(n,dpdx);
+       float3 T=x*a.x+y*b.x,B=x*a.y+y*b.y;
+       float scale=rsqrt(max(1.e-17,max(dot(T,T),dot(B,B))));
+       n=normalize(n+(weave.x*T+weave.y*B)*scale*lerp(1.38,.46,metal));
+       float polish=1-arm.g;
        float rim=pow(1-saturate(abs(dot(n,v))),3);
        float diffuse=saturate(dot(n,l)*.9+.1);
        float3 direct=lerp(float3(.59,.67,.82),float3(1.24,1.02,.79),day);
        float3 ambient=lerp(float3(.13,.168,.226),float3(.246,.26,.29),day)*(.89+.36*n.y);
-       float3 pigment=i.tint.rgb*(.66+min(.84,detail*1.98));
+       float3 pigment=i.tint.rgb*lerp(.27+2.36*detail,.41+6.2*detail,leatherOrMetal)*(.54+.46*arm.r);
        float3 c=pigment*((direct*diffuse*shadow+ambient)*(1-.48*metal)+FireLight(i.world));
-       float gloss=pow(saturate(dot(H,n)),lerp(14,67,metal+leather*.48));
-       c+=(metal*1.21+leather*.19+.045)*gloss*direct*shadow*(.44+grain);
+       float gloss=pow(saturate(dot(H,n)),lerp(14,87,metal+leather*.41)+polish*16);
+       c+=(metal*1.21+leather*.19+.045)*gloss*direct*shadow*(.35+grain+polish);
        c+=rim*(.035+.154*leather+.4*metal)*float3(.52,.65,.86);
        c+=metal*pigment*pow(abs(reflect(-v,n).y),4)*.82;
        return float4(c,1);
