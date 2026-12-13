@@ -57,8 +57,8 @@ function render(hit,ch){
     }
     return data;
 }
-function write(name,hit) {
-    const tracks=[render(hit,0),render(hit,1)], length=tracks[0].length;
+function write(name,hit,mix=render) {
+    const tracks=[mix(hit,0),mix(hit,1)], length=tracks[0].length;
     const wav=Buffer.alloc(44+4*length);
     wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
     wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(2,22);
@@ -78,3 +78,51 @@ function write(name,hit) {
 write('VeilcleaveHit',true);
 write('VeilcleaveCast',false);
 
+
+
+// Procedural stereo combustion bed with a recorded low end. See AudioCredits.txt.
+function combustion(phase,ch){
+    let seed=779+ch*343
+    const noise=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2147483648-1)
+    const seconds=[2.4,1.8,4.8][phase]
+    const data=new Float64Array(Math.round(rate*seconds))
+    const dc=filter(26),air=filter(3800),roar=filter(490),roll=filter(115),pulse=filter(17)
+    const {sin,pow}=Math
+    let pop=0
+    for(let i=0;i<data.length;i++){
+        const t=i/rate
+        const flow=.66+.34*sin(16*t+1.4*sin(7*t))
+        const n=noise()
+        if(noise()>.9989) pop=Math.abs(noise())*.63
+        pop*=.986
+        const flame=air(n)*(.17+pop)+roar(n)*1.5+roll(n)*4
+        const flutter=.78+.32*flow+3*pulse(noise())
+        let v
+        if(phase===0){
+            v=flame*.88*flutter+storm(5.9+t*.6,ch)*.51
+        }else if(phase===1){
+            const wind=exp(-2.3*t)*(.75+.32*sin(31*t-6*t*t))
+            v=flame*3*wind*flutter+storm(3.36+t*1.34,ch)*.72*exp(-3*t)
+              +scrape(t*.51,ch)*.58*exp(-3*t)
+        }else{
+            const kick=sin(2*PI*(41*t+1.32*(1-exp(-38*t))))*exp(-6*t)
+            const rumble=storm(3.35+t*.46,ch)+storm(6.28+t*.71,1-ch)*.62
+            const body=kick*.85+rumble*1.16
+            const spray=rock(t*1.1,ch)*.85+rock((t-.245)*.74,1-ch)*.6+scrape((t-.55)*.55,ch)*.29
+            v=body*exp(-.49*t)+spray+flame*flutter*(1.2*exp(-2*t)+.37*exp(-.61*t))
+            for(const [s,g] of [[.082,.21],[.193,.17],[.39,.1]]) {
+                const j=i-Math.round(rate*(s+.009*ch))
+                if(j>=0)v+=data[j]*g
+            }
+        }
+        data[i]=.85*tanh(1.28*(v-dc(v)))*min(1,t*230,(seconds-t)*3.4)
+    }
+    if(phase!==0)return data
+    const count=rate*2
+    for(let i=0;i<data.length-count;i++){
+        const s=i/(data.length-count)
+        data[i]=data[i]*s+data[count+i]*(1-s)
+    }
+    return data.slice(0,count)
+}
+for(const [i,id] of ['Kindle','Launch','Burst'].entries())write('Pyre'+id,i,combustion)

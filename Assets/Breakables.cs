@@ -139,7 +139,13 @@ internal sealed class Breakables
     internal Vector3 FirstContact {get;private set;}
     internal List<Part> Targets()=>new(parts);
 
-    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach)
+    public void Blast(Vector3 center)
+    {
+        // Use the same fragment and support handling as a cut, with radial impulses.
+        Strike(center,Vector3.forward,Vector3.right,center.y,Vector3.up*3,blast:true);
+    }
+
+    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false)
     {
         int hits=0;
         var snapshot=pending ?? Targets();
@@ -149,12 +155,23 @@ internal sealed class Breakables
             var part=snapshot[index];
             if(!part.obj || !part.obj.activeSelf) {snapshot.RemoveAt(index); continue;}
             var b=part.box.bounds;
-            if(Vector3.Dot(b.center-origin,forward)>distance) continue;
+            if(!blast && Vector3.Dot(b.center-origin,forward)>distance) continue;
             snapshot.RemoveAt(index);
-            if(!InPath(b.center,origin,forward,right,Mathf.Min(.42f,b.extents.x)) ||
+            var normal=Vector3.up;
+            var point=Vector3.up*height;
+            if(blast)
+            {
+                if(b.SqrDistance(origin)>7.84f) continue;
+                var away=(b.center-origin).normalized;
+                impulse=away*3+Vector3.up*3.2f;
+                point=b.center;
+                if(part.tree) point.y=Mathf.Clamp(origin.y,b.min.y+.46f,b.max.y-.1f);
+                else normal=(Vector3.up+Vector3.Cross(away,Vector3.up)*.8f).normalized;
+            }
+            else if(!InPath(b.center,origin,forward,right,Mathf.Min(.42f,b.extents.x)) ||
                height<=b.min.y+.018f || height>=b.max.y-.018f) continue;
             var t=part.obj.transform;
-            var plane=new Plane(t.InverseTransformDirection(Vector3.up),t.InverseTransformPoint(Vector3.up*height));
+            var plane=new Plane(t.InverseTransformDirection(normal),t.InverseTransformPoint(point));
             var spin=Vector3.Cross(Vector3.up,impulse)*.88f;
             var velocity=part.body?part.body.linearVelocity:Vector3.zero;
             if(part.cuts<5 && parts.Count-originals.Count<100)

@@ -14,6 +14,11 @@ public sealed class Courtyard : MonoBehaviour
     Veil veil;
     float yaw, pitch;
     Cleave spell;
+    Pyre pyre;
+    bool fire;
+    bool Charging=>pyre.Charging || spell.Charging;
+    bool Ready=>pyre.Ready && spell.Ready;
+    float Charge=>fire?pyre.Charge:spell.Charge;
     bool testing;
     GUIStyle label;
 
@@ -61,6 +66,7 @@ public sealed class Courtyard : MonoBehaviour
         walker.center=Vector3.up*.9f;
         walker.stepOffset=.22f;
         veil=new Veil(transform,props);
+        pyre=new Pyre(transform,props,paving,pieces);
         spell=new Cleave(props,paving,pieces,veil,transform);
         ResetCourt();
         if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
@@ -75,6 +81,7 @@ public sealed class Courtyard : MonoBehaviour
     void ResetCourt()
     {
         spell.Clear();
+        pyre.Clear();
         props.Reset();
         paving.Reset();
         foreach(var part in pieces) part.Remove();
@@ -91,7 +98,7 @@ public sealed class Courtyard : MonoBehaviour
     void PositionCamera()
     {
         transform.position=walker.transform.position+Vector3.up*1.6f;
-        transform.rotation=Quaternion.Euler(pitch-spell.Kick,yaw,0);
+        transform.rotation=Quaternion.Euler(pitch-spell.Kick-pyre.Kick,yaw,0);
     }
 
     void Update()
@@ -102,7 +109,7 @@ public sealed class Courtyard : MonoBehaviour
         if(keys==null || mouse==null) return;
         if(keys.escapeKey.wasPressedThisFrame)
         {
-            if(spell.Charging) spell.Clear();
+            if(Charging) {spell.Clear();pyre.Clear();}
             Cursor.lockState=CursorLockMode.None;
             if(!Application.isEditor) Application.Quit();
             return;
@@ -123,15 +130,27 @@ public sealed class Courtyard : MonoBehaviour
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
         walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*(keys.leftShiftKey.isPressed?9f:3.9f));
         PositionCamera();
-        if(mouse.leftButton.wasPressedThisFrame) spell.Begin();
-        if(mouse.leftButton.wasReleasedThisFrame) spell.Release();
+        if(Ready)
+        {
+            if(keys.digit1Key.wasPressedThisFrame) fire=false;
+            if(keys.digit2Key.wasPressedThisFrame) fire=true;
+            if(mouse.scroll.y.ReadValue()!=0) fire=!fire;
+            if(mouse.leftButton.wasPressedThisFrame)
+            {
+                if(fire) pyre.Begin(); else spell.Begin();
+            }
+        }
+        if(mouse.leftButton.wasReleasedThisFrame)
+        {
+            if(fire) pyre.Release(); else spell.Release();
+        }
     }
 
-    void LateUpdate() => spell.Tick();
-    void OnDisable() => spell?.Clear();
+    void LateUpdate() { spell.Tick(); pyre.Tick(); }
+    void OnDisable() { spell?.Clear(); pyre?.Clear(); }
     void OnApplicationFocus(bool focused)
     {
-        if(!focused && !testing && spell!=null && spell.Charging) spell.Clear();
+        if(!focused && !testing && spell!=null && Charging) { spell.Clear(); pyre.Clear(); }
     }
 
     void OnGUI()
@@ -139,7 +158,7 @@ public sealed class Courtyard : MonoBehaviour
         float s=Mathf.Max(.8f, Screen.height/900f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float w=Screen.width/s, h=Screen.height/s;
-        GUI.color=spell.Ready || spell.Charging ? new Color(1,.94f,.83f) : new Color(.47f,.4f,.35f);
+        GUI.color=Ready || Charging ? new Color(1,.94f,.83f) : new Color(.47f,.4f,.35f);
         void Line(float x,float y,float width,float height) =>
             GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
         Line(w/2-12,h/2-1,8,2); Line(w/2+4,h/2-1,8,2);
@@ -148,14 +167,14 @@ public sealed class Courtyard : MonoBehaviour
         GUI.color=new Color(.01f,.02f,.04f,.64f);
         Line(w/2-325,h-82,650,64);
         GUI.color=new Color(.94f,.82f,.62f);
-        if(spell.Charging) Line(w/2-spell.Charge*120,h-52,spell.Charge*240,2);
+        if(Charging) Line(w/2-Charge*120,h-52,Charge*240,2);
         if(transform.position.z>-8 && Time.time<15)
             GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),spell.Charge>=1 ? "Reality Fracture   /   Release to cast" : "Reality Fracture",label);
+        GUI.Label(new Rect(0,h-80,w,30),(fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"LMB   Hold and release   |   WASD   Move   |   Shift   Run   |   R   Reset   |   Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1 / 2   Spell   |   LMB   Hold and release   |   WASD   Move   |   Shift   Run   |   R   Reset   |   Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -163,7 +182,7 @@ public sealed class Courtyard : MonoBehaviour
     string delayedPath;
     void Capture(string name,bool delay=false)
     {
-        spell.Tick();
+        spell.Tick(); pyre.Tick();
         var cam=GetComponent<Camera>();
         var rt=RenderTexture.GetTemporary(1920,1200,24);
         var old=RenderTexture.active;
@@ -334,7 +353,33 @@ public sealed class Courtyard : MonoBehaviour
         View("Arcades",43,-92,158,-4);
         View("Camp",1,-12,145,12);
         ResetCourt();
-        Debug.Log($"Veil test: fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        pyre.Begin(); pyre.Release();
+        bool fireOk=pyre.Ready && !pyre.Flying;
+        pyre.Begin();
+        yield return new WaitForSecondsRealtime(.7f);
+        Capture("Kindle");
+        pyre.Release();
+        fireOk &= pyre.Flying && pieces.Count==1;
+        yield return new WaitForSecondsRealtime(.14f);
+        Capture("Disc",true);
+        yield return new WaitForSecondsRealtime(.3f);
+        Capture("Burst");
+        System.IO.File.WriteAllBytes(delayedPath,delayedFrame.EncodeToPNG());
+        Destroy(delayedFrame);
+        fireOk &= !pyre.Flying && pieces.Count==2;
+        ResetCourt();
+        var coffer=props.Find("Coffer");
+        transform.position=new Vector3(0,1.6f,-13);
+        transform.LookAt(coffer.box.bounds.center);
+        pyre.Begin();
+        yield return new WaitForSecondsRealtime(.7f);
+        pyre.Release();
+        yield return new WaitForSecondsRealtime(.55f);
+        Capture("CampFire");
+        fireOk &= !coffer.obj.activeSelf;
+        ResetCourt();
+        fireOk &= coffer.obj.activeSelf && pyre.Ready;
+        Debug.Log($"Veil test: pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
+        Application.Quit(fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }

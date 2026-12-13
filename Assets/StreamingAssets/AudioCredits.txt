@@ -1,4 +1,4 @@
-Wizarder | Veilcleave audio
+Wizarder | Reality Fracture and Cinder Halo audio
 
 Thunder recording by Richard Humphries (RHumphries), 2005.
 Nosferatu thunderclap, originally Freesound recording 2525.
@@ -12,6 +12,6 @@ https://opengameart.org/content/moving-boulder
 CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Wizarder adapted these sources for the cast and hit effects by editing,
+Wizarder adapted these sources for charge, cast and hit effects by editing,
 changing playback speed, filtering, layering, adding stereo reflections
-and adjusting dynamics. The mixed effects are available under CC BY 4.0.
+and adjusting dynamics. Cinder Halo adds original combustion noise, crackle and bass synthesis. The mixed effects are available under CC BY 4.0.
