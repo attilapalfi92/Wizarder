@@ -521,6 +521,10 @@ public sealed class Courtyard : MonoBehaviour
         ResetCourt();
         ToggleCamera();
         Capture("Shoulder");
+        transform.position=walker.transform.position+new Vector3(0,1.11f,2.65f);
+        transform.LookAt(walker.transform.position+Vector3.up*.94f);
+        Capture("Human");
+        PositionCamera();
         var line=Aim();
         bool shoulder=Physics.Raycast(line,out var locked,20) && locked.rigidbody==pieces[0].body;
         BeginCast();

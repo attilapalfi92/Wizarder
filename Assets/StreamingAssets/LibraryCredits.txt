@@ -1,0 +1,19 @@
+Wizarder • asset library provenance
+
+Human.wmesh — adapted head and neck from the MakeHuman CC0 base mesh.
+https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
+The importer Tools/Pack-Head.cjs extracts the body-group head only, converts units and builds normals.
+
+Scanned surface textures from Poly Haven. CC0, https://polyhaven.com/license
+https://polyhaven.com/a/quatrefoil_jacquard_fabric
+https://polyhaven.com/a/brown_leather
+https://polyhaven.com/a/mud_cracked_dry_03
+https://polyhaven.com/a/lichen_rock
+https://polyhaven.com/a/mossy_sandstone
+https://polyhaven.com/a/rusty_painted_metal
+https://polyhaven.com/a/red_sandstone_tiles
+
+Design research — medieval illuminated bestiaries, including Getty's Book of Beasts.
+https://shop.getty.edu/collections/getty-publications/products/book-of-beasts-br-the-bestiary-in-the-medieval-world-978-1606065907
+No publication artwork is included.

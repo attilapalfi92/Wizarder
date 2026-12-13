@@ -1,5 +1,6 @@
 Shader "Wizarder/Vestment"
 {
+ Properties { _Weave ("Weave",2D)="white"{} _Hide ("Leather",2D)="white"{} }
  SubShader
  {
   Tags {"RenderPipeline"="UniversalPipeline"}
@@ -11,6 +12,7 @@ Shader "Wizarder/Vestment"
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Marches.hlsl"
+   Texture2D _Weave,_Hide;
    struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float4 tint:COLOR;float3 local:TEXCOORD2;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
@@ -27,6 +29,10 @@ Shader "Wizarder/Vestment"
        float3 r=reflect(-v,n);
        float metal=i.tint.a;
        float silk=.92+.08*sin(i.local.y*710)*cos(i.local.x*410);
+       float2 uv=float2(i.local.x+i.local.z*.37,i.local.y);
+       float brocade=_Weave.Sample(sampler_TrilinearRepeat,uv*1.9).r;
+       float grain=_Hide.Sample(sampler_TrilinearRepeat,uv*1.6).r;
+       if(metal>.033 && metal<.15) silk*=.68+min(.85,brocade*2+grain*.68);
        float3 c=i.tint.rgb*silk*(.43+.84*saturate(dot(n,l))+.31*Sunlight(_WorldSpaceCameraPos));
        c+=metal*(.1+i.tint.rgb)*(.43*pow(abs(r.y),5)+2.6*pow(saturate(dot(r,l)),24));
        c+=float3(.27,.33,.46)*rim*(.22+metal);

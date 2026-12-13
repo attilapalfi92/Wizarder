@@ -1,189 +1,185 @@
-using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// The robes, hair and articulated arms are built around local joint pivots.
 internal sealed class Wizard
 {
     readonly Transform root,torso,skirt,head,focus;
-    readonly Transform[] arms=new Transform[2], elbows=new Transform[2],boots=new Transform[2];
+    readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2];
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
-    static readonly Color silk=new(.015f,.011f,.036f,.07f), velvet=new(.036f,.022f,.073f,.13f),
-        plate=new(.074f,.084f,.123f,.81f), gold=new(.51f,.312f,.129f,.86f),
-        silver=new(.52f,.57f,.65f,.86f), jewel=new(.29f,.118f,.68f,.69f),
-        hair=new(.48f,.453f,.42f,.24f), skin=new(.64f,.42f,.31f,.05f);
+    static readonly Color silk=new(.014f,.013f,.019f,.045f), velvet=new(.024f,.023f,.028f,.105f),
+        plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
+        silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
+        jewel=new(.076f,.16f,.32f,.86f), hair=new(.074f,.037f,.021f,.105f),skin=new(.62f,.349f,.22f,.025f);
     float stride,pace;
     public bool Visible=>root.gameObject.activeSelf;
     public Vector3 Hand=>focus.position+root.forward*.34f;
 
-    sealed class Shape
+    // The edging follows the curved surface of the split surcoat.
+    static void Panel(Shape cloth,int sign,float bottom,float top,float w,float w2,float d,float d2)
     {
-        readonly List<Vector3> v=new();
-        readonly List<Color> c=new();
-        readonly List<int> tri=new();
-        public void Band(Color tint,int sides,float folds,params (float y,float x,float z,float back)[] rings)
+        for(int i=-9;i<9;i++)
         {
-            int start=v.Count;
-            for(int j=0;j<rings.Length;j++)
+            Vector3 At(int k,bool upper)
             {
-                var ring=rings[j];
-                for(int i=0;i<sides;i++)
-                {
-                    float a=i*2*PI/sides;
-                    float s=1+folds*(.8f*Cos(a*14)+.32f*Cos(a*7));
-                    v.Add(new Vector3(ring.x*Cos(a)*s,ring.y,ring.z*Sin(a)*s+ring.back));
-                    c.Add(tint);
-                    if(j==0) continue;
-                    int b=start+(j-1)*sides+i,d=start+(j-1)*sides+(i+1)%sides;
-                    tri.AddRange(new[]{b,b+sides,d,d,b+sides,d+sides});
-                }
+                float a=k/9f*.63f;
+                return new((upper?w2:w)*Sin(a),upper?top:bottom+.041f*Abs(a),sign*(upper?d2:d)*Cos(a));
             }
-        }
-        public void Spindle(Vector3 a,Vector3 b,float r,float tip,Color color,int sides=7)
-        {
-            var axis=(b-a).normalized;
-            var side=Vector3.Cross(axis,Abs(axis.z)<.95f?Vector3.forward:Vector3.up).normalized;
-            var up=Vector3.Cross(axis,side);
-            for(int i=0;i<sides;i++)
+            var p=At(i,false);var q=At(i+1,false);
+            cloth.Ribbon(p,q,At(i+1,true),At(i,true),ivory);
+            cloth.Spindle(p,q,.005f,.005f,gold);
+            if(i==-9||i==8)
             {
-                float t=i*2*PI/sides;
-                var d=side*Cos(t)+up*Sin(t);
-                int n=v.Count;
-                v.Add(a+r*d);v.Add(b+tip*d);c.Add(color);c.Add(color);
-                int k=i==sides-1?n-2*i:n+2;
-                tri.AddRange(new[]{n,k,n+1,n+1,k,k+1});
+                int k=i==-9?i:i+1;
+                cloth.Spindle(At(k,false),At(k,true),.008f,.008f,gold);
+                for(int n=0;n<14;n++) cloth.Gem(Vector3.Lerp(At(k,false),At(k,true),n/14f),.007f,silver);
             }
-        }
-        public void Gem(Vector3 at,float size,Color color)
-        {
-            Spindle(at-Vector3.up*size,at,.001f,.59f*size,color,5);
-            Spindle(at,at+Vector3.up*size,.59f*size,.001f,color,5);
-        }
-        public Transform Mount(Transform parent,Vector3 offset,Material mat,string id)
-        {
-            var go=new GameObject(id);
-            go.transform.SetParent(parent,false);
-            go.transform.localPosition=offset;
-            var mesh=new Mesh{name=id};
-            mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(tri,0);
-            mesh.RecalculateNormals();
-            go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial=mat;
-            return go.transform;
         }
     }
 
     internal Wizard()
     {
-        root=new GameObject("Vesper • elf of the ash court").transform;
-        var robe=new Shape();
-        robe.Band(silk,84,.067f,(-.86f,.364f,.321f,-.061f),(-.74f,.341f,.287f,-.04f),
-            (-.43f,.26f,.214f,-.018f),(-.11f,.194f,.163f,0),(.08f,.134f,.11f,0));
-        robe.Band(gold,84,.067f,(-.857f,.369f,.325f,-.061f),(-.842f,.364f,.32f,-.06f));
-        robe.Band(velvet,84,.071f,(-.804f,.363f,.31f,-.05f),(-.708f,.341f,.287f,-.04f));
-        for(int i=0;i<20;i++)
-        {
-            float a=i*PI/10;
-            Vector3 At(float h,float w,float d)=>new(Cos(a)*w,h,Sin(a)*d-.05f);
-            robe.Spindle(At(-.8f,.37f,.321f),At(-.69f,.346f,.289f),.011f,.001f,gold);
-        }
-        for(int j=-1;j<=1;j++)
-        {
-            var top=new Vector3(.106f*j,-.08f,-.15f);
-            var end=new Vector3(.21f*j,-.69f+.12f*Abs(j),-.359f+.083f*Abs(j));
-            robe.Spindle(top,end,.038f,.012f,velvet);
-            robe.Spindle(top-Vector3.forward*.038f,end-Vector3.forward*.018f,.009f,.005f,gold);
-            robe.Gem(end,.041f,silver);
-        }
-        for(int sign=-1;sign<=1;sign+=2)
-        {
-            for(int i=0;i<8;i++)
-            {
-                float a=i/8f;
-                Vector3 p=new(sign*(.16f-.072f*a),-.06f-.56f*a,-.126f-.195f*a);
-                Vector3 q=new(sign*(.151f-.072f*a),-.13f-.56f*a,-.15f-.195f*a);
-                robe.Spindle(p,q,.006f,.005f,silver);
-                robe.Spindle(q,q+new Vector3(sign*.045f,.039f,.013f),.005f,.001f,gold);
-            }
-        }
-        skirt=robe.Mount(root,Vector3.up*.975f,material,"Pleated train");
+        root=new GameObject("Aurel • human sorcerer").transform;
+        material.SetTexture("_Weave",Resources.Load<Texture2D>("Library/quatrefoil_jacquard_fabric"));
+        material.SetTexture("_Hide",Resources.Load<Texture2D>("Library/brown_leather"));
+        var tails=new Shape();
+        tails.Band(silk,64,.015f,(-.24f,.254f,.188f,0),(-.07f,.203f,.15f,0),(.076f,.146f,.124f,0));
+        tails.Band(silver,64,.015f,(-.24f,.255f,.19f,0),(-.232f,.254f,.189f,0));
+        foreach(int s in new[]{-1,1})Panel(tails,s,-.272f,.055f,.26f,.169f,.204f,.141f);
+        tails.Spindle(new(0,-.27f,.205f),new(0,.04f,.144f),.006f,.002f,silk);
+        skirt=tails.Mount(root,Vector3.up*.975f,material,"Ivory tabard");
         var coat=new Shape();
-        coat.Band(velvet,40,.022f,(-.07f,.189f,.154f,0),(.09f,.144f,.117f,0),(.37f,.234f,.153f,0),(.48f,.216f,.13f,0),(.526f,.087f,.09f,0));
-        coat.Band(plate,24,0,(-.037f,.194f,.152f,0),(.074f,.161f,.139f,0),(.093f,.147f,.13f,0));
-        coat.Band(gold,24,0,(.02f,.185f,.153f,0),(.043f,.178f,.149f,0));
-        coat.Band(plate,28,0,(.44f,.15f,.145f,0),(.584f,.173f,.152f,-.021f));
-        coat.Band(gold,28,0,(.571f,.174f,.153f,-.021f),(.585f,.176f,.155f,-.021f));
-        for(int sign=-1;sign<=1;sign+=2)
+        coat.Band(velvet,44,.012f,(-.052f,.194f,.153f,0),(.09f,.148f,.123f,0),(.32f,.216f,.153f,0),(.44f,.247f,.132f,0),(.5f,.104f,.094f,0));
+        coat.Band(plate,32,0,(-.016f,.186f,.15f,0),(.05f,.17f,.138f,0));
+        coat.Band(gold,32,0,(.041f,.174f,.141f,0),(.051f,.172f,.14f,0));
+        coat.Band(silk,28,0,(.45f,.102f,.106f,0),(.545f,.082f,.083f,0));
+        coat.Band(ivory,28,0,(.525f,.088f,.088f,0),(.542f,.085f,.085f,0));
+        Panel(coat,1,.055f,.382f,.121f,.181f,.143f,.177f);
+        foreach(int face in new[]{-1,1})
         {
-            for(int k=0;k<4;k++)
+            for(int side=-1;side<=1;side+=2)
             {
-                var a=new Vector3(0,.13f+k*.052f,-.148f);
-                var b=new Vector3(sign*(.16f+.018f*k),.31f+k*.051f,-.116f);
-                coat.Spindle(a,b,.031f,.015f,plate);
-                coat.Spindle(a-Vector3.forward*.026f,b-Vector3.forward*.018f,.007f,.004f,k%2==0?gold:silver);
+                Vector3 P(float x,float y,float z)=>new(x*side,y,z*face);
+                for(int i=0;i<3;i++)
+                {
+                    var a=P(.004f,.484f-.022f*i,.121f);
+                    var b=P(.083f+i*.021f,.386f,.151f);
+                    var end=P(.04f,.33f-.021f*i,.167f);
+                    coat.Curve(a,b,end,.007f,.005f,i==0?silver:gold);
+                    coat.Curve(end,P(.165f,.345f,.141f),P(.22f,.437f-.021f*i,.096f),.005f,.009f,i==0?gold:silver);
+                }
+                for(int k=0;k<6;k++)
+                {
+                    float t=k/6f;
+                    var a=P(.05f+.13f*t,.438f-.046f*t,.151f-.035f*t);
+                    var b=P(.044f+.086f*t,.276f+.061f*t,.173f-.022f*t);
+                    coat.Curve(a,P(.145f,.375f-.012f*k,.178f),b,.0055f,.003f,k%2==0?gold:ivory);
+                    coat.Gem(b,.012f,gold);
+                }
+                for(int k=0;k<3;k++)
+                {
+                    float y=.09f+.044f*k;
+                    coat.Curve(P(0,y,.17f),P(.08f,y+.012f,.175f),P(.117f,y+.106f,.146f),.004f,.002f,gold);
+                }
+                coat.Curve(P(.194f,.397f,.108f),P(.177f,.229f,.134f),P(0,.194f,.156f),.012f,.003f,gold);
+                coat.Curve(P(0,.194f,.156f),P(.131f,.159f,.145f),P(.039f,.054f,.147f),.006f,.003f,silver);
+                coat.Curve(P(.151f,.072f,.091f),P(.09f,-.018f,.17f),P(.015f,.022f,.166f),.006f,.005f,gold);
             }
+            coat.Gem(new(0,.316f,face*.177f),.074f,plate);
+            coat.Gem(new(0,.316f,face*.192f),.061f,gold);
+            coat.Gem(new(0,.316f,face*.207f),.039f,jewel);
+            coat.Gem(new(0,.408f,face*.163f),.061f,gold);
+            coat.Gem(new(0,.406f,face*.182f),.036f,jewel);
+            coat.Gem(new(0,.018f,face*.154f),.047f,gold);
+        }
+        torso=coat.Mount(root,Vector3.up*.975f,material,"Gilt brocade");
+        var locks=new Shape();
+        locks.Ball(new(0,.204f,.001f),new(.097f,.056f,.112f),hair,32);
+        locks.Ball(new(0,.122f,-.042f),new(.098f,.117f,.076f),hair,32);
+        for(int i=0;i<118;i++)
+        {
+            float a=i*2*PI/118;
+            float x=Sin(a),z=Cos(a),strand=Sin(53*a);
+            Color tint=hair*(.5f+.53f*Abs(Sin(a*19)));
+            float front=SmoothStep(0,1,(z-.32f)*2);
+            var end=new Vector3(x*.104f+.006f*strand-.013f*front,.012f+.155f*front+.017f*strand+.008f*z,.118f*z+.007f*strand);
+            var peak=new Vector3(x*.135f+.016f,.228f,.155f*z);
+            locks.Curve(new(.028f,.251f,.017f),peak,end,.016f,.0004f,tint,11,5);
+        }
+        for(int i=0;i<15;i++)
+            locks.Curve(new(.045f,.239f,.042f),new(.035f-i*.008f,.21f,.141f),new(-.003f-i*.005f,.138f+.002f*i,.111f-i*.002f),.011f,.0003f,hair*(.7f+i*.035f));
+        for(int i=0;i<2;i++)
+        {
+            int s=2*i-1;
+            locks.Ball(new(s*.035f,.125f,.078f),new(.015f,.014f,.015f),ivory,14);
+            locks.Ball(new(s*.035f,.124f,.092f),new(.006f,.0065f,.003f),silk);
+            locks.Curve(new(s*.015f,.138f,.101f),new(s*.036f,.149f,.101f),new(s*.062f,.14f,.086f),.003f,.001f,hair);
+        }
+        head=locks.Mount(torso,Vector3.up*.541f,material,"Chestnut hair");
+        var faceMesh=Object.Instantiate(Resources.Load<Mesh>("Library/Human"));
+        var pigment=new Color[faceMesh.vertexCount];var positions=faceMesh.vertices;
+        for(int k=0;k<positions.Length;k++)
+        {
+            var p=positions[k];
+            float lip=Exp(-Pow((p.y-.051f)*170,2)-Pow(p.x*42,2));
+            pigment[k]=Color.Lerp(skin,new Color(.33f,.079f,.053f,.05f),lip);
+        }
+        faceMesh.colors=pigment;
+        var faceObj=new GameObject("Human");
+        faceObj.transform.SetParent(head,false);
+        faceObj.AddComponent<MeshFilter>().sharedMesh=faceMesh;
+        faceObj.AddComponent<MeshRenderer>().sharedMaterial=material;
+        for(int i=0;i<2;i++)
+        {
+            int s=2*i-1;
+            var sleeve=new Shape();
+            sleeve.Band(silk,28,.013f,(-.34f,.058f,.063f,0),(-.24f,.069f,.068f,0),(-.09f,.083f,.091f,0),(.025f,.08f,.078f,0));
+            sleeve.Ball(new(0,.006f,0),new(.101f,.077f,.127f),ivory,24);
             for(int j=0;j<3;j++)
             {
-                var a=new Vector3(sign*.174f,.437f-j*.037f,-.012f);
-                var b=new Vector3(sign*(.37f+.027f*j),.59f-.066f*j,-.109f);
-                coat.Spindle(a,b,.098f,.002f,plate,8);
-                coat.Spindle(a-Vector3.forward*.09f,b,.016f,.003f,gold);
-                coat.Spindle(a+Vector3.up*.066f,b,.021f,.002f,silver);
+                float y=-.034f-j*.023f;
+                sleeve.Band(j==0?gold:silver,32,0,(y,.098f,.112f,0),(y+.007f,.099f,.115f,0));
             }
-        }
-        coat.Gem(new(0,.272f,-.17f),.109f,gold);
-        coat.Gem(new(0,.272f,-.194f),.082f,jewel);
-        torso=coat.Mount(root,Vector3.up*.975f,material,"Star mantle");
-        var elf=new Shape();
-        elf.Band(skin,24,0,(-.05f,.068f,.07f,0),(.036f,.079f,.106f,.023f),(.111f,.105f,.116f,.01f),(.21f,.085f,.089f,0));
-        elf.Band(hair,36,.027f,(.12f,.115f,.129f,-.016f),(.2f,.119f,.127f,-.014f),(.247f,.077f,.094f,0),(.264f,.002f,.002f,0));
-        for(int i=-11;i<=11;i++)
-        {
-            float a=i*.167f;
-            var p=new Vector3(.109f*Sin(a),.158f+.024f*Cos(i),-.119f*Cos(a));
-            var end=new Vector3(p.x*1.19f,-.139f+.077f*Abs(Sin(a))+.047f*Cos(i*7),p.z-.104f);
-            elf.Spindle(p,end,.029f,.002f,i%3==0?new Color(.34f,.31f,.275f,.18f):hair);
-        }
-        for(int k=0;k<2;k++)
-        {
-            int sign=k*2-1;
-            elf.Spindle(new(.089f*sign,.097f,.014f),new(.217f*sign,.184f,-.067f),.04f,.001f,skin);
-            elf.Gem(new(.137f*sign,.088f,-.01f),.024f,gold);
-            var sleeve=new Shape();
-            sleeve.Band(silk,20,0,(-.317f,.066f,.071f,0),(-.2f,.084f,.079f,0),(-.05f,.106f,.116f,0),(.044f,.052f,.063f,0));
-            sleeve.Band(gold,20,0,(-.258f,.08f,.081f,0),(-.235f,.083f,.084f,0));
-            arms[k]=sleeve.Mount(torso,new(sign*.235f,.409f,0),material,"Sleeve");
+            sleeve.Band(gold,28,0,(-.183f,.079f,.084f,0),(-.17f,.08f,.085f,0));
+            arms[i]=sleeve.Mount(torso,new(s*.224f,.419f,0),material,"Pearl mantle");
             var hand=new Shape();
-            hand.Band(plate,16,0,(-.277f,.048f,.054f,0),(-.206f,.056f,.061f,0),(-.05f,.078f,.076f,0),(.035f,.061f,.058f,0));
-            hand.Band(gold,16,0,(-.255f,.057f,.059f,0),(-.227f,.06f,.065f,0));
-            hand.Spindle(new(0,-.23f,0),new(0,-.357f,0),.054f,.04f,silk);
-            for(int f=-2;f<=2;f++) hand.Spindle(new(f*.017f,-.329f,0),new(f*.022f,-.408f,.026f),.012f,.009f,plate);
-            elbows[k]=hand.Mount(arms[k],Vector3.down*.301f,material,"Gauntlet");
+            hand.Band(silk,32,.014f,(-.26f,.1f,.097f,0),(-.22f,.088f,.083f,0),(-.082f,.059f,.062f,0),(.028f,.061f,.067f,0));
+            hand.Band(gold,32,0,(-.258f,.102f,.099f,0),(-.249f,.101f,.098f,0));
+            for(int j=0;j<8;j++)
+            {
+                float a=j*PI/4;
+                Vector3 At(float r,float angle,float y)=>new(r*Cos(angle),y,r*Sin(angle));
+                hand.Curve(At(.101f,a,-.25f),At(.084f,a+.55f,-.16f),At(.068f,a,-.085f),.006f,.002f,silver);
+                hand.Gem(At(.094f,a,-.219f),.018f,gold);
+            }
+            hand.Ball(new(0,-.29f,0),new(.047f,.074f,.045f),plate);
+            for(int f=-2;f<=2;f++)hand.Curve(new(f*.015f,-.31f,.007f),new(f*.016f,-.39f,.008f),new(f*.013f,-.371f,.044f),.01f,.007f,skin);
+            elbows[i]=hand.Mount(arms[i],Vector3.down*.307f,material,"Embroidered cuff");
+            var thigh=new Shape();
+            thigh.Band(velvet,32,.027f,(-.452f,.081f,.079f,0),(-.325f,.109f,.102f,0),(-.118f,.116f,.127f,0),(0,.09f,.101f,0));
+            thigh.Band(silver,28,.018f,(-.229f,.118f,.121f,0),(-.22f,.119f,.122f,0));
+            legs[i]=thigh.Mount(root,new(s*.103f,.94f,0),material,"Breeches");
             var boot=new Shape();
-            boot.Band(plate,14,0,(-.492f,.081f,.175f,.064f),(-.426f,.079f,.173f,.065f),(-.35f,.066f,.079f,0),(0,.085f,.09f,0));
-            boots[k]=boot.Mount(root,new(.124f*sign,.51f,0),material,"Boot");
+            boot.Band(silk,32,.015f,(-.486f,.074f,.157f,.053f),(-.412f,.077f,.159f,.056f),(-.353f,.062f,.078f,0),(-.29f,.067f,.068f,0),(-.12f,.099f,.092f,0),(.06f,.088f,.084f,0));
+            boot.Band(plate,32,0,(-.52f,.076f,.162f,.053f),(-.482f,.077f,.162f,.053f));
+            for(int j=0;j<3;j++)
+            {
+                float y=-.38f+.137f*j, r=.073f+.015f*j;
+                boot.Band(j==0?gold:plate,24,0,(y,r,r,0),(y+.023f,r,r,0));
+            }
+            boot.Band(silver,28,0,(-.386f,.081f,.135f,.036f),(-.367f,.073f,.111f,.029f));
+            boots[i]=boot.Mount(legs[i],Vector3.down*.426f,material,"High boots");
         }
-        for(int j=0;j<21;j++)
-        {
-            float angle=j*.131f-1.31f;
-            var start=new Vector3(.069f*Sin(angle),.233f,-.065f*Cos(angle));
-            var mid=new Vector3(.116f*Sin(angle),.117f,-.15f*Cos(angle));
-            var end=new Vector3(.103f*Sin(angle),-.166f+.07f*Cos(j*2),-.213f*Cos(angle));
-            elf.Spindle(start,mid,.015f,.022f,hair);
-            elf.Spindle(mid,end,.024f,.001f,hair);
-        }
-        head=elf.Mount(torso,Vector3.up*.553f,material,"Silver hair");
         var blade=new Shape();
-        blade.Spindle(new(0,0,-.21f),new(0,0,.16f),.024f,.026f,gold);
-        blade.Gem(new(0,0,-.204f),.046f,jewel);
+        blade.Spindle(new(0,0,-.19f),new(0,0,.17f),.022f,.026f,plate);
         for(int sign=-1;sign<=1;sign+=2)
         {
-            blade.Spindle(new(0,0,.131f),new(sign*.176f,0,.261f),.048f,.002f,gold);
-            blade.Spindle(new(sign*.067f,0,.223f),new(0,0,1.08f),.031f,.001f,silver,4);
+            blade.Curve(new(0,0,.18f),new(sign*.196f,0,.062f),new(sign*.107f,.008f,.24f),.031f,.003f,plate);
+            blade.Curve(new(sign*.092f,0,.11f),new(sign*.118f,0,.28f),new(sign*.02f,0,.337f),.016f,.001f,silver);
+            blade.Spindle(new(sign*.044f,0,.24f),new(0,0,1.12f),.018f,.001f,silver,5);
         }
-        blade.Spindle(new(0,0,.17f),new(0,0,1.08f),.065f,.001f,jewel,4);
-        blade.Gem(new(0,0,.14f),.08f,gold);
-        focus=blade.Mount(elbows[1],new(0,-.329f,0),material,"Astral thorn");
+        blade.Spindle(new(0,0,.165f),new(0,0,1.12f),.056f,.001f,plate,4);
+        blade.Gem(new(0,0,.164f),.077f,jewel);
+        focus=blade.Mount(elbows[1],new(0,-.336f,0),material,"Astral thorn");
     }
 
     public void Pose(Vector3 at,float yaw,Vector3 move,float charge,float elapsed,bool visible,bool fire,float pitch)
@@ -205,7 +201,8 @@ internal sealed class Wizard
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
-            boots[k].localRotation=Quaternion.Euler(step*sign*32,0,0);
+            legs[k].localRotation=Quaternion.Euler(step*sign*29-6*pace,0,sign*2);
+            boots[k].localRotation=Quaternion.Euler(Max(0,sign*Cos(stride))*pace*36,0,0);
             arms[k].localRotation=Quaternion.Euler(-9+sign*step*24-draw*(k==1?88:59)-reach*(97-pitch*.6f),-sign*17,sign*(14+draw*36));
             elbows[k].localRotation=Quaternion.Euler(-18-draw*(k==1?43:24),0,-sign*9);
         }
