@@ -8,6 +8,52 @@ internal sealed class Shape
     readonly List<Vector3> v=new();
     readonly List<Color> c=new();
     readonly List<int> tri=new();
+    // Sample a continuous surface. The first parameter runs along the contour,
+    // the second follows the length. Shared vertices keep highlights continuous.
+    public void Surface(int cols,int rows,bool closed,System.Func<float,float,Vector3> sample,Color color,
+                        System.Func<float,float,float> shade=null,bool flip=false)
+    {
+        int width=closed?cols:cols+1, start=v.Count;
+        for(int j=0;j<=rows;j++)
+        for(int i=0;i<width;i++)
+        {
+            float u=i/(float)cols,t=j/(float)rows;
+            v.Add(sample(u,t));
+            float light=shade==null?1:shade(u,t);
+            c.Add(new Color(color.r*light,color.g*light,color.b*light,color.a));
+            if(j==0||i==cols)continue;
+            int b=start+(j-1)*width+i,d=start+(j-1)*width+(i+1)%width;
+            if(flip)(b,d)=(d,b);
+            tri.Add(b);tri.Add(b+width);tri.Add(d);tri.Add(d);tri.Add(b+width);tri.Add(d+width);
+        }
+    }
+
+    // Each row describes height, lateral radius, front radius and forward offset.
+    public static Vector4 Profile(Vector4[] rows,float t)
+    {
+        float f=Clamp01(t)*(rows.Length-1);
+        int j=Min((int)f,rows.Length-2);
+        float u=f-j;
+        var a=rows[Max(0,j-1)];var b=rows[j];var d=rows[j+1];var e=rows[Min(rows.Length-1,j+2)];
+        return b+.5f*u*((d-a)+u*(2*a-5*b+4*d-e+u*(3*(b-d)+e-a)));
+    }
+    public void Seam(System.Func<float,Vector3> path,int steps,float radius,Color color,int sides=5)
+    {
+        Vector3 normal=Vector3.zero;
+        var ring=new (Vector3 p,Vector3 x,Vector3 y)[steps+1];
+        for(int i=0;i<=steps;i++)
+        {
+            var tangent=(path(Min(1,(i+1f)/steps))-path(Max(0,(i-1f)/steps))).normalized;
+            if(i==0)normal=Vector3.Cross(tangent,Abs(tangent.y)<.85f?Vector3.up:Vector3.forward);
+            var binormal=Vector3.Cross(tangent,normal).normalized;
+            normal=Vector3.Cross(binormal,tangent).normalized;
+            ring[i]=(path(i/(float)steps),normal*radius,binormal*radius);
+        }
+        Surface(sides,steps,true,(u,t)=>{
+            var a=ring[RoundToInt(t*steps)];
+            return a.p+a.x*Cos(u*2*PI)+a.y*Sin(u*2*PI);
+        },color,null,true);
+    }
     public void Band(Color tint,int sides,float folds,params (float y,float x,float z,float back)[] rings)
     {
         int start=v.Count;

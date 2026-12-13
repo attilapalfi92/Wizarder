@@ -3,7 +3,13 @@ Wizarder • asset library provenance
 Human.wmesh — adapted head and neck from the MakeHuman CC0 base mesh.
 https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
 https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
-The importer Tools/Pack-Head.cjs extracts the body-group head only, converts units and builds normals.
+The adult male morph comes from the same repository, licensed CC0.
+https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/caucasian-male-young.target
+Chestnut, Brows and Eyes meshes plus Complexion, ChestnutHair, BrowHair and BrownEyes maps
+are adapted from MakeHuman system assets short03, eyebrow002, high-poly eyes,
+young_caucasian_male and brown_eye. MakeHuman Community, CC0.
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Tools/Pack-Head.cjs extracts the head and neck, morphs attachments, and retains UV seams.
 
 Scanned surface textures from Poly Haven. CC0, https://polyhaven.com/license
 https://polyhaven.com/a/quatrefoil_jacquard_fabric

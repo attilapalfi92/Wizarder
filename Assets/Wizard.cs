@@ -14,26 +14,219 @@ internal sealed class Wizard
     public bool Visible=>root.gameObject.activeSelf;
     public Vector3 Hand=>focus.position+root.forward*.34f;
 
-    // The edging follows the curved surface of the split surcoat.
-    static void Panel(Shape cloth,int sign,float bottom,float top,float w,float w2,float d,float d2)
+    const float Tau=2*PI;
+    static float Bell(float t)=>Exp(-t*t);
+    static readonly Color trim=new(.48f,.325f,.167f,.73f),shadow=new(.009f,.006f,.005f,.29f),
+        leather=new(.037f,.022f,.014f,.33f),thread=new(.49f,.408f,.292f,.21f), pewter=new(.181f,.146f,.115f,.77f);
+    // Compression ridges run diagonally into the seams and die away across the joint.
+    static float Fold(float a,float t,float seed)
     {
-        for(int i=-9;i<9;i++)
+        float b=t*29+Sin(a+seed)*2.6f+Sin(7*t+2*a)*.91f;
+        float w=Sin(b)+.64f*Sin(1.9f*b-1.5f)+.27f*Cos(4*b);
+        return w*(.58f+.42f*Cos(a*2-5*t))+Sin(7*a+3*t+seed)*.32f+Sin(12*a-7*t)*.14f;
+    }
+    static Vector3 Radial(Vector4 p,float a,float extra=0)
+        =>new((p.y+extra)*Cos(a),p.x,p.w+(p.z+extra)*Sin(a));
+    static void Piping(Shape cloth,Vector4 row,float width,Color tint)
+        =>cloth.Seam(u=>Radial(row,Tau*u),46,width,tint,6);
+
+    static void Doublet(Shape coat)
+    {
+        Vector4[] cut={
+            new(-.046f,.159f,.117f,0),new(.042f,.151f,.112f,0),new(.083f,.148f,.106f,.003f),
+            new(.169f,.158f,.117f,.004f),new(.262f,.184f,.129f,.002f),new(.326f,.192f,.137f,.002f),
+            new(.393f,.19f,.126f,-.009f),new(.443f,.197f,.103f,-.012f),new(.477f,.137f,.09f,-.008f),new(.501f,.071f,.074f,0)};
+        Vector3 Fit(float a,float t,float lift)
         {
-            Vector3 At(int k,bool upper)
+            var p=Shape.Profile(cut,t);
+            p.x-=.029f*Abs(Cos(a))*Bell((t-.79f)*9);
+            float fold=Fold(a,t,2)*(.0018f+.005f*Bell((t-.25f)*5));
+            return Radial(p,a,lift+fold);
+        }
+        coat.Surface(64,86,true,(u,t)=>Fit(Tau*u,t,0),velvet,(u,t)=>.83f+.12f*Fold(Tau*u,t,2));
+        foreach(int side in new[]{1,-1})
+        {
+            Vector3 Front(float a,float t,float lift)=>Fit(PI*.5f+a,t,lift);
+            float Edge(float u)=>side*(.33f+.28f*u+.16f*Sin(PI*u));
+            coat.Surface(18,42,false,(u,t)=>Front(Edge(t)*u,.101f+.757f*t,.004f),ivory,
+                (u,t)=>.77f+.15f*t+.092f*Fold(u,t,1),side<0);
+            coat.Seam(t=>Front(Edge(t),.101f+.757f*t,.005f),36,.004f,trim);
+            for(int k=0;k<2;k++)
             {
-                float a=k/9f*.63f;
-                return new((upper?w2:w)*Sin(a),upper?top:bottom+.041f*Abs(a),sign*(upper?d2:d)*Cos(a));
-            }
-            var p=At(i,false);var q=At(i+1,false);
-            cloth.Ribbon(p,q,At(i+1,true),At(i,true),ivory);
-            cloth.Spindle(p,q,.005f,.005f,gold);
-            if(i==-9||i==8)
-            {
-                int k=i==-9?i:i+1;
-                cloth.Spindle(At(k,false),At(k,true),.008f,.008f,gold);
-                for(int n=0;n<14;n++) cloth.Gem(Vector3.Lerp(At(k,false),At(k,true),n/14f),.007f,silver);
+                int face=k==0?1:-1;
+                Vector3 A(float u,float t,float lift)=>Fit(face*PI*.5f+side*u,t,lift);
+                // Ivory shoulder yoke with scalloped inlay on the chest and back.
+                float EdgeAt(float u)=>.456f+.202f*Sqrt(u)+.044f*Sin(PI*u);
+                coat.Surface(36,22,false,(u,v)=>A(u*1.62f,Lerp(EdgeAt(u),.995f,v),.007f),ivory,
+                    (u,v)=>.62f+.35f*v+.08f*Cos(u*52f),side<0);
+                coat.Seam(u=>A(u*1.62f,EdgeAt(u),.009f),42,.006f,pewter);
+                coat.Seam(u=>A(u*1.62f,EdgeAt(u)+.026f,.01f),42,.0025f,trim);
+                for(int j=0;j<8;j++)
+                {
+                    float start=.051f+.159f*j;
+                    coat.Seam(u=>A(start+.269f*u,EdgeAt((start+.269f*u)/1.62f)+.054f+.053f*Sin(PI*u),.011f),13,.0027f,gold);
+                }
+                for(int j=0;j<3;j++)
+                {
+                    float start=.37f-.083f*j;
+                    coat.Seam(u=>A(.06f+u*(.89f+.164f*j),Lerp(start,.605f,u)-.064f*Sin(PI*u),.008f),29,.0022f,j==0?gold:pewter);
+                }
+                coat.Seam(t=>A(.062f+.52f*Sin(t*PI),.525f+.357f*t,.014f),26,.005f,trim);
+                coat.Seam(t=>A(.05f+.389f*Sin(t*PI),.56f+.29f*t,.015f),26,.0027f,pewter);
+                if(side==1)
+                {
+                    Vector3 jewelAt=A(0,.682f,.022f);
+                    coat.Ball(jewelAt,new(.034f,.047f,.017f),gold,18);
+                    coat.Ball(jewelAt+Vector3.forward*face*.009f,new(.027f,.036f,.014f),plate,18);
+                    coat.Ball(jewelAt+Vector3.forward*face*.014f,new(.019f,.029f,.014f),jewel,16);
+                }
             }
         }
+        coat.Seam(t=>Fit(PI*.5f,.092f+t*.49f,.007f),28,.0031f,pewter);
+        for(int j=0;j<7;j++)coat.Ball(Fit(PI*.5f,.171f+.061f*j,.009f),Vector3.one*.0057f,gold,9);
+        coat.Band(silk,52,.014f,(.454f,.092f,.092f,0),(.511f,.08f,.077f,0),(.542f,.074f,.073f,0));
+        coat.Band(ivory,52,0,(.526f,.083f,.082f,0),(.551f,.081f,.081f,0),(.554f,.048f,.047f,0));
+        Piping(coat,new(.531f,.083f,.082f,0),.003f,gold);
+        coat.Band(leather,48,.003f,(-.011f,.173f,.133f,0),(.009f,.17f,.129f,0),(.046f,.164f,.126f,0));
+        for(int i=0;i<2;i++)Piping(coat,new(.043f-.05f*i,.165f+.009f*i,.128f+.005f*i,0),.0032f,pewter);
+        coat.Seam(u=>new(.046f*Cos(Tau*u),.017f+.032f*Sin(Tau*u),.137f),36,.0064f,gold,8);
+        coat.Spindle(new(0,.016f,.14f),new(.05f,.016f,.14f),.004f,.003f,trim);
+        for(int j=0;j<18;j++)coat.Ball(Radial(new(.019f,.171f,.132f,0),j*Tau/18),Vector3.one*.005f,pewter,9);
+    }
+    static void CoatTails(Shape cloth)
+    {
+        Vector4[] cut={new(-.319f,.233f,.171f,0),new(-.26f,.219f,.166f,0),new(-.17f,.207f,.154f,0),
+            new(-.072f,.188f,.146f,0),new(.008f,.164f,.126f,0),new(.038f,.157f,.117f,0)};
+        Vector3 Panel(float a,float t,float lift)
+        {
+            var p=Shape.Profile(cut,t);
+            float edge=(1-t)*(1-t);
+            p.x+=edge*(.071f*Abs(Cos(a))+.035f*Sin(a)+.008f*Sin(7*a));
+            p.w-=.026f*edge;
+            float fold=.004f*Sin(8*a+2*t)+.002f*Cos(19*a+t)+.007f*Sin(4*a+1.4f*t);
+            return Radial(p,a,lift+fold*(1-t));
+        }
+        cloth.Surface(96,38,true,(u,t)=>Panel(u*Tau,t,0),silk);
+        cloth.Seam(u=>Panel(u*Tau,.018f,.001f),85,.003f,pewter);
+        foreach(int side in new[]{-1,1})foreach(int sign in new[]{-1,1})
+        {
+            Vector3 Tail(float u,float t,float lift)
+            {
+                float gap=sign==1?.052f*(1-t)*(1-t):0;
+                var p=Panel(sign*PI*.5f+side*(gap+u*.474f),t,lift);
+                p.y+=.031f*u*(1-t)*(1-t)-.008f;
+                return p;
+            }
+            cloth.Surface(23,44,false,(u,t)=>Tail(u,t,.005f),ivory,(u,t)=>.69f+.17f*t+.09f*Sin(u*8+t),side<0);
+            for(int j=0;j<2;j++)cloth.Seam(t=>Tail(1-.059f*j,t,.007f),24,.003f,j==0?gold:pewter);
+            cloth.Seam(t=>Tail(0,t,.006f),24,.002f,pewter);
+            cloth.Seam(u=>Tail(u,.027f,.007f),18,.002f,trim);
+            for(int j=0;j<18;j++)cloth.Ball(Tail(.974f,.032f+j*.046f,.008f),Vector3.one*.0028f,silver,6);
+        }
+    }
+
+    void Arms(int i,int s)
+    {
+        var sleeve=new Shape();
+        Vector4[] cut={new(-.322f,.049f,.049f,0),new(-.282f,.053f,.055f,-.004f),
+            new(-.247f,.052f,.059f,0),new(-.191f,.061f,.069f,.006f),new(-.149f,.066f,.074f,.006f),
+            new(-.083f,.066f,.073f,0),new(-.035f,.076f,.09f,-.003f),new(.008f,.056f,.069f,-.005f),new(.041f,.029f,.043f,-.004f)};
+        sleeve.Surface(38,53,true,(u,t)=>Radial(Shape.Profile(cut,t),Tau*u,.005f*Fold(u*Tau,t,s)),silk,
+            (u,t)=>.79f+.19f*Fold(u*Tau,t,s));
+        Vector3 Mantle(float u,float t,float extra=0)
+        {
+            float a=Tau*u, outer=s*Cos(a);
+            float b=t*1.57f;
+            return new((.089f+extra)*Cos(a)*Cos(b)-s*.013f*t,
+              -.038f+.128f*Sin(b)-.021f*outer*(1-t),(.109f+extra)*Sin(a)*Cos(b)-.006f);
+        }
+        sleeve.Surface(46,21,true,(u,t)=>Mantle(u,t),ivory,(u,t)=>.57f+t*.46f);
+        for(int k=0;k<3;k++)
+            sleeve.Seam(u=>Mantle(u,k*.065f,.002f),46,k==0?.0051f:.0026f,k==1?pewter:trim);
+        for(int j=0;j<13;j++)
+            sleeve.Seam(u=>Mantle((j+u)/13,.14f+.123f*Sin(u*PI),.001f),11,.0019f,trim);
+        Piping(sleeve,new(-.157f,.069f,.079f,.006f),.003f,trim);
+        arms[i]=sleeve.Mount(torso,new(s*.196f,.403f,-.006f),material,"Mantle");
+
+        var glove=new Shape();
+        Vector4[] cuff={new(-.252f,.068f,.069f,.003f),new(-.209f,.061f,.059f,0),new(-.155f,.051f,.052f,0),
+            new(-.099f,.057f,.064f,.002f),new(-.052f,.061f,.06f,0),new(.011f,.051f,.058f,0),new(.039f,.042f,.045f,0)};
+        Vector3 BellCuff(float u,float t,float extra=0)
+        {
+            var p=Shape.Profile(cuff,t);
+            p.x-=.027f*s*Cos(u*Tau)*Bell(t*4);
+            return Radial(p,Tau*u,extra+.0026f*Fold(Tau*u,t,3));
+        }
+        glove.Surface(38,48,true,(u,t)=>BellCuff(u,t),silk);
+        for(int j=0;j<3;j++)glove.Seam(u=>BellCuff(u,j*.046f,.002f),43,j==0?.004f:.002f,j==1?pewter:trim);
+        for(int j=0;j<7;j++)
+        {
+            glove.Seam(u=>BellCuff((u+j)/7,.103f+.19f*Sin(u*PI),.002f),16,.0026f,silver);
+            glove.Gem(BellCuff((j+.5f)/7,.174f,.005f),.009f,trim);
+        }
+        glove.Band(leather,26,.04f,(-.317f,.031f,.044f,.003f),(-.244f,.032f,.04f,0),(-.197f,.042f,.043f,0));
+        glove.Ball(new(0,-.305f,0),new(.031f,.051f,.043f),leather,20);
+        for(int j=0;j<4;j++)
+        {
+            float z=.031f-.02f*j,y=-.326f+.004f*j;
+            glove.Ball(new(.018f*s,y,z),new(.014f,.015f,.011f),pewter,10);
+            glove.Curve(new(.019f*s,y,z),new(.024f*s,y-.055f,z),new(-.017f*s,y-.04f,z),.012f,.009f,leather,10);
+            glove.Curve(new(-.017f*s,y-.04f,z),new(-.028f*s,y-.035f,z),new(-.026f*s,y-.019f,z),.009f,.007f,leather);
+        }
+        glove.Curve(new(-.02f*s,-.295f,.026f),new(-.044f*s,-.339f,.048f),new(-.013f*s,-.354f,.015f),.016f,.01f,leather);
+        elbows[i]=glove.Mount(arms[i],Vector3.down*.295f,material,"Glove");
+    }
+    void Legs(int i,int s)
+    {
+        var pants=new Shape();
+        Vector4[] thigh={new(-.463f,.06f,.069f,.006f),new(-.407f,.066f,.075f,.016f),
+            new(-.354f,.077f,.089f,.006f),new(-.292f,.081f,.097f,0),new(-.189f,.091f,.11f,.004f),
+            new(-.099f,.098f,.124f,-.009f),new(-.036f,.096f,.123f,-.019f),new(.02f,.09f,.116f,0)};
+        Vector3 Breeches(float u,float t)
+        {
+            float a=Tau*u;
+            float r=Fold(a,t,1.2f*s)*(.003f+.007f*Bell((t-.28f)*6));
+            var point=Radial(Shape.Profile(thigh,t),a,r);
+            point.x+=s*.012f*Sin(PI*t);
+            return point;
+        }
+        pants.Surface(44,56,true,Breeches,velvet,(u,t)=>.84f+.18f*Fold(Tau*u,t,1.2f*s));
+        pants.Seam(t=>Breeches(i*.5f,t),45,.003f,pewter);
+        pants.Seam(u=>Breeches(u,.372f+.063f*Sin(Tau*u*3)),45,.0032f,trim);
+        legs[i]=pants.Mount(root,new(.088f*s,.929f,0),material,"Breeches");
+        var boot=new Shape();
+        Vector4[] shin={new(-.462f,.048f,.053f,-.007f),new(-.409f,.047f,.057f,-.002f),
+            new(-.367f,.042f,.06f,.003f),new(-.287f,.05f,.066f,.002f),new(-.202f,.065f,.083f,-.008f),
+            new(-.146f,.071f,.087f,-.011f),new(-.086f,.069f,.077f,-.007f),new(-.051f,.078f,.08f,.004f),new(.013f,.074f,.081f,.011f)};
+        boot.Surface(40,54,true,(u,t)=>Radial(Shape.Profile(shin,t),Tau*u,.0036f*Fold(Tau*u,t,s)),leather,
+            (u,t)=>.81f+.19f*Fold(Tau*u,t,s));
+        // Last, instep and heel rise independently along the length of the foot.
+        Vector4[] last={new(-.084f,.019f,.044f,.023f),new(-.067f,.045f,.106f,.023f),
+            new(-.022f,.054f,.133f,.023f),new(.034f,.052f,.142f,.023f),
+            new(.081f,.056f,.102f,.014f),new(.142f,.062f,.075f,.008f),new(.184f,.052f,.06f,.009f),
+            new(.214f,.028f,.047f,.01f),new(.222f,.002f,.023f,.013f)};
+        Vector3 Shoe(float u,float t)
+        {
+            var p=Shape.Profile(last,t);
+            float a=Tau*u;
+            return new(p.y*Cos(a)+s*.009f*Sin(PI*t),-.516f+p.w+p.z*Pow(Max(.001f,.5f+.5f*Sin(a)),1.49f),p.x);
+        }
+        boot.Surface(38,43,true,Shoe,leather,(u,t)=>.75f+.21f*Sin(u*Tau),true);
+        boot.Surface(12,42,true,(u,t)=>{
+            var p=Shape.Profile(last,t);
+            return new((p.y+.004f)*Cos(Tau*u)+s*.009f*Sin(PI*t),-.51f+p.w+.014f*Sin(Tau*u),p.x);
+        },shadow,null,true);
+        boot.Ball(new(0,-.497f,-.027f),new(.054f,.022f,.062f),shadow,16);
+        for(int j=0;j<3;j++)
+        {
+            float a=.255f+.307f*j;
+            var p=Shape.Profile(shin,a);
+            boot.Band(plate,32,0,(p.x-.012f,p.y+.006f,p.z+.007f,p.w),(p.x+.01f,p.y+.006f,p.z+.007f,p.w));
+            Piping(boot,new(p.x+.009f,p.y+.006f,p.z+.007f,p.w),.0028f,trim);
+            boot.Ball(Radial(p,s>0?.45f:PI-.45f,.008f),new(.01f,.015f,.018f),pewter,10);
+        }
+        boot.Seam(u=>Shoe(.5f*u,.669f)+Vector3.up*.002f,22,.003f,trim);
+        boots[i]=boot.Mount(legs[i],Vector3.down*.415f,material,"Riding boot");
     }
 
     internal Wizard()
@@ -42,159 +235,47 @@ internal sealed class Wizard
         material.SetTexture("_Weave",Resources.Load<Texture2D>("Library/quatrefoil_jacquard_fabric"));
         material.SetTexture("_Hide",Resources.Load<Texture2D>("Library/brown_leather"));
         var tails=new Shape();
-        tails.Band(silk,64,.015f,(-.24f,.254f,.188f,0),(-.07f,.203f,.15f,0),(.076f,.146f,.124f,0));
-        tails.Band(silver,64,.015f,(-.24f,.255f,.19f,0),(-.232f,.254f,.189f,0));
-        foreach(int s in new[]{-1,1})Panel(tails,s,-.272f,.055f,.26f,.169f,.204f,.141f);
-        tails.Spindle(new(0,-.27f,.205f),new(0,.04f,.144f),.006f,.002f,silk);
-        skirt=tails.Mount(root,Vector3.up*.975f,material,"Ivory tabard");
+        CoatTails(tails);
+        skirt=tails.Mount(root,Vector3.up*.968f,material,"Split coat");
         var coat=new Shape();
-        coat.Band(velvet,44,.012f,(-.052f,.194f,.153f,0),(.09f,.148f,.123f,0),(.32f,.216f,.153f,0),(.44f,.247f,.132f,0),(.5f,.104f,.094f,0));
-        coat.Band(plate,32,0,(-.016f,.186f,.15f,0),(.05f,.17f,.138f,0));
-        coat.Band(gold,32,0,(.041f,.174f,.141f,0),(.051f,.172f,.14f,0));
-        coat.Band(silk,28,0,(.45f,.102f,.106f,0),(.545f,.082f,.083f,0));
-        coat.Band(ivory,28,0,(.525f,.088f,.088f,0),(.542f,.085f,.085f,0));
-        Panel(coat,1,.055f,.382f,.121f,.181f,.143f,.177f);
-        foreach(int face in new[]{-1,1})
+        Doublet(coat);
+        torso=coat.Mount(root,Vector3.up*.975f,material,"Doublet");
+        head=new GameObject("Head").transform;
+        head.SetParent(torso,false);
+        head.localPosition=new Vector3(0,.567f,.029f);
+        var portrait=Resources.Load<Shader>("Portrait");
+        void Surface(string name,string texture,int part)
         {
-            for(int side=-1;side<=1;side+=2)
-            {
-                Vector3 P(float x,float y,float z)=>new(x*side,y,z*face);
-                for(int i=0;i<3;i++)
-                {
-                    var a=P(.004f,.484f-.022f*i,.121f);
-                    var b=P(.083f+i*.021f,.386f,.151f);
-                    var end=P(.04f,.33f-.021f*i,.167f);
-                    coat.Curve(a,b,end,.007f,.005f,i==0?silver:gold);
-                    coat.Curve(end,P(.165f,.345f,.141f),P(.22f,.437f-.021f*i,.096f),.005f,.009f,i==0?gold:silver);
-                }
-                for(int k=0;k<6;k++)
-                {
-                    float t=k/6f;
-                    var a=P(.05f+.13f*t,.438f-.046f*t,.151f-.035f*t);
-                    var b=P(.044f+.086f*t,.276f+.061f*t,.173f-.022f*t);
-                    coat.Curve(a,P(.145f,.375f-.012f*k,.178f),b,.0055f,.003f,k%2==0?gold:ivory);
-                    coat.Gem(b,.012f,gold);
-                }
-                for(int k=0;k<3;k++)
-                {
-                    float y=.09f+.044f*k;
-                    coat.Curve(P(0,y,.17f),P(.08f,y+.012f,.175f),P(.117f,y+.106f,.146f),.004f,.002f,gold);
-                }
-                coat.Curve(P(.194f,.397f,.108f),P(.177f,.229f,.134f),P(0,.194f,.156f),.012f,.003f,gold);
-                coat.Curve(P(0,.194f,.156f),P(.131f,.159f,.145f),P(.039f,.054f,.147f),.006f,.003f,silver);
-                coat.Curve(P(.151f,.072f,.091f),P(.09f,-.018f,.17f),P(.015f,.022f,.166f),.006f,.005f,gold);
-            }
-            coat.Gem(new(0,.316f,face*.177f),.074f,plate);
-            coat.Gem(new(0,.316f,face*.192f),.061f,gold);
-            coat.Gem(new(0,.316f,face*.207f),.039f,jewel);
-            coat.Gem(new(0,.408f,face*.163f),.061f,gold);
-            coat.Gem(new(0,.406f,face*.182f),.036f,jewel);
-            coat.Gem(new(0,.018f,face*.154f),.047f,gold);
+            var obj=new GameObject(name);
+            obj.transform.SetParent(head,false);
+            obj.AddComponent<MeshFilter>().sharedMesh=Resources.Load<Mesh>("Library/"+name);
+            var surface=new Material(portrait);
+            surface.SetTexture("_Portrait",Resources.Load<Texture2D>("Library/"+texture));
+            surface.SetFloat("_Part",part);
+            obj.AddComponent<MeshRenderer>().sharedMaterial=surface;
         }
-        torso=coat.Mount(root,Vector3.up*.975f,material,"Gilt brocade");
+        Surface("Human","Complexion",0);
+        Surface("Eyes","BrownEyes",1);
+        Surface("Chestnut","ChestnutHair",2);
+        Surface("Brows","BrowHair",3);
         var locks=new Shape();
-        locks.Ball(new(0,.204f,.001f),new(.097f,.056f,.112f),hair,32);
-        locks.Ball(new(0,.122f,-.042f),new(.098f,.117f,.076f),hair,32);
-        locks.Ball(new(0,.134f,-.045f),new(.099f,.128f,.081f),hair,34);
-        for(int i=0;i<154;i++)
+        for(int i=0;i<92;i++)
         {
-            float a=i*2*PI/154;
-            float x=Sin(a),z=Cos(a),strand=Sin(53*a);
-            Color tint=hair*(.5f+.53f*Abs(Sin(a*19)));
-            float front=SmoothStep(0,1,(z-.32f)*2);
-            var end=new Vector3(x*.107f+.005f*strand-.026f*front,.012f+.143f*front+.013f*strand+.012f*z+.018f*x*front,.126f*z+.005f*strand);
-            var peak=new Vector3(x*.135f+.016f,.228f,.155f*z);
-            locks.Curve(new(.036f,.25f,.017f),peak,end,.018f,.0012f,tint,11,5);
+            float f=i/92f,n=Sin(i*47),d=Cos(i*37);
+            var tone=new Color(.042f+.014f*n,.019f+.008f*n,.009f+.005f*n,.24f);
+            locks.Curve(new(.049f-f*.052f,.205f+n*.006f,.065f),
+                new(.032f-f*.076f,.167f+d*.017f,.126f-.023f*f),
+                new(.014f-f*.108f+n*.006f,.148f+.014f*n+.009f*d-.019f*f,.088f-.041f*f*f),
+                .0016f,.00008f,tone,13,4);
+            int s=i%2==0?1:-1;
+            locks.Curve(new(s*.059f,.21f,-.021f),new(.092f*s,.164f,.107f*f-.103f),
+                new((.074f+.005f*d)*s,.043f+.029f*n+.064f*f,.087f*f-.093f),.003f,.0001f,tone,10,4);
         }
-        for(int i=0;i<21;i++)
-            locks.Curve(new(.045f,.239f,.042f),new(.04f-i*.006f,.20f,.149f),new(-.001f-i*.004f,.124f+.00135f*i,.119f-i*.0015f),.011f,.0003f,hair*(.7f+i*.035f));
+        locks.Mount(head,Vector3.zero,material,"Loose hair");
         for(int i=0;i<2;i++)
         {
-            int s=2*i-1;
-            var eye=new Vector3(s*.035f,.125f,.093f);
-            locks.Ball(eye-Vector3.forward*.015f,new(.015f,.013f,.015f),new(.42f,.337f,.263f,.021f),18);
-            locks.Ball(eye,new(.0062f,.0065f,.0028f),new(.046f,.022f,.012f,.018f));
-            locks.Ball(eye+Vector3.forward*.002f,new(.0033f,.005f,.0014f),silk);
-            locks.Ball(eye+new Vector3(.0013f,.002f,.0032f),Vector3.one*.00091f,ivory,8);
-            locks.Curve(new(s*.017f,.124f,.096f),new(s*.034f,.136f,.101f),new(s*.051f,.126f,.088f),.0017f,.0012f,hair);
-            locks.Curve(new(s*.012f,.137f,.101f),new(s*.037f,.147f,.101f),new(s*.062f,.139f,.086f),.0041f,.0011f,hair);
-            locks.Curve(new(s*.016f,.134f,.099f),new(s*.036f,.145f,.102f),new(s*.056f,.14f,.088f),.0025f,.0005f,hair);
-        }
-        head=locks.Mount(torso,Vector3.up*.541f,material,"Chestnut hair");
-        var faceMesh=Object.Instantiate(Resources.Load<Mesh>("Library/Human"));
-        var pigment=new Color[faceMesh.vertexCount];var positions=faceMesh.vertices;
-        for(int k=0;k<positions.Length;k++)
-        {
-            var p=positions[k];
-            float lip=Exp(-Pow((p.y-.051f)*170,2)-Pow(p.x*42,2));
-            float socket=Exp(-Pow((Abs(p.x)-.035f)*46,2)-Pow((p.y-.128f)*67,2));
-            float cheek=Exp(-Pow((Abs(p.x)-.054f)*53,2)-Pow((p.y-.082f)*41,2));
-            float undercut=.27f*Exp(-Pow((p.y-.03f)*39,2))+.42f*SmoothStep(0,1,(p.y-.14f)*31);
-            var complexion=Color.Lerp(skin,new Color(.52f,.186f,.128f,.025f),cheek*.64f);
-            complexion*=1-.57f*socket-undercut;
-            pigment[k]=Color.Lerp(complexion,new Color(.31f,.075f,.05f,.025f),lip);
-            pigment[k].a=.025f;
-        }
-        faceMesh.colors=pigment;
-        var faceObj=new GameObject("Human");
-        faceObj.transform.SetParent(head,false);
-        faceObj.AddComponent<MeshFilter>().sharedMesh=faceMesh;
-        faceObj.AddComponent<MeshRenderer>().sharedMaterial=material;
-        for(int i=0;i<2;i++)
-        {
-            int s=2*i-1;
-            var sleeve=new Shape();
-            sleeve.Band(silk,28,.013f,(-.34f,.058f,.063f,0),(-.24f,.069f,.068f,0),(-.09f,.083f,.091f,0),(.025f,.08f,.078f,0));
-            sleeve.Ball(new(0,.006f,0),new(.101f,.077f,.127f),ivory,24);
-            for(int j=0;j<3;j++)
-            {
-                float y=-.034f-j*.023f;
-                sleeve.Band(j==0?gold:silver,32,0,(y,.098f,.112f,0),(y+.007f,.099f,.115f,0));
-            }
-            sleeve.Band(gold,28,0,(-.183f,.079f,.084f,0),(-.17f,.08f,.085f,0));
-            arms[i]=sleeve.Mount(torso,new(s*.224f,.419f,0),material,"Pearl mantle");
-            var hand=new Shape();
-            hand.Band(silk,32,.014f,(-.26f,.1f,.097f,0),(-.22f,.088f,.083f,0),(-.082f,.059f,.062f,0),(.028f,.061f,.067f,0));
-            hand.Band(gold,32,0,(-.258f,.102f,.099f,0),(-.249f,.101f,.098f,0));
-            for(int j=0;j<8;j++)
-            {
-                float a=j*PI/4;
-                Vector3 At(float r,float angle,float y)=>new(r*Cos(angle),y,r*Sin(angle));
-                hand.Curve(At(.101f,a,-.25f),At(.084f,a+.55f,-.16f),At(.068f,a,-.085f),.006f,.002f,silver);
-                hand.Gem(At(.094f,a,-.219f),.018f,gold);
-            }
-            hand.Ball(new(0,-.29f,0),new(.047f,.074f,.045f),plate);
-            for(int f=0;f<4;f++)
-            {
-                float z=.032f-.021f*f;
-                hand.Curve(new(.024f*s,-.317f,z),new(.032f*s,-.382f+.005f*f,z),new(-.015f*s,-.365f+.003f*f,z+.003f),.013f,.009f,skin,10);
-            }
-            hand.Curve(new(-.028f*s,-.297f,.009f),new(-.041f*s,-.343f,.053f),new(-.01f*s,-.348f,.04f),.016f,.01f,skin);
-            elbows[i]=hand.Mount(arms[i],Vector3.down*.307f,material,"Embroidered cuff");
-            var thigh=new Shape();
-            thigh.Band(velvet,32,.027f,(-.452f,.081f,.079f,0),(-.325f,.109f,.102f,0),(-.118f,.116f,.127f,0),(0,.09f,.101f,0));
-            thigh.Band(silver,28,.018f,(-.229f,.118f,.121f,0),(-.22f,.119f,.122f,0));
-            foreach(int side in new[]{-1,1})
-            {
-                Vector3 Stitch(float a,float y)=>new(.117f*Sin(a),y,side*.13f*Cos(a));
-                for(int j=-2;j<2;j++)
-                {
-                    float a=.68f*j;
-                    thigh.Curve(Stitch(a,-.231f),Stitch(a+.21f,-.254f),Stitch(a+.34f,-.295f),.004f,.005f,silver);
-                    thigh.Curve(Stitch(a+.34f,-.295f),Stitch(a+.52f,-.261f),Stitch(a+.68f,-.231f),.005f,.004f,silver);
-                }
-            }
-            legs[i]=thigh.Mount(root,new(s*.103f,.94f,0),material,"Breeches");
-            var boot=new Shape();
-            boot.Band(silk,32,.015f,(-.486f,.074f,.157f,.053f),(-.412f,.077f,.159f,.056f),(-.353f,.062f,.078f,0),(-.29f,.067f,.068f,0),(-.12f,.099f,.092f,0),(.06f,.088f,.084f,0));
-            boot.Band(plate,32,0,(-.52f,.076f,.162f,.053f),(-.482f,.077f,.162f,.053f));
-            for(int j=0;j<3;j++)
-            {
-                float y=-.38f+.137f*j, r=.073f+.015f*j;
-                boot.Band(j==0?gold:plate,24,0,(y,r,r,0),(y+.023f,r,r,0));
-            }
-            boot.Band(silver,28,0,(-.386f,.081f,.135f,.036f),(-.367f,.073f,.111f,.029f));
-            boots[i]=boot.Mount(legs[i],Vector3.down*.426f,material,"High boots");
+            Arms(i,i*2-1);
+            Legs(i,i*2-1);
         }
         var blade=new Shape();
         blade.Spindle(new(0,0,-.19f),new(0,0,.17f),.022f,.026f,plate);
@@ -206,7 +287,7 @@ internal sealed class Wizard
         }
         blade.Spindle(new(0,0,.165f),new(0,0,1.12f),.056f,.001f,plate,4);
         blade.Gem(new(0,0,.164f),.077f,jewel);
-        focus=blade.Mount(elbows[1],new(0,-.336f,0),material,"Astral thorn");
+        focus=blade.Mount(elbows[1],new(0,-.347f,0),material,"Astral thorn");
     }
 
     public void Pose(Vector3 at,float yaw,Vector3 move,float charge,float elapsed,bool visible,bool fire,float pitch)
@@ -221,18 +302,19 @@ internal sealed class Wizard
         float lift=SmoothStep(0,1,charge);
         float draw=Max(lift,1-SmoothStep(0,1,elapsed/.145f));
         reach*=SmoothStep(0,1,elapsed/.095f);
-        torso.localPosition=Vector3.up*(.975f+.009f*Sin(Time.time*3)+.031f*Abs(step)-draw*.08f);
-        torso.localRotation=Quaternion.Euler(6*pace+reach*18,-draw*29+reach*18+step*5,draw*-5);
-        head.localRotation=Quaternion.Euler(pitch*.51f,draw*26,0);
-        skirt.localRotation=Quaternion.Euler(8*pace,step*6,step*3);
+        float rest=(1-pace)*(1-draw)*(1-reach), breath=Sin(Time.time*2.57f);
+        torso.localPosition=new(.013f*rest,.968f+.004f*breath+.016f*Abs(step)-draw*.045f,.007f*pace);
+        torso.localRotation=Quaternion.Euler(5*pace+reach*15,-draw*29+reach*18+step*5+rest*9,draw*-5+rest*1.52f);
+        head.localRotation=Quaternion.Euler(pitch*.51f+rest*(4+breath*.51f),draw*26-rest*8,-rest*1.35f);
+        skirt.localRotation=Quaternion.Euler(3*pace,step*6+rest*3,step*3);
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
-            legs[k].localRotation=Quaternion.Euler(step*sign*29-6*pace,0,sign*2);
-            boots[k].localRotation=Quaternion.Euler(Max(0,sign*Cos(stride))*pace*36,0,0);
-            arms[k].localRotation=Quaternion.Euler(-9+sign*step*24-draw*(k==1?88:59)-reach*(97-pitch*.6f),-sign*17,sign*(14+draw*36));
-            elbows[k].localRotation=Quaternion.Euler(-18-draw*(k==1?43:24),0,-sign*9);
+            legs[k].localRotation=Quaternion.Euler(step*sign*29-5*pace+rest*(sign*6-3),sign*(9+3*rest),sign*(4.8f+draw*4)+rest*1.6f);
+            boots[k].localRotation=Quaternion.Euler(Max(0,sign*Cos(stride))*pace*36+rest*(3-sign*6),0,-sign*4.8f-rest*1.6f);
+            arms[k].localRotation=Quaternion.Euler(4+rest*(sign*7+breath*1.25f)+sign*step*24-draw*(k==1?88:59)-reach*(97-pitch*.6f),-sign*12,sign*(11+draw*36+rest*(sign*2+breath)));
+            elbows[k].localRotation=Quaternion.Euler(-21+rest*(sign*4-4)-draw*(k==1?43:24),0,-sign*9);
         }
-        focus.localRotation=Quaternion.Euler(-21+draw*64+reach*98,62-draw*41-reach*26,fire?35:0);
+        focus.localRotation=Quaternion.Euler(28+draw*27+reach*92,48-draw*27-reach*25,fire?35:0);
     }
 }

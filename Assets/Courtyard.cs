@@ -103,6 +103,11 @@ public sealed class Courtyard : MonoBehaviour
             testing=true;
             StartCoroutine(Benchmark(camera));
         }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-artCheck"))
+        {
+            testing=true;
+            StartCoroutine(ArtCheck());
+        }
         else if(testing) StartCoroutine(Check());
         else Cursor.lockState=CursorLockMode.Locked;
     }
@@ -481,6 +486,35 @@ public sealed class Courtyard : MonoBehaviour
         }
         cam.targetTexture=null;
         RenderTexture.ReleaseTemporary(rt);
+        Application.Quit();
+    }
+
+    IEnumerator ArtCheck()
+    {
+        yield return null;
+        third=true; PositionCamera(); Capture("Shoulder");
+        ToggleArchive();
+        Capture("CourtSorcerer");
+        var front=transform.position;
+        transform.SetPositionAndRotation(new Vector3(.22f,901.65f,-90.32f),Quaternion.Euler(1,198,0));
+        Capture("Portrait");
+        transform.position=front;
+        for(int i=0;i<CreatureArt.Catalog.Length;i++)
+        {
+            archive.Show(i+1);
+            Capture("Study"+(CreatureArt.Species)i);
+        }
+        ToggleArchive();
+        third=false;
+        Travel(0,-17,180);
+        for(int i=0;i<CreatureArt.Catalog.Length;i++)
+        {
+            var mob=props.hunt.At(i);
+            transform.position=mob.Center+mob.root.rotation*new Vector3(1.76f,1.02f,3.8f)*mob.data.Size;
+            transform.LookAt(mob.Center+Vector3.up*.15f);
+            Capture(mob.species.ToString());
+        }
+        Debug.Log("Rendered archive and field studies");
         Application.Quit();
     }
 

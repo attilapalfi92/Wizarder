@@ -28,10 +28,10 @@ Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the w
 
 ## Source materials
 
-The reusable head is extracted by [Pack-Head.cjs](Tools/Pack-Head.cjs) from the MakeHuman base mesh saved as `Logs/Scans/MH.obj`. The packed head is already included. The same directory in [Resources](Assets/Resources/Library) holds seven surface maps shared across clothing, hides, rock and the basin floor.
+The packed human head and fitted accessories are included. To rebuild, place the MakeHuman base OBJ as `MH.obj` and `caucasian-male-young.target` in `Logs/Scans`. Extract the OBJ and MHClO pairs for short03, eyebrow002 and high-poly eyes from [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) to that same folder. Include short03_diffuse.png, eyebrow002.png, brown_eye.png and young_lightskinned_male_diffuse.png. Run `node Tools/Pack-Head.cjs` to fit the pieces to the adult male morph and rebuild the packed meshes with UV seams intact. The same directory in [Resources](Assets/Resources/Library) holds seven surface maps shared across clothing, hides, rock and the basin floor.
 
 Keep credits alongside the build. See [head and surface provenance](Assets/StreamingAssets/LibraryCredits.txt), [landscape sources](Assets/StreamingAssets/LandscapeCredits.txt), [audio licenses](Assets/StreamingAssets/AudioCredits.txt) and the [courtyard model table](README.md#courtyard-models).
 
 ## Review a build
 
-Run the Windows player with `-batchmode -veilTest`. Check the exit code and inspect the PNGs in `Logs`, particularly Human, Shoulder, Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Rupture, Rime, Storm, Shale, Observatory, Fossils, CourtSorcerer and the Study captures. Rupture and some impact captures contain gore. Run `-batchmode -veilBench` separately to compare render scales without screenshot encoding.
+Use `-batchmode -artCheck` for close portraits, the third-person view and all seven creatures in the field and archive. Run the Windows player with `-batchmode -veilTest`. Check the exit code and inspect the PNGs in `Logs`, particularly Human, Shoulder, Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Rupture, Rime, Storm, Shale, Observatory, Fossils, CourtSorcerer and the Study captures. Rupture and some impact captures contain gore. Run `-batchmode -veilBench` separately to compare render scales without screenshot encoding.
