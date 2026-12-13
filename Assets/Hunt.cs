@@ -14,6 +14,7 @@ internal sealed class Hunt
         public Vector3 home;
         public CapsuleCollider hitbox;
         public Renderer[] render;
+        public string[] parts;
         public Transform[] joints;
         public int hp;
         public float ice,stun,lastHit=-100,stride,angle;
@@ -54,7 +55,8 @@ internal sealed class Hunt
         var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],home=new(x,0,z),
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
         m.joints=new Transform[m.root.childCount];
-        for(int k=0;k<m.joints.Length;k++)m.joints[k]=m.root.GetChild(k);
+        m.parts=new string[m.joints.Length];
+        for(int k=0;k<m.joints.Length;k++) {m.joints[k]=m.root.GetChild(k);m.parts[k]=m.joints[k].name;}
         lookup.Add(m.hitbox,m); pack.Add(m);
     }
     public Mob At(int i)=>pack[i];
@@ -131,16 +133,15 @@ internal sealed class Hunt
             var joint=m.joints[i];
             float sign=Sign(joint.localPosition.x);
             float wave=Sin(m.stride+PI*(i%2))*sign;
-            int legs=m.species==Species.Weaver||m.species==Species.Scourge?4:2;
-            if(m.species==Species.Colossus)legs=1;
-            if(i<legs*2 && m.species!=Species.Mourner)
+            bool crawl=m.species==Species.Weaver||m.species==Species.Scourge;
+            if(m.parts[i]=="Leg")
             {
-                joint.localRotation=legs==4?Quaternion.Euler(0,14*wave,sign*Max(0,wave)*11):Quaternion.Euler(21*wave,0,0);
+                joint.localRotation=crawl?Quaternion.Euler(0,14*wave,sign*Max(0,wave)*11):Quaternion.Euler(21*Sin(m.stride+PI*(i%2)),0,0);
             }
             if(i==m.joints.Length-1) joint.localRotation=Quaternion.Euler(5*Sin(m.stride*.5f)-22*Exp(-hit*7),9*Sin(m.stride*.32f),0);
-            if(m.species==Species.Drake && (i==2||i==5))joint.localRotation=Quaternion.Euler(0,0,sign*41*Sin(m.stride*.53f));
-            if(m.species==Species.Scourge && i==10)joint.localRotation=Quaternion.Euler(10*Sin(m.stride),12*Sin(m.stride*.53f),0);
-            if(m.species==Species.Mourner&&i<2)joint.localRotation=Quaternion.Euler(21*wave,0,sign*23);
+            if(m.parts[i]=="Wing")joint.localRotation=Quaternion.Euler(0,0,sign*41*Sin(m.stride*.53f));
+            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(10*Sin(m.stride),12*Sin(m.stride*.53f),0);
+            if(m.parts[i]=="Claw")joint.localRotation=Quaternion.Euler(21*wave,0,sign*23);
         }
     }
 

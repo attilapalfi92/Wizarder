@@ -21,6 +21,7 @@ internal sealed class Remains
     internal int Active=>pool.FindAll(p=>p.body.gameObject.activeSelf).Count;
     public Remains()
     {
+        blood.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
         blood.SetTexture("_Skin",Resources.Load<Texture2D>("Library/brown_leather"));
         var flesh=new Color(.31f,.011f,.014f,.87f);
         var red=new Color(.115f,.0012f,.003f,.63f);

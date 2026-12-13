@@ -22,7 +22,7 @@ internal static class CreatureArt
         new("Iron scourge",108,1.49f,1.19f,.93f,.58f,"rusty_painted_metal"),
         new("Veiled mourner",88,1.17f,1,1.95f,.41f,"quatrefoil_jacquard_fabric")
     };
-    static readonly Color bone=new(.69f,.52f,.302f,.35f),claw=new(.069f,.04f,.028f,.61f),
+    static readonly Color bone=new(.55f,.426f,.273f,.28f),claw=new(.069f,.04f,.028f,.61f),
         fur=new(.119f,.059f,.038f,.21f),ash=new(.12f,.139f,.156f,.54f),
         shell=new(.069f,.031f,.027f,.84f),eyes=new(4.5f,.42f,.028f,0),
         coal=new(.018f,.014f,.022f,.35f),garnet=new(.31f,.016f,.012f,.51f),
@@ -34,6 +34,7 @@ internal static class CreatureArt
         root.SetActive(false);
         root.layer=12;
         var mat=new Material(Resources.Load<Shader>("Bestiary"));
+        mat.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
         mat.SetTexture("_Skin",Resources.Load<Texture2D>("Library/"+spec.Surface));
         var body=new Shape(); var face=new Shape();
         var neck=Vector3.zero;
@@ -66,12 +67,43 @@ internal static class CreatureArt
             body.Ball(new(0,.92f,.34f),new(.399f,.42f,.44f),hide,20);
             neck=new(0,boar?.82f:1.16f,.698f);
             body.Curve(new(0,.91f,.31f),neck+Vector3.up*.013f,neck,.34f,.233f,hide);
-            face.Ball(Vector3.zero,new(.285f,.303f,.317f),boar?hide:bone,20);
-            face.Ball(new(0,-.056f,.275f),new(.163f,.158f,.28f),boar?hide:bone,18);
-            face.Ball(new(0,-.076f,.486f),new(.139f,.101f,.105f),coal);
+            face.Ball(Vector3.zero,new(.25f,.249f,.306f),boar?hide:bone,20);
+            face.Ball(new(0,-.056f,.275f),new(.136f,.124f,.278f),boar?hide:bone,18);
+            // Nasal cavity, maxilla and paired cheek ridges.
+            for(int s=-1;s<=1;s+=2)
+            {
+                face.Curve(new(.033f*s,.192f,.126f),new(.078f*s,.14f,.361f),new(.077f*s,-.091f,.551f),.043f,.012f,boar?ash:bone);
+                face.Ball(new(.033f*s,-.057f,.526f),new(.028f,.046f,.029f),coal,10,Quaternion.Euler(0,s*14,s*19));
+                face.Curve(new(.215f*s,.046f,.139f),new(.282f*s,-.082f,.24f),new(.103f*s,-.153f,.39f),.057f,.023f,boar?ash:bone);
+                face.Curve(new(.185f*s,-.046f,.211f),new(.165f*s,-.164f,.205f),new(.122f*s,-.206f,.158f),.028f,.003f,claw);
+                for(int j=0;j<6;j++)
+                {
+                    float z=.462f-j*.044f;
+                    face.Spindle(new(.106f*s,-.12f,z),new((.114f+.013f*j)*s,-.199f-.023f*Sin(j),z),.019f,.001f,bone);
+                }
+                for(int j=0;j<25;j++)
+                {
+                    float t=j*.118f;
+                    face.Curve(new(s*.211f,.047f*Cos(t),.036f+Sin(t)*.134f),new(.279f*s,-.14f+Cos(t)*.189f,-.096f),
+                               new((.313f+.068f*Sin(9*t))*s,-.27f+Cos(t)*.24f,-.165f-.14f*Sin(t)),.036f,.001f,claw);
+                }
+            }
+            if(!flyer)
+            {
+                // Separate clumps follow the shoulder and flank instead of a uniform mane.
+                for(int k=0;k<480;k++)
+                {
+                    float a=k*2.4f;
+                    float z=.69f*Sin(k*1.643f);
+                    float rad=Sqrt(Max(.05f,1-z*z/.73f));
+                    Vector3 start=new((boar?.475f:.351f)*Cos(a)*rad,.83f+(boar?.46f:.36f)*Sin(a)*rad,z);
+                    Vector3 end=start+new Vector3(.076f*Cos(a),.096f*Sin(a)-.075f,-.18f-.092f*Sin(k*64));
+                    body.Spindle(start,end,.032f,.001f,k%6==0?ash:hide,4);
+                }
+            }
             face.Ball(new(0,-.2f,.306f),new(.151f,.047f,.219f),claw);
             Teeth(-.157f,.508f,.122f,9);
-            Eyes(.026f,.239f,.151f,.052f,eyes);
+            Eyes(.02f,.222f,.143f,.029f,eyes);
             for(int k=0;k<13;k++)
             {
                 float z=.51f-k*.094f;
@@ -79,7 +111,7 @@ internal static class CreatureArt
             }
             foreach(int s in new[]{-1,1})
             {
-                face.Curve(new(.06f*s,.12f,.29f),new(.25f*s,.085f,.25f),new(.31f*s,.183f,.07f),.063f,.005f,boar?ash:bone);
+                face.Curve(new(.052f*s,.044f,.292f),new(.219f*s,.141f,.221f),new(.293f*s,.159f,.07f),.042f,.005f,boar?ash:bone);
                 face.Spindle(new(s*.18f,.136f,0),new(s*.43f,.296f,-.137f),.089f,.001f,hide);
                 if(boar)
                 {
@@ -118,8 +150,14 @@ internal static class CreatureArt
                         float t=j*.314f;
                         var tip=new Vector3(s*(.24f+1.92f*Cos(t)),.43f-.38f*t,-.17f-1.22f*Sin(t));
                         wing.Spindle(wrist,tip,.044f,.002f,claw);
-                        var mid=(tip+last)*.5f+Vector3.up*.18f;
-                        wing.Ribbon(wrist,tip,mid,last,j%2==0?garnet:fur);
+                        var prior=last;
+                        for(int panel=1;panel<=9;panel++)
+                        {
+                            var mid=Vector3.Lerp(last,tip,panel/9f)+new Vector3(-.16f*s,.14f,.13f)*Sin(PI*panel/9);
+                            wing.Ribbon(wrist,prior,mid,wrist,fur);
+                            wing.Spindle(wrist,mid,.011f,.001f,claw,4);
+                            prior=mid;
+                        }
                         last=tip;
                     }
                     Limb(wing,new(.23f*s,1,0),"Wing");
@@ -131,10 +169,10 @@ internal static class CreatureArt
         {
             bool scorpion=kind==Species.Scourge;
             Color hide=scorpion?iron:shell;
-            body.Ball(new(0,.61f,-.46f),new(.42f,.413f,.54f),hide,22);
+            body.Ball(new(0,.61f,-.46f),new(.446f,.389f,.612f),hide,22);
             body.Ball(new(0,.52f,.092f),new(.37f,.258f,.439f),coal,18);
             neck=new(0,.57f,.484f);
-            face.Ball(Vector3.zero,new(.284f,.215f,.235f),hide,18);
+            face.Ball(Vector3.zero,new(.286f,.163f,.222f),hide,18);
             Eyes(.031f,.205f,.075f,.043f,scorpion?eyes:frost);
             Eyes(.081f,.142f,.161f,.029f,eyes);
             Eyes(.111f,.167f,.067f,.019f,eyes);
@@ -145,6 +183,12 @@ internal static class CreatureArt
             }
             foreach(int s in new[]{-1,1})
             {
+                for(int k=0;k<12;k++)
+                {
+                    float z=.261f-.093f*k;
+                    var a=new Vector3(s*(.22f+.14f*Sin(k*.224f)),.643f,z);
+                    body.Curve(a,a+new Vector3(s*.134f,.311f,-.052f),a+new Vector3(s*.035f,.37f,-.193f),.083f,.004f,hide);
+                }
                 face.Curve(new(s*.098f,-.089f,.102f),new(s*.265f,-.189f,.396f),new(s*.039f,-.343f,.257f),.087f,0,bone);
                 for(int j=0;j<4;j++)
                 {
@@ -153,7 +197,8 @@ internal static class CreatureArt
                     var knee=new Vector3(s*(.53f+.148f*Sin(j)),.45f+.18f*Sin(j),z);
                     var end=new Vector3(s*(1.07f+.075f*Sin(j)),-.539f,z*1.74f);
                     limb.Spindle(Vector3.zero,knee,.089f,.056f,hide,10);
-                    limb.Ball(knee,Vector3.one*.096f,coal);
+                    limb.Ball(knee,Vector3.one*.086f,coal);
+                    limb.Spindle(knee*.76f,knee,.07f,.098f,ash,8);
                     limb.Curve(knee,knee+new Vector3(s*.46f,-.416f,z*.45f),end,.072f,.005f,hide);
                     for(int k=0;k<5;k++)
                     {
@@ -224,7 +269,8 @@ internal static class CreatureArt
                 for(int i=0;i<5;i++)
                 {
                     var at=new Vector3((.065f+i*.048f)*s,-i*.185f,.13f*i);
-                    arm.Ball(at,Vector3.one*(specter?.118f:.23f-i*.01f),hide,12);
+                    if(i>0)arm.Spindle(at+new Vector3(-.05f*s,.193f,-.137f),at,specter?.102f:.191f,specter?.083f:.168f,hide,7);
+                    arm.Ball(at,new Vector3(.91f,1.3f,1)*(specter?.116f:.236f-i*.01f),hide,9,Quaternion.Euler(21,i*31,17));
                     arm.Spindle(at,at+new Vector3(.353f*s,.194f,0),.11f,.001f,specter?iron:ash);
                     arm.Curve(new(.254f*s,-.72f,.46f),new(.3f*s,-.88f,.32f+i*.064f),new(.188f*s,-1.1f,.3f+i*.069f),.042f,.006f,bone);
                 }
@@ -232,6 +278,7 @@ internal static class CreatureArt
                 if(!specter)
                 {
                     var leg=new Shape();
+                    leg.Spindle(Vector3.zero,new(0,-.91f,.026f),.218f,.158f,ash,9);
                     for(int k=0;k<5;k++)leg.Ball(new(0,-k*.216f,.09f*Sin(k)),new(.203f,.249f,.232f),k==2?iron:ash,13);
                     leg.Ball(new(0,-.954f,.103f),new(.207f,.121f,.337f),ash);
                     Limb(leg,new(.23f*s,1.04f,0),"Leg");

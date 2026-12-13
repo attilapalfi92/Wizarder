@@ -605,7 +605,7 @@ public sealed class Courtyard : MonoBehaviour
         for(int i=0;i<CreatureArt.Catalog.Length;i++)
         {
             var mob=hunt.At(i);
-            transform.position=mob.Center+new Vector3(1.56f,.75f,3.4f)*mob.data.Size;
+            transform.position=mob.Center+mob.root.rotation*new Vector3(1.76f,1.02f,3.8f)*mob.data.Size;
             transform.LookAt(mob.Center+Vector3.up*.15f);
             Capture(mob.species.ToString());
         }
