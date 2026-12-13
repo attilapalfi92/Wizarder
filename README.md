@@ -8,7 +8,7 @@ Turn around at spawn and walk south through the open fence. Hold **Left Shift** 
 
 ## Camera and targeting
 
-Press **V** to switch between first person and a right-shoulder view. Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. In third person the silver-haired elf draws back, raises a crystal focus and follows through on release.
+Press **V** to switch between first person and a right-shoulder view. Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. In third person the brown-haired human sorcerer draws back, raises a crystal focus and follows through on release.
 
 ## Structural damage
 
@@ -18,7 +18,17 @@ Both spells can breach buildings. Hits remove a local volume of masonry and upda
 
 ## Spells
 
-Use **1** for Reality Fracture and **2** for Cinder Halo, or scroll between spells while ready. Both use a full 0.65-second charge. Hold left mouse until the release cue, aim, then let go. Start another charge or switch spells immediately after release. Each active shot keeps its original trajectory.
+Use **1–5** or scroll between spells while ready. Hold left mouse until the release cue, aim, then let go. Start another charge or switch spells immediately after release. Each active shot keeps its original trajectory.
+
+| Key | Spell | Hold | Creature damage | Effect |
+| --- | --- | --- | --- | --- |
+| 1 | Reality Fracture | 0.65 s | 118 | Piercing cut, 30 m |
+| 2 | Cinder Halo | 0.65 s | 38–143 | Fire blast, up to 95 m |
+| 3 | Rime Needle | 0.16 s | 26 | Fast ice shard, 1.85 s slow |
+| 4 | Forked Sky | 0.29 s | 38 + 24 per jump | Lightning arcs to two nearby targets |
+| 5 | Shale Uprising | 0.44 s | 67 | Delayed eruption with a 2.57 m radius |
+
+The quick casts have their own audio, hit effects and lifetimes. Frost and lightning target monsters. Shale also damages breakable props and structures.
 
 Cinder Halo travels edge-first and banks along the committed line of sight at 23 m/s. Its center collides with surfaces and detonates on impact, scattering nearby breakable objects. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
 
@@ -26,11 +36,15 @@ Cinder Halo travels edge-first and banks along the committed line of sight at 23
 
 Run `Builds/Windows/Wizarder.exe` or press Play in Courtyard. Move with **WASD**, look with the **mouse** and **hold the left mouse button for at least 0.65 seconds**. Releasing early cancels the charge. Once charged, the lensing stays active as long as you hold the button. Release to send a cutting plane along the aim direction. Pitch up or down to tilt the plane through your target. Aim directly at a fallen piece to cut it again. **R** restores the court and starting view. **Esc** exits the player or releases the cursor in the editor.
 
-Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild all five stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
+Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild all eight stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
 
 Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble is cosmetic debris. Props use approximate collision boxes and a fragment budget. Very thin cuts are skipped. Repeated cuts beyond five generations or the 100 additional parts budget remove prop fragments. The central stone has a separate 32-piece limit.
 
 After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
+
+## Bestiary
+
+Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. They roam and circle the player. This is a combat test with no player damage. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
 
 ## Graphics
 

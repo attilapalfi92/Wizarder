@@ -16,6 +16,15 @@ public sealed class Courtyard : MonoBehaviour
     Cleave spell;
     Pyre pyre;
     bool fire,third;
+    Elements elements;
+    int quick=-1;
+    void Select(int index)
+    {
+        quick=index-2;
+        fire=index==1;
+    }
+    int Selected=>quick>=0?quick+2:fire?1:0;
+    Vector3 Palm=>third && mage.Visible?mage.Hand:transform.position+transform.forward*.82f+transform.right*.28f-transform.up*.22f;
     Wizard mage;
     readonly List<Pyre> discs=new();
     readonly List<Cleave> waves=new();
@@ -23,9 +32,9 @@ public sealed class Courtyard : MonoBehaviour
     float fixedStep,gesture=-10;
     Vector3 moveInput;
     float recoil;
-    bool Charging=>pyre.Charging || spell.Charging;
+    bool Charging=>elements.Charging || pyre.Charging || spell.Charging;
     bool Ready=>!Charging;
-    float Charge=>fire?pyre.Charge:spell.Charge;
+    float Charge=>quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
     bool testing;
     GUIStyle label;
 
@@ -76,6 +85,7 @@ public sealed class Courtyard : MonoBehaviour
         walker.stepOffset=.22f;
         fixedStep=Time.fixedDeltaTime;
         mage=new Wizard();
+        elements=new Elements(transform,props);
         for(int i=0;i<2;i++)
         {
             var fx=new Veil(transform,props,i==0);
@@ -153,7 +163,7 @@ public sealed class Courtyard : MonoBehaviour
         if(keys==null || mouse==null) return;
         if(keys.escapeKey.wasPressedThisFrame)
         {
-            if(Charging) { if(fire) pyre.Clear(); else spell.Clear(); }
+            if(Charging) { if(quick>=0) elements.Cancel(); else if(fire) pyre.Clear(); else spell.Clear(); }
             Cursor.lockState=CursorLockMode.None;
             if(!Application.isEditor) Application.Quit();
             return;
@@ -178,9 +188,13 @@ public sealed class Courtyard : MonoBehaviour
         PositionCamera();
         if(Ready)
         {
-            if(keys.digit1Key.wasPressedThisFrame) fire=false;
-            if(keys.digit2Key.wasPressedThisFrame) fire=true;
-            if(mouse.scroll.y.ReadValue()!=0) fire=!fire;
+            if(keys.digit1Key.wasPressedThisFrame) Select(0);
+            if(keys.digit2Key.wasPressedThisFrame) Select(1);
+            if(keys.digit3Key.wasPressedThisFrame) Select(2);
+            if(keys.digit4Key.wasPressedThisFrame) Select(3);
+            if(keys.digit5Key.wasPressedThisFrame) Select(4);
+            float scroll=mouse.scroll.y.ReadValue();
+            if(scroll!=0) Select((Selected+(scroll>0?1:4))%5);
             if(mouse.leftButton.wasPressedThisFrame)
             {
                 BeginCast();
@@ -202,6 +216,7 @@ public sealed class Courtyard : MonoBehaviour
     void BeginCast()
     {
         if(!Ready) return;
+        if(quick>=0) {elements.Begin(quick);return;}
         if(fire)
         {
             pyre=discs.Find(d=>d.Ready && d.SinceImpact>1.8f)??NewDisc();
@@ -230,11 +245,13 @@ public sealed class Courtyard : MonoBehaviour
     {
         if(!Charging) return;
         if(Charge>=1) gesture=Time.unscaledTime;
-        if(fire) pyre.Release(Aim()); else spell.Release(Aim());
+        if(quick>=0)elements.Release(Aim(),Palm);
+        else if(fire) pyre.Release(Aim()); else spell.Release(Aim());
     }
 
     void ClearEffects()
     {
+        elements?.Clear();
         foreach(var wave in waves) wave.Clear();
         foreach(var disc in discs) disc.Clear();
         recoil=0; gesture=-10; moveInput=Vector3.zero;
@@ -244,6 +261,7 @@ public sealed class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
+        elements.Tick(Palm);
         float speed=1;
         recoil=0;
         for(int i=0;i<waves.Count;i++)
@@ -290,11 +308,11 @@ public sealed class Courtyard : MonoBehaviour
         if(transform.position.z>-8 && Time.time<15)
             GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),(fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
+        GUI.Label(new Rect(0,h-80,w,30),(quick>=0?Elements.Book[quick].name:fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1 / 2   Spell    |    Hold LMB    |    V   View    |    WASD   Move    |    Shift   Run    |    R   Reset    |    Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-5   Spell    |    Hold LMB    |    V   View    |    WASD   Move    |    Shift   Run    |    R   Reset    |    Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -621,7 +639,29 @@ public sealed class Courtyard : MonoBehaviour
         ResetCourt();
         wildlife &= prey.Alive && hunt.Kills==0;
         Debug.Log($"Bestiary: motion, kills, reset={wildlife}");
-        Debug.Log($"Veil test: pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        bool magic=true;
+        for(int k=0;k<3;k++)
+        {
+            ResetCourt();
+            hunt.Tick(new Vector3(0,0,-21));
+            var other=hunt.At(1);
+            other.root.position=prey.root.position+Vector3.right*1.62f;
+            Physics.SyncTransforms();
+            transform.position=prey.Center+new Vector3(.2f,1.1f,5);
+            transform.LookAt(prey.Center);
+            Select(k+2); BeginCast();ReleaseCast();
+            magic &= !Charging && prey.hp==prey.data.Health;
+            BeginCast();
+            yield return new WaitForSecondsRealtime(Elements.Book[k].time+.023f);
+            ReleaseCast();
+            yield return new WaitForSecondsRealtime(k==2?.37f:k==0?.145f:.05f);
+            Capture(Elements.Book[k].sound);
+            magic &= prey.hp==prey.data.Health-Elements.Book[k].damage;
+            magic &= k==0?prey.ice>0:other.hp<other.data.Health;
+            Debug.Log($"Bestiary: {Elements.Book[k].name}, remaining {prey.hp}, neighbor {other.hp}");
+        }
+        ResetCourt();Select(0);
+        Debug.Log($"Veil test: elements={magic}, pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
+        Application.Quit(magic && wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }
