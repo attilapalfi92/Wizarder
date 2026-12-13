@@ -24,7 +24,7 @@ Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the w
 1. Append a species and matching definition in the same order. Set health, pace, scale, height, radius and the surface file stem. Add a build branch in `CreatureArt.Build`.
 2. Use separate mounted parts for moving or detachable pieces. Match the joint names in `Hunt.Animate` and mount the head last. Reuse shared materials so per-hit tinting works.
 3. Add a description and check the framing in `Archive`. Add an explicit spawn in `Hunt` for a repeatable preview. The first seven spawns double as the bestiary camera subjects. Keep the main route clear and check the capsule from each side.
-4. Verify the first hit, a second cast while the first is in flight, death and reset. The current limits are 88 physical remains and 24 persistent stains. Creatures stop animating beyond 62 m and deactivate beyond 103 m.
+4. Verify the first hit, a second cast while the first is in flight, death and reset. A preallocated ring of 88 physical remains collides with terrain and scenery. These fragments ignore the player, creatures and one another. The last 24 stains persist until reset. Creatures stop animating beyond 62 m and deactivate beyond 103 m.
 
 ## Source materials
 

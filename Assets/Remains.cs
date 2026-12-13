@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Random;
 
@@ -13,14 +12,30 @@ internal sealed class Remains
         internal BoxCollider box;
         internal float until;
     }
-    readonly List<Piece> pool=new();
+    readonly Piece[] pool=new Piece[88];
     readonly Material blood=new Material(Resources.Load<Shader>("Bestiary"));
     readonly Mesh[] tissue=new Mesh[5];
     readonly Transform[] stains=new Transform[24];
     int oldest,nextStain;
-    internal int Active=>pool.FindAll(p=>p.body.gameObject.activeSelf).Count;
+    internal int Active=>System.Array.FindAll(pool,p=>p.body.gameObject.activeSelf).Length;
     public Remains()
     {
+        // Prime components once. Fragments hit the landscape but ignore the player,
+        // other fragments and creatures, even when multiple kills share one origin.
+        for(int i=0;i<pool.Length;i++)
+        {
+            var go=new GameObject("Remains"){layer=2};
+            go.SetActive(false);
+            var p=pool[i]=new Piece{filter=go.AddComponent<MeshFilter>(),render=go.AddComponent<MeshRenderer>(),
+                box=go.AddComponent<BoxCollider>(),body=go.AddComponent<Rigidbody>()};
+            p.body.excludeLayers=(1<<2)|(1<<12);
+            p.body.maxDepenetrationVelocity=2;
+            p.body.solverIterations=2;
+            p.render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            p.render.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.Off;
+            p.render.reflectionProbeUsage=UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            p.render.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+        }
         blood.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
         blood.SetTexture("_Skin",Resources.Load<Texture2D>("Library/brown_leather"));
         var flesh=new Color(.31f,.011f,.014f,.87f);
@@ -62,22 +77,15 @@ internal sealed class Remains
     }
     void Toss(Mesh mesh,Material mat,Vector3 at,Quaternion rotation,float scale,Vector3 force)
     {
-        Piece p=null;
-        foreach(var item in pool) if(!item.body.gameObject.activeSelf){p=item;break;}
-        if(p==null && pool.Count<88)
-        {
-            var go=new GameObject("Remains"){layer=2};
-            p=new Piece{filter=go.AddComponent<MeshFilter>(),render=go.AddComponent<MeshRenderer>(),box=go.AddComponent<BoxCollider>(),body=go.AddComponent<Rigidbody>()};
-            pool.Add(p);
-        }
-        p??=pool[oldest++%pool.Count];
+        var p=pool[oldest];
+        oldest=(oldest+1)%pool.Length;
         p.filter.sharedMesh=mesh;p.render.sharedMaterial=mat;
         p.box.center=mesh.bounds.center;
         p.box.size=Vector3.Max(Vector3.one*.04f,mesh.bounds.size*.59f);
         p.body.transform.localScale=Vector3.one*scale;
-        p.body.gameObject.SetActive(true);
-        p.body.position=at;p.body.rotation=rotation;
-        p.body.ResetCenterOfMass();p.body.ResetInertiaTensor();
+        p.body.transform.SetPositionAndRotation(at,rotation);
+        if(!p.body.gameObject.activeSelf)p.body.gameObject.SetActive(true);
+        else {p.body.position=at;p.body.rotation=rotation;}
         p.body.linearVelocity=force;p.body.angularVelocity=insideUnitSphere*13;
         p.until=Time.time+7;
     }
@@ -109,7 +117,8 @@ internal sealed class Remains
     }
     public void Reset()
     {
-        foreach(var p in pool)p.body.gameObject.SetActive(false);
+        oldest=nextStain=0;
+        foreach(var p in pool)if(p.body.gameObject.activeSelf)p.body.gameObject.SetActive(false);
         foreach(var t in stains)t.gameObject.SetActive(false);
     }
 }

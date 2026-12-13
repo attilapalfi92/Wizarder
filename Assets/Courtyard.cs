@@ -390,8 +390,8 @@ public sealed class Courtyard : MonoBehaviour
         RenderTexture.ReleaseTemporary(rt);
     }
 
-    // Batch players have no swap chain. Render explicitly and wait for the GPU
-    // at the end of each sample to include outstanding work in the timing.
+    // Batch players have no swap chain. Limit queued work to three frames and
+    // drain at each boundary so a later scene never pays for earlier renders.
     IEnumerator Benchmark(Camera cam)
     {
         var rt=RenderTexture.GetTemporary(1920,1200,24);
@@ -399,18 +399,28 @@ public sealed class Courtyard : MonoBehaviour
         cam.enabled=false;
         cam.targetTexture=rt;
         QualitySettings.vSyncCount=0;
+        void Drain()
+        {
+            var previous=RenderTexture.active;
+            RenderTexture.active=rt;
+            sync.ReadPixels(new Rect(0,0,1,1),0,0,false);
+            RenderTexture.active=previous;
+        }
         foreach(float scale in new[]{1f,.8333f,.667f})
         {
             third=false; Select(0);
             UniversalRenderPipeline.asset.renderScale=scale;
             ResetCourt();
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
+            Drain();
+            yield return null;
             var timer=System.Diagnostics.Stopwatch.StartNew();
             int frames=0;
             int stressFrame=0;
-            double stressStart=0;
+            double stressStart=0,spawnMs=0;
             for(int cycle=0;cycle<5;cycle++)
             {
+                int first=frames;
                 if(cycle==1)
                 {
                     ResetCourt();
@@ -445,6 +455,7 @@ public sealed class Courtyard : MonoBehaviour
                         mob.root.position=new(x,Marches.Height(x,-23),-23);
                         props.hunt.Hit(mob.hitbox,mob.hp,Vector3.back);
                     }
+                    spawnMs=(timer.Elapsed.TotalSeconds-stressStart)*1000;
                 }
                 else spell.Begin();
                 float start=Time.unscaledTime;
@@ -459,13 +470,13 @@ public sealed class Courtyard : MonoBehaviour
                     yield return null;
                     cam.Render();
                     frames++;
+                    if((frames-first)%3==0)Drain();
                 }
+                if((frames-first)%3!=0)Drain();
             }
-            RenderTexture.active=rt;
-            sync.ReadPixels(new Rect(0,0,1,1),0,0);
-            RenderTexture.active=null;
             timer.Stop();
-            Debug.Log($"Courtyard benchmark: seven deaths, scale {scale:F3}, {(frames-stressFrame)/(timer.Elapsed.TotalSeconds-stressStart):F1} fps");
+            double stressSeconds=timer.Elapsed.TotalSeconds-stressStart;
+            Debug.Log($"Courtyard benchmark: seven deaths, scale {scale:F3}, {(frames-stressFrame)/stressSeconds:F1} fps, {frames-stressFrame} frames in {stressSeconds:F3} s, spawn {spawnMs:F2} ms");
             Debug.Log($"Courtyard benchmark: scale {scale:F3}, {frames / timer.Elapsed.TotalSeconds:F1} fps, {timer.Elapsed.TotalMilliseconds/frames:F2} ms/frame");
         }
         cam.targetTexture=null;
