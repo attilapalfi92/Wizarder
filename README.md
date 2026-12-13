@@ -22,13 +22,13 @@ Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates o
 
 Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble is cosmetic debris. Props use approximate collision boxes and a fragment budget. Very thin cuts are skipped. Repeated cuts beyond five generations or the 100 additional parts budget remove prop fragments. The central stone has a separate 32-piece limit.
 
-After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits indoors and outdoors, and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
+After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Graphics
 
 The PC profile starts at native resolution with SMAA. **F1** selects 67% render scale, **F2** selects 83% and **F3** restores native resolution. At 1920 × 1200 these correspond to approximately 1280 × 800, 1600 × 1000 and 1920 × 1200.
 
-Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and two full charge and release cycles per sample across the courtyard and the valley. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
+Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and three full charge and release cycles per sample covering both spells, the courtyard and the valley. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
 The courtyard uses 2K diffuse, OpenGL normal and packed occlusion, roughness and metalness maps from Poly Haven, released under CC0. Source assets are [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement), [Medieval Blocks 02](https://polyhaven.com/a/medieval_blocks_02) and [Dark Rock](https://polyhaven.com/a/dark_rock).
 

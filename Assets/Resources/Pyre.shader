@@ -70,7 +70,7 @@ Shader "Wizarder/Pyre"
            float edge=r-.54+.115*(f-.36);
            float crest=exp(-abs(edge)*12);
            float wisps=saturate(1-r*1.14);
-           float heat=crest*1.16+(f+detail-.48)*wisps*1.85+wisps*.22;
+           float heat=crest*.84+(f+detail-.49)*wisps*1.47+wisps*.14;
            heat+=exp(-abs(r-.46+.04*f)*105)*.56;
            float mask=smoothstep(.035,.36,heat)*(1-smoothstep(.72,.98,r));
            return float4((flame(heat)*mask+float3(.46,.036,.002)*crest)*_Burn.y,mask*_Burn.y);
@@ -81,10 +81,10 @@ Shader "Wizarder/Pyre"
        float billow=turbulence(q*1.86+f*2.8-t*.83);
        float rim=r+(f-.42)*.46+(billow-.41)*.23;
        float density=1-smoothstep(.34,.74,rim);
-       float heat=1.48-rim*.94+billow*.79-1.59*t;
+       float heat=1.02-rim*1.17+(billow-.27)*1.06-1.04*t+.38*exp(-14*t);
        float alpha=density*(1-smoothstep(.59,1.72,t))*(1-smoothstep(.78,1,r));
        float3 smoke=lerp(float3(.018,.012,.011),float3(.18,.136,.11),f);
-       float3 c=smoke+flame(heat);
+       float3 c=smoke+flame(heat)*.87;
        float ring=exp(-abs(r-t*3.6)*53)*saturate(1-t*3.7)*(1-smoothstep(.87,1,r));
        float3 shock=SampleSceneColor(saturate(GetNormalizedScreenSpaceUV(i.pos)+p*.038*ring));
        return float4(c*alpha+(shock+.3)*ring*(1-alpha),alpha+ring*(1-alpha));

@@ -9,12 +9,12 @@ internal sealed class Pyre
     readonly Paving paving;
     readonly List<Stone> pieces;
     readonly AudioSource kindle,launch,burst;
-    readonly Transform[] sheets=new Transform[8];
-    readonly Material[] fire=new Material[8];
-    readonly Vector3[] offset=new Vector3[8];
+    readonly Transform[] sheets=new Transform[6];
+    readonly Material[] fire=new Material[6];
+    readonly Vector3[] offset=new Vector3[6];
     readonly ParticleSystem sparks;
     Vector3 position,direction,right;
-    float began,launchTime=-10,impact=-10,travel,last;
+    float carry,began,launchTime=-10,impact=-10,travel,last;
     bool flying;
     public bool Charging {get;private set;}
     public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/.65f):0;
@@ -88,6 +88,7 @@ internal sealed class Pyre
         launchTime=last=Time.unscaledTime;
         travel=0;
         flying=true;
+        burst.volume*=.28f;
         launch.Play();
     }
     public void Clear()
@@ -112,8 +113,8 @@ internal sealed class Pyre
     {
         impact=Time.unscaledTime;
         flying=false;
-        launch.volume=.23f;
-        burst.volume=solid?1:.56f;
+        launch.volume=.13f;
+        burst.volume=solid?.87f:.51f;
         burst.Play();
         for(int i=0;i<offset.Length;i++)
             offset[i]=i==0?Vector3.zero:Random.onUnitSphere*1.49f+Vector3.up*.69f;
@@ -158,11 +159,11 @@ internal sealed class Pyre
         float strength=Charging?Charge:1;
         if(Charging)
         {
-            position=eye.position+eye.forward*1.44f-eye.up*.19f;
+            position=eye.position+eye.forward*1.44f-eye.up*.39f+eye.right*.28f;
             direction=eye.forward;
             right=eye.right;
-            kindle.volume=.81f*strength;
-            launch.volume=1;
+            kindle.volume=.61f*strength;
+            launch.volume=.89f;
         }
         var up=Vector3.Cross(direction,right);
         for(int i=0;i<sheets.Length;i++)
@@ -174,16 +175,18 @@ internal sealed class Pyre
             if(active)
             {
                 float t=now-began;
-                float radius=Charging?.78f*strength:Mathf.Lerp(.82f,1.68f,Mathf.Clamp01(travel/6));
-                sheet.SetPositionAndRotation(position,Quaternion.LookRotation(direction,up)*
+                float radius=Charging?.59f*strength:Mathf.Lerp(.59f,1.63f,Mathf.Clamp01(travel/6));
+                var at=Charging?position:position+direction*Mathf.Max(0,1.42f-travel);
+                sheet.SetPositionAndRotation(at,Quaternion.LookRotation(direction,up)*
                     Quaternion.Euler(30+19*Mathf.Sin(t*4),20*Mathf.Sin(5*t),t*177));
                 sheet.localScale=Vector3.one*radius*2;
                 fire[i].SetVector("_Burn",new Vector4(t,strength,0,0));
-                for(int k=0;k<4;k++)
+                carry+=Mathf.Min(.05f,Time.unscaledDeltaTime)*(Charging?156:385);
+                for(;carry>=1;carry--)
                 {
                     var v=Random.insideUnitCircle.normalized;
                     var rim=(sheet.right*v.x+sheet.up*v.y)*radius*.54f;
-                    Emit(position+rim,Vector3.Cross(direction,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.56f),.048f*strength);
+                    Emit(at+rim,Vector3.Cross(direction,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.56f),.048f*strength);
                 }
             }
             else
@@ -191,7 +194,7 @@ internal sealed class Pyre
                 float spread=1-Mathf.Exp(-age*9);
                 var p=position+offset[i]*spread+Vector3.up*(age*age*1.55f+age*.89f);
                 sheet.SetPositionAndRotation(p,eye.rotation);
-                sheet.localScale=Vector3.one*(.42f+spread*(i==0?7.8f:3.6f)+age*1.45f);
+                sheet.localScale=Vector3.one*(.42f+spread*(i==0?6.9f:3.45f)+age*1.45f);
                 fire[i].SetVector("_Burn",new Vector4(age,1,1,i));
             }
         }

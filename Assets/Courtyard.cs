@@ -226,21 +226,23 @@ public sealed class Courtyard : MonoBehaviour
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
             var timer=System.Diagnostics.Stopwatch.StartNew();
             int frames=0;
-            for(int cycle=0;cycle<2;cycle++)
+            for(int cycle=0;cycle<3;cycle++)
             {
-                if(cycle>0)
+                if(cycle==1)
                 {
                     ResetCourt();
                     walker.enabled=false;
                     walker.transform.position=new Vector3(3,Marches.Height(3,-44),-44);
                     walker.enabled=true;
                 }
-                spell.Begin();
+                if(cycle==2) {ResetCourt();pyre.Begin();}
+                else spell.Begin();
                 float start=Time.unscaledTime;
-                while(spell.Charging || spell.Age<.9f)
+                while(cycle==2?Time.unscaledTime-start<2.5f:spell.Charging || spell.Age<.9f)
                 {
                     if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
-                    yaw=(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
+                    if(pyre.Charging && Time.unscaledTime-start>=.95f) pyre.Release();
+                    yaw=cycle==2?0:(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
                     PositionCamera();
                     yield return null;
                     cam.Render();
@@ -358,6 +360,8 @@ public sealed class Courtyard : MonoBehaviour
         pyre.Begin();
         yield return new WaitForSecondsRealtime(.7f);
         Capture("Kindle");
+        yield return null;
+        yield return null;
         pyre.Release();
         fireOk &= pyre.Flying && pieces.Count==1;
         yield return new WaitForSecondsRealtime(.14f);
@@ -379,6 +383,15 @@ public sealed class Courtyard : MonoBehaviour
         fireOk &= !coffer.obj.activeSelf;
         ResetCourt();
         fireOk &= coffer.obj.activeSelf && pyre.Ready;
+        View("Daylight",3,-44,148,-4);
+        pyre.Begin();
+        yield return new WaitForSecondsRealtime(.74f);
+        pyre.Release();
+        yield return new WaitForSecondsRealtime(.42f);
+        Capture("Flight");
+        fireOk &= pyre.Flying;
+        ResetCourt();
+        fireOk &= !pyre.Flying && pyre.Ready;
         Debug.Log($"Veil test: pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
         Application.Quit(fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
