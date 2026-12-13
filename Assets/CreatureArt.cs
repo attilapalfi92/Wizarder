@@ -2,7 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 // Prefabs are assembled once per species. Instances share all meshes and materials.
-internal static class CreatureArt
+internal static partial class CreatureArt
 {
     internal enum Species { Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner }
     internal sealed class Definition
@@ -83,6 +83,7 @@ internal static class CreatureArt
         root.layer=12;
         var mat=new Material(Resources.Load<Shader>("Bestiary"));
         mat.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
+        if(kind==Species.Colossus)mat.SetFloat("_Mineral",1);
         mat.SetTexture("_Skin",Resources.Load<Texture2D>("Library/"+spec.Surface));
         var body=new Shape(); var face=new Shape();
         var neck=Vector3.zero;
@@ -98,70 +99,24 @@ internal static class CreatureArt
                 face.Ball(p+Vector3.forward*size*1.19f,new(size*.14f,size*.64f,size*.11f),claw,8);
             }
         }
-        void Teeth(float y,float z,float w,int count)
-        {
-            for(int j=0;j<count;j++)
-            {
-                float x=w*(j*2f/(count-1)-1);
-                float len=(j==0||j==count-1)?.14f:.046f+.025f*Abs(Sin(j*3));
-                face.Spindle(new(x,y,z-Abs(x)*.31f),new(x*.97f,y-len,z-Abs(x)*.22f),.019f,0,bone);
-            }
-        }
         if(kind==Species.Hart || kind==Species.Tusk || flyer)
         {
             bool boar=kind==Species.Tusk;
             Color hide=boar?new(.11f,.103f,.091f,.16f):flyer?new(.174f,.032f,.014f,.38f):fur;
-            body.Ball(new(0,.83f,0),new(boar?.49f:.36f,boar?.47f:.365f,.85f),hide,24);
-            body.Ball(new(0,.92f,.34f),new(.399f,.42f,.44f),hide,20);
-            neck=flyer?new(0,1.26f,.876f):new(0,boar?.82f:1.16f,.698f);
-            body.Curve(new(0,.91f,.31f),neck+Vector3.up*.013f,neck,.34f,.233f,hide);
+            neck=flyer?new(0,1.26f,.876f):new(0,boar?.846f:1.08f,.746f);
             if(flyer)
             {
+                Carve(body,hide,.83f,new(-.91f,.012f,.03f,.895f),new(-.467f,.22f,.219f,.879f),
+                    new(.046f,.39f,.358f,.884f),new(.339f,.327f,.378f,.963f),
+                    new(.612f,.214f,.197f,1.12f),new(.895f,.139f,.166f,1.265f));
                 Dragon(face,body,hide);
-                Eyes(.04f,.22f,.156f,.043f,eyes);
+                Eyes(.04f,.22f,.156f,.029f,eyes);
             }
-            else
-            {
-                face.Ball(Vector3.zero,new(.25f,.249f,.306f),boar?hide:bone,20);
-                face.Ball(new(0,-.056f,.275f),new(.136f,.124f,.278f),boar?hide:bone,18);
-                // Nasal cavity, maxilla and paired cheek ridges.
-                for(int s=-1;s<=1;s+=2)
-                {
-                    face.Curve(new(.033f*s,.192f,.126f),new(.078f*s,.14f,.361f),new(.077f*s,-.091f,.551f),.043f,.012f,boar?ash:bone);
-                    face.Ball(new(.033f*s,-.057f,.526f),new(.028f,.046f,.029f),coal,10,Quaternion.Euler(0,s*14,s*19));
-                    face.Curve(new(.215f*s,.046f,.139f),new(.282f*s,-.082f,.24f),new(.103f*s,-.153f,.39f),.057f,.023f,boar?ash:bone);
-                    face.Curve(new(.185f*s,-.046f,.211f),new(.165f*s,-.164f,.205f),new(.122f*s,-.206f,.158f),.028f,.003f,claw);
-                    for(int j=0;j<6;j++)
-                    {
-                        float z=.462f-j*.044f;
-                        face.Spindle(new(.106f*s,-.12f,z),new((.114f+.013f*j)*s,-.199f-.023f*Sin(j),z),.019f,.001f,bone);
-                    }
-                    for(int j=0;j<25;j++)
-                    {
-                        float t=j*.118f;
-                        face.Curve(new(s*.211f,.047f*Cos(t),.036f+Sin(t)*.134f),new(.279f*s,-.14f+Cos(t)*.189f,-.096f),
-                                   new((.313f+.068f*Sin(9*t))*s,-.27f+Cos(t)*.24f,-.165f-.14f*Sin(t)),.036f,.001f,claw);
-                    }
-                }
-
-                // Separate clumps follow the shoulder and flank instead of a uniform mane.
-                for(int k=0;k<480;k++)
-                {
-                    float a=k*2.4f;
-                    float z=.69f*Sin(k*1.643f);
-                    float rad=Sqrt(Max(.05f,1-z*z/.73f));
-                    Vector3 start=new((boar?.475f:.351f)*Cos(a)*rad,.83f+(boar?.46f:.36f)*Sin(a)*rad,z);
-                    Vector3 end=start+new Vector3(.076f*Cos(a),.096f*Sin(a)-.075f,-.18f-.092f*Sin(k*64));
-                    body.Spindle(start,end,.032f,.001f,k%6==0?ash:hide,4);
-                }
-                face.Ball(new(0,-.2f,.306f),new(.151f,.047f,.219f),claw);
-                Teeth(-.157f,.508f,.122f,9);
-                Eyes(.02f,.222f,.143f,.029f,eyes);
-            }
+            else Carrion(face,body,boar,hide);
             for(int k=0;k<13;k++)
             {
                 float z=.51f-k*.094f;
-                body.Curve(new(0,1.13f-z*z*.14f,z),new(0,1.42f,z-.09f),new(0,1.35f+.128f*Cos(k*.27f),z-.24f),.078f,.001f,boar?ash:claw);
+                body.Curve(new(0,.94f,z),new(0,1.24f,z-.09f),new(0,(boar?1.44f:1.32f)+.114f*Cos(k*.27f)+.069f*Grain(k),z-.24f),.083f,.001f,boar?ash:claw);
             }
             foreach(int s in new[]{-1,1})
             {
@@ -176,33 +131,23 @@ internal static class CreatureArt
                 }
                 else
                 {
-                    face.Curve(new(.052f*s,.044f,.292f),new(.219f*s,.141f,.221f),new(.293f*s,.159f,.07f),.042f,.005f,boar?ash:bone);
-                    face.Spindle(new(s*.18f,.136f,0),new(s*.43f,.296f,-.137f),.089f,.001f,hide);
-                    if(boar)
-                    {
-                        face.Curve(new(s*.12f,-.18f,.34f),new(s*.48f,-.13f,.5f),new(s*.31f,.23f,.45f),.061f,0,bone,14);
-                        face.Curve(new(s*.178f,-.148f,.25f),new(s*.38f,-.025f,.3f),new(s*.356f,.142f,.266f),.046f,0,bone);
-                    }
-                    else
-                    {
-                        face.Curve(new(.117f*s,.17f,0),new(.49f*s,.31f,-.14f),new(.61f*s,1.01f,-.36f),.085f,.001f,bone,14);
-                        for(int k=0;k<5;k++)
-                        {
-                            float t=k*.131f;
-                            face.Curve(new((.25f+t*.58f)*s,.259f+t,-.065f-t*.46f),new((.44f+t*.65f)*s,.316f+t,-.13f),
-                                new((.55f+t*.6f)*s,.54f+t,.06f-.49f*t),.039f,.001f,bone);
-                        }
-                    }
                     for(int j=0;j<2;j++)
                     {
                         var leg=new Shape();
                         float bend=j==0?.112f:-.154f;
-                        leg.Ball(new(0,-.139f,0),new(.157f,.274f,.195f),hide);
-                        leg.Spindle(new(0,-.24f,0),new(0,-.502f,bend),.129f,.069f,hide,12);
-                        leg.Ball(new(0,-.5f,bend),new(.088f,.107f,.084f),claw);
-                        leg.Spindle(new(0,-.5f,bend),new(.022f*s,-.777f,.035f),.069f,.051f,claw,12);
-                        for(int toe=-1;toe<=1;toe++)leg.Curve(new(.036f*toe,-.767f,.038f),new(.054f*toe,-.805f,.163f),new(.058f*toe,-.84f,.186f),.056f,.01f,coal);
-                        Limb(leg,new(s*.259f,.842f,j==0?-.47f:.41f),"Leg");
+                        Tendon(leg,hide,32,17,.65f,new(0,.246f,-.061f,.025f),new(0,.024f,0,.177f),
+                            new(.012f*s,-.16f,.049f,.155f),new(.026f*s,-.317f,bend*.43f,.097f),
+                            new(0,-.489f,bend,.062f),new(.013f*s,-.538f,bend,.074f),
+                            new(-.014f*s,-.699f,.021f,.042f),new(-.016f*s,-.785f,.028f,.058f));
+                        leg.Curve(new(.073f*s,-.214f,0),new(.061f*s,-.436f,bend*1.35f),
+                            new(.021f*s,-.684f,.025f),.028f,.012f,gristle,13);
+                        for(int toe=-1;toe<=1;toe+=2)
+                        {
+                            Tendon(leg,claw,8,8,.26f,new(0,-.704f,.008f,.023f),
+                                new(.031f*toe,-.776f,.059f,.047f),new(.046f*toe,-.796f,.128f,.041f),
+                                new(.061f*toe,-.829f,.167f,.001f));
+                        }
+                        Limb(leg,new(s*(boar?.257f:.213f),.842f,j==0?-.47f:.41f),"Leg");
                     }
                 }
                 if(flyer)
@@ -311,124 +256,7 @@ internal static class CreatureArt
                 Limb(tail,new(0,.634f,-.751f),"Tail");
             }
         }
-        else
-        {
-            bool specter=kind==Species.Mourner;
-            Color hide=specter?coal:ash;
-            neck=new(0,1.832f,.126f);
-            body.Band(hide,36,.067f,(.73f,.263f,.245f,0),(1.22f,.283f,.21f,0),(1.61f,.536f,.316f,0),(1.78f,.293f,.15f,0));
-            face.Ball(Vector3.zero,new(.214f,.267f,.217f),specter?coal:ash,22);
-            face.Ball(new(0,-.13f,.111f),new(.127f,.138f,.132f),claw);
-            face.Spindle(new(0,.074f,.217f),new(0,-.17f,.315f),.071f,.01f,bone);
-            Eyes(.016f,.202f,.089f,.023f,specter?frost:eyes);
-            Teeth(-.139f,.258f,.11f,7);
-            if(specter)
-            {
-                // A scalloped silk cowl with a deep opening and a torn train.
-                Vector3 Fold(float a,float t)
-                {
-                    float w=.286f+.351f*t+.011f*Sin(23*a+2*t);
-                    float y=2.17f-1.65f*t-.44f*Pow(t,3)*(.63f+.26f*Sin(17*a)+.17f*Sin(a*33));
-                    return new(w*Sin(a),y,.03f+(.299f+.223f*t)*Cos(a)-.36f*t*t);
-                }
-                for(int j=0;j<62;j++)
-                {
-                    float a=.87f+4.54f*j/62,b=.87f+4.54f*(j+1)/62;
-                    for(int k=0;k<7;k++)
-                    {
-                        float t=k/7f,u=(k+1)/7f;
-                        var color=j<2||j>=60?iron:k==6?new Color(.057f,.029f,.025f,.23f):coal;
-                        body.Ribbon(Fold(a,t),Fold(a,u),Fold(b,u),Fold(b,t),color);
-                    }
-                }
-                face.Ball(new(0,.12f,-.083f),new(.299f,.291f,.276f),coal,30);
-                for(int s=-1;s<=1;s+=2)
-                {
-                    face.Curve(new(0,.346f,.125f),new(.303f*s,.311f,.148f),new(.224f*s,-.163f,.177f),.08f,.062f,coal,15,10);
-                    face.Curve(new(0,.312f,.204f),new(.305f*s,.236f,.227f),new(.21f*s,-.282f,.198f),.014f,.009f,iron,21);
-                    for(int f=0;f<10;f++)
-                    {
-                        float x=s*(.149f+.008f*f);
-                        face.Curve(new(x,.11f,.131f),new(x*1.28f,-.152f,.269f),new(x*1.29f,-.414f+.115f*Cos(f),.183f),.015f,.002f,f%4==1?iron:coal);
-                    }
-                }
-            }
-            else
-            {
-                // Course the shoulders and breast in chipped, overlapping slabs.
-                for(int row=0;row<5;row++)
-                for(int j=0;j<9;j++)
-                {
-                    float a=(j-4)*.323f+row*.056f;
-                    float y=1.602f-.135f*row-.124f*Cos(a);
-                    float d=.465f-.03f*row;
-                    body.Ball(new(d*Sin(a),y,.349f*Cos(a)),new(.129f,.141f,.085f),
-                        (j+row)%5==0?claw:ash,7,Quaternion.Euler(-16,a*Rad2Deg,j*23));
-                }
-                face.Spindle(new(0,.14f,0),new(0,.259f,-.07f),.292f,.217f,claw,10);
-                face.Spindle(new(0,.214f,-.064f),new(0,.342f,-.069f),.282f,.311f,ash,10);
-            }
-            foreach(int s in new[]{-1,1})
-            {
-                face.Curve(new(s*.004f,.049f,.229f),new(s*.112f,.106f,.288f),new(s*.202f,.139f,.042f),.042f,.071f,specter?iron:ash,12,7);
-                face.Curve(new(s*.036f,-.04f,.201f),new(s*.181f,-.058f,.211f),new(s*.148f,-.253f,.054f),.031f,.004f,specter?claw:ash,11);
-            }
-            for(int k=-4;k<=4;k++)
-            {
-                float a=k*.32f;
-                if(specter)
-                    face.Curve(new(.229f*Sin(a),.148f,.153f*Cos(a)),new(.352f*Sin(a),.358f,.121f*Cos(a)),new(.438f*Sin(a),.468f+.118f*Cos(k*2),-.048f),.035f,.002f,iron,14);
-                else
-                    face.Spindle(new(.237f*Sin(a),.28f,.204f*Cos(a)-.064f),new(.248f*Sin(a),.38f+.04f*Cos(2*k),.213f*Cos(a)-.068f),.041f,.044f,ash,5);
-            }
-            if(specter)
-            {
-                body.Band(coal,72,.106f,(.05f,.429f,.398f,-.195f),(.44f,.36f,.314f,-.09f),(1.21f,.29f,.212f,0));
-                for(int j=0;j<25;j++)
-                {
-                    float a=j*PI*2/25;
-                    body.Curve(new(.274f*Sin(a),1.17f,.231f*Cos(a)),new(.332f*Sin(a),.682f,.358f*Cos(a)),new(.495f*Sin(a),.061f+.12f*Sin(j),.41f*Cos(a)-.27f),.051f,.005f,j%3==0?iron:coal);
-                }
-            }
-            foreach(int s in new[]{-1,1})
-            {
-                for(int k=0;k<(specter?8:2);k++)
-                {
-                    float h=1.68f-k*.091f;
-                    body.Curve(new(.019f*s,h-.082f,.277f),new(.44f*s,h,.369f),new(.29f*s,h+.07f,0),specter?.022f:.054f,.01f,specter?bone:iron);
-                }
-                var arm=new Shape();
-                arm.Spindle(Vector3.zero,new(.116f*s,-.491f,0),.17f,.112f,hide);
-                for(int i=0;i<5;i++)
-                {
-                    var at=new Vector3((.065f+i*.048f)*s,-i*.185f,.13f*i);
-                    if(i>0)arm.Spindle(at+new Vector3(-.05f*s,.193f,-.137f),at,specter?.102f:.191f,specter?.083f:.168f,hide,7);
-                    arm.Ball(at,new Vector3(.91f,1.3f,1)*(specter?.116f:.236f-i*.01f),hide,9,Quaternion.Euler(21,i*31,17));
-                    if(specter)
-                    {
-                        for(int j=-2;j<=2;j++)
-                            arm.Curve(at+new Vector3(s*.031f,.014f,j*.035f),at+new Vector3(s*.159f,-.194f,-.134f),at+new Vector3(s*.206f,-.57f+.164f*Cos(5*i+j),-.357f+j*.035f),.049f,.004f,j==0?iron:coal,8);
-                    }
-                    else
-                    {
-                        arm.Spindle(at,at+new Vector3(.293f*s,.094f,0),.182f,.125f,ash,5);
-                        for(int j=-1;j<=1;j++)
-                            arm.Ball(at+new Vector3(j*.104f*s,0,.134f),new(.106f,.153f,.096f),j==1?iron:ash,7,Quaternion.Euler(32,i*41,j*32));
-                    }
-                    arm.Curve(new(.254f*s,-.72f,.46f),new(.3f*s,-.88f,.32f+i*.064f),new(.188f*s,-1.1f,.3f+i*.069f),.042f,.006f,bone);
-                }
-                Limb(arm,new(s*.431f,1.653f,0),"Claw");
-                if(!specter)
-                {
-                    var leg=new Shape();
-                    leg.Spindle(Vector3.zero,new(0,-.91f,.026f),.218f,.158f,ash,9);
-                    for(int k=0;k<5;k++)leg.Ball(new(0,-k*.216f,.09f*Sin(k)),new(.203f,.249f,.232f),k==2?iron:ash,13);
-                    leg.Ball(new(0,-.954f,.103f),new(.207f,.121f,.337f),ash);
-                    Limb(leg,new(.23f*s,1.04f,0),"Leg");
-                }
-            }
-            body.Gem(new(0,1.43f,.33f),.128f,specter?frost:eyes);
-        }
+        else neck=kind==Species.Mourner?Mourner(body,face,Limb):Keeper(body,face,Limb);
         Limb(body,Vector3.zero,"Body");
         Limb(face,neck,"Head");
         root.transform.localScale=Vector3.one*spec.Size;

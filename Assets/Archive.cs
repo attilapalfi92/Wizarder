@@ -15,13 +15,13 @@ internal sealed class Archive
     readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length];
     readonly string[] notes={
         "A court sorcerer in embroidered silk, with a steel focus and an ivory surcoat.",
-        "Five tines branch from each antler. The pale skull sits above a heavy mantle of bristles.",
+        "Asymmetric antlers crown a bare skull. Strips of hide still cling to the ribs.",
         "Four pairs of hooked legs carry a low body beneath the hanging silk of the crypts.",
         "The sound of the bell beneath its jaw once warned the valley of a passing flock.",
         "Its stone plates carry the same lichen that grows on the fallen watchtowers.",
         "Twin pairs of tusks part the briars. A ridge of coarse spines runs down its back.",
         "A rusted carapace shields the joints of this low, fast hunter.",
-        "A figure in mourning silk drifts above the old processional roads."
+        "The shroud trails behind her. When she tilts her head, you can see the teeth inside the veil."
     };
     int index;
     float zoom,turn,height,fov;

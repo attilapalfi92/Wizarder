@@ -155,7 +155,11 @@ internal sealed class Hunt
             {
                 joint.localRotation=crawl?Quaternion.Euler(0,14*wave,sign*Max(0,wave)*11):Quaternion.Euler(21*Sin(m.stride+PI*(i%2)),0,0);
             }
-            if(i==m.joints.Length-1) joint.localRotation=Quaternion.Euler(5*Sin(m.stride*.5f)-22*Exp(-hit*7),9*Sin(m.stride*.32f),0);
+            if(m.parts[i]=="Head")
+            {
+                float tilt=m.species==Species.Mourner?14*Sin(m.stride*.22f)+9:0;
+                joint.localRotation=Quaternion.Euler(4*Sin(m.stride*.5f)-22*Exp(-hit*7),6*Sin(m.stride*.32f),tilt);
+            }
             if(m.parts[i]=="Wing")
             {
                 float beat=m.stride*.53f;
@@ -163,6 +167,13 @@ internal sealed class Hunt
             }
             if(m.parts[i]=="Talon")joint.localRotation=Quaternion.Euler(9*Sin(m.stride*.53f),0,sign*8);
             if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(10*Sin(m.stride),12*Sin(m.stride*.53f),0);
+            if(m.parts[i]=="Arm")
+            {
+                float phase=m.stride*.5f;
+                joint.localRotation=m.species==Species.Mourner
+                    ?Quaternion.Euler(-7+11*Sin(phase+sign),-sign*14,sign*(7+6*Cos(phase)))
+                    :Quaternion.Euler(wave*14,sign*4,sign*(3+3*Sin(phase)));
+            }
             if(m.parts[i]=="Claw")joint.localRotation=Quaternion.Euler(21*wave,0,sign*23);
         }
     }

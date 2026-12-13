@@ -3,6 +3,7 @@ Shader "Wizarder/Bestiary"
  Properties {
   _Skin("Skin detail",2D)="white"{}
   _Detail("Relief",2D)="white"{}
+  _Mineral("Lichen",Float)=0
   _Wound("Wound",Float)=0
   _Frost("Frost",Float)=0
  }
@@ -20,7 +21,7 @@ Shader "Wizarder/Bestiary"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    Texture2D _Skin,_Detail;
-   float _Wound,_Frost;
+   float _Wound,_Frost,_Mineral;
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float4 tint:COLOR;float3 q:TEXCOORD2;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
@@ -42,19 +43,30 @@ Shader "Wizarder/Bestiary"
            _Detail.Sample(sampler_TrilinearRepeat,detailUV.xz).r,_Detail.Sample(sampler_TrilinearRepeat,detailUV.xy).r));
        float pores=dot(w,float3(_Detail.Sample(sampler_TrilinearRepeat,uv.zy*2.64).r,
            _Detail.Sample(sampler_TrilinearRepeat,uv.xz*2.64).r,_Detail.Sample(sampler_TrilinearRepeat,uv.xy*2.64).r));
-       pat=saturate(pat*1.18+m*2.35+pores*.85);
+       // Keep the contrast of bark, leather and cracked earth on the hide.
+       float stain=saturate(pat*1.28);
+       pat=pat*.63+m*1.18+pores*.72;
        float3 dx=ddx(i.p),dy=ddy(i.p);
        float3 a=cross(dy,n),b=cross(n,dx);
        float det=dot(dx,a);
-       n=normalize(n-.007*sign(det)*(ddx(pat)*a+ddy(pat)*b)/max(abs(det),.000001));
-       float3 l=normalize(float3(.38,.77,1));
+       n=normalize(n-.016*sign(det)*(ddx(pat)*a+ddy(pat)*b)/max(abs(det),.000001));
+       float3 l=normalize(lerp(float3(.38,.77,1),float3(.85,.96,.61),step(800,i.p.y)));
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float day=Sunlight(_WorldSpaceCameraPos);
-       float3 lit=lerp(float3(.29,.36,.51),float3(1,.87,.62),day);
-       float3 pigment=i.tint.rgb*(.11+min(1.7,pat*pat*4.2));
-       float3 c=pigment*(lit*(.22+1.15*saturate(dot(l,n))*shade)+FireLight(i.p)+.08);
+       float3 lit=lerp(float3(.29,.36,.51),float3(1.06,.884,.658),day);
+       float3 pigment=i.tint.rgb*(.54+1.08*saturate(.91*stain+.52*m))*clamp(.54+3.7*m+1.67*pores,.56,1.67);
+       pigment*=lerp(float3(.62,.43,.37),float3(1.08,1.03,.97),smoothstep(.018,.18,pores+m));
+       if(_Mineral>.5 && i.tint.a<.4)
+       {
+           float3 lichen=_Skin.Sample(sampler_TrilinearRepeat,i.p.xz*.24+i.p.y*float2(.135,.273)).rgb;
+           pigment=i.tint.rgb*(.53+16*m+6*pores)*lerp(float3(.32,.401,.45),lichen*3.6,.46);
+           pigment*=.61+.47*smoothstep(.017,.095,m);
+       }
+       float3 fill=lerp(float3(.139,.183,.24),float3(.26,.244,.206),day);
+       float3 c=pigment*(lit*(1.16*saturate(dot(l,n))*shade)+FireLight(i.p)+fill*(.68+.43*n.y));
        float rim=pow(1-saturate(abs(dot(n,v))),3);
-       c+=i.tint.a*(.24*lit*rim+pow(saturate(dot(reflect(-v,n),l)),22)*.43*shade)*(.41+pat);
+       float gloss=pow(saturate(dot(normalize(l+v),n)),lerp(22,87,saturate(pat)));
+       c+=i.tint.a*(rim*float3(.22,.245,.294)+gloss*lit*.63*shade)*(.16+saturate(.57*pat));
        if(i.tint.r>1.5)c=i.tint.rgb*(.53+.7*pat);
        c=lerp(c,float3(.44,.74,.89)*(.41+pat+rim),_Frost*.75);
        c+=float3(.92,.105,.025)*_Wound;
