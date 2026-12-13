@@ -77,10 +77,11 @@ internal sealed partial class Masonry
         for(int side=0;side<4;side++)
         {
             var rot=Quaternion.Euler(0,side*90,0);
-            Cloister(rot);
+            if(side!=2) Cloister(rot);
             Railing(rot,side==2);
-            for(int k=-4;k<=4;k++)
+            for(int k=-4;k<=4 && side!=2;k++)
             {
+                if((side==1 || side==3) && (side==1?k:-k)>1) continue;
                 var p=rot*new Vector3(k*6,0,Random.Range(28f,40f));
                 float h=Random.Range(7f,24f);
                 if(side==0 && Abs(k)<=2) h=4+k;
@@ -104,8 +105,9 @@ internal sealed partial class Masonry
         foreach(int sign in new[]{-1,1})
         {
             Barrier(new(8*sign,2,0),new(.86f,4,16));
-            Barrier(new(0,2,8*sign),new(16,4,.86f));
+            Barrier(new(4.9f*sign,2,-8),new(6.2f,4,.86f));
         }
+        Barrier(new(0,2,8),new(16,4,.86f));
         return world;
     }
 }

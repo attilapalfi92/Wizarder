@@ -98,7 +98,7 @@ internal sealed class Breakables
     Part Fragment(Part source,Mesh mesh)
     {
         var original=source.obj.transform;
-        var go=new GameObject(source.obj.name);
+        var go=new GameObject(source.obj.name){layer=source.obj.layer};
         go.transform.SetPositionAndRotation(original.position,original.rotation);
         go.transform.localScale=original.lossyScale;
         go.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -157,7 +157,7 @@ internal sealed class Breakables
             var plane=new Plane(t.InverseTransformDirection(Vector3.up),t.InverseTransformPoint(Vector3.up*height));
             var spin=Vector3.Cross(Vector3.up,impulse)*.88f;
             var velocity=part.body?part.body.linearVelocity:Vector3.zero;
-            if(part.cuts<5 && parts.Count<100)
+            if(part.cuts<5 && parts.Count-originals.Count<100)
             {
                 var (lo,hi)=Cut(part,plane,out bool carryCrown);
                 if(!lo || !hi)

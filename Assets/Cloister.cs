@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 internal sealed partial class Masonry
 {
     // A tapered rib between arbitrary points, also used for tracery and branches.
-    void Rib(Vector3 a,Vector3 b,float r,float tip,Color c,int sides=5)
+    internal void Rib(Vector3 a,Vector3 b,float r,float tip,Color c,int sides=5)
     {
         Vector3 axis=(b-a).normalized;
         Vector3 x=Vector3.Cross(axis,Abs(axis.z)<.95f ? Vector3.forward:Vector3.up).normalized;

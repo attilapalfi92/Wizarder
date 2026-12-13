@@ -1,0 +1,12 @@
+Terrain and photogrammetry from Poly Haven (CC0). Converted to Unity meshes and textures for Wizarder.
+https://polyhaven.com/a/leafy_grass
+https://polyhaven.com/a/stony_dirt_path
+https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/rock_09
+https://polyhaven.com/a/dead_tree_trunk
+https://polyhaven.com/a/tree_stump_01
+https://polyhaven.com/a/wooden_bucket_02
+https://polyhaven.com/a/wooden_crate_01
+https://polyhaven.com/a/wooden_ladder
+https://polyhaven.com/a/flower_gazania
+https://polyhaven.com/a/wooden_barrels_01

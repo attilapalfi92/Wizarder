@@ -21,6 +21,7 @@ Shader "Wizarder/Close"
    #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+   #include "Marches.hlsl"
    Texture2D _Road_diff, _Road_nor_gl, _Road_arm;
    Texture2D _Rock_diff, _Rock_nor_gl, _Rock_arm;
    Texture2D _Wall_diff, _Wall_nor_gl, _Wall_arm;
@@ -68,7 +69,8 @@ Shader "Wizarder/Close"
    {
        float3 p=i.world, n=normalize(i.n), q=i.local;
        float3 eye=_WorldSpaceCameraPos, ray=normalize(p-eye);
-       float3 mist=float3(.074,.102,.119);
+       float3 mist=Horizon(eye);
+       float day=Sunlight(eye);
        float3 moon=normalize(float3(.188,.496,1));
        float r=length(ray-moon);
        if(_Sky>.5)
@@ -80,7 +82,11 @@ Shader "Wizarder/Close"
            sky+=float3(.76,.86,.91)*(.014/(.014+r*r*4))*smoothstep(.25,.85,f);
            float crater=_Rock_diff.Sample(sampler_TrilinearRepeat,(ray.xy-moon.xy)*4).r;
            sky+=float3(1.21,1.13,.94)*(1-smoothstep(.042,.044,r))*(.22+crater*4)*smoothstep(.14,.68,f);
-           return float4(sky,1);
+           float sun=length(ray-normalize(float3(.42,.37,-1)));
+           float3 azure=lerp(mist,float3(.069,.245,.49),saturate(ray.y*1.65));
+           azure=lerp(azure,float3(1,.86,.63),smoothstep(.51,.84,f)*saturate(ray.y*4));
+           azure+=float3(1,.7,.35)*(.025/(sun*sun+.009)+4*(1-smoothstep(.038,.04,sun)));
+           return float4(lerp(sky,azure,day),1);
        }
        bool stone=i.tag > -1.5;
        bool road=i.tag < -3.5 && i.tag > -4.5;
@@ -102,7 +108,7 @@ Shader "Wizarder/Close"
            base=_Relic.Sample(sampler_TrilinearRepeat,i.modelUV).rgb*1.45;
            n=normalize(lerp(n,i.n,.84));
        }
-       base=lerp(base,dot(base,float3(.25,.65,.10)).xxx,.49);
+       base=lerp(base,dot(base,float3(.25,.65,.10)).xxx,.49-.41*day);
        base*=1-.36*wet;
        float3 L=normalize(float3(.38,.77,1));
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(p));
@@ -208,6 +214,8 @@ Shader "Wizarder/Close"
        float dist=distance(p,eye);
        float drift=cloud(p.xz*.34+min(2,p.y)*1.45+_Time.y*.065);
        float fog=1-exp(-max(0,dist-5)*(.031+.18*drift*drift*exp(-abs(p.y)*.91)));
+       fog=lerp(fog,1-exp(-max(0,dist-8)*lerp(.029,.0095,day)),Exterior(eye));
+       lighting+=day*(.23+float3(.74,.57,.42)*shade*saturate(dot(n,L)))+FireLight(p);
        fog*=1-_Pressure.z*saturate(1-distance(p.xz,_Slice.xz)*.24);
        float3 c=lerp(base*lighting+glow,mist*(.7+.46*drift),fog);
        c*=lerp(.89,1.1,smoothstep(.016,.21,c.g));

@@ -24,7 +24,10 @@ public sealed class Courtyard : MonoBehaviour
         camera.GetUniversalAdditionalCameraData().requiresColorTexture=true;
         camera.fieldOfView=61;
         camera.nearClipPlane=.045f;
-        camera.farClipPlane=155;
+        camera.farClipPlane=480;
+        var cull=new float[32];
+        cull[8]=42; cull[9]=85; cull[10]=26;
+        camera.layerCullDistances=cull;
         camera.clearFlags=CameraClearFlags.SolidColor;
         stone=new Material(Resources.Load<Shader>("Close"));
         void Surface(string slot,string id)
@@ -45,7 +48,8 @@ public sealed class Courtyard : MonoBehaviour
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
         sky.name="Moon and cloud";
         Destroy(sky.GetComponent<Collider>());
-        sky.transform.localScale=Vector3.one*130;
+        sky.transform.SetParent(transform,false);
+        sky.transform.localScale=Vector3.one*500;
         var skyMat=new Material(stone);
         skyMat.SetFloat("_Sky",1);
         skyMat.SetFloat("_Cull",1);
@@ -117,7 +121,7 @@ public sealed class Courtyard : MonoBehaviour
         pitch=Mathf.Clamp(pitch-delta.y*.105f,-76,78);
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
-        walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*3.9f);
+        walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*(keys.leftShiftKey.isPressed?9f:3.9f));
         PositionCamera();
         if(mouse.leftButton.wasPressedThisFrame) spell.Begin();
         if(mouse.leftButton.wasReleasedThisFrame) spell.Release();
@@ -145,11 +149,13 @@ public sealed class Courtyard : MonoBehaviour
         Line(w/2-325,h-82,650,64);
         GUI.color=new Color(.94f,.82f,.62f);
         if(spell.Charging) Line(w/2-spell.Charge*120,h-52,spell.Charge*240,2);
+        if(transform.position.z>-8 && Time.time<15)
+            GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
         GUI.Label(new Rect(0,h-80,w,30),spell.Charge>=1 ? "Reality Fracture   /   Release to cast" : "Reality Fracture",label);
         label.fontSize=14;
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"LMB   Hold to fully charge, then release     |     WASD   Move     |     R   Reset     |     Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"LMB   Hold and release   |   WASD   Move   |   Shift   Run   |   R   Reset   |   Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -203,13 +209,19 @@ public sealed class Courtyard : MonoBehaviour
             int frames=0;
             for(int cycle=0;cycle<2;cycle++)
             {
-                if(cycle>0) ResetCourt();
+                if(cycle>0)
+                {
+                    ResetCourt();
+                    walker.enabled=false;
+                    walker.transform.position=new Vector3(3,Marches.Height(3,-44),-44);
+                    walker.enabled=true;
+                }
                 spell.Begin();
                 float start=Time.unscaledTime;
                 while(spell.Charging || spell.Age<.9f)
                 {
                     if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
-                    yaw=4+6*Mathf.Sin(frames*Mathf.PI/25);
+                    yaw=(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
                     PositionCamera();
                     yield return null;
                     cam.Render();
@@ -308,7 +320,21 @@ public sealed class Courtyard : MonoBehaviour
         restored &= pieces.Count==1 && spell.Ready && Time.timeScale==1;
         bool corridor=Breakables.InPath(new Vector3(0,0,29),Vector3.zero,Vector3.forward,Vector3.right)
             && !Breakables.InPath(new Vector3(2.1f,0,8),Vector3.zero,Vector3.forward,Vector3.right);
-        Debug.Log($"Veil test: gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        for(int i=0;i<110;i++) walker.Move(new Vector3(0,-.04f,-.13f));
+        bool fields=walker.transform.position.z< -20 && walker.transform.position.y> -1;
+        Debug.Log($"Marches exit {walker.transform.position} {fields}");
+        yaw=180; pitch=2; PositionCamera(); Capture("Road");
+        void View(string name,float x,float z,float angle,float tilt)
+        {
+            transform.SetPositionAndRotation(new Vector3(x,Marches.Height(x,z)+1.65f,z),Quaternion.Euler(tilt,angle,0));
+            Capture(name);
+        }
+        View("Ash",3,-44,148,2);
+        View("Hollow",-33,-49,180,4);
+        View("Arcades",43,-92,158,-4);
+        View("Camp",1,-12,145,12);
+        ResetCourt();
+        Debug.Log($"Veil test: fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
+        Application.Quit(fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }

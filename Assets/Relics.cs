@@ -50,9 +50,9 @@ internal sealed partial class Masonry
         Abbey(new(-6.36f,0,15.5f),-4,1.025f);
         Abbey(new(16,0,4),90,1.08f);
         Abbey(new(-16,0,-2),-90,1.24f);
-        Abbey(new(1,0,-16),180,1.06f);
+
         Place("Cathedral",new(11.88f,-.6f,18),1.07f,19);
-        Place("Gate",new(0,0,-7.84f),1.2f,180);
+
 
         // The canopy overhangs the paving, but the trunks stay at the boundary.
         props.Add(Place("Tree",new(-6.75f,-.09f,5.7f),.478f,68));
@@ -86,5 +86,6 @@ internal sealed partial class Masonry
         props.Add(Place("Lantern",new(-6.15f,1.10f,-1.7f),1f,13),barrel,6);
         lanterns[2]=new(-6.15f,1.34f,-1.7f,0);
         props.SetLights(lanterns);
+        new Marches(stone,props,Place);
     }
 }
