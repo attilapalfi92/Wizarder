@@ -5,7 +5,6 @@ Shader "Wizarder/Downs"
   _Dirt_diff ("Trail",2D)="white"{}
   _Sod_nor_gl ("Meadow normal",2D)="bump"{}
   _Dirt_nor_gl ("Trail normal",2D)="bump"{}
-  _Leaves ("Foliage",Float)=0
  }
  SubShader
  {
@@ -22,13 +21,11 @@ Shader "Wizarder/Downs"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    Texture2D _Sod_diff,_Sod_nor_gl,_Dirt_diff,_Dirt_nor_gl;
-   float _Leaves;
    float4 _Pressure;
    struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
        V o;
-       if(_Leaves>.5) p.x+=c.a*.075*sin(p.z*1.4+p.x+_Time.y*2.6);
        o.pos=TransformObjectToHClip(p);o.p=p;o.n=n;o.c=c;
        return o;
    }
@@ -36,9 +33,8 @@ Shader "Wizarder/Downs"
    {
        float3 eye=_WorldSpaceCameraPos;
        float d=distance(eye,i.p),day=Sunlight(eye);
-       float3 base=i.c.rgb;
+       float3 base;
        float3 n=normalize(i.n);
-       if(_Leaves<.5)
        {
            float2 uv=i.p.xz*.31;
            float3 grass=_Sod_diff.Sample(sampler_TrilinearRepeat,uv).rgb;
@@ -49,7 +45,7 @@ Shader "Wizarder/Downs"
                  _Dirt_nor_gl.Sample(sampler_TrilinearRepeat,uv*.87).xyz,road)*2-1;
            n=normalize(n+float3(m.x,0,m.y)*.85);
        }
-       else n=normalize(float3(n.x*.57,1,n.z*.57));
+
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float diffuse=saturate(dot(n,normalize(float3(.38,.77,1))));
        float3 warm=float3(.24,.24,.25)+float3(1.08,.94,.71)*diffuse*shade;

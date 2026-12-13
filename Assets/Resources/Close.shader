@@ -1,6 +1,7 @@
 Shader "Wizarder/Close"
 {
  Properties {
+   _Bark ("Bark", Float) = 0
    _Sky ("Sky dome", Float) = 0
    _Relic ("Relic albedo", 2D) = "white" {}
    [HideInInspector] _Cull ("Cull", Float) = 2
@@ -33,7 +34,7 @@ Shader "Wizarder/Close"
    float4 _Gas[4];
    float4 _Lanterns[3];
    CBUFFER_START(UnityPerMaterial)
-   float _Sky;
+   float _Sky, _Bark;
    CBUFFER_END
    V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 modelUV:TEXCOORD1,float4 c:COLOR)
    {
@@ -107,6 +108,14 @@ Shader "Wizarder/Close"
        {
            base=_Relic.Sample(sampler_TrilinearRepeat,i.modelUV).rgb*1.45;
            n=normalize(lerp(n,i.n,.84));
+       }
+       if(_Bark>.5)
+       {
+           float2 scale=float2(.72,.48);
+           float3 wood=lerp(_Relic.Sample(sampler_TrilinearRepeat,p.xy*scale).rgb,
+                            _Relic.Sample(sampler_TrilinearRepeat,p.zy*scale).rgb,
+                            smoothstep(.38,.82,abs(i.n.x)));
+           base=wood*float3(.68,.49,.33)*(.61+.52*noise(p.xz+p.y*.57));
        }
        base=lerp(base,dot(base,float3(.25,.65,.10)).xxx,.49-.41*day);
        base*=1-.36*wet;

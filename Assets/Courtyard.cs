@@ -352,7 +352,8 @@ public sealed class Courtyard : MonoBehaviour
         }
         View("Ash",3,-44,148,2);
         View("Hollow",-33,-49,180,4);
-        View("Arcades",43,-92,158,-4);
+        View("Bark",43,-89,180,0);
+        View("Arcades",43,-79-Mathf.Sin(43*.07f)*7,175,-4);
         View("Camp",1,-12,145,12);
         ResetCourt();
         pyre.Begin(); pyre.Release();

@@ -10,3 +10,4 @@ https://polyhaven.com/a/wooden_crate_01
 https://polyhaven.com/a/wooden_ladder
 https://polyhaven.com/a/flower_gazania
 https://polyhaven.com/a/wooden_barrels_01
+https://polyhaven.com/a/tree_bark_03 (trunk texture)

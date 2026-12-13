@@ -6,7 +6,7 @@ using static UnityEngine.Random;
 // South is negative Z. The terrain and every rooted prop use the same height field.
 internal sealed class Marches
 {
-    readonly Material ground, grass, crown, stone;
+    readonly Material ground, grass, crown, stone, woodFinish;
     readonly Breakables props;
     readonly System.Func<string,Vector3,float,float,GameObject> place;
     static float Blend(float a,float b,float t)=>SmoothStep(0,1,InverseLerp(a,b,t));
@@ -44,6 +44,9 @@ internal sealed class Marches
             ground.SetTexture("_Sod_"+map,Resources.Load<Texture2D>("Stonework/leafy_grass_"+map+"_2k"));
             ground.SetTexture("_Dirt_"+map,Resources.Load<Texture2D>("Stonework/stony_dirt_path_"+map+"_2k"));
         }
+        woodFinish=new Material(stone);
+        woodFinish.SetFloat("_Bark",1);
+        woodFinish.SetTexture("_Relic",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
         grass=Spray(false); crown=Spray(true);
         for(int x=-168;x<168;x+=24)
         for(int z=-296;z<-8;z+=24) Tile(x,z);
@@ -147,10 +150,24 @@ internal sealed class Marches
         {
             var grave=new Masonry();
             float h=Range(.74f,1.63f);
-            var grey=new Color(.31f,.29f,.27f);
+            var grey=new Color(.235f,.217f,.194f)*Range(.66f,1.19f);
+            grave.Block(new(0,.1f,0),new(.94f,.29f,.46f),grey,.81f);
+            grave.Block(new(0,.26f,0),new(.8f,.08f,.39f),grey,.96f);
             grave.Block(new(0,h*.49f,0),new(.69f,h,.23f),grey,.94f);
             grave.Block(new(0,h,0),new(.79f,.14f,.32f),grey,.85f);
-            grave.Block(new(0,h+.12f,0),new(.68f,.15f,.25f),grey,.16f);
+            if(j%3==0)
+            {
+                grave.Block(new(0,h+.33f,0),new(.12f,.64f,.145f),grey);
+                grave.Block(new(0,h+.47f,0),new(.46f,.11f,.145f),grey);
+            }
+            else
+            {
+                grave.Block(new(0,h+.12f,0),new(.68f,j%2==0?.15f:.38f,.25f),grey,.16f);
+                for(int side=-1;side<=1;side+=2)
+                    grave.Block(new(side*.29f,h*.52f,.116f),new(.07f,h*.86f,.084f),grey,.89f,8);
+            }
+            for(int line=0;line<3;line++)
+                grave.Block(new(0,h*(.32f-line*.048f),.12f),new(.34f-.06f*line,.014f,.02f),grey*.6f);
             grave.Block(new(0,h*.64f,.122f),new(.063f,.44f,.04f),grey);
             grave.Block(new(0,h*.7f,.122f),new(.32f,.07f,.04f),grey);
             var go=grave.Build("Gravestone",stone);
@@ -243,22 +260,25 @@ internal sealed class Marches
         var tile=terrain.Build("Downland",ground,0);
         if(Abs(x+12)>120 || z<-248) return;
         tile.AddComponent<MeshCollider>();
+        var saved=state;
         var field=new Batch();
-        for(int i=0;i<1650;i++)
+        for(int i=0;i<3680;i++)
         {
             float a=x+value*24,b=z+value*24;
             if(Path(a,b)<1.5f+value || b>-13) continue;
             var p=At(a,b,-.048f);
-            float h=.16f+value*.26f+.34f*PerlinNoise(a*.41f,b*.41f);
-            var tint=Color.Lerp(new(.13f,.21f,.044f),new(.65f,.46f,.084f),PerlinNoise(a*.09f,b*.09f));
+            float h=.115f+value*.19f+.34f*PerlinNoise(a*.41f,b*.41f);
+            var tint=Color.Lerp(new(.09f,.23f,.032f),new(.72f,.41f,.068f),PerlinNoise(a*.09f,b*.09f));
             tint*=Range(.85f,1.65f);
-            for(int k=0;k<3;k++)
+            for(int k=0;k<2;k++)
             {
-                var dir=Quaternion.Euler(0,120*k+i,0)*Vector3.right;
-                field.Blade(p,dir*.33f,p+Vector3.up*h+Vector3.Cross(dir,Vector3.up)*h*.21f,tint);
+                var dir=Quaternion.Euler(0,92*k+i*131,0)*Vector3.right;
+                var bend=Vector3.Cross(dir,Vector3.up)*Range(-.27f,.27f)+Vector3.right*.12f;
+                field.Blade(p,dir*Range(.19f,.43f),p+(Vector3.up+bend)*h,tint);
             }
         }
         field.Build("Bentgrass",grass,8);
+        state=saved;
     }
 
     void Ash(float x,float z,float size)
@@ -266,9 +286,14 @@ internal sealed class Marches
         var bark=new Masonry();
         var leaves=new Batch();
         Vector3 root=At(x,z,-.25f);
-        var fork=root+Vector3.up*size*3.5f;
+        var fork=root+new Vector3(.43f*Sin(x),3.35f+.57f*Cos(z),.37f*Cos(x))*size;
         var wood=new Color(.145f,.103f,.08f);
         bark.Rib(root,fork,.46f*size,.22f*size,wood,10);
+        for(int k=0;k<8;k++)
+        {
+            var end=root+Quaternion.Euler(0,k*45+x,0)*Vector3.forward*(1.15f+.53f*Sin(z+k))*size;
+            bark.Rib(root+Vector3.up*1.14f*size,At(end.x,end.z,-.14f),.26f*size,.057f,wood,7);
+        }
         for(int k=0;k<18;k++)
         {
             var dir=Quaternion.Euler(0,k*137f,0)*Vector3.right;
@@ -285,7 +310,7 @@ internal sealed class Marches
                 leaves.Blade(p,onUnitSphere*.38f*size,p+onUnitSphere*.84f*size,tint);
             }
         }
-        var trunk=bark.Build("Amber ash",stone);
+        var trunk=bark.Build("Amber ash",woodFinish);
         var box=trunk.AddComponent<CapsuleCollider>();
         box.center=root+Vector3.up*size*2; box.radius=.43f*size; box.height=4*size;
         leaves.Build("Amber canopy",crown,0);
