@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 public sealed class Courtyard : MonoBehaviour
 {
     readonly List<Stone> pieces = new();
-    readonly Breakables props=new();
+    Breakables props;
     Paving paving;
     Material stone;
     CharacterController walker;
@@ -55,6 +55,7 @@ public sealed class Courtyard : MonoBehaviour
         moon.shadows=LightShadows.Soft;
         moon.shadowBias=.3f;
         moon.shadowNormalBias=.45f;
+        props=new Breakables();
         new Masonry().Construct(stone,props);
         paving=new Paving(stone);
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -146,6 +147,7 @@ public sealed class Courtyard : MonoBehaviour
     void Update()
     {
         if(testing) return;
+        props.hunt.Tick(walker.transform.position);
         var keys=Keyboard.current;
         var mouse=Mouse.current;
         if(keys==null || mouse==null) return;
@@ -290,6 +292,7 @@ public sealed class Courtyard : MonoBehaviour
         label.fontSize=17;
         GUI.Label(new Rect(0,h-80,w,30),(fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
+        props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
         GUI.Label(new Rect(0,h-52,w,30),"1 / 2   Spell    |    Hold LMB    |    V   View    |    WASD   Move    |    Shift   Run    |    R   Reset    |    Esc   Exit",label);
     }
@@ -366,6 +369,7 @@ public sealed class Courtyard : MonoBehaviour
                 {
                     if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
                     if(pyre.Charging && Time.unscaledTime-start>=.95f) ReleaseCast();
+                    props.hunt.Tick(walker.transform.position);
                     if(cycle!=2) yaw=(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
                     PositionCamera();
                     yield return null;
@@ -593,7 +597,31 @@ public sealed class Courtyard : MonoBehaviour
         Capture("PierAfter");
         Debug.Log($"Marches exit checks: shoulder={shoulder}, overlap={overlap}, collapse={collapse}, sections={structures.Count}");
         ResetCourt();
+        var hunt=props.hunt;
+        var prey=hunt.At(0);
+        var before=prey.Center;
+        for(int i=0;i<18;i++) {hunt.Tick(new Vector3(1,1,-20)); yield return null;}
+        bool wildlife=Vector3.Distance(prey.Center,before)>.01f;
+        for(int i=0;i<CreatureArt.Catalog.Length;i++)
+        {
+            var mob=hunt.At(i);
+            transform.position=mob.Center+new Vector3(1.56f,.75f,3.4f)*mob.data.Size;
+            transform.LookAt(mob.Center+Vector3.up*.15f);
+            Capture(mob.species.ToString());
+        }
+        transform.position=prey.Center+new Vector3(.53f,1,5);
+        transform.LookAt(prey.Center);
+        fire=false;
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.72f);
+        ReleaseCast();
+        yield return new WaitForSecondsRealtime(.56f);
+        Capture("Rupture");
+        wildlife &= !prey.Alive && hunt.Kills>0;
+        ResetCourt();
+        wildlife &= prey.Alive && hunt.Kills==0;
+        Debug.Log($"Bestiary: motion, kills, reset={wildlife}");
         Debug.Log($"Veil test: pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        Application.Quit(wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }

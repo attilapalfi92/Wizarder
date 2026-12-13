@@ -129,6 +129,7 @@ internal sealed class Pyre
             Emit(position,Random.onUnitSphere*Random.Range(2f,12f)+Vector3.up*2,Random.Range(.44f,1.76f),Random.Range(.035f,.127f));
         if(!solid) return;
         props.buildings.Blast(position);
+        props.hunt.Blast(position);
         props.Blast(position);
         paving.Break(position,direction);
         for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)

@@ -1,0 +1,195 @@
+using UnityEngine;
+using System.Collections.Generic;
+using static UnityEngine.Mathf;
+using static CreatureArt;
+using Object=UnityEngine.Object;
+
+internal sealed class Hunt
+{
+    internal sealed class Mob
+    {
+        public Transform root;
+        public Definition data;
+        public Species species;
+        public Vector3 home;
+        public CapsuleCollider hitbox;
+        public Renderer[] render;
+        public Transform[] joints;
+        public int hp;
+        public float ice,stun,lastHit=-100,stride,angle;
+        public bool Alive=>hp>0;
+        public Vector3 Center=>root.TransformPoint(hitbox.center);
+    }
+    readonly List<Mob> pack=new();
+    readonly Dictionary<Collider,Mob> lookup=new();
+    readonly MaterialPropertyBlock props=new();
+    readonly Remains gore=new();
+    readonly GameObject[] originals=new GameObject[Catalog.Length];
+    internal Mob Last;
+    internal int Kills;
+    public Hunt()
+    {
+        var saved=Random.state;
+        Random.InitState(1731);
+        for(int i=0;i<originals.Length;i++) originals[i]=Build((Species)i);
+        Spawn(Species.Hart,-1,-23);
+        Spawn(Species.Weaver,4,-31);
+        Spawn(Species.Drake,-4,-42);
+        Spawn(Species.Colossus,-11,-51);
+        Spawn(Species.Tusk,12,-34);
+        Spawn(Species.Scourge,16,-47);
+        Spawn(Species.Mourner,-19,-42);
+        for(int i=0;i<42;i++)
+        {
+            var species=(Species)(i%Catalog.Length);
+            float side=species==Species.Mourner||species==Species.Weaver?-1:species==Species.Tusk?1:i%2==0?1:-1;
+            Spawn(species,side*Random.Range(8,95),-60-i*4.2f);
+        }
+        Random.state=saved;
+        Reset();
+    }
+    void Spawn(Species type,float x,float z)
+    {
+        var obj=Object.Instantiate(originals[(int)type]);
+        var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],home=new(x,0,z),
+            render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
+        m.joints=new Transform[m.root.childCount];
+        for(int k=0;k<m.joints.Length;k++)m.joints[k]=m.root.GetChild(k);
+        lookup.Add(m.hitbox,m); pack.Add(m);
+    }
+    public Mob At(int i)=>pack[i];
+    public void Reset()
+    {
+        Last=null;Kills=0;gore.Reset();
+        for(int i=0;i<pack.Count;i++)
+        {
+            var m=pack[i];
+            m.hp=m.data.Health; m.ice=m.stun=0; m.lastHit=-100;m.angle=i*2.4f;m.stride=i;
+            m.root.SetPositionAndRotation(Floor(m,m.home),Quaternion.identity);
+            foreach(var r in m.render)r.SetPropertyBlock(null);
+            m.root.gameObject.SetActive(false);
+        }
+    }
+    static Vector3 Floor(Mob mob,Vector3 p)
+    {
+        float fly=mob.species==Species.Drake?1.96f:mob.species==Species.Mourner?.34f:0;
+        p.y=Marches.Height(p.x,p.z)+fly+Sin(mob.stride)*(fly>0?.18f:.024f);
+        return p;
+    }
+    public void Tick(Vector3 player)
+    {
+        gore.Tick();
+        float dt=Time.deltaTime;
+        foreach(var m in pack)
+        {
+            if(!m.Alive)continue;
+            var p=m.root.position;
+            float d=(player-p).sqrMagnitude;
+            if(d>103*103)
+            {
+                if(m.root.gameObject.activeSelf)m.root.gameObject.SetActive(false);
+                continue;
+            }
+            if(!m.root.gameObject.activeSelf)m.root.gameObject.SetActive(true);
+            if(d>62*62)continue;
+            var v=player-p;v.y=0;
+            bool stalk=d<15*15 && player.z< -11;
+            var goal=stalk?player:m.home+new Vector3(Sin(m.angle)*4,0,Cos(m.angle)*4);
+            var delta=goal-p;delta.y=0;
+            if(!stalk)m.angle+=dt*m.data.Pace*.22f;
+            if(stalk && v.magnitude<3.2f)delta=Vector3.Cross(Vector3.up,v);
+            var speed=m.data.Pace*(m.ice>0?.22f:1)*(stalk?1.36f:1);
+            if(m.stun>0) speed=0;
+            var advance=delta.normalized;
+            int mask=Physics.DefaultRaycastLayers & ~(1<<12);
+            if(Physics.SphereCast(m.Center,.29f,advance,out var wall,.75f,mask,QueryTriggerInteraction.Ignore))
+            {
+                advance=Vector3.Cross(wall.normal,Vector3.up).normalized;
+                if(!stalk)m.angle+=dt;
+            }
+            p+=advance*speed*dt;
+            p.z=Min(p.z,-12);
+            m.stride+=speed*dt*6;
+            m.root.position=Floor(m,p);
+            Vector3 look=stalk?v:advance;
+            if(look.sqrMagnitude>.001f)m.root.rotation=Quaternion.Slerp(m.root.rotation,Quaternion.LookRotation(look),dt*5);
+            m.ice=Max(0,m.ice-dt);m.stun=Max(0,m.stun-dt);
+            Animate(m);
+        }
+    }
+    void Animate(Mob m)
+    {
+        float hit=Time.time-m.lastHit;
+        if(hit<3)
+        {
+            props.SetFloat("_Wound",Exp(-hit*11));
+            props.SetFloat("_Frost",Clamp01(m.ice*2));
+            foreach(var r in m.render)r.SetPropertyBlock(props);
+        }
+        for(int i=0;i<m.joints.Length;i++)
+        {
+            var joint=m.joints[i];
+            float sign=Sign(joint.localPosition.x);
+            float wave=Sin(m.stride+PI*(i%2))*sign;
+            int legs=m.species==Species.Weaver||m.species==Species.Scourge?4:2;
+            if(m.species==Species.Colossus)legs=1;
+            if(i<legs*2 && m.species!=Species.Mourner)
+            {
+                joint.localRotation=legs==4?Quaternion.Euler(0,14*wave,sign*Max(0,wave)*11):Quaternion.Euler(21*wave,0,0);
+            }
+            if(i==m.joints.Length-1) joint.localRotation=Quaternion.Euler(5*Sin(m.stride*.5f)-22*Exp(-hit*7),9*Sin(m.stride*.32f),0);
+            if(m.species==Species.Drake && (i==2||i==5))joint.localRotation=Quaternion.Euler(0,0,sign*41*Sin(m.stride*.53f));
+            if(m.species==Species.Scourge && i==10)joint.localRotation=Quaternion.Euler(10*Sin(m.stride),12*Sin(m.stride*.53f),0);
+            if(m.species==Species.Mourner&&i<2)joint.localRotation=Quaternion.Euler(21*wave,0,sign*23);
+        }
+    }
+
+    public bool Hit(Collider collider,int amount,Vector3 dir,float ice=0)
+    {
+        if(!lookup.TryGetValue(collider,out var m)||!m.Alive)return false;
+        Last=m;m.lastHit=Time.time;m.ice=Max(ice,m.ice);m.stun=.134f;
+        m.hp=Max(0,m.hp-amount);
+        if(!m.Alive)
+        {
+            Kills++;
+            gore.Scatter(m,dir);
+            m.root.gameObject.SetActive(false);
+        }
+        return true;
+    }
+    public bool Sweep(Vector3 from,Vector3 dir,Vector3 right,float near,float far,HashSet<Collider> seen,out Vector3 contact)
+    {
+        contact=default;bool any=false;
+        var up=Vector3.Cross(dir,right).normalized;
+        foreach(var m in pack)
+        {
+            if(!m.Alive||!m.root.gameObject.activeSelf)continue;
+            var v=m.Center-from;
+            float d=Vector3.Dot(v,dir);
+            if(d<near-.3f||d>far+.2f||Abs(Vector3.Dot(right,v))>2.23f||
+               Abs(Vector3.Dot(up,v))>m.data.Height*m.data.Size*.55f||!seen.Add(m.hitbox))continue;
+            if(!any)contact=m.Center;
+            any|=Hit(m.hitbox,118,dir);
+        }
+        return any;
+    }
+    public void Blast(Vector3 p)
+    {
+        foreach(var col in Physics.OverlapSphere(p,3.75f,1<<12))
+        {
+            float d=Vector3.Distance(p,col.ClosestPoint(p));
+            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)),(col.bounds.center-p).normalized);
+        }
+    }
+    public void Readout(float w,float h,GUIStyle label)
+    {
+        if(Last==null||Time.time-Last.lastHit>2.6f)return;
+        var m=Last;
+        GUI.color=new Color(.055f,.018f,.013f,.9f);
+        GUI.DrawTexture(new Rect(w/2-110,63,220,5),Texture2D.whiteTexture);
+        GUI.color=new Color(.76f,.17f,.08f);
+        if(m.hp>0)GUI.DrawTexture(new Rect(w/2-110,63,220f*m.hp/m.data.Health,5),Texture2D.whiteTexture);
+        GUI.color=new Color(.96f,.86f,.7f);
+        GUI.Label(new Rect(0,30,w,30),m.data.Title+"    /    "+(m.Alive?m.hp+" HP":"Slain     "+Kills),label);
+    }
+}

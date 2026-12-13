@@ -88,6 +88,11 @@ internal sealed class Cleave
             if(hits==0) at=wall;
             hits++;
         }
+        if(props.hunt.Sweep(origin,forward,right,previous,distance,walls,out var creature))
+        {
+            if(hits==0) at=creature;
+            hits++;
+        }
         previous=distance;
         if(ground && Vector3.Dot(point-origin,forward)<=distance)
         {

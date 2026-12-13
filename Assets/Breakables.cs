@@ -4,6 +4,7 @@ using Object=UnityEngine.Object;
 
 internal sealed class Breakables
 {
+    public readonly Hunt hunt=new();
     public readonly Structures buildings=new();
     public const float Reach=30, HalfWidth=1.9f;
     internal sealed class Part
@@ -57,6 +58,7 @@ internal sealed class Breakables
     }
     public void Reset()
     {
+        hunt.Reset();
         buildings.Reset();
         foreach(var p in parts) if(!p.original) Delete(p);
         parts.Clear();
