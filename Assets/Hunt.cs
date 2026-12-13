@@ -46,6 +46,11 @@ internal sealed class Hunt
             float side=species==Species.Mourner||species==Species.Weaver?-1:species==Species.Tusk?1:i%2==0?1:-1;
             Spawn(species,side*Random.Range(8,95),-60-i*4.2f);
         }
+        for(int i=0;i<24;i++)
+        {
+            float x=i%3==0?Random.Range(-8f,8f):i%3==1?Random.Range(49f,63f):Random.Range(-51f,-21f);
+            Spawn((Species)((i*3+2)%Catalog.Length),x,-259-i*5.12f);
+        }
         Random.state=saved;
         Reset();
     }
@@ -110,7 +115,7 @@ internal sealed class Hunt
                 if(!stalk)m.angle+=dt;
             }
             p+=advance*speed*dt;
-            p.z=Min(p.z,-12);
+            p.z=Clamp(p.z,-387,-12);p.x=Clamp(p.x,-116,116);
             m.stride+=speed*dt*6;
             m.root.position=Floor(m,p);
             Vector3 look=stalk?v:advance;

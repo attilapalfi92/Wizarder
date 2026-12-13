@@ -120,6 +120,18 @@ public sealed class Courtyard : MonoBehaviour
         Physics.SyncTransforms();
     }
 
+    void Travel(float x,float z,float facing)
+    {
+        ClearEffects();
+        walker.enabled=false;
+        walker.transform.position=new(x,Marches.Height(x,z)+.15f,z);
+        walker.enabled=true;
+        yaw=facing; pitch=0;
+        props.hunt.Tick(walker.transform.position);
+        Physics.SyncTransforms();
+        PositionCamera();
+    }
+
     void PositionCamera()
     {
         var pivot=walker.transform.position+Vector3.up*1.6f;
@@ -178,6 +190,9 @@ public sealed class Courtyard : MonoBehaviour
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
+        if(keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
+        if(keys.f6Key.wasPressedThisFrame) Travel(-33,-49,180);
+        if(keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);
         var delta=mouse.delta.ReadValue();
         yaw+=delta.x*.105f;
         pitch=Mathf.Clamp(pitch-delta.y*.105f,-89,89);
@@ -287,7 +302,7 @@ public sealed class Courtyard : MonoBehaviour
     void OnDisable() => ClearEffects();
     void OnApplicationFocus(bool focused)
     {
-        if(!focused && !testing && spell!=null && Charging) { spell.Clear(); pyre.Clear(); }
+        if(!focused && !testing && spell!=null && Charging) { elements.Cancel(); spell.Clear(); pyre.Clear(); }
     }
 
     void OnGUI()
@@ -359,13 +374,13 @@ public sealed class Courtyard : MonoBehaviour
         QualitySettings.vSyncCount=0;
         foreach(float scale in new[]{1f,.8333f,.667f})
         {
-            third=false; fire=false;
+            third=false; Select(0);
             UniversalRenderPipeline.asset.renderScale=scale;
             ResetCourt();
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
             var timer=System.Diagnostics.Stopwatch.StartNew();
             int frames=0;
-            for(int cycle=0;cycle<3;cycle++)
+            for(int cycle=0;cycle<4;cycle++)
             {
                 if(cycle==1)
                 {
@@ -381,14 +396,20 @@ public sealed class Courtyard : MonoBehaviour
                     ToggleCamera();
                     BeginCast();
                 }
+                else if(cycle==3)
+                {
+                    Travel(0,-281,180);
+                    Select(3); BeginCast();
+                }
                 else spell.Begin();
                 float start=Time.unscaledTime;
-                while(cycle==2?Time.unscaledTime-start<2.5f:spell.Charging || spell.Age<.9f)
+                while(cycle>=2?Time.unscaledTime-start<(cycle==3?1.5f:2.5f):spell.Charging || spell.Age<.9f)
                 {
                     if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
+                    if(elements.Charging && Time.unscaledTime-start>=.42f) ReleaseCast();
                     if(pyre.Charging && Time.unscaledTime-start>=.95f) ReleaseCast();
                     props.hunt.Tick(walker.transform.position);
-                    if(cycle!=2) yaw=(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
+                    if(cycle<2) yaw=(cycle==0?4:148)+6*Mathf.Sin(frames*Mathf.PI/25);
                     PositionCamera();
                     yield return null;
                     cam.Render();
@@ -661,7 +682,24 @@ public sealed class Courtyard : MonoBehaviour
             Debug.Log($"Bestiary: {Elements.Book[k].name}, remaining {prey.hp}, neighbor {other.hp}");
         }
         ResetCourt();Select(0);
-        Debug.Log($"Veil test: elements={magic}, pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
-        Application.Quit(magic && wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
+        Travel(0,-239,180);
+        for(int i=0;i<186;i++)walker.Move(new Vector3(0,-.04f,-.13f));
+        bool basin=walker.transform.position.z< -259 && Mathf.Abs(walker.transform.position.y)<1;
+        Debug.Log($"Marches exit south {walker.transform.position}, path={basin}");
+        Travel(0,-281,180);
+        View("Observatory",0,-281,180,-9);
+        View("Fossils",57,-271,180,-7);
+        View("Sunstone",0,-302,180,-21);
+        var hub=structures.Find("Sunstone");
+        basin &= hub!=null && hub.above.Count==3;
+        if(hub!=null)
+        {
+            for(int i=0;i<hub.capacity;i++)structures.Damage(hub,hub.obj.transform.position+Vector3.up*3,Vector3.back,Vector3.right);
+            basin &= !hub.obj.activeSelf && hub.above.TrueForAll(r=>!r.obj.activeSelf);
+            ResetCourt();
+            basin &= hub.obj.activeSelf && hub.above.TrueForAll(r=>r.obj.activeSelf);
+        }
+        Debug.Log($"Veil test: basin={basin}, elements={magic}, pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
+        Application.Quit(basin && magic && wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }

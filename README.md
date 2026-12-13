@@ -4,7 +4,11 @@ First- and third-person Gothic fantasy prototype for Windows. The Courtyard scen
 
 ## Explore the Marches
 
-Turn around at spawn and walk south through the open fence. Hold **Left Shift** to run. The path opens onto 240 × 240 m of rolling country. Follow the cross trails west to the misty graves and paired spires or east to the amber groves and raised aqueduct. Supply caches, statues, headstones and bare trees provide outdoor targets. Look for shrines and extra supplies along both cross trails. The land, amber trees and scattered outcrops are fixed scenery.
+Turn around at spawn and walk south through the open fence. Hold **Left Shift** to run. The path opens onto 240 × 384 m of open country. Follow the cross trails west to the misty graves and paired spires or east to the amber groves and raised aqueduct. Supply caches, statues, headstones and bare trees provide outdoor targets. Look for shrines and extra supplies along both cross trails. The land, amber trees and scattered outcrops are fixed scenery.
+
+Keep going south into the Sunstone Basin. The twelve censers mark the road to the ruined observatory. Break its central support to bring down three bronze rings. East of the observatory, curved fossils rise above the dust. Basalt pillars mark the western ridge.
+
+Use **F5** for the first hunting ground, **F6** for the western graves, and **F7** for the observatory. Travel cancels active spells and preserves damage. **R** returns to the courtyard and resets the world.
 
 ## Camera and targeting
 
@@ -12,7 +16,7 @@ Press **V** to switch between first person and a right-shoulder view. Move with 
 
 ## Structural damage
 
-Both spells can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. The oldest large debris is retired after 38 detached pieces. **R** restores the structures.
+Reality Fracture, Cinder Halo and Shale Uprising can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. The oldest large debris is retired after 38 detached pieces. **R** restores the structures.
 
 [Landscape credits](Assets/StreamingAssets/LandscapeCredits.txt) lists the CC0 scans and 2K maps. The converted meshes are included. To repack them, put the corresponding Poly Haven 2K glTF, bin and diffuse files in `Logs/Scans` and run `node Tools/Pack-Meadow.cjs`.
 
@@ -40,17 +44,17 @@ Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates o
 
 Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble is cosmetic debris. Props use approximate collision boxes and a fragment budget. Very thin cuts are skipped. Repeated cuts beyond five generations or the 100 additional parts budget remove prop fragments. The central stone has a separate 32-piece limit.
 
-After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
+After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Bestiary
 
-Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. They roam and circle the player. This is a combat test with no player damage. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
+There are 73 creatures across the two regions. Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. They roam and circle the player. This is a combat test with no player damage. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
 
 ## Graphics
 
 The PC profile starts at native resolution with SMAA. **F1** selects 67% render scale, **F2** selects 83% and **F3** restores native resolution. At 1920 × 1200 these correspond to approximately 1280 × 800, 1600 × 1000 and 1920 × 1200.
 
-Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and three full charge and release cycles per sample covering both cameras, both spells, the courtyard and the valley. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
+Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and four casts per sample covering both cameras, fracture, fire, lightning, the courtyard, the valley and the basin. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
 The courtyard uses 2K diffuse, OpenGL normal and packed occlusion, roughness and metalness maps from Poly Haven, released under CC0. Source assets are [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement), [Medieval Blocks 02](https://polyhaven.com/a/medieval_blocks_02) and [Dark Rock](https://polyhaven.com/a/dark_rock).
 
@@ -70,6 +74,10 @@ The following models are available under [CC0](https://creativecommons.org/publi
 | Cathedral, Buttress, Tower, Belfry, Spire | Rose Window Wall, Flying Buttress, Bell Tower Base, Bell Tower Stage and Spire from [Vampire Crypt and Gothic Cathedral](https://3dassets.dev/packs/vampire-crypt-and-gothic-cathedral) by 3D Assets. The publisher identifies this modular pack as AI-generated. |
 
 The original glTF models were converted to static meshes, with foliage removed and fine branch clusters pruned for the winter trees. The architecture uses the courtyard's own stone and glass shader. `Assets/Editor/RelicImporter.cs` imports the packed meshes under `Assets/Resources/Relics`. Each little-endian file starts with 32-bit vertex and index counts, followed by nine floats per vertex (position, normal, UV, surface ID) and 32-bit triangle indices. To adjust placement, edit `Assets/Relics.cs`.
+
+## Reusable content
+
+See [the library guide](LIBRARY.md) for the characters, spells, environments and material sources. [Library credits](Assets/StreamingAssets/LibraryCredits.txt) ship with the game.
 
 ## Open the project
 

@@ -1,8 +1,9 @@
 float Exterior(float3 eye) { return smoothstep(9,38,-eye.z); }
-float Sunlight(float3 eye) { return Exterior(eye)*smoothstep(-28,-3,eye.x); }
+float BasinLight(float3 p) {return smoothstep(229,271,-p.z);}
+float Sunlight(float3 eye) { return lerp(Exterior(eye)*smoothstep(-28,-3,eye.x),.74,BasinLight(eye)); }
 float3 Horizon(float3 eye)
 {
-    return lerp(float3(.074,.102,.119),float3(.52,.48,.39),Sunlight(eye));
+    return lerp(lerp(float3(.074,.102,.119),float3(.52,.48,.39),Sunlight(eye)),float3(.68,.234,.099),BasinLight(eye));
 }
 float4 _Ember,_Element,_Hue;
 float3 FireLight(float3 p)

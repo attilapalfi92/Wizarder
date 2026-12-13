@@ -87,7 +87,11 @@ Shader "Wizarder/Close"
            float3 azure=lerp(mist,float3(.069,.245,.49),saturate(ray.y*1.65));
            azure=lerp(azure,float3(1,.86,.63),smoothstep(.51,.84,f)*saturate(ray.y*4));
            azure+=float3(1,.7,.35)*(.025/(sun*sun+.009)+4*(1-smoothstep(.038,.04,sun)));
-           return float4(lerp(sky,azure,day),1);
+           float3 sunset=lerp(mist,float3(.076,.048,.109),saturate(ray.y*1.65))*(.52+f*.96);
+           float eclipse=length(ray-normalize(float3(.24,.32,-1)));
+           sunset+=float3(1,.37,.069)*(.016/(.017+abs(eclipse-.088)) + 3.8*exp(-abs(eclipse-.088)*210));
+           sunset*=.04+.96*smoothstep(.082,.086,eclipse);
+           return float4(lerp(lerp(sky,azure,day),sunset,BasinLight(eye)),1);
        }
        bool stone=i.tag > -1.5;
        bool road=i.tag < -3.5 && i.tag > -4.5;
@@ -204,7 +208,7 @@ Shader "Wizarder/Close"
            float2 pane=uv*float2(30,18);
            float lead=min(abs(frac(pane.x+pane.y)-.5),abs(frac(pane.x-pane.y)-.5));
            float glass=(.12+.78*noise(uv*48))*(.28+.72*smoothstep(.012,.105,lead));
-           glow=flame>0 ? float3(8.8,4,1.22)*flame*flame*(.48+noise(uv*110)) : i.tint*glass*.35;
+           glow=p.z< -246 ? i.tint*(.65+glass+.26*sin(_Time.y*6)) : flame>0 ? float3(8.8,4,1.22)*flame*flame*(.48+noise(uv*110)) : i.tint*glass*.35;
        }
        if(i.tag < -7.5)
        {

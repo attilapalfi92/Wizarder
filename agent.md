@@ -56,9 +56,15 @@ The long-term goal is to let players cut, breach or collapse buildings, props an
 
 **Cinder Halo** uses the same full-charge input. Keep the leading edge facing the direction of travel. Give the fire disc visible spin, banking and a luminous rim. Keep the held disc below the aiming point. Impact should read as expanding fire, embers and smoke with a brief flash. Protect color and texture in the brightest areas and keep the impact audio distinct from the launch.
 
-**The Marches** extend south through the open gate behind spawn. The west has fog, graves and bare trees. The brighter eastern valley has grass, amber canopies and a raised aqueduct. Check new art against both lighting conditions. Keep the open route clear and test it with the actual character controller.
+**The Marches** extend south through the open gate behind spawn. The west has fog, graves and bare trees. The brighter eastern valley has grass, amber canopies and a raised aqueduct. Farther south, the sandstone observatory and fossil galleries sit beneath an eclipse. Check new art in the graveyard, valley and basin. Keep the open route clear and test it with the actual character controller.
 
-Other ideas include fireballs, chain lightning, frost that makes stone brittle, telekinesis, a vortex, a solar beam and a singularity. Explore combinations once the first build runs, starting with freezing a wall and shattering it or lifting fallen masonry with gravity.
+**Quick elements** trade damage for a shorter commitment. Frost slows a moving target, lightning jumps between nearby creatures and earth erupts after a delay. Keep a distinct sound, silhouette, damage window and reason to use each one. Test cancellation, quick recasts and mixed casts.
+
+## Resource library
+
+The human court sorcerer wears a tailored black and ivory coat with gold embroidery, dark trousers and a steel focus blade. Preserve the legible shoulder silhouette, unhooded brown hair and human proportions. Review front, rear and casting poses. Keep each bestiary silhouette distinct even at a distance. Check moving creatures against uneven ground, hit reactions and the direction of ejected remains.
+
+Use the [library guide](LIBRARY.md) to locate editable models, materials, sounds and test captures. Share mesh and material instances. Keep active simulation and debris bounded. Track sources and redistribution rights for each imported asset in the credits that ship with the player.
 
 ## Camera and casting
 

@@ -1,6 +1,9 @@
 Shader "Wizarder/Downs"
 {
  Properties {
+  _Dust ("Sandstone",2D)="white"{}
+  _Cracks ("Dry mud",2D)="white"{}
+  _Tile ("Observatory",2D)="white"{}
   _Sod_diff ("Meadow",2D)="white"{}
   _Dirt_diff ("Trail",2D)="white"{}
   _Sod_nor_gl ("Meadow normal",2D)="bump"{}
@@ -20,6 +23,7 @@ Shader "Wizarder/Downs"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
+   Texture2D _Dust,_Cracks,_Tile;
    Texture2D _Sod_diff,_Sod_nor_gl,_Dirt_diff,_Dirt_nor_gl;
    float4 _Pressure;
    struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR;};
@@ -46,6 +50,18 @@ Shader "Wizarder/Downs"
            n=normalize(n+float3(m.x,0,m.y)*.85);
        }
 
+       float basin=BasinLight(i.p);
+       if(basin>0)
+       {
+           float2 p=i.p.xz;
+           float3 sand=_Dust.Sample(sampler_TrilinearRepeat,p*.165).rgb*float3(1.96,.86,.52);
+           float3 cracks=_Cracks.Sample(sampler_TrilinearRepeat,p*.25).rgb*float3(2.95,1.04,.51);
+           float3 tiles=_Tile.Sample(sampler_TrilinearRepeat,p*.26).rgb*float3(1.58,1.13,1.07);
+           float avenue=1-smoothstep(2.9,3.38,abs(p.x)+i.c.y*.64);
+           float plinth=1-smoothstep(21,22.5,distance(p,float2(-1,-319))+i.c.y);
+           float3 floorColor=lerp(cracks,sand,smoothstep(.2,.74,i.c.y)*.81);
+           base=lerp(base,lerp(floorColor,tiles,max(avenue,plinth)),basin);
+       }
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float diffuse=saturate(dot(n,normalize(float3(.38,.77,1))));
        float3 warm=float3(.24,.24,.25)+float3(1.08,.94,.71)*diffuse*shade;

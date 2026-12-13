@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 using static UnityEngine.Random;
 
 // South is negative Z. The terrain and every rooted prop use the same height field.
-internal sealed class Marches
+internal sealed partial class Marches
 {
     readonly Material ground, grass, crown, stone, woodFinish;
     readonly Breakables props;
@@ -17,9 +17,12 @@ internal sealed class Marches
     }
     public static float Height(float x,float z)
     {
-        float rim=Max(Abs(x)-110,Max(-z-238,z+18));
+        float rim=Max(Abs(x)-110,Max(-z-382,z+18));
         float hills=Sin(x*.077f+z*.042f)*2+Cos(z*.096f)*1.6f+9*PerlinNoise(x*.022f+42,z*.022f+6)-4;
         float h=hills*(.38f+.62f*Blend(2,18,Path(x,z)))+.28f*PerlinNoise(x*.31f,z*.32f);
+        float desert=Blend(-232,-278,z);
+        float canyon=Sin(x*.16f+z*.031f)*2+6*PerlinNoise(x*.091f,z*.064f)-4;
+        h=Lerp(h,canyon*Blend(6,38,Abs(x))*Blend(2,14,Abs(x-57)),desert);
         return h*Blend(-15,-48,z)+Blend(0,34,rim)*(11+23*PerlinNoise(x*.05f+12,z*.04f))
             *(z<-19?1:Blend(17,40,Abs(x)));
     }
@@ -45,19 +48,22 @@ internal sealed class Marches
             ground.SetTexture("_Sod_"+map,Resources.Load<Texture2D>("Stonework/leafy_grass_"+map+"_2k"));
             ground.SetTexture("_Dirt_"+map,Resources.Load<Texture2D>("Stonework/stony_dirt_path_"+map+"_2k"));
         }
+        ground.SetTexture("_Dust",Resources.Load<Texture2D>("Library/mossy_sandstone"));
+        ground.SetTexture("_Cracks",Resources.Load<Texture2D>("Library/mud_cracked_dry_03"));
+        ground.SetTexture("_Tile",Resources.Load<Texture2D>("Library/red_sandstone_tiles"));
         woodFinish=new Material(stone);
         woodFinish.SetFloat("_Bark",1);
         woodFinish.SetTexture("_Relic",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
         grass=Spray(false); crown=Spray(true);
         for(int x=-168;x<168;x+=24)
-        for(int z=-296;z<-8;z+=24) Tile(x,z);
+        for(int z=-440;z<-8;z+=24) Tile(x,z);
         var edge=new GameObject("Mountain pass limits");
         void Fence(float x,float z,float w,float d)
         {
             var b=edge.AddComponent<BoxCollider>();
             b.center=new(x,10,z); b.size=new(w,80,d);
         }
-        Fence(-121,-128,2,246); Fence(121,-128,2,246); Fence(0,-249,244,2);
+        Fence(-121,-200,2,390); Fence(121,-200,2,390); Fence(0,-393,244,2);
         foreach(int sign in new[]{-1,1})
         {
             Fence(sign*64,-7,112,2);
@@ -108,6 +114,7 @@ internal sealed class Marches
             float x=Sin(z*.056f)*13*Blend(-16,-70,z)+Range(2.15f,5.6f)*(value>.5f?1:-1);
             for(int k=0;k<4;k++) Prop("Marigold",x+value,z+value,Range(1.45f,3.2f),Range(0,360),-.016f,false);
         }
+        Basin();
         state=saved;
     }
 
@@ -282,8 +289,9 @@ internal sealed class Marches
             if(i*j>0) terrain.tris.AddRange(new[]{n-26,n-25,n,n-26,n,n-1});
         }
         var tile=terrain.Build("Downland",ground,0);
-        if(Abs(x+12)>120 || z<-248) return;
+        if(Abs(x+12)>120 || z<-392) return;
         tile.AddComponent<MeshCollider>();
+        if(z<-248) return;
         var saved=state;
         var field=new Batch();
         for(int i=0;i<3680;i++)
