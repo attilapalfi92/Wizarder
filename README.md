@@ -1,20 +1,22 @@
 # Wizarder
 
-First-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit courtyard and a single breakable monument at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
+First-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
 
-## Play the Veilcleave test
+## Play Reality Fracture
 
-Run `Builds/Windows/Wizarder.exe` or press Play in Courtyard. Move with **WASD**, look with the **mouse** and **left-click** to sweep a horizontal blade through the stone at the height of the crosshair. Aim directly at a fallen piece to cut it again. **R** restores the monument and starting view. **Esc** exits the player or releases the cursor in the editor.
+Run `Builds/Windows/Wizarder.exe` or press Play in Courtyard. Move with **WASD**, look with the **mouse** and **hold the left mouse button for at least 0.65 seconds**. Releasing early cancels the charge. Once charged, the lensing stays active as long as you hold the button. Release to send a horizontal blade through the court at the height of the crosshair. Aim directly at a fallen piece to cut it again. **R** restores the court and starting view. **Esc** exits the player or releases the cursor in the editor.
 
-Only the central stone and its fragments are cuttable. The courtyard is fixed scenery. Cuts are limited to 32 pieces and skip very thin slivers. The lower section stays anchored until reset.
+Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild both stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
 
-After building, launch with `-batchmode -veilTest` to check splitting, recutting and reset. The test writes three camera captures to `Logs` and returns a nonzero exit code on a failed check.
+Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence, gate and distant scenery are fixed. Loose rubble is cosmetic debris. Props use approximate collision boxes and a fragment budget. Very thin cuts are skipped. Repeated cuts beyond five generations or the 100-part scene budget remove prop fragments. The central stone has a separate 32-piece limit.
+
+After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Graphics
 
 The PC profile starts at native resolution with SMAA. **F1** selects 67% render scale, **F2** selects 83% and **F3** restores native resolution. At 1920 × 1200 these correspond to approximately 1280 × 800, 1600 × 1000 and 1920 × 1200.
 
-Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and two cuts per 100-frame sample. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
+Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and two full charge and release cycles per sample. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
 The courtyard uses 2K diffuse, OpenGL normal and packed occlusion, roughness and metalness maps from Poly Haven, released under CC0. Source assets are [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement), [Medieval Blocks 02](https://polyhaven.com/a/medieval_blocks_02) and [Dark Rock](https://polyhaven.com/a/dark_rock).
 

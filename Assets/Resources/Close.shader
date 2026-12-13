@@ -27,6 +27,8 @@ Shader "Wizarder/Close"
    Texture2D _Relic;
    struct V { float4 pos:SV_POSITION; float3 world:TEXCOORD0; float3 n:TEXCOORD1; float3 local:TEXCOORD2; float tag:TEXCOORD3; float3 tint:COLOR; float2 modelUV:TEXCOORD4; };
    float4 _Slice;
+   float4 _Pressure;
+   float4 _SlashColor;
    float4 _Gas[4];
    float4 _Lanterns[3];
    CBUFFER_START(UnityPerMaterial)
@@ -111,11 +113,19 @@ Shader "Wizarder/Close"
        [unroll] for(int j=0;j<3;j++)
        {
            float3 l=_Lanterns[j].xyz-p;
-           float light=pow(saturate(1-dot(l,l)*.36),2)/(1+dot(l,l)*6);
+           float light=(1-_Pressure.x)*pow(saturate(1-dot(l,l)*.36),2)/(1+dot(l,l)*6);
            lighting+=float3(5.8,2.31,.52)*light*(.27+saturate(dot(n,normalize(l))))*ao;
            glow+=float3(.21,.084,.024)*light;
        }
        float fresnel=pow(1-saturate(dot(-ray,n)),4);
+       if(i.tag < -4.5 && i.tag > -5.5 && abs(p.x)<8.5 && abs(p.z)<8.5 && p.y>0)
+       {
+           float scale=cloud(q.xy*10+q.z*6);
+           float tarnish=smoothstep(.36,.66,scale);
+           base=lerp(float3(.048,.057,.06),float3(.17,.094,.04),tarnish);
+           glow+=float3(.21,.28,.32)*fresnel*(.33+.67*patina);
+           glow+=float3(.26,.16,.067)*pow(saturate(dot(reflectDir,normalize(float3(.2,.7,-1)))),18)*scale;
+       }
        float rough=saturate(arm.g-.33*wet);
        float gloss=lerp(118,9,rough);
        float flame=0;
@@ -123,7 +133,7 @@ Shader "Wizarder/Close"
        {
            float3 lamp=_Gas[k].xyz-p;
            float d2=dot(lamp,lamp);
-           float pressure=_Gas[k].w*(.96+.04*sin(11*_Time.y+k*9));
+           float pressure=(1-_Pressure.x)*_Gas[k].w*(.96+.04*sin(11*_Time.y+k*9));
            float3 warm=float3(8,3.53,1.35)*pressure*pow(saturate(1-d2*.017),2)/(1+d2*.86);
            lighting+=warm*(.025+saturate(dot(normalize(lamp),n)))*ao;
            glow+=warm*pow(saturate(dot(reflectDir,normalize(lamp))),gloss)*(.08+wet+fresnel)*ao;
@@ -137,7 +147,7 @@ Shader "Wizarder/Close"
            [unroll] for(int j=0;j<4;j++)
            {
                float2 d=(pool-_Gas[j].xz)*float2(1.9,.55);
-               glow+=float3(1.33,.62,.21)*_Gas[j].w*wet/(1+dot(d,d)*3);
+               glow+=float3(1.33,.62,.21)*(1-_Pressure.x)*_Gas[j].w*wet/(1+dot(d,d)*3);
            }
            glow+=float3(.58,.78,1.1)*pow(saturate(dot(reflectDir,moon)),155)*wet*shade;
            lighting*=.3+.7*smoothstep(.85,1.65,length(p.xz));
@@ -163,14 +173,14 @@ Shader "Wizarder/Close"
            float fissure=abs(noise(uv*8)+.24*noise(uv*46)-.6);
            base=(base*1.35+.028)*(1-.72*saturate(relief+band(fissure,.008)+band(y-.15,.1)));
            base=lerp(base,float3(.58,.375,.16)*(.25+patina*2.4),weather*saturate(trim));
-           glow+=float3(.56,1.16,1.48)*(weather*.75+.25)*rune*(.78+.18*sin(_Time.y*2));
-           glow+=float3(.11,.32,.4)*exp(-radial*7)*(.27+.73*weather);
+           glow+=float3(.92,.73,.47)*(weather*.75+.25)*rune*(.78+.18*sin(_Time.y*2));
+           glow+=float3(.24,.16,.09)*exp(-radial*7)*(.27+.73*weather);
            lighting+=float3(.29,.37,.41)*(.78+.59*n.x)*smoothstep(0,.42,y);
            lighting+=float3(.44,.24,.1)*saturate(-n.x)*(.24+weather);
            glow+=float3(.46,.53,.6)*fresnel*(.24+weather);
            if(i.tag>=0)
            {
-               glow=float3(.48,2,4)*exp(-2.5*max(0,_Time.y-i.tag))*(.3+patina);
+               glow=_SlashColor.rgb*exp(-2.5*max(0,_Time.y-i.tag))*(.3+patina);
                base=float3(.42,.41,.4)*patina;
            }
        }
@@ -181,13 +191,28 @@ Shader "Wizarder/Close"
            float glass=(.12+.78*noise(uv*48))*(.28+.72*smoothstep(.012,.105,lead));
            glow=flame>0 ? float3(8.8,4,1.22)*flame*flame*(.48+noise(uv*110)) : i.tint*glass*.35;
        }
-       if(i.tag < -6.5) glow=i.tint*(.65+.09*sin(_Time.y*8))*(.45+noise(i.modelUV*82));
+       if(i.tag < -7.5)
+       {
+           float h=abs(q.y-3);
+           float scorch=saturate(1.18-h*3.8+noise(uv*80)*.37);
+           float lattice=abs(frac((q.x+q.z+q.y)*7)-.5);
+           glow=float3(8.3,4.26,1.64)*scorch*flame*flame*(.43+.64*noise(uv*105))*
+               (.38+.62*smoothstep(.008,.07,lattice));
+       }
+       else if(i.tag < -6.5)
+       {
+           float active=0;
+           [unroll] for(int j=0;j<3;j++) active+=saturate(1-distance(_Lanterns[j].xyz,p)*2);
+           glow=i.tint*active*(1-_Pressure.x)*(.65+.09*sin(_Time.y*8))*(.45+noise(i.modelUV*82));
+       }
        float dist=distance(p,eye);
        float drift=cloud(p.xz*.34+min(2,p.y)*1.45+_Time.y*.065);
        float fog=1-exp(-max(0,dist-5)*(.031+.18*drift*drift*exp(-abs(p.y)*.91)));
+       fog*=1-_Pressure.z*saturate(1-distance(p.xz,_Slice.xz)*.24);
        float3 c=lerp(base*lighting+glow,mist*(.7+.46*drift),fog);
        c*=lerp(.89,1.1,smoothstep(.016,.21,c.g));
-       c+=float3(.28,1.6,3)*_Slice.w*exp(-abs(p.y-_Slice.y)*4)*saturate(1-distance(p.xz,_Slice.xz)*.21);
+       c*=1-_Pressure.y;
+       c+=_SlashColor.rgb*.68*_Slice.w*exp(-abs(p.y-_Slice.y)*4)*saturate(1-distance(p.xz,_Slice.xz)*.32);
        return float4(c,1);
    }
    ENDHLSL

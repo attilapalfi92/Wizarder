@@ -1,0 +1,80 @@
+// Render with node Tools/Render-Veilcleave.cjs. Credits in Assets/StreamingAssets/AudioCredits.txt.
+const fs = require('node:fs');
+const path = require('node:path');
+const {min, max, exp, tanh, abs, PI} = Math;
+const rate = 48000;
+const output = path.resolve(__dirname, '../Assets/Resources/Audio');
+fs.mkdirSync(output, {recursive:true});
+
+// All three sources are stereo signed 16-bit PCM, including a broadcast WAV.
+function source(name) {
+    const b=fs.readFileSync(path.join(__dirname,'Audio',name+'.wav'));
+    const fmt=b.indexOf('fmt ')+8, start=b.indexOf('data')+8;
+    const hz=b.readUInt32LE(fmt+4), frames=b.readUInt32LE(start-4)/4;
+    if(b.readUInt16LE(fmt)!==1 || b.readUInt16LE(fmt+2)!==2 || b.readUInt16LE(fmt+14)!==16)
+        throw Error('Expected stereo PCM16');
+    return (t,ch)=>{
+        const pos=t*hz, i=Math.floor(pos);
+        if(i<0 || i+1>=frames) return 0;
+        const offset=start+4*i+2*ch;
+        const a=b.readInt16LE(offset), c=b.readInt16LE(offset+4);
+        return (a+(c-a)*(pos-i))/32768;
+    };
+}
+const storm=source('Thunder'), rock=source('boulder_drop_0'), scrape=source('move_boulder_0');
+function filter(hz) {
+    const k=1-exp(-2*PI*hz/rate);
+    let y=0;
+    return x=>y+=k*(x-y);
+}
+function render(hit,ch){
+    const data=new Float64Array(Math.round(rate*(hit?4.5:2.75)));
+    const side=ch?1:-1;
+    const dc=filter(26), low=filter(87), deep=filter(106), subsonic=filter(24);
+    const near=filter(6100), debris=filter(4300), far=filter(770), tail=filter(370);
+    const reflections=[[.061+.008*side,.22],[.109-.017*side,.19],[.205+.021*side,.12],[.317-.037*side,.085]]
+        .map(([delay,gain])=>({offset:Math.round(delay*rate),gain,lp:filter(900)}));
+    for(let i=0;i<data.length;i++){
+        const t=i/rate;
+        // Different stretches of the storm break at different distances.
+        const close=near(storm(3.351+t*.86,ch));
+        const body=storm(3.344+t*.54,1-ch);
+        const middle=far(storm(6.235+t*.68,ch));
+        const distant=tail(storm(9.74+t*.74,1-ch));
+        const pressure=storm(3.346+t*.67,0)+storm(3.346+t*.67,1);
+        const bass=deep(low(pressure));
+        const weight=bass-subsonic(bass);
+        const fracture=debris(rock(t*.73,ch)*.82+rock((t-.073)*.395,1-ch)*.61+
+            scrape((t-.19)*.51,ch)*.42+rock((t-.42-.026*side)*.54,ch)*.21);
+        // Retain mid-bass harmonics when the speakers roll off below 100 Hz.
+        const impact=body*.81+close*.65+weight*1.48+.31*tanh(weight*3.5);
+        const roll=middle*.84+distant*.66;
+        let mix=hit?impact+fracture+roll:impact*.66+middle*.49+scrape(t*.49,ch)*.23;
+        mix*=min(1,t*340)*exp(-max(0,t-.33)*(hit?.52:.96));
+        for(const r of reflections) if(i>=r.offset) mix+=r.lp(data[i-r.offset])*r.gain;
+        const v=tanh(1.02*(mix-dc(mix)));
+        data[i]=v*min(1,(data.length-1-i)/(.58*rate))*(hit?.81:.70);
+    }
+    return data;
+}
+function write(name,hit) {
+    const tracks=[render(hit,0),render(hit,1)], length=tracks[0].length;
+    const wav=Buffer.alloc(44+4*length);
+    wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
+    wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(2,22);
+    wav.writeUInt32LE(rate,24); wav.writeUInt32LE(rate*4,28);
+    wav.writeUInt16LE(4,32); wav.writeUInt16LE(16,34);
+    wav.write('data',36); wav.writeUInt32LE(length*4,40);
+    let peak=0,energy=0;
+    for(let i=0;i<length;i++) for(let ch=0;ch<2;ch++){
+        const v=tracks[ch][i];
+        peak=max(peak,abs(v));
+        if(i<rate) energy+=v*v;
+        wav.writeInt16LE(Math.round(v*32767),44+i*4+ch*2);
+    }
+    fs.writeFileSync(path.join(output,name+'.wav'),wav);
+    console.log(name,'peak',peak.toFixed(3),'first second RMS', (10*Math.log10(energy/(2*rate))).toFixed(1),'dBFS');
+}
+write('VeilcleaveHit',true);
+write('VeilcleaveCast',false);
+

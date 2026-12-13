@@ -1,0 +1,197 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+internal sealed class Breakables
+{
+    public const float Reach=30, HalfWidth=1.9f;
+    internal sealed class Part
+    {
+        public GameObject obj;
+        public Mesh mesh;
+        public BoxCollider box;
+        public Rigidbody body;
+        public Part support;
+        public int light;
+        public int cuts;
+        public bool original;
+        public bool tree;
+        public bool hasCanopy;
+    }
+    readonly List<Part> parts=new();
+    readonly List<Part> originals=new();
+    readonly Vector4[] gas=(Vector4[])Masonry.Lamps.Clone();
+    readonly Vector4[] lanterns=new Vector4[3];
+    readonly Vector4[] initialLanterns=new Vector4[3];
+    Mesh trunk,canopy;
+    const float CrownHeight=5.7f;
+    public Part Find(string name)=>parts.Find(p=>p.obj.name==name);
+
+    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0)
+    {
+        var mesh=go.GetComponent<MeshFilter>().sharedMesh;
+        var b=mesh.bounds;
+        var box=go.AddComponent<BoxCollider>();
+        var part=new Part{obj=go,mesh=mesh,box=box,support=support,light=light,original=original,
+            tree=go.name=="Tree",cuts=cuts};
+        if(part.tree)
+        {
+            if(original && !trunk) (trunk,canopy)=MeshCut.PartitionTree(mesh,CrownHeight);
+            // Only the trunk blocks walking. A canopy-sized collider would
+            // throw the player across the court on the first falling branch.
+            b.center=new Vector3(0,b.center.y,0);
+            b.size=new Vector3(1.12f,b.size.y,1.12f);
+        }
+        box.center=b.center;
+        box.size=Vector3.Max(b.size,Vector3.one*.025f);
+        if(original) originals.Add(part);
+        parts.Add(part);
+        return part;
+    }
+
+    public void SetLights(Vector4[] lights)
+    {
+        lights.CopyTo(initialLanterns,0);
+        Reset();
+    }
+    public void Reset()
+    {
+        foreach(var p in parts) if(!p.original) Delete(p);
+        parts.Clear();
+        foreach(var p in originals) {p.obj.SetActive(true); parts.Add(p);}
+        Masonry.Lamps.CopyTo(gas,0);
+        initialLanterns.CopyTo(lanterns,0);
+        UpdateLights();
+    }
+    void UpdateLights()
+    {
+        Shader.SetGlobalVectorArray("_Gas",gas);
+        Shader.SetGlobalVectorArray("_Lanterns",lanterns);
+    }
+    public Vector4[] Gas=>gas;
+    void Extinguish(int id)
+    {
+        if(id<0) return;
+        if(id<4) gas[id].w=0;
+        else lanterns[id-4]=new Vector4(0,-100,0,0);
+        UpdateLights();
+    }
+    static void Delete(Part p)
+    {
+        p.obj.SetActive(false);
+        if(p.original) return;
+        Object.Destroy(p.mesh);
+        Object.Destroy(p.obj);
+    }
+    internal System.Action<Rigidbody> onLaunch;
+    void Launch(Part piece,Vector3 velocity,Vector3 spin)
+    {
+        var body=piece.obj.AddComponent<Rigidbody>();
+        body.mass=Mathf.Clamp(piece.box.bounds.size.y*6,.28f,32);
+        body.interpolation=RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+        body.linearVelocity=velocity;
+        body.angularVelocity=spin;
+        piece.body=body;
+        onLaunch?.Invoke(body);
+    }
+    Part Fragment(Part source,Mesh mesh)
+    {
+        var original=source.obj.transform;
+        var go=new GameObject(source.obj.name);
+        go.transform.SetPositionAndRotation(original.position,original.rotation);
+        go.transform.localScale=original.lossyScale;
+        go.AddComponent<MeshFilter>().sharedMesh=mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterial=source.obj.GetComponent<MeshRenderer>().sharedMaterial;
+        return Add(go,null,-1,false,source.cuts+1);
+    }
+    void AttachCrown(Part piece)
+    {
+        var go=new GameObject("Crown");
+        go.transform.SetParent(piece.obj.transform,false);
+        go.AddComponent<MeshFilter>().sharedMesh=canopy;
+        go.AddComponent<MeshRenderer>().sharedMaterial=piece.obj.GetComponent<MeshRenderer>().sharedMaterial;
+        piece.hasCanopy=true;
+        var bounds=piece.mesh.bounds;
+        bounds.Encapsulate(canopy.bounds);
+        piece.box.center=new Vector3(0,bounds.center.y,0);
+        piece.box.size=new Vector3(1.12f,bounds.size.y,1.12f);
+    }
+
+    (Mesh lower,Mesh upper) Cut(Part part,Plane plane,out bool carryCrown)
+    {
+        carryCrown=part.tree && part.original && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
+        if(carryCrown) return MeshCut.Divide(trunk,plane);
+        if(!part.hasCanopy) return MeshCut.Divide(part.mesh,plane);
+        var whole=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+        whole.CombineMeshes(new[]{new CombineInstance{mesh=part.mesh},new CombineInstance{mesh=canopy}},true,false);
+        var result=MeshCut.Divide(whole,plane);
+        Object.Destroy(whole);
+        return result;
+    }
+    public static bool InPath(Vector3 center,Vector3 origin,Vector3 forward,Vector3 right,float radius=0)
+    {
+        var v=center-origin;
+        float depth=Vector3.Dot(v,forward);
+        return depth>=0 && depth<=Reach && Mathf.Abs(Vector3.Dot(v,right))<=HalfWidth+radius;
+    }
+
+    internal Vector3 FirstContact {get;private set;}
+    internal List<Part> Targets()=>new(parts);
+
+    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach)
+    {
+        int hits=0;
+        var snapshot=pending ?? Targets();
+        HashSet<Part> removed=null;
+        for(int index=snapshot.Count-1;index>=0;index--)
+        {
+            var part=snapshot[index];
+            if(!part.obj || !part.obj.activeSelf) {snapshot.RemoveAt(index); continue;}
+            var b=part.box.bounds;
+            if(Vector3.Dot(b.center-origin,forward)>distance) continue;
+            snapshot.RemoveAt(index);
+            if(!InPath(b.center,origin,forward,right,Mathf.Min(.42f,b.extents.x)) ||
+               height<=b.min.y+.018f || height>=b.max.y-.018f) continue;
+            var t=part.obj.transform;
+            var plane=new Plane(t.InverseTransformDirection(Vector3.up),t.InverseTransformPoint(Vector3.up*height));
+            var spin=Vector3.Cross(Vector3.up,impulse)*.88f;
+            var velocity=part.body?part.body.linearVelocity:Vector3.zero;
+            if(part.cuts<5 && parts.Count<100)
+            {
+                var (lo,hi)=Cut(part,plane,out bool carryCrown);
+                if(!lo || !hi)
+                {
+                    if(lo) Object.Destroy(lo);
+                    if(hi) Object.Destroy(hi);
+                    continue;
+                }
+                var lower=Fragment(part,lo);
+                var upper=Fragment(part,hi);
+                if(carryCrown) AttachCrown(upper);
+                if(part.body) Launch(lower,velocity-impulse*.25f,part.body.angularVelocity);
+                else lower.support=part.support;
+                Launch(upper,velocity+impulse,spin);
+            }
+            if(hits==0 || Vector3.Dot(b.center-FirstContact,forward)<0)
+                FirstContact=b.center;
+            Extinguish(part.light);
+            Delete(part); parts.Remove(part); (removed??=new()).Add(part); hits++;
+        }
+        // Release attached carvings, statues and lanterns when their base goes.
+        if(hits==0) return 0;
+        foreach(var p in parts.ToArray())
+        {
+            if(p.support==null || !removed.Contains(p.support)) continue;
+            if(p.original)
+            {
+                var loose=Fragment(p,Object.Instantiate(p.mesh));
+                Launch(loose,impulse*.55f,Vector3.Cross(Vector3.up,impulse));
+                Extinguish(p.light);
+                Delete(p); parts.Remove(p);
+            }
+            else { p.support=null; Launch(p,impulse*.55f,Vector3.zero); }
+        }
+        return hits;
+    }
+}

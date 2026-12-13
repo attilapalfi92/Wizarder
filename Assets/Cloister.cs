@@ -96,47 +96,4 @@ internal sealed partial class Masonry
         }
     }
 
-    void Details()
-    {
-        Random.InitState(118);
-        for(int i=0;i<4;i++)
-        {
-            Quaternion r=Quaternion.Euler(0,i*90,0);
-            for(int j=0;j<56;j++)
-            {
-                float scale=Random.Range(.055f,.35f);
-                Block(r*new Vector3(Random.Range(-7.5f,7.5f),.015f,Random.Range(6.4f,7.5f)),
-                      new(scale,scale*.7f,scale*.82f),rock*.76f,.42f,5,Random.Range(0,180));
-            }
-        }
-        foreach(var source in Lamps)
-        {
-            Vector3 root=new(source.x,0,source.z);
-            for(int i=0;i<38;i++)
-            {
-                var pos=Random.insideUnitCircle*1.23f;
-                float w=Random.Range(.024f,.139f);
-                Block(root+new Vector3(pos.x,.005f,pos.y),new(w,w*.46f,w*.73f),rock*.83f,.57f,5,Random.value*180);
-            }
-            int first=vertices.Count;
-            for(int k=0;k<8;k++)
-            {
-                float a=k*PI/4;
-                Vector3 dir=new(Cos(a),0,Sin(a));
-                Vector3 At(float y,float offset)=>root+Vector3.up*y+dir*offset;
-                Rib(At(3.25f,.31f),At(3.72f,.064f),.029f,.012f,iron);
-                Rib(At(2.16f,.061f),At(2.53f,.31f),.026f,.018f,iron);
-                Rib(At(2.53f,.31f),At(2.81f,.235f),.018f,.026f,iron);
-                Rib(At(2.52f,.31f),At(2.66f,.33f),.042f,.002f,iron);
-                Rib(At(.31f,.22f),At(1.19f,.075f),.055f,.022f,iron);
-            }
-            foreach(float y in new[]{2.81f,3.19f,3.25f})
-                Block(root+Vector3.up*y,new(.55f,.033f,.55f),iron,1,8);
-            for(int j=first;j<vertices.Count;j++)
-            {
-                var d=vertices[j]-root;
-                vertices[j]=root+new Vector3(.68f*d.x,d.y,.68f*d.z);
-            }
-        }
-    }
 }

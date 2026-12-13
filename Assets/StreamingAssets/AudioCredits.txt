@@ -1,0 +1,17 @@
+Wizarder | Veilcleave audio
+
+Thunder recording by Richard Humphries (RHumphries), 2005.
+Nosferatu thunderclap, originally Freesound recording 2525.
+https://commons.wikimedia.org/wiki/File:Nosferatu_thunderclap_-_Richard_Humphries.wav
+https://freesound.org/people/RHumphries/sounds/2525/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Moving Boulder, drop and movement sounds from OpenGameArt.
+https://opengameart.org/content/moving-boulder
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Wizarder adapted these sources for the cast and hit effects by editing,
+changing playback speed, filtering, layering, adding stereo reflections
+and adjusting dynamics. The mixed effects are available under CC BY 4.0.

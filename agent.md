@@ -4,7 +4,16 @@ Wizarder is a first-person wizard game set in an original Gothic horror world. T
 
 ## Current priority
 
-Get a small, playable Windows build running on the target PC. Defer detailed spell design, progression, enemies and larger maps until movement, rendering and destruction work together at a measured frame rate. Use one simple test impact to exercise destruction before polishing any spells.
+Preserve the working Windows courtyard as a resettable proving ground. Extend it into varied, connected landscapes. Develop distinct spells whose look, sound and physical consequences agree.
+
+## What the playtests taught us
+
+- Aim for mature, grounded fantasy. The strongest change came from believable silhouettes, scale, weathering and material response. Use detailed models, worn iron, stone reliefs, convincing trees and imperfect surfaces. Check lamps and fencing up close. Keep a common physical language across oppressive Gothic streets and brighter, more colorful countryside.
+- Make power take time. Give a cast anticipation, a decisive release, readable travel, contact and a settling tail. Reality Fracture requires a 0.65-second hold. Early release cancels, full charge can be held indefinitely, and release commits the aim. Make readiness visible in the world.
+- Let magic affect the entire view. The favorite effect was a dark tear with a thin silver edge. During charge, bend the scene most near the arc, easing out toward the corners. Lift grit, disturb light and fog, and keep the crosshair stable. Avoid flat neon projectiles, thick glowing outlines and uniform screen shake.
+- Make the sound carry weight. Layer recorded low-frequency rumble, a sharp transient, material breakup and a long natural decay. Give each spell its own sound. Avoid high-pitched synthetic chirps. Crossfade loops and leave headroom when sounds overlap.
+- Keep visual and physical timing together. The fracture travels 30 m through a 3.8 m corridor. Damage starts at contact. Brief suspension, recoil and slow motion let players read the separation before gravity and debris take over. Leave visible damage until reset.
+- Prefer one memorable, tested identity per spell. Retire rejected variants and their controls. Judge effects in motion, in stills and against both dark and bright backgrounds. Check long holds, cancellation, recasts, misses, collision and reset. Use one simple test impact to exercise destruction before polishing any spells.
 
 ## Art direction
 
@@ -41,7 +50,7 @@ The long-term goal is to let players cut, breach or collapse buildings, props an
 - Give large detached pieces physical mass and collision. Use particles for small chips. Put settled debris to sleep and preserve openings and changes to traversal.
 - Profile mesh generation, collider updates and support checks. Use Jobs and Burst where measurements justify the added complexity.
 
-## Spell ideas for later
+## Spell direction
 
 **Area slice** is a requested spell. A single cast sweeps a broad cutting plane through multiple objects, splitting each intersected object into two independent halves where the geometry permits. A cut through a row of pillars should let the upper sections slide or fall and bring down anything they supported. Show fresh interior surfaces along the cut. Decide range, orientation and presentation during spell development.
 

@@ -7,10 +7,13 @@ using UnityEngine.Rendering.Universal;
 public sealed class Courtyard : MonoBehaviour
 {
     readonly List<Stone> pieces = new();
+    readonly Breakables props=new();
+    Paving paving;
     Material stone;
     CharacterController walker;
     Veil veil;
-    float yaw, pitch, ready, shake;
+    float yaw, pitch;
+    Cleave spell;
     bool testing;
     GUIStyle label;
 
@@ -18,6 +21,7 @@ public sealed class Courtyard : MonoBehaviour
     {
         testing = System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-veilTest");
         var camera = GetComponent<Camera>();
+        camera.GetUniversalAdditionalCameraData().requiresColorTexture=true;
         camera.fieldOfView=61;
         camera.nearClipPlane=.045f;
         camera.farClipPlane=155;
@@ -36,7 +40,8 @@ public sealed class Courtyard : MonoBehaviour
         moon.shadows=LightShadows.Soft;
         moon.shadowBias=.3f;
         moon.shadowNormalBias=.45f;
-        new Masonry().Construct(stone);
+        new Masonry().Construct(stone,props);
+        paving=new Paving(stone);
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
         sky.name="Moon and cloud";
         Destroy(sky.GetComponent<Collider>());
@@ -51,7 +56,8 @@ public sealed class Courtyard : MonoBehaviour
         walker.radius=.29f;
         walker.center=Vector3.up*.9f;
         walker.stepOffset=.22f;
-        veil=new Veil(transform);
+        veil=new Veil(transform,props);
+        spell=new Cleave(props,paving,pieces,veil,transform);
         ResetCourt();
         if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
         {
@@ -64,14 +70,16 @@ public sealed class Courtyard : MonoBehaviour
 
     void ResetCourt()
     {
-        veil.Clear();
+        spell.Clear();
+        props.Reset();
+        paving.Reset();
         foreach(var part in pieces) part.Remove();
         pieces.Clear();
         pieces.Add(Stone.Create(stone));
         walker.enabled=false;
         walker.transform.position=new Vector3(0,.02f,-6.35f);
         walker.enabled=true;
-        yaw=0; pitch=-3.6f; ready=shake=0;
+        yaw=0; pitch=-3.6f;
         PositionCamera();
         Physics.SyncTransforms();
     }
@@ -79,7 +87,7 @@ public sealed class Courtyard : MonoBehaviour
     void PositionCamera()
     {
         transform.position=walker.transform.position+Vector3.up*1.6f;
-        transform.rotation=Quaternion.Euler(pitch+shake*Mathf.Sin(Time.time*95),yaw,0);
+        transform.rotation=Quaternion.Euler(pitch-spell.Kick,yaw,0);
     }
 
     void Update()
@@ -90,6 +98,7 @@ public sealed class Courtyard : MonoBehaviour
         if(keys==null || mouse==null) return;
         if(keys.escapeKey.wasPressedThisFrame)
         {
+            if(spell.Charging) spell.Clear();
             Cursor.lockState=CursorLockMode.None;
             if(!Application.isEditor) Application.Quit();
             return;
@@ -109,37 +118,16 @@ public sealed class Courtyard : MonoBehaviour
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
         walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*3.9f);
-        shake=Mathf.MoveTowards(shake,0,Time.deltaTime*4);
         PositionCamera();
-        if(mouse.leftButton.wasPressedThisFrame && Time.time>=ready) Cast();
+        if(mouse.leftButton.wasPressedThisFrame) spell.Begin();
+        if(mouse.leftButton.wasReleasedThisFrame) spell.Release();
     }
 
-    void LateUpdate() => veil.Draw();
-
-    void Cast()
+    void LateUpdate() => spell.Tick();
+    void OnDisable() => spell?.Clear();
+    void OnApplicationFocus(bool focused)
     {
-        ready=Time.time+.52f;
-        var origin=transform.position;
-        var aim=transform.forward;
-        Vector3 point=origin+aim*5;
-        if(Physics.Raycast(origin,aim,out var hit,17)) point=hit.point;
-        var plane=new Plane(Vector3.up,point);
-        var right=transform.right;
-        var forward=Vector3.Cross(right,Vector3.up);
-        bool connected=false;
-        // A single horizontal cut can intersect several separated fragments.
-        for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)
-        {
-            var part=pieces[i];
-            var offset=part.body.worldCenterOfMass-origin;
-            float depth=Vector3.Dot(offset,forward);
-            if(depth<0 || depth>17 || Mathf.Abs(Vector3.Dot(offset,right))>4.6f) continue;
-            if(!part.Split(plane,right*3.5f+Vector3.up*2.15f+forward*1.1f,pieces)) continue;
-            pieces.RemoveAt(i);
-            connected=true;
-        }
-        shake=connected ? .55f : .15f;
-        veil.Sweep(point,connected);
+        if(!focused && !testing && spell!=null && spell.Charging) spell.Clear();
     }
 
     void OnGUI()
@@ -147,24 +135,29 @@ public sealed class Courtyard : MonoBehaviour
         float s=Mathf.Max(.8f, Screen.height/900f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float w=Screen.width/s, h=Screen.height/s;
-        GUI.color=Time.time>=ready ? new Color(.86f,.98f,1) : new Color(.43f,.63f,.76f);
+        GUI.color=spell.Ready || spell.Charging ? new Color(1,.94f,.83f) : new Color(.47f,.4f,.35f);
         void Line(float x,float y,float width,float height) =>
             GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
         Line(w/2-12,h/2-1,8,2); Line(w/2+4,h/2-1,8,2);
         Line(w/2-1,h/2-1,2,2);
         label??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter};
         GUI.color=new Color(.01f,.02f,.04f,.64f);
-        Line(w/2-257,h-82,514,64);
-        GUI.color=new Color(.76f,.93f,1);
+        Line(w/2-325,h-82,650,64);
+        GUI.color=new Color(.94f,.82f,.62f);
+        if(spell.Charging) Line(w/2-spell.Charge*120,h-52,spell.Charge*240,2);
         label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),"V E I L C L E A V E",label);
+        GUI.Label(new Rect(0,h-80,w,30),spell.Charge>=1 ? "Reality Fracture   /   Release to cast" : "Reality Fracture",label);
         label.fontSize=14;
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"LMB   Slice       /       WASD   Move       /       R   Reset       /       Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"LMB   Hold to fully charge, then release     |     WASD   Move     |     R   Reset     |     Esc   Exit",label);
     }
 
-    void Capture(string name)
+    // Delay PNG compression until after impact to avoid skipping the passing wave.
+    Texture2D delayedFrame;
+    string delayedPath;
+    void Capture(string name,bool delay=false)
     {
+        spell.Tick();
         var cam=GetComponent<Camera>();
         var rt=RenderTexture.GetTemporary(1920,1200,24);
         var old=RenderTexture.active;
@@ -176,8 +169,17 @@ public sealed class Courtyard : MonoBehaviour
         frame.Apply();
         var folder=System.IO.Path.GetFullPath(Application.dataPath+"/../../../Logs");
         System.IO.Directory.CreateDirectory(folder);
-        System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,name+".png"),frame.EncodeToPNG());
-        Destroy(frame);
+        string path=System.IO.Path.Combine(folder,name+".png");
+        if(delay)
+        {
+            delayedFrame=frame;
+            delayedPath=path;
+        }
+        else
+        {
+            System.IO.File.WriteAllBytes(path,frame.EncodeToPNG());
+            Destroy(frame);
+        }
         cam.targetTexture=null;
         RenderTexture.active=old;
         RenderTexture.ReleaseTemporary(rt);
@@ -198,15 +200,21 @@ public sealed class Courtyard : MonoBehaviour
             ResetCourt();
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            const int frames=100;
-            for(int i=0;i<frames;i++)
+            int frames=0;
+            for(int cycle=0;cycle<2;cycle++)
             {
-                if(i==25 || i==75) Cast();
-                if(i==50) ResetCourt();
-                yaw=8*Mathf.Sin(i*Mathf.PI/25);
-                PositionCamera();
-                yield return null;
-                cam.Render();
+                if(cycle>0) ResetCourt();
+                spell.Begin();
+                float start=Time.unscaledTime;
+                while(spell.Charging || spell.Age<.9f)
+                {
+                    if(spell.Charging && Time.unscaledTime-start>=.95f) spell.Release();
+                    yaw=4+6*Mathf.Sin(frames*Mathf.PI/25);
+                    PositionCamera();
+                    yield return null;
+                    cam.Render();
+                    frames++;
+                }
             }
             RenderTexture.active=rt;
             sync.ReadPixels(new Rect(0,0,1,1),0,0);
@@ -224,22 +232,83 @@ public sealed class Courtyard : MonoBehaviour
         yield return new WaitForSeconds(1);
         Capture("Before");
         yield return new WaitForSeconds(.3f);
-        Cast();
-        yield return new WaitForSeconds(.07f);
+        spell.Begin();
+        spell.Release();
+        bool gate=spell.Ready;
+        spell.Begin();
+        yield return new WaitForSecondsRealtime(.28f);
+        spell.Release();
+        gate &= spell.Ready;
+        yield return new WaitForSecondsRealtime(.85f);
+        gate &= pieces.Count==1;
+        spell.Begin();
+        yield return new WaitForSecondsRealtime(.72f);
+        Capture("Charge");
+        yield return new WaitForSecondsRealtime(.72f);
+        gate &= spell.Charge==1 && pieces.Count==1;
+        Capture("Held");
+        spell.Release();
+        gate &= pieces.Count==1 && !spell.Ready;
+        while(spell.Age<.21f) yield return null;
+        Capture("RealityFracture",true);
+        while(pieces.Count==1 && spell.Age<1) yield return null;
+        gate &= pieces.Count==2 && pieces[1].body.isKinematic;
+        yield return new WaitForSecondsRealtime(.085f);
         Capture("Slice");
+        System.IO.File.WriteAllBytes(delayedPath,delayedFrame.EncodeToPNG());
+        Destroy(delayedFrame);
+        yield return new WaitForSecondsRealtime(.5f);
+        gate &= pieces.Count==2 && !pieces[1].body.isKinematic && Time.timeScale==1;
         yield return new WaitForSeconds(2);
         bool split=pieces.Count==2 && pieces[1].body.worldCenterOfMass.x>1;
         Capture("After");
         yield return new WaitForSeconds(.4f);
         transform.LookAt(pieces[pieces.Count-1].body.worldCenterOfMass);
-        Cast();
+        spell.Begin();
+        yield return new WaitForSecondsRealtime(.7f);
+        spell.Release();
         yield return new WaitForSeconds(.75f);
         bool recut=pieces.Count>=3;
         ResetCourt();
         bool restored=pieces.Count==1 && Physics.Raycast(transform.position,transform.forward,out var hit,9)
             && hit.rigidbody==pieces[0].body;
-        Debug.Log($"Veil test: split={split}, recut={recut}, reset={restored}");
-        Application.Quit(split && recut && restored ? 0 : 1);
+        bool objects=true;
+        foreach(string name in new[]{"Gaslight","Sentinel","Plinth","Lion","Tree","Moss","Lantern","Barrel"})
+        {
+            ResetCourt();
+            var target=props.Find(name);
+            var sentinel=props.Find("Sentinel");
+            var center=target.box.bounds.center;
+            if(name=="Tree") center.y=1.22f;
+            var start=center-Vector3.forward*5;
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            int hits=props.Strike(start,Vector3.forward,Vector3.right,center.y,Vector3.right*3+Vector3.up*1.5f);
+            timer.Stop();
+            bool ok=hits>0 && !target.obj.activeSelf;
+            if(name=="Gaslight") ok &= props.Gas[0].w==0;
+            if(name=="Plinth") ok &= !sentinel.obj.activeSelf;
+            objects &= ok;
+            Debug.Log($"Courtyard check {name}: {ok}, {hits} hits in {timer.Elapsed.TotalMilliseconds:F1} ms");
+            yield return new WaitForSeconds(.23f);
+            if(name=="Sentinel" || name=="Gaslight" || name=="Tree") Capture("Broken"+name);
+        }
+        ResetCourt();
+        int ground=paving.Break(new Vector3(0,0,-3),Vector3.forward);
+        yield return new WaitForSeconds(.25f);
+        transform.LookAt(new Vector3(0,0,-3));
+        Capture("Ground");
+        bool pavingOk=ground>0 && props.Gas[0].w>0;
+        ResetCourt();
+        spell.Begin();
+        yield return new WaitForSecondsRealtime(.7f);
+        spell.Release();
+        yield return new WaitForSecondsRealtime(.12f);
+        ResetCourt();
+        yield return new WaitForSecondsRealtime(.88f);
+        restored &= pieces.Count==1 && spell.Ready && Time.timeScale==1;
+        bool corridor=Breakables.InPath(new Vector3(0,0,29),Vector3.zero,Vector3.forward,Vector3.right)
+            && !Breakables.InPath(new Vector3(2.1f,0,8),Vector3.zero,Vector3.forward,Vector3.right);
+        Debug.Log($"Veil test: gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
+        Application.Quit(gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }
 }
-
