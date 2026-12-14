@@ -53,7 +53,7 @@ function draw(){
 function choose(b){
   choices.forEach(c=>c.setAttribute('aria-pressed',String(c===b)))
   const speed=Number(b.dataset.speed||3.9)
-  cadence=speed/(speed===9?4.03:2.27)
+  cadence=speed/(speed===9?4.46:2.43)
   el('detail').textContent=speed+' m/s   ·   '+Math.round(120*cadence)+' steps/min'
   const img=new Image()
   img.onerror=()=>{el('info').textContent='Run the Windows player with -batchmode -motionCheck to generate the stride sheets in Logs.'}
