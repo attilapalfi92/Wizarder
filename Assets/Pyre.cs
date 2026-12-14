@@ -30,16 +30,16 @@ internal sealed class Pyre
     readonly Transform circle,disc;
     readonly Material flames,plasma;
     internal const float MergeTime=.25f;
-    // Tilt the face towards the caster, then cant it across the line of sight.
-    // Pitch and roll affect only the art, never the projectile's velocity.
-    static Quaternion Bank(float pitch,float roll)=>
-        Quaternion.AngleAxis(roll,Vector3.forward)*Quaternion.Euler(-pitch,0,0);
+    // The caster sees the face only while gathering. Local +Z lies in
+    // the disc plane, so a roll about +Z always keeps the rim leading.
+    static readonly Quaternion ChargeTilt=Quaternion.AngleAxis(32,Vector3.forward)*Quaternion.Euler(-47,0,0);
     const float RingRadius=1.06f,Projection=1.98f;
     Vector3 origin,launchPoint;
     Quaternion heldTilt;
     float ash;
     public bool RingVisible=>circle.gameObject.activeSelf;
-    internal float FaceAlignment=>Mathf.Abs(Vector3.Dot(disc.up,direction));
+    internal Vector3 DiscNormal=>disc.up;
+    internal Vector3 LeadingEdge=>disc.forward;
     internal Vector3 DiscCenter=>disc.position;
     internal Vector3 LaunchPoint=>launchPoint;
     public Vector4 RingLight{get;private set;}
@@ -136,7 +136,7 @@ internal sealed class Pyre
             offset=offset.normalized*Mathf.Max(0,cover.distance-.025f);
         projectionScale=Mathf.Clamp(offset.magnitude/Projection,.12f,1);
         position=pivot+offset;
-        heldTilt=eye.rotation*Bank(47,32);
+        heldTilt=eye.rotation*ChargeTilt;
         return ray.GetPoint(focus);
     }
     public void Release(Ray? aim=null)
@@ -361,10 +361,10 @@ internal sealed class Pyre
             var tilt=heldTilt;
             if(flying)
             {
-                var plane=Quaternion.LookRotation(direction,Vector3.Cross(direction,right));
-                // Bank the rim about the flight axis without steering the centre.
-                plane*=Bank(55,38+5*Mathf.Sin(travel*.27f));
-                tilt=Quaternion.Slerp(heldTilt,plane,Mathf.SmoothStep(0,1,merge));
+                var flightFrame=Quaternion.LookRotation(direction,Vector3.Cross(direction,right));
+                float roll=55+5*Mathf.Sin(travel*.27f);
+                var edgeFirst=flightFrame*Quaternion.AngleAxis(roll,Vector3.forward);
+                tilt=gathering?Quaternion.Slerp(heldTilt,edgeFirst,Mathf.SmoothStep(0,1,merge)):edgeFirst;
             }
             if(gathering)GatherFire(t,strength,merge,position,tilt,radius);
             disc.SetPositionAndRotation(position,tilt);
