@@ -609,6 +609,25 @@ public sealed partial class Courtyard : MonoBehaviour
         {
             archive.Show(i+1);
             Capture("Study"+(CreatureArt.Species)i);
+            // Retain a close inspection of the same model without changing the archive UI.
+            var species=(CreatureArt.Species)i;
+            var model=archive.Subject;
+            int head=System.Array.IndexOf(model.parts,"Head");
+            var joint=model.joints[head];
+            Vector3 focus=joint.position+joint.forward*.16f*model.data.Size;
+            if(species==CreatureArt.Species.Weaver)focus=model.root.TransformPoint(new Vector3(0,1.14f,-.19f));
+            if(species==CreatureArt.Species.Scourge)focus=model.mouth.transform.TransformPoint(model.mouth.center);
+            float range=(species==CreatureArt.Species.Drake?2.12f:species==CreatureArt.Species.Mourner?1.15f:1.64f)*model.data.Size;
+            transform.position=focus+model.root.rotation*new Vector3(.21f,.145f,1)*range;
+            transform.LookAt(focus);
+            Capture("Detail"+species);
+            int triangles=0;
+            foreach(var r in model.render)
+            {
+                Mesh mesh=r is SkinnedMeshRenderer skin?skin.sharedMesh:r.GetComponent<MeshFilter>().sharedMesh;
+                triangles+=(int)mesh.GetIndexCount(0)/3;
+            }
+            Debug.Log($"Archive {species} renderers={model.render.Length} triangles={triangles}");
         }
         ToggleArchive();
         Travel(0,-17,180);

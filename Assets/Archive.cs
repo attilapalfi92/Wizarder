@@ -66,6 +66,7 @@ internal sealed class Archive
         if(index>0)studies[index-1].root.gameObject.SetActive(false);
         mage.Pose(stage,0,0,10,false,0,0);
     }
+    internal Hunt.Mob Subject=>index>0?studies[index-1]:null;
     public void Show(int page)
     {
         Hide();
