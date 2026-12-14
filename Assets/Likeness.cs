@@ -4,8 +4,8 @@ using UnityEngine;
 // the head pivot and all locomotion/casting animation with the stock rig.
 internal sealed class Likeness
 {
-    readonly MeshFilter filter;
-    readonly Mesh field,portrait;
+    readonly MeshFilter filter,fibres;
+    readonly Mesh field,portrait,crop,groom;
 
     internal static Likeness Mount(Transform joint)
     {
@@ -33,11 +33,23 @@ internal sealed class Likeness
         var material=new Material(Resources.Load<Shader>("Likeness"));
         material.SetTexture("_Pigment",pigment);
         subject.AddComponent<MeshRenderer>().sharedMaterial=material;
+        crop=Resources.Load<Mesh>("PortraitLocal/Crop");
+        groom=Resources.Load<Mesh>("PortraitLocal/Groom");
+        if(!crop || !groom)return;
+        var hair=new GameObject("Sweep and beard");
+        hair.transform.SetParent(joint,false);
+        fibres=hair.AddComponent<MeshFilter>();
+        fibres.sharedMesh=crop;
+        var renderer=hair.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial=new Material(Resources.Load<Shader>("Groom"));
+        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     internal void Detail(bool near)
     {
         Mesh mesh=near?portrait:field;
-        if(filter.sharedMesh!=mesh)filter.sharedMesh=mesh;
+        if(filter.sharedMesh==mesh)return;
+        filter.sharedMesh=mesh;
+        if(fibres)fibres.sharedMesh=near?groom:crop;
     }
 }

@@ -1,0 +1,70 @@
+Shader "Wizarder/Groom"
+{
+ SubShader
+ {
+  Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-10" }
+  Pass
+  {
+   Cull Off
+   Blend SrcAlpha OneMinusSrcAlpha
+   ZWrite Off
+   HLSLPROGRAM
+   #pragma vertex vert
+   #pragma fragment frag
+   #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+   #include "Marches.hlsl"
+   struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 axis:TEXCOORD1; float3 n:TEXCOORD2; float2 dye:TEXCOORD3; float2 coverage:TEXCOORD4;};
+   V vert(float3 p:POSITION,float3 axis:NORMAL,float2 dye:TEXCOORD1)
+   {
+       V o;
+       float side=sign(dye.y);
+       float width=(floor(abs(dye.y))-.5)*.00002775;
+       dye.y=frac(abs(dye.y))/.99;
+       float wind=smoothstep(.17,.235,p.y)*dye.y*dye.y;
+       p.x+=.0014*wind*sin(2.4*_Time.y+31*p.z);
+       p.y+=.0008*wind*sin(3.6*_Time.y+13*p.x);
+       o.p=TransformObjectToWorld(p);
+       float3 n=float3(p.x*1.19,(p.y-(dye.x>=1?.055:.144))*1.28,p.z+.016);
+       o.n=TransformObjectToWorldNormal(normalize(n));
+       o.axis=TransformObjectToWorldDir(axis);
+       // Filter thin ends across a pixel footprint instead of flickering
+       // between full coverage and nothing during a turn.
+       float3 normal=cross(o.axis,GetWorldSpaceNormalizeViewDir(o.p));
+       float3 right=normal*rsqrt(max(.0001,dot(normal,normal)));
+       float pixel=2*abs(TransformWorldToView(o.p).z)/(_ScaledScreenParams.y*abs(UNITY_MATRIX_P._m11));
+       float diameter=width*(1-.95*dye.y*dye.y);
+       float radius=.5*diameter+.74*pixel;
+       o.pos=TransformWorldToHClip(o.p+right*side*radius);
+       o.coverage=float2(side,saturate(diameter/radius));
+       o.dye=dye;
+       return o;
+   }
+   float4 frag(V i):SV_Target
+   {
+       float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.p);
+       float3 l=normalize(lerp(float3(.38,.77,1),float3(.76,.92,.88),step(800,_WorldSpaceCameraPos.y)));
+       float3 h=normalize(l+v);
+       float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
+       float day=Sunlight(_WorldSpaceCameraPos);
+       float nl=saturate(dot(n,l)*.66+.34)*shade;
+       float bias=frac(i.dye.x);
+       float beard=step(1,i.dye.x);
+       float3 base=lerp(float3(.012,.008,.008),float3(.096,.05,.029),beard);
+       base*=.5+2.31*bias*bias;
+       base=lerp(base,float3(.26,.209,.158),smoothstep(.77,.97,bias));
+       float tangent=dot(normalize(i.axis),h);
+       float sheen=pow(saturate(1-tangent*tangent),38)*pow(saturate(dot(n,h)),3);
+       float3 gloss=lerp(float3(.101,.11,.124),float3(.069,.048,.039),beard);
+       float3 c=base*(.32+nl*(.56+.51*day)+FireLight(i.p));
+       c+=gloss*sheen*(.26+bias)*shade;
+       c+=float3(.041,.048,.062)*pow(1-saturate(dot(n,v)),3)*(.3+bias);
+       float alpha=i.coverage.y*saturate(1-i.coverage.x*i.coverage.x);
+       alpha*=lerp(.74,.45,beard)*lerp(.42,1,smoothstep(0,.28,i.dye.y));
+       return float4(c*lerp(.63,1,smoothstep(0,.58,i.dye.y)),alpha);
+   }
+   ENDHLSL
+  }
+ }
+}

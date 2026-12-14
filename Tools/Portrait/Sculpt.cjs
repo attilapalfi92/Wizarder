@@ -90,11 +90,11 @@ function section(y){
 
 // Concha, rim and lobe. The rear edge projects away from the skull.
 function ear(side,r,a){
-    const ca=cos(a),sa=sin(a),h=r*ca,v=r*sa
-    const y=1502+v*162, z=-47+119*h+v*25+v*v*16
+    const ca=cos(a),sa=sin(a),radius=r-.48*step(.94,1.31,r),h=radius*ca,v=radius*sa
+    const y=1498+v*164, z=-49+109*h+v*27+v*v*17
     const rim=bell(r-.83,.115)
-    const x=385-24*h-9*v+19*rim-15*bell(h-.06,.46)*bell(v+.01,.42)
-        +13*bell(h-.33,.15)*bell(v-.09,.19)+13*bell(h+.31,.16)*bell(v+.18,.46)-66*step(.88,1,r)
+    const x=383-26*h-17*v-15*v*v+18*rim-15*bell(h-.06,.46)*bell(v+.01,.42)
+        +13*bell(h-.33,.15)*bell(v-.09,.19)+13*bell(h+.31,.16)*bell(v+.18,.46)-126*step(.87,1.33,r)
     return [side*x,y,z]
 }
 function neck(t,a){

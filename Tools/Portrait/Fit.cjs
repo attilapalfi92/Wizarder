@@ -44,9 +44,9 @@ function surface(close){
         const t=2*u-1,j=Math.round(v*(levels.length-1))
         return [rows[j](angle(t)),uv(t,levels[j])]
     })
-    for(const side of [-1,1])grid(close?56:32,close?19:9,(u,v)=>{
-        const a=2*PI*u
-        return [ear(side,v,a),earUV(side,v*Math.cos(a),v*Math.sin(a))]
+    for(const side of [-1,1])grid(close?56:32,close?29:14,(u,v)=>{
+        const a=2*PI*u,r=1.32*v
+        return [ear(side,r,a),earUV(side,Math.min(1,r)*Math.cos(a),Math.min(1,r)*Math.sin(a))]
     },side<0)
     grid(52,10,(u,v)=>[neck(v,(2*u-1)*PI),[(1040+u*988)/2048,1-(1680+356*v)/2048]])
     const data=Buffer.alloc(8+36*vertices.length+4*indices.length)
@@ -64,4 +64,6 @@ function surface(close){
     console.log(name,vertices.length,'verts',indices.length/3,'triangles')
 }
 surface(false);surface(true)
+const groom=require('./Groom.cjs')
+groom(folder,world,false);groom(folder,world,true)
 bake(folder)
