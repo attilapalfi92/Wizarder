@@ -1,6 +1,6 @@
 Shader "Wizarder/Likeness"
 {
- Properties { _Pigment ("Pigment",2D)="white"{} }
+ Properties { _Pigment ("Pigment",2D)="white"{} _Blink ("Blink",Range(0,1))=0 }
  SubShader
  {
   Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
@@ -16,12 +16,45 @@ Shader "Wizarder/Likeness"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    Texture2D _Pigment;
+   float _Blink;
+   // Joint-space dimensions come from the fitted orbital section. Reproduce
+   // its projection only inside the eye, at the original measurement scale.
+   float2 Orbit(float3 p)
+   {
+       float y=2010-p.y/.000222;
+       float d=296-p.z/.000222;
+       float x=-p.x/.000230214*(.994-d*.00035)+.141*d;
+       return float2((abs(x)-157)/81,y-1414-(x>0?-1:1));
+   }
+   float3 Blink(float3 pigment,float2 eye,float t)
+   {
+       float x=eye.x, y=eye.y+5*x;
+       float span=saturate(1-x*x);
+       float crease=-25+27*x*x;
+       float rim=lerp(crease,3+20*span,t);
+       float fold=smoothstep(crease-18,crease+2,y);
+       float coverage=1-smoothstep(rim-1,rim+2,y);
+       float3 lid=float3(.503,.271,.198)*(.73+.24*span+.13*smoothstep(crease,rim+1,y));
+       float shade=exp(-abs(y-rim+2)*.19);
+       lid*=1-.38*shade;
+       float3 wet=lerp(pigment,lid,fold*coverage);
+       float lash=1-smoothstep(1,5,abs(y-rim));
+       wet=lerp(wet,float3(.047,.018,.014),lash*.86);
+       return lerp(pigment,wet,smoothstep(0,.11,t)*smoothstep(0,.16,span));
+   }
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float3 local:TEXCOORD3;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD1)
    {
        V o;
+       o.local=p;
+       if(_Blink>0 && p.z>.034)
+       {
+           float2 orbit=Orbit(p);
+           float lid=exp(-orbit.x*orbit.x-orbit.y*orbit.y*.0011);
+           p.z+=.00074*_Blink*lid;
+       }
        o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);
-       o.n=TransformObjectToWorldNormal(n);o.uv=uv;o.local=p;
+       o.n=TransformObjectToWorldNormal(n);o.uv=uv;
        return o;
    }
    float4 frag(V i):SV_Target
@@ -53,15 +86,18 @@ Shader "Wizarder/Likeness"
        float nl=saturate(dot(n,l)*.64+.36);
        float edge=pow(1-saturate(dot(n,v)),3);
        float3 light=key*nl*shadow+fill*(.92+.29*n.y)+FireLight(i.p);
-       float skin=smoothstep(.065,.41,base.r);
+
        float3 q=i.local;
        float2 eye=(float2(abs(q.x),q.y)-float2(.036,.1324))*float2(53,117);
        float socket=exp(-dot(eye,eye))*smoothstep(.039,.053,q.z);
-       light=lerp(light,fill+.76*key,.46*socket);
+       if(_Blink>0 && socket>.014)
+           base=Blink(base,Orbit(q),_Blink);
+       float skin=smoothstep(.065,.41,base.r);
+       light=lerp(light,fill+.78*key,.55*socket);
        float3 c=base*(light+float3(.12,.054,.036)*(1-nl)*skin);
        c+=.035*pow(saturate(dot(n,h)),39)*shadow*skin;
        float2 cornea=eye-float2(sign(q.x)*.094,.176);
-       c+=socket*(.19*exp(-dot(cornea,cornea)*169)+.034*pow(saturate(dot(n,h)),21));
+       c+=socket*(1-_Blink)*(.19*exp(-dot(cornea,cornea)*169)+.034*pow(saturate(dot(n,h)),21));
        c+=float3(.046,.058,.072)*edge*(.42+.58*day)*smoothstep(.0,.53,dot(n,l)+.28);
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(1,ao,.4),1);

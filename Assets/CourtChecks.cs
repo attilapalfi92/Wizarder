@@ -692,6 +692,9 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         archive.Inspect(0);
         Capture("Likeness",native:true);
+        mage.InspectLids(.58f);Capture("LidsPartial");
+        mage.InspectLids(1);Capture("LidsClosed");
+        mage.InspectLids(0);
         archive.Inspect(39,true);
         Capture("Gesture");
         ToggleArchive();
