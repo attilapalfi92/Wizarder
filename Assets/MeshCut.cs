@@ -3,7 +3,8 @@ using UnityEngine;
 
 // Split indexed, textured meshes in object space. Keep the original UVs,
 // material tags and shading normals on each side of the cut.
-internal static class MeshCut
+[Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+internal static partial class MeshCut
 {
     // Partition only on triangle boundaries. The high group can move with a
     // severed trunk without being read back and rebuilt on a low strike.
@@ -44,8 +45,20 @@ internal static class MeshCut
         readonly List<Vector2> tags=new(), uvs=new();
         readonly List<Color> colors=new();
         readonly List<int> indices=new();
-        readonly int[] map;
+        int[] map;
         public Half(int count) { map=new int[count]; }
+        public void Reset(int count)
+        {
+            positions.Clear(); normals.Clear(); tags.Clear(); uvs.Clear();
+            colors.Clear(); indices.Clear();
+            if(map.Length<count)map=new int[count];
+            else System.Array.Clear(map,0,count);
+        }
+        public int Copy(Scratch src,int i)
+        {
+            int id=map[i];
+            return id==0?Add(src.Read(i),i):id-1;
+        }
 
         public int Add(Vertex v,int source=-1)
         {
@@ -59,9 +72,9 @@ internal static class MeshCut
         {
             indices.Add(a); indices.Add(b); indices.Add(c);
         }
-        public void Cap(Vector3 a,Vector3 b,Vector3 center,Vector3 normal)
+        public void Cap(Vector3 a,Vector3 b,Vector3 center,Vector3 normal,float tag)
         {
-            var v=new Vertex {p=center,n=normal,color=Color.gray,tag=new Vector2(Time.time,0)};
+            var v=new Vertex {p=center,n=normal,color=Color.gray,tag=new Vector2(tag,0)};
             int i=Add(v);
             v.p=a; Add(v);
             v.p=b; Add(v);
@@ -79,28 +92,48 @@ internal static class MeshCut
         }
     }
 
-    public static (Mesh lower,Mesh upper) Divide(Mesh mesh,Plane plane)
+    // Cuts are synchronous on the main thread. Mesh.Set* copies the
+    // completed data so the next cut can reuse the same staging buffers.
+    sealed class Scratch
     {
-        var p=mesh.vertices;
-        var n=mesh.normals;
-        var tag=mesh.uv;
-        var uv=mesh.uv2;
-        var colors=mesh.colors;
-        var tris=mesh.triangles;
-        var d=new float[p.Length];
-        for(int j=0;j<p.Length;j++) d[j]=plane.GetDistanceToPoint(p[j]);
-        Vertex Read(int j)=>new Vertex {p=p[j],n=n[j],tag=tag[j],uv=uv.Length==0?default:uv[j],color=colors[j]};
-        var lower=new Half(p.Length);
-        var upper=new Half(p.Length);
-        var seams=new List<(Vector3 a,Vector3 b)>();
+        public readonly List<Vector3> p=new(),n=new();
+        public readonly List<Vector2> tag=new(),uv=new();
+        public readonly List<Color> colors=new();
+        public readonly List<int> tris=new();
+        public readonly Half lower=new(0),upper=new(0);
+        public readonly List<(Vector3 a,Vector3 b)> seams=new();
+        public float[] d=System.Array.Empty<float>();
+        public Vertex Read(int i)=>new Vertex {p=p[i],n=n[i],tag=tag[i],uv=uv.Count==0?default:uv[i],color=colors[i]};
+        public void Load(Mesh mesh)
+        {
+            mesh.GetVertices(p); mesh.GetNormals(n);
+            mesh.GetUVs(0,tag); mesh.GetUVs(1,uv);
+            mesh.GetColors(colors); mesh.GetTriangles(tris,0);
+            if(d.Length<p.Count)d=new float[p.Count];
+            lower.Reset(p.Count); upper.Reset(p.Count); seams.Clear();
+        }
+    }
+    static Scratch scratch;
+
+    public static (Mesh lower,Mesh upper) Divide(Mesh mesh,Plane plane,float? surface=null)
+    {
+        // Do not retain buffers for rare high cuts through whole canopies.
+        var src=mesh.vertexCount>65536?new Scratch():(scratch??=new Scratch());
+        src.Load(mesh);
+        var d=src.d;
+        for(int j=0;j<src.p.Count;j++)d[j]=plane.GetDistanceToPoint(src.p[j]);
+        var lower=src.lower;
+        var upper=src.upper;
+        var seams=src.seams;
+        var tris=src.tris;
         int[] poly=new int[4];
-        for(int i=0;i<tris.Length;i+=3)
+        for(int i=0;i<tris.Count;i+=3)
         {
             int a=tris[i],b=tris[i+1],c=tris[i+2];
             if((d[a]>0)==(d[b]>0) && (d[b]>0)==(d[c]>0))
             {
                 var side=d[a]>0?upper:lower;
-                side.Triangle(side.Add(Read(a),a),side.Add(Read(b),b),side.Add(Read(c),c));
+                side.Triangle(side.Copy(src,a),side.Copy(src,b),side.Copy(src,c));
                 continue;
             }
             for(int side=0;side<2;side++)
@@ -112,9 +145,9 @@ internal static class MeshCut
                 for(int k=0;k<3;k++)
                 {
                     int j=tris[i+k],next=tris[i+(k+1)%3];
-                    if((d[j]>0)==(side==1)) poly[count++]=half.Add(Read(j),j);
+                    if((d[j]>0)==(side==1)) poly[count++]=half.Copy(src,j);
                     if((d[j]>0)==(d[next]>0)) continue;
-                    var v=Read(j).Between(Read(next),d[j]/(d[j]-d[next]));
+                    var v=src.Read(j).Between(src.Read(next),d[j]/(d[j]-d[next]));
                     poly[count++]=half.Add(v);
                     if(side==0)
                     {
@@ -137,6 +170,7 @@ internal static class MeshCut
             group.Add(index);
         }
         for(int i=0;i<seams.Count;i++){Link(seams[i].a,i);Link(seams[i].b,i);}
+        float capTag=surface??Time.time;
         var visited=new bool[seams.Count];
         var loop=new List<int>();
         void Visit(Vector3 v)
@@ -159,8 +193,8 @@ internal static class MeshCut
             foreach(int j in loop)
             {
                 var edge=seams[j];
-                lower.Cap(edge.a,edge.b,center,plane.normal);
-                upper.Cap(edge.a,edge.b,center,-plane.normal);
+                lower.Cap(edge.a,edge.b,center,plane.normal,capTag);
+                upper.Cap(edge.a,edge.b,center,-plane.normal,capTag);
             }
         }
         return (lower.Finish(),upper.Finish());

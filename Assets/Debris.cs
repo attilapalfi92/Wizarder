@@ -55,23 +55,38 @@ internal static partial class Debris
             var center=mesh.bounds.center;
             // Leave clearance between adjoining architectural modules.
             var scale=storey?new Vector3(.84f,.96f,.84f):Vector3.one;
-            for(int x=-1;x<=1;x++)
+            // Indexed meshes reuse vertices heavily. Find both ends of
+            // each axis together, then gather just the selected triangles.
+            var faces=System.Buffers.ArrayPool<int>.Shared.Rent(vertices.Length);
+            System.Array.Fill(faces,-1,0,vertices.Length);
+            for(int i=triangles.Length-1;i>=0;i--)faces[triangles[i]]=i-i%3;
+            var extremes=new int[26];
+            int count=0;
+            for(int x=0;x<=1;x++)
             for(int y=-1;y<=1;y++)
             for(int z=-1;z<=1;z++)
             {
-                if(x==0 && y==0 && z==0)continue;
-                var axis=new Vector3(x,y,z);
-                int index=0;
-                float best=float.NegativeInfinity;
-                for(int i=0;i<triangles.Length;i++)
+                if(x==0 && (y<0 || y==0 && z<=0))continue;
+                int low=0,high=0;
+                float min=float.PositiveInfinity,max=float.NegativeInfinity;
+                for(int i=0;i<vertices.Length;i++)
                 {
-                    float dot=Vector3.Dot(axis,vertices[triangles[i]]);
-                    if(dot>best){ index=i; best=dot; }
+                    if(faces[i]<0)continue;
+                    var p=vertices[i];
+                    float dot=p.x*x+p.y*y+p.z*z;
+                    if(dot>max){ high=i; max=dot; }
+                    if(dot<min){ low=i; min=dot; }
                 }
-                index-=index%3;
-                for(int k=0;k<3;k++)
-                    samples.Add(center+Vector3.Scale(vertices[triangles[index+k]]-center,scale));
+                extremes[count++]=low;
+                extremes[count++]=high;
             }
+            foreach(int vertex in extremes)
+            {
+                int face=faces[vertex];
+                for(int k=0;k<3;k++)
+                    samples.Add(center+Vector3.Scale(vertices[triangles[face+k]]-center,scale));
+            }
+            System.Buffers.ArrayPool<int>.Shared.Return(faces);
             var indices=new int[samples.Count];
             for(int i=0;i<indices.Length;i++)indices[i]=i;
             var proxy=new Mesh{name="Contact hull"};
@@ -117,7 +132,7 @@ internal static partial class Debris
     // Broad light pieces move with the wave. Dense and thick pieces resist it.
     internal static Vector3 Transfer(Rigidbody body,Vector3 wave,float pressure=900)
     {
-        var shape=body.GetComponent<Collider>();
+        var shape=body.GetComponentInChildren<Collider>();
         var scale=body.transform.lossyScale;
         var s=shape switch
         {
