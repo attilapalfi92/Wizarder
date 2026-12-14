@@ -1,4 +1,4 @@
-// Run from the project root with Node after Bake.ps1 has decoded the inputs.
+// Bake.ps1 streams the decoded views to stdin in registration order.
 const fs=require('fs')
 const {PI,section,ear,neck}=require('./Sculpt.cjs')
 const {angle,uv,earUV,bake}=require('./Atlas.cjs')

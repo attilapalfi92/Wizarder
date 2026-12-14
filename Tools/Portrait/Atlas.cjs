@@ -4,11 +4,10 @@ const fs=require('fs')
 const {PI,step,sq,sat,bell,spline,section,ear}=require('./Sculpt.cjs')
 const {abs,min,max,sin,cos,round,exp,sqrt}=Math
 const refs=[]
-for(let i=2;i<=7;i++){
-    const bytes=fs.readFileSync('Logs/PortraitCache/'+i+'.bgr')
-    if(bytes.length!==1920*2560*3)throw Error('Run Bake.ps1 with full-resolution plates')
-    refs[i]=bytes
-}
+const plateSize=1920*2560*3
+const plates=fs.readFileSync(0)
+if(plates.length!==6*plateSize)throw Error('Run Bake.ps1 with six full-resolution plates')
+for(let i=2;i<=7;i++)refs[i]=plates.subarray((i-2)*plateSize,(i-1)*plateSize)
 function sample(which,x,y){
     const data=refs[which],i=min(1918,max(0,x|0)),j=min(2558,max(0,y|0))
     const dx=sat(x-i),dy=sat(y-j),p=3*(i+1920*j)

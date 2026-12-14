@@ -51,7 +51,7 @@ Run `node Tools/Husk.cjs` from the project root to regenerate `Assets/Resources/
 
 ## Local portrait
 
-[The fitted head](Assets/Likeness.cs) uses a private pack in `Assets/Resources/PortraitLocal/`. Without it, the wizard loads the bundled MakeHuman head and long hair. The six source JPEGs, intermediate pixel data in Logs, and the baked meshes and texture stay outside Git. Local Windows builds include the fitted likeness when the pack is present. Review which version you are distributing before sharing a build.
+[The fitted head](Assets/Likeness.cs) uses a private pack in `Assets/Resources/PortraitLocal/`. Without it, the wizard loads the bundled MakeHuman head and long hair. The six source JPEGs, baked meshes and texture stay outside Git. The baker streams decoded pixels directly to Node in memory. Local Windows builds include the fitted likeness when the pack is present. Review which version you are distributing before sharing a build.
 
 Run [Bake.ps1](Tools/Portrait/Bake.ps1) from PowerShell with Node installed to regenerate the pack from the original six 1920 × 2560 references. The rig and projection are specific to these photos. They are the six JPEGs with 19-digit filenames at the root of Assets. In ascending filename order they show the frontal study, left-facing profile, right-facing profile, right-facing low angle, left-facing low angle and second front view. Keep these orientations and framing intact.
 
