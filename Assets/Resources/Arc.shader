@@ -2,7 +2,7 @@ Shader "Wizarder/Arc"
 {
  SubShader
  {
-  Tags {"Queue"="Transparent" "RenderPipeline"="UniversalPipeline"}
+  Tags {"Queue"="Transparent+5" "RenderPipeline"="UniversalPipeline"}
   Pass
   {
    Blend One One
@@ -12,15 +12,48 @@ Shader "Wizarder/Arc"
    #pragma vertex vert
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-   struct V {float4 p:SV_POSITION;float2 uv:TEXCOORD0;float4 tint:COLOR;};
-   V vert(float3 p:POSITION,float2 uv:TEXCOORD0,float4 c:COLOR)
+   struct V {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float4 tint:COLOR;};
+   V vert(float3 p:POSITION,float3 uv:TEXCOORD0,float4 c:COLOR)
    {
-       V o;o.p=TransformObjectToHClip(p);o.uv=uv;o.tint=c;return o;
+       V o;o.p=TransformObjectToHClip(p);o.uv=uv;o.tint=c;
+       o.tint.rgb*=smoothstep(.09,.43,o.p.w);
+       return o;
+   }
+   float hash(float2 p)
+   {
+       float3 q=frac(p.xyx*float3(.1031,.103,.0973));
+       q+=dot(q,q.yzx+33.33);
+       return frac((q.x+q.y)*q.z);
+   }
+   float noise(float2 p)
+   {
+       float2 i=floor(p),f=frac(p);
+       f=f*f*(3-2*f);
+       return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);
    }
    float4 frag(V i):SV_Target
    {
-       float d=abs(2*i.uv.y-1);
-       return i.tint*exp(-d*d*6)*(.81+.19*sin(i.uv.x*96-_Time.y*61));
+       float3 c=i.tint.rgb;
+       if(i.uv.z<.5)
+       {
+           float x=abs(i.uv.x),aa=max(fwidth(i.uv.x),.001);
+           float core=saturate((.075-x)/aa+.5)*min(1,.16/aa);
+           float glow=.57*exp(-x*10)+.11*pow(saturate(1-x),2);
+           c=c*glow+(.48*c+.56*max(c.r,max(c.g,c.b)))*core;
+       }
+       else
+       {
+           float2 p=i.uv.xy;
+           float d=saturate(1-length(p));
+           if(i.uv.z>1.5)
+           {
+               float2 q=p*3+_Time.y*float2(.2,-.84);
+               float cloud=noise(q)+.53*noise(q*2.7)+.27*noise(q*6.2);
+               c*=d*d*smoothstep(.44,1.35,cloud);
+           }
+           else c*=d*d*d;
+       }
+       return float4(c,0);
    }
    ENDHLSL
   }

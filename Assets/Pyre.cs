@@ -22,11 +22,22 @@ internal sealed class Pyre
     public Vector3 Position=>position;
     public Vector3 Direction=>direction;
     public Vector4 Glow {get;private set;}
-    public bool Shoulder;
-    public Vector3 Hand;
+    float projectionScale;
+    readonly Transform circle,disc;
+    readonly Material flames,plasma;
+    internal const float MergeTime=.25f;
+    const float RingRadius=1.06f,Projection=1.98f;
+    Vector3 origin,launchPoint;
+    Quaternion heldTilt;
+    float ash;
+    public bool RingVisible=>circle.gameObject.activeSelf;
+    internal Vector3 DiscCenter=>disc.position;
+    internal Vector3 LaunchPoint=>launchPoint;
+    public Vector4 RingLight{get;private set;}
     public float SinceImpact=>Time.unscaledTime-impact;
     public bool Ready=>!Charging && !flying && Time.unscaledTime-impact>1.12f;
-    public float Kick=>2.3f*Mathf.Exp(-7*(Time.unscaledTime-launchTime))*Mathf.Sin(17*(Time.unscaledTime-launchTime))
+    float FlightAge=>Mathf.Max(0,Time.unscaledTime-launchTime-MergeTime);
+    public float Kick=>.72f*Mathf.Exp(-7*FlightAge)*Mathf.Sin(17*FlightAge)
         +Mathf.Exp(-6*(Time.unscaledTime-impact))*Mathf.Sin(50*(Time.unscaledTime-impact))*2.1f;
 
     internal Pyre(Transform eye,Breakables props,Paving paving,List<Stone> pieces)
@@ -45,7 +56,7 @@ internal sealed class Pyre
         for(int i=0;i<sheets.Length;i++)
         {
             var obj=GameObject.CreatePrimitive(PrimitiveType.Quad);
-            obj.name=i==0?"Cinder Halo":"Convection";
+            obj.name="Convection";
             Object.Destroy(obj.GetComponent<Collider>());
             sheets[i]=obj.transform;
             var renderer=obj.GetComponent<Renderer>();
@@ -53,6 +64,33 @@ internal sealed class Pyre
             renderer.sharedMaterial=fire[i]=new Material(Resources.Load<Shader>("Pyre"));
             obj.SetActive(false);
         }
+        // One small periodic noise field shared by the held ring and every cast.
+        if(!Shader.GetGlobalTexture("_Eddies"))
+        {
+            var texture=new Texture3D(48,48,48,TextureFormat.R8,false)
+                {name="Cinder turbulence",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Bilinear};
+            var bytes=new byte[48*48*48];
+            new System.Random(234).NextBytes(bytes);
+            texture.SetPixelData(bytes,0);
+            texture.Apply(false,true);
+            Shader.SetGlobalTexture("_Eddies",texture);
+        }
+        Transform Volume(string name,out Material mat)
+        {
+            var box=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name=name;
+            var collider=box.GetComponent<Collider>();
+            collider.enabled=false;
+            Object.Destroy(collider);
+            var renderer=box.GetComponent<Renderer>();
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.sharedMaterial=mat=new Material(Resources.Load<Shader>("FireCircle"));
+            box.SetActive(false);
+            return box.transform;
+        }
+        circle=Volume("Conjuration fire",out flames);
+        disc=Volume("Cinder Halo",out plasma);
+        plasma.EnableKeyword("DISC");
         sparks=new GameObject("Cinders").AddComponent<ParticleSystem>();
         sparks.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         var main=sparks.main;
@@ -81,22 +119,55 @@ internal sealed class Pyre
         kindle.volume=0;
         kindle.Play();
     }
+    Vector3 Hold(Ray ray)
+    {
+        var pivot=ray.origin;
+        origin=pivot-Vector3.up*1.6f;
+        var focus=Physics.Raycast(ray,out var hit,150,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+            ?hit.distance:150;
+        // Pull the held disc back in proportion to the range. Even a narrow
+        // target on the reticle can be closer than the usual casting position.
+        float reach=Mathf.Clamp01(.72f*focus/Projection);
+        float shoulder=Mathf.Clamp01(Vector3.Dot(eye.position-pivot,eye.right));
+        var offset=(eye.forward*Projection-eye.up*.39f+eye.right*(shoulder*.57f))*reach;
+        // Never form the projectile on the far side of nearby cover.
+        if(Physics.SphereCast(pivot,.19f,offset.normalized,out var cover,offset.magnitude,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            offset=offset.normalized*Mathf.Max(0,cover.distance-.025f);
+        projectionScale=Mathf.Clamp(offset.magnitude/Projection,.12f,1);
+        position=pivot+offset;
+        heldTilt=eye.rotation*Quaternion.Euler(-15,0,-4);
+        return ray.GetPoint(focus);
+    }
     public void Release(Ray? aim=null)
     {
         if(!Charging) return;
         bool full=Charge>=1;
         Charging=false;
         kindle.Stop();
-        if(!full) return;
+        if(!full)
+        {
+            circle.gameObject.SetActive(false);
+            disc.gameObject.SetActive(false);
+            RingLight=Glow=Vector4.zero;
+            sparks.Clear();
+            return;
+        }
         var ray=aim??new Ray(eye.position,eye.forward);
-        direction=ray.direction;
+        var target=Hold(ray);
+        launchPoint=position;
+        // Commit a single straight segment from the visible disc to the aim
+        // point. The centre stays fixed as the ring collapses into the rim.
+        var delta=target-launchPoint;
+        direction=Vector3.Dot(delta,ray.direction)>.001f?delta.normalized:ray.direction;
         right=Vector3.ProjectOnPlane(eye.right,direction).normalized;
-        position=ray.origin;
-        launchTime=last=Time.unscaledTime;
+        if(right.sqrMagnitude<.01f)right=Vector3.Cross(eye.up,direction).normalized;
+        launchTime=Time.unscaledTime;
+        last=launchTime+MergeTime;
         travel=0;
         flying=true;
         burst.volume*=.28f;
-        launch.Play();
+        launch.PlayDelayed(MergeTime*.74f);
     }
     public void Clear()
     {
@@ -107,7 +178,10 @@ internal sealed class Pyre
         if(burst) burst.Stop();
         if(sparks) sparks.Clear();
         foreach(var sheet in sheets) if(sheet) sheet.gameObject.SetActive(false);
-        Glow=Vector4.zero;
+        if(circle)circle.gameObject.SetActive(false);
+        if(disc)disc.gameObject.SetActive(false);
+        RingLight=Glow=Vector4.zero;
+        ash=carry=0;
     }
     void Emit(Vector3 p,Vector3 v,float lifetime,float scale)
     {
@@ -144,11 +218,40 @@ internal sealed class Pyre
             if(col.attachedRigidbody && !col.attachedRigidbody.isKinematic)
                 col.attachedRigidbody.AddExplosionForce(7.5f,position,4.5f,1.3f,ForceMode.VelocityChange);
     }
-    public void Tick()
+    void GatherFire(float t,float strength,float merge,Vector3 at,Quaternion tilt,float radius)
+    {
+        float pull=Mathf.SmoothStep(0,1,merge);
+        float rise=Mathf.SmoothStep(0,1,strength*1.62f);
+        float height=Mathf.Lerp(.15f+1.48f*rise,.32f,pull);
+        float orbit=Mathf.Lerp(RingRadius,radius*.83f,pull);
+        var root=origin+Vector3.up*(height*.5f-.12f);
+        var lift=4*pull*(1-pull);
+        var lean=Vector3.ProjectOnPlane(at-root,Vector3.up)*(.66f*lift);
+        circle.position=Vector3.Lerp(root,at,pull)+Vector3.up*(.26f*lift);
+        circle.localScale=new Vector3(2*orbit+1.3f+Mathf.Abs(lean.x),height,2*orbit+1.3f+Mathf.Abs(lean.z));
+        flames.SetVector("_Span",circle.localScale);
+        flames.SetVector("_Lean",new Vector4(lean.x,0,lean.z,height));
+        flames.SetVector("_Field",new Vector4(t,strength,merge,orbit));
+        var east=tilt*Vector3.right*(radius*.83f);
+        var north=tilt*Vector3.forward*(radius*.83f);
+        RingLight=new Vector4(origin.x,origin.y,origin.z,strength*(1-merge));
+        ash+=Mathf.Min(.05f,Time.unscaledDeltaTime)*205*strength;
+        for(;ash>=1;ash--)
+        {
+            float a=Random.value*6.283185f;
+            var radial=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            var start=origin+radial*Random.Range(.83f,1.3f)+Vector3.up*(Random.value*strength*1.34f);
+            var end=at+east*radial.x+north*radial.z;
+            var velocity=Vector3.up*Random.Range(1.2f,3.4f)+Vector3.Cross(radial,Vector3.up)*1.53f;
+            Emit(Vector3.Lerp(start,end,merge),Vector3.Lerp(velocity,(end-start)*6,merge),
+                Random.Range(.17f,.47f),Random.Range(.024f,.079f));
+        }
+    }
+    public void Tick(Ray? aim=null)
     {
         float now=Time.unscaledTime;
-        if(!Charging && !flying && SinceImpact>2 && !sheets[0].gameObject.activeSelf) {Glow=Vector4.zero;return;}
-        if(flying)
+        if(!Charging && !flying && SinceImpact>2 && !disc.gameObject.activeSelf && !sheets[0].gameObject.activeSelf) {Glow=Vector4.zero;return;}
+        if(flying && now>last)
         {
             float step=Mathf.Min(95-travel,(now-last)*23);
             last=now;
@@ -159,8 +262,8 @@ internal sealed class Pyre
             }
             else
             {
-                position+=direction*step;
                 travel+=step;
+                position=launchPoint+direction*travel;
                 if(travel>=94.99f) Explode(false);
             }
         }
@@ -169,42 +272,49 @@ internal sealed class Pyre
         float strength=Charging?Charge:1;
         if(Charging)
         {
-            position=Shoulder?Hand:eye.position+eye.forward*1.44f-eye.up*.39f+eye.right*.28f;
-            direction=eye.forward;
-            right=eye.right;
+            Hold(aim??new Ray(eye.position,eye.forward));
             kindle.volume=.61f*strength;
             launch.volume=.89f;
         }
-        var up=Vector3.Cross(direction,right);
+        float flight=now-launchTime;
+        float merge=Charging?0:Mathf.Clamp01(flight/MergeTime);
+        bool gathering=active && merge<1;
+        if(gathering!=RingVisible)circle.gameObject.SetActive(gathering);
+        if(!gathering)RingLight=Vector4.zero;
+        if(disc.gameObject.activeSelf!=active)disc.gameObject.SetActive(active);
+        if(active)
+        {
+            float t=now-began;
+            float form=Mathf.SmoothStep(0,1,strength);
+            float radius=.072f+.49f*form+.18f*merge+.33f*Mathf.Clamp01(travel/6);
+            radius*=Mathf.Lerp(projectionScale,1,Mathf.Clamp01(travel*1.6f));
+            var tilt=heldTilt;
+            if(flying)
+            {
+                var plane=Quaternion.LookRotation(direction,Vector3.Cross(direction,right));
+                // Bank the rim about the flight axis without steering the centre.
+                plane*=Quaternion.Euler(-6,0,-5+9*Mathf.Sin(travel*.28f));
+                tilt=Quaternion.Slerp(heldTilt,plane,Mathf.SmoothStep(0,1,merge));
+            }
+            if(gathering)GatherFire(t,strength,merge,position,tilt,radius);
+            disc.SetPositionAndRotation(position,tilt);
+            disc.localScale=new Vector3(2.9f,.96f,2.9f)*radius;
+            plasma.SetVector("_Span",disc.localScale);
+            plasma.SetVector("_Field",new Vector4(t,strength,merge,radius));
+            carry+=Mathf.Min(.05f,Time.unscaledDeltaTime)*(Charging?126:347)*strength;
+            for(;carry>=1;carry--)
+            {
+                var v=Random.insideUnitCircle.normalized;
+                var rim=tilt*new Vector3(v.x,Random.Range(-.16f,.16f),v.y)*radius*.87f;
+                Emit(position+rim,Vector3.Cross(disc.up,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.46f),.046f*strength);
+            }
+        }
         for(int i=0;i<sheets.Length;i++)
         {
             var sheet=sheets[i];
-            bool visible=active?i==0 && (Charging || travel>.55f):age<1.72f;
+            bool visible=!active && age<1.72f;
             if(sheet.gameObject.activeSelf!=visible) sheet.gameObject.SetActive(visible);
-            if(!visible) continue;
-            if(active)
-            {
-                float t=now-began;
-                float radius=Charging?(Shoulder?.43f:.59f)*strength:Mathf.Lerp(.59f,1.63f,Mathf.Clamp01(travel/6));
-                var at=Charging?position:position+direction*Mathf.Max(0,1.42f-travel);
-                // The plane contains the flight vector. Bank around that axis,
-                // with a shallow wobble to keep the spinning face visible from behind.
-                float flight=now-launchTime;
-                var pose=Charging?Quaternion.LookRotation(direction,up)*Quaternion.Euler(32,12,t*177):
-                    Quaternion.LookRotation(direction,up)*Quaternion.AngleAxis(13+22*Mathf.Sin(flight*4),Vector3.forward)*
-                    Quaternion.Euler(79+4*Mathf.Sin(flight*7),0,t*260);
-                sheet.SetPositionAndRotation(at,pose);
-                sheet.localScale=Vector3.one*radius*2;
-                fire[i].SetVector("_Burn",new Vector4(t,strength,0,0));
-                carry+=Mathf.Min(.05f,Time.unscaledDeltaTime)*(Charging?156:385);
-                for(;carry>=1;carry--)
-                {
-                    var v=Random.insideUnitCircle.normalized;
-                    var rim=(sheet.right*v.x+sheet.up*v.y)*radius*.54f;
-                    Emit(at+rim,Vector3.Cross(sheet.forward,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.56f),.048f*strength);
-                }
-            }
-            else
+            if(visible)
             {
                 float spread=1-Mathf.Exp(-age*9);
                 var p=position+offset[i]*spread+Vector3.up*(age*age*1.55f+age*.89f);

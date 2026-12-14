@@ -68,6 +68,7 @@ Shader "Wizarder/Vestment"
        c+=(metal*1.21+leather*.19+.045)*gloss*direct*shadow*(.35+grain+polish);
        c+=rim*(.035+.154*leather+.4*metal)*float3(.52,.65,.86);
        c+=metal*pigment*pow(abs(reflect(-v,n).y),4)*.82;
+       if(m>.98)c=i.tint.rgb*(.58+diffuse*.33+rim*.68)+FireLight(i.world)*.66+gloss;
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(1,contact,.81),1);
    }

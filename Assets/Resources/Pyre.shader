@@ -13,7 +13,7 @@ Shader "Wizarder/Pyre"
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
-   float4 _Burn; // clock, charge, burst, plume seed
+   float4 _Burn; // impact age and plume seed
    struct V {float4 pos:SV_POSITION; float2 p:TEXCOORD0;};
    V vert(float3 p:POSITION)
    {
@@ -60,21 +60,6 @@ Shader "Wizarder/Pyre"
        float r=length(p);
        clip(1-r);
        float t=_Burn.x;
-       if(_Burn.z<.5)
-       {
-           // The texture spirals across the face while the entire disc banks in world space.
-           float a=3.9*r-t*3;
-           float2 q=mul(float2x2(cos(a),sin(a),-sin(a),cos(a)),p);
-           float f=turbulence(q*4.5+t*.55);
-           float detail=turbulence(q*12+f*3-t);
-           float edge=r-.54+.115*(f-.36);
-           float crest=exp(-abs(edge)*12);
-           float wisps=saturate(1-r*1.14);
-           float heat=crest*.84+(f+detail-.49)*wisps*1.47+wisps*.14;
-           heat+=exp(-abs(r-.46+.04*f)*105)*.56;
-           float mask=smoothstep(.035,.36,heat)*(1-smoothstep(.72,.98,r));
-           return float4((flame(heat)*mask+float3(.46,.036,.002)*crest)*_Burn.y,mask*_Burn.y);
-       }
        float seed=_Burn.w;
        float2 q=p*2.5+seed*17-float2(.18,1.27)*t;
        float f=turbulence(q+turbulence(q*.91+t*.31));

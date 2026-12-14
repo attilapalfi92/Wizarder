@@ -14,7 +14,7 @@ internal sealed class Archive
     readonly Transform dais;
     readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length];
     readonly string[] notes={
-        "A court sorcerer in embroidered silk, with a steel focus and an ivory surcoat.",
+        "A court sorcerer in embroidered silk, with a heartwood staff and an ivory surcoat.",
         "Asymmetric antlers crown a bare skull. Strips of hide still cling to the ribs.",
         "Pale sacs cling to its back. Fine bristles tremble at the joints of its eight hooked legs.",
         "The sound of the bell beneath its jaw once warned the valley of a passing flock.",
@@ -61,7 +61,7 @@ internal sealed class Archive
     void Hide()
     {
         if(index>0)studies[index-1].root.gameObject.SetActive(false);
-        else mage.Pose(stage,0,Vector3.zero,0,10,false,false,0);
+        mage.Pose(stage,0,Vector3.zero,0,10,false,0,0);
     }
     public void Show(int page)
     {
@@ -89,8 +89,8 @@ internal sealed class Archive
     }
     void Pose(bool action)
     {
-        float span=2.4f,center=.91f;
-        if(index==0) mage.Pose(stage,turn,Vector3.zero,action?1:0,10,true,false,0);
+        float span=2.76f,center=1.09f;
+        if(index==0) mage.Pose(stage,turn,Vector3.zero,action?1:0,10,true,0,0);
         else
         {
             var m=studies[index-1];

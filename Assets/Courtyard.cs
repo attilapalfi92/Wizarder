@@ -24,7 +24,7 @@ public sealed class Courtyard : MonoBehaviour
         fire=index==1;
     }
     int Selected=>quick>=0?quick+2:fire?1:0;
-    Vector3 Palm=>third && mage.Visible?mage.Hand:transform.position+transform.forward*.82f+transform.right*.28f-transform.up*.22f;
+    Vector3 Palm=>mage.Hand;
     Wizard mage;
     Archive archive;
     Renderer skyRenderer;
@@ -32,6 +32,7 @@ public sealed class Courtyard : MonoBehaviour
     readonly List<Cleave> waves=new();
     readonly List<Veil> veils=new();
     float fixedStep,gesture=-10;
+    int releasedSpell;
     Vector3 moveInput;
     float recoil;
     bool Charging=>elements.Charging || pyre.Charging || spell.Charging;
@@ -45,6 +46,7 @@ public sealed class Courtyard : MonoBehaviour
         testing = System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-veilTest");
         var camera = GetComponent<Camera>();
         camera.GetUniversalAdditionalCameraData().requiresColorTexture=true;
+        camera.GetUniversalAdditionalCameraData().requiresDepthTexture=true;
         camera.fieldOfView=61;
         camera.nearClipPlane=.045f;
         camera.farClipPlane=480;
@@ -98,7 +100,14 @@ public sealed class Courtyard : MonoBehaviour
         spell=waves[0]; veil=veils[0];
         pyre=NewDisc();
         ResetCourt();
-        if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
+        if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-spellCheck"))
+        {
+            testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
+            StartCoroutine(SpellCheck());
+        }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
         {
             testing=true;
             StartCoroutine(Benchmark(camera));
@@ -153,7 +162,7 @@ public sealed class Courtyard : MonoBehaviour
             transform.position+=offset;
         }
         mage.Pose(walker.transform.position,yaw,moveInput,Charge,Time.unscaledTime-gesture,
-                  third && Vector3.Distance(transform.position,pivot)>.78f,fire,pitch);
+                  third && Vector3.Distance(transform.position,pivot)>.78f,Charging?Selected:releasedSpell,pitch,transform);
     }
 
     void ToggleCamera()
@@ -238,9 +247,8 @@ public sealed class Courtyard : MonoBehaviour
             if(keys.digit2Key.wasPressedThisFrame) Select(1);
             if(keys.digit3Key.wasPressedThisFrame) Select(2);
             if(keys.digit4Key.wasPressedThisFrame) Select(3);
-            if(keys.digit5Key.wasPressedThisFrame) Select(4);
             float scroll=mouse.scroll.y.ReadValue();
-            if(scroll!=0) Select((Selected+(scroll>0?1:4))%5);
+            if(scroll!=0) Select((Selected+(scroll>0?1:3))%4);
             if(mouse.leftButton.wasPressedThisFrame)
             {
                 BeginCast();
@@ -290,16 +298,20 @@ public sealed class Courtyard : MonoBehaviour
     void ReleaseCast()
     {
         if(!Charging) return;
-        if(Charge>=1) gesture=Time.unscaledTime;
+        if(Charge>=1) {gesture=Time.unscaledTime;releasedSpell=Selected;}
         if(quick>=0)elements.Release(Aim(),Palm);
-        else if(fire) pyre.Release(Aim()); else spell.Release(Aim());
+        else if(fire) pyre.Release(Aim());
+        else spell.Release(Aim());
     }
 
     void ClearEffects()
     {
+        mage?.ResetPose();
         elements?.Clear();
         foreach(var wave in waves) wave.Clear();
         foreach(var disc in discs) disc.Clear();
+        Shader.SetGlobalVector("_Bonfire",Vector4.zero);
+        Shader.SetGlobalVector("_Ember",Vector4.zero);
         recoil=0; gesture=-10; moveInput=Vector3.zero;
         Time.timeScale=1;
         if(fixedStep>0) Time.fixedDeltaTime=fixedStep;
@@ -309,7 +321,7 @@ public sealed class Courtyard : MonoBehaviour
     {
         elements.Tick(Palm);
         float speed=1;
-        recoil=0;
+        recoil=elements.Kick;
         for(int i=0;i<waves.Count;i++)
         {
             veils[i].Dominant=waves[i]==spell;
@@ -319,16 +331,16 @@ public sealed class Courtyard : MonoBehaviour
         }
         Time.timeScale=speed;
         Time.fixedDeltaTime=fixedStep*speed;
-        Vector4 light=Vector4.zero;
+        Vector4 light=Vector4.zero,ring=Vector4.zero;
         foreach(var disc in discs)
         {
-            disc.Shoulder=third && mage.Visible;
-            disc.Hand=mage.Hand;
-            disc.Tick();
+            disc.Tick(disc.Charging?Aim():null);
             recoil+=disc.Kick;
             if(disc.Glow.w>light.w) light=disc.Glow;
+            if(disc.RingLight.w>ring.w)ring=disc.RingLight;
         }
         Shader.SetGlobalVector("_Ember",light);
+        Shader.SetGlobalVector("_Bonfire",ring);
     }
     void OnDisable() => ClearEffects();
     void OnApplicationFocus(bool focused)
@@ -359,7 +371,7 @@ public sealed class Courtyard : MonoBehaviour
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-5   Spell   |   Hold LMB   |   V   View   |   WASD   Move   |   Shift   Run   |   R   Reset   |   F8   Archive   |   Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-4   Spell   |   Hold LMB   |   V   View   |   WASD   Move   |   Shift   Run   |   R   Reset   |   F8   Archive   |   Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -369,7 +381,7 @@ public sealed class Courtyard : MonoBehaviour
     {
         LateUpdate();
         var cam=GetComponent<Camera>();
-        var rt=RenderTexture.GetTemporary(1920,1200,24);
+        var rt=cam.enabled?RenderTexture.GetTemporary(1920,1200,24):RenderTexture.GetTemporary(960,600,24);
         var old=RenderTexture.active;
         cam.targetTexture=rt;
         cam.Render();
@@ -487,6 +499,193 @@ public sealed class Courtyard : MonoBehaviour
         cam.targetTexture=null;
         RenderTexture.ReleaseTemporary(rt);
         Application.Quit();
+    }
+
+    // Short offscreen review. Only render the requested frames.
+    IEnumerator SpellCheck()
+    {
+        yield return null;
+        Capture("Staff");
+        third=true; PositionCamera();Capture("Raven");
+        ToggleArchive();
+        Capture("Aurel");
+        transform.SetPositionAndRotation(new Vector3(.22f,901.65f,-90.32f),Quaternion.Euler(1,198,0));
+        Capture("Beard");
+        ToggleArchive();
+        bool ok=mage.StaffClearance>.01f && mage.StaffClearance<.13f;
+        Debug.Log($"Staff clearance {mage.StaffClearance} m");
+        third=false;
+        ResetCourt();
+        Select(1);
+        yield return null; // Account for the archive captures before timing cancellation.
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.19f);
+        ReleaseCast();
+        ok &= !pyre.RingVisible && !pyre.Flying;
+        Debug.Log($"Fire cancel: ring={pyre.RingVisible}, flying={pyre.Flying}");
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.32f);
+        PositionCamera();LateUpdate();Capture("FireGather");
+        yield return new WaitForSecondsRealtime(.38f);
+        PositionCamera();LateUpdate();Capture("FireHeld");
+        ToggleCamera();LateUpdate();Capture("FireCircle");
+        ok &= pyre.RingVisible && pyre.Charge==1;
+        Debug.Log($"Fire ready: ring={pyre.RingVisible}, charge={pyre.Charge}");
+        yield return null;
+        ReleaseCast();
+        yield return new WaitForSecondsRealtime(.074f);
+        PositionCamera();LateUpdate();Capture("FireMerge");
+        ok &= Vector3.Distance(pyre.DiscCenter,pyre.LaunchPoint)<.001f;
+        yield return new WaitForSecondsRealtime(.63f);
+        ok &= !pyre.RingVisible && !pyre.Flying && pieces.Count==2;
+        Debug.Log($"Fire check passed={ok}, pieces={pieces.Count}");
+        ResetCourt();
+        Travel(0,-17,180);
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.71f);
+        PositionCamera();LateUpdate();Capture("FireField");
+        yield return null;
+        ReleaseCast();
+        yield return new WaitForSecondsRealtime(.081f);
+        PositionCamera();LateUpdate();Capture("FireSouth");
+        ok &= pyre.Flying;
+        ResetCourt();
+        ok &= !pyre.RingVisible && !pyre.Flying;
+        // Aim at the near face of the monument from inside the normal projection distance.
+        third=false;
+        PositionCamera();
+        bool near=Physics.Raycast(Aim(),out var face,10) && face.rigidbody==pieces[0].body;
+        walker.enabled=false;
+        walker.transform.position+=transform.forward*(face.distance-1.12f);
+        walker.enabled=true;
+        PositionCamera();
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.71f);
+        LateUpdate();
+        var held=pyre.DiscCenter;
+        ReleaseCast();
+        near &= Vector3.Dot(pyre.Direction,transform.forward)>.7f && Vector3.Distance(pyre.LaunchPoint,held)<.001f;
+        yield return new WaitForSecondsRealtime(.5f);
+        near &= !pyre.Flying && pieces.Count==2;
+        Debug.Log($"Halo close shot passed={near}");
+        ok &= near;
+        ResetCourt();
+        // Track actual rendered and physical centres while looking away after release.
+        for(int mode=0;mode<2;mode++)
+        {
+            third=mode==1;
+            Travel(0,-17,180);
+            pitch=-23;PositionCamera();
+            yield return null;
+            BeginCast();
+            yield return new WaitForSecondsRealtime(.7f);
+            PositionCamera();LateUpdate();
+            var start=pyre.DiscCenter;
+            ReleaseCast();
+            var line=pyre.Direction;
+            float deviation=0,last=0;
+            int samples=0;
+            while(pyre.Flying && last<11)
+            {
+                yield return null;
+                yaw+=.12f;
+                PositionCamera();LateUpdate();
+                var delta=pyre.DiscCenter-start;
+                float distance=Vector3.Dot(delta,line);
+                deviation=Mathf.Max(deviation,Vector3.Cross(delta,line).magnitude);
+                ok &= distance>=last-.001f && Vector3.Distance(pyre.DiscCenter,pyre.Position)<.001f;
+                if(distance>.05f)samples++;
+                if(last<4 && distance>=4)Capture("FireFlight"+mode);
+                last=distance;
+                if(Time.unscaledTime-gesture>2)break;
+            }
+            Debug.Log($"Halo mode {mode}: {samples} flight samples, deviation={deviation}, distance={last}");
+            ok &= samples>1 && last>=11 && deviation<.001f;
+            ResetCourt();
+        }
+        for(int k=0;k<Elements.Book.Length;k++)
+        {
+            third=false;
+            ResetCourt();
+            Travel(0,-17,180);
+            var prey=props.hunt.At(0);
+            var other=props.hunt.At(1);
+            other.root.position=prey.root.position+Vector3.right*2.3f;
+            Physics.SyncTransforms();
+            transform.LookAt(prey.Center);
+            pitch=Mathf.DeltaAngle(0,transform.eulerAngles.x);
+            yaw=transform.eulerAngles.y;
+            Select(2+k);
+            BeginCast();ReleaseCast();
+            ok &= !Charging && prey.hp==prey.data.Health;
+            BeginCast();
+            yield return new WaitForSecondsRealtime(.46f);
+            PositionCamera();
+            string name=Elements.Book[k].sound;
+            Capture(name+"Ready");
+            if(k==0)
+            {
+                ToggleCamera();
+                Capture(name+"Raised");
+            }
+            // Exclude the cost of compressing the charge frame from flight time.
+            yield return null;
+            ReleaseCast();
+            yield return null;
+            PositionCamera();
+            Capture(name+"Launch");
+            yield return new WaitForSecondsRealtime(k==0?.19f:.064f);
+            PositionCamera();
+            Capture(name+"Contact");
+            if(k==0)
+            {
+                yield return new WaitForSecondsRealtime(1.31f);
+                PositionCamera();Capture("RimeTrail");
+            }
+            ok &= prey.hp==prey.data.Health-Elements.Book[k].damage;
+            ok &= k==0?prey.ice>0:other.hp==other.data.Health-24;
+            Debug.Log($"Spell check {name}: hp={prey.hp}, neighbor={other.hp}, slow={prey.ice}");
+        }
+        ResetCourt();
+        ok &= !Charging && Shader.GetGlobalVector("_Element")==Vector4.zero && Shader.GetGlobalFloat("_Thunder")==0;
+        foreach(var tree in new[]{props.Find("Tree"),props.Targets().Find(p=>p.tree && p.obj.layer==8),props.Find("Amber ash")})
+        {
+            var b=tree.box.bounds;
+            var cut=b.center;
+            cut.y=tree.obj.transform.position.y+1.19f;
+            transform.position=cut+new Vector3(4,2,7);
+            transform.LookAt(cut+Vector3.up*1.4f);
+            if(tree.leaves)Capture("AshBefore");
+            var ray=new Ray(cut+Vector3.right*3,Vector3.left);
+            ok &= tree.box.Raycast(ray,out var trunkHit,5);
+            props.HitTree(trunkHit.collider,trunkHit.point,ray.direction);
+            yield return new WaitForSecondsRealtime(.7f);
+            bool fell=!tree.obj.activeSelf && tree.box.bounds.size==Vector3.zero && !tree.box.Raycast(ray,out _,5);
+            if(tree.leaves)
+            {
+                var moving=props.Targets().Find(p=>p.body && p.leaves);
+                fell &= moving!=null && moving.leaves.activeInHierarchy && !tree.leaves.activeInHierarchy;
+                Capture("AshFallen");
+            }
+            ResetCourt();
+            bool restored=tree.obj.activeSelf && tree.box.bounds.size==b.size && tree.box.Raycast(ray,out _,5);
+            if(tree.leaves)
+            {
+                restored &= tree.leaves.activeInHierarchy;
+                props.Blast(trunkHit.point);
+                ok &= !tree.obj.activeSelf;
+                ResetCourt();
+                props.Strike(ray.origin,ray.direction,Vector3.forward,cut.y,Vector3.left*4,
+                    new List<Breakables.Part>{tree},sliceNormal:Vector3.up);
+                ok &= !tree.obj.activeSelf;
+                ResetCourt();
+                ok &= tree.leaves.activeInHierarchy && tree.box.Raycast(ray,out _,5);
+            }
+            Debug.Log($"Tree {tree.obj.name} layer {tree.obj.layer}: fell={fell} restored={restored}");
+            ok &= fell && restored;
+        }
+        Debug.Log($"Spell check passed={ok}");
+        Application.Quit(ok?0:1);
     }
 
     IEnumerator ArtCheck()
@@ -623,7 +822,7 @@ public sealed class Courtyard : MonoBehaviour
         yield return null;
         pyre.Release();
         fireOk &= pyre.Flying && pieces.Count==1;
-        yield return new WaitForSecondsRealtime(.14f);
+        yield return new WaitForSecondsRealtime(.31f);
         Capture("Disc",true);
         yield return new WaitForSecondsRealtime(.3f);
         Capture("Burst");
@@ -637,7 +836,7 @@ public sealed class Courtyard : MonoBehaviour
         pyre.Begin();
         yield return new WaitForSecondsRealtime(.7f);
         pyre.Release();
-        yield return new WaitForSecondsRealtime(.55f);
+        yield return new WaitForSecondsRealtime(.79f);
         Capture("CampFire");
         fireOk &= !coffer.obj.activeSelf;
         ResetCourt();
@@ -752,7 +951,7 @@ public sealed class Courtyard : MonoBehaviour
         wildlife &= prey.Alive && hunt.Kills==0;
         Debug.Log($"Bestiary: motion, kills, reset={wildlife}");
         bool magic=true;
-        for(int k=0;k<3;k++)
+        for(int k=0;k<Elements.Book.Length;k++)
         {
             ResetCourt();
             hunt.Tick(new Vector3(0,0,-21));
@@ -766,7 +965,7 @@ public sealed class Courtyard : MonoBehaviour
             BeginCast();
             yield return new WaitForSecondsRealtime(Elements.Book[k].time+.023f);
             ReleaseCast();
-            yield return new WaitForSecondsRealtime(k==2?.37f:k==0?.145f:.05f);
+            yield return new WaitForSecondsRealtime(k==0?.23f:.05f);
             Capture(Elements.Book[k].sound);
             magic &= prey.hp==prey.data.Health-Elements.Book[k].damage;
             magic &= k==0?prey.ice>0:other.hp<other.data.Health;

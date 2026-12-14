@@ -21,7 +21,7 @@ Shader "Wizarder/Brush"
    {
        V o;
        p.x+=uv.y*.067*sin(p.z*1.4+p.x+_Time.y*2.6);
-       o.pos=TransformObjectToHClip(p);o.p=p;o.uv=uv;o.c=c.rgb;
+       o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);o.uv=uv;o.c=c.rgb;
        return o;
    }
    float4 frag(V i):SV_Target

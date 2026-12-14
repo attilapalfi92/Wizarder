@@ -75,11 +75,6 @@ function write(name,hit,mix=render) {
     fs.writeFileSync(path.join(output,name+'.wav'),wav);
     console.log(name,'peak',peak.toFixed(3),'first second RMS', (10*Math.log10(energy/(2*rate))).toFixed(1),'dBFS');
 }
-write('VeilcleaveHit',true);
-write('VeilcleaveCast',false);
-
-
-
 // Procedural stereo combustion bed with a recorded low end. See AudioCredits.txt.
 function combustion(phase,ch){
     let seed=779+ch*343
@@ -125,37 +120,40 @@ function combustion(phase,ch){
     }
     return data.slice(0,count)
 }
-for(const [i,id] of ['Kindle','Launch','Burst'].entries())write('Pyre'+id,i,combustion)
+if(!process.argv.includes('--elements')){
+    write('VeilcleaveHit',true);
+    write('VeilcleaveCast',false);
+    for(const [i,id] of ['Kindle','Launch','Burst'].entries())write('Pyre'+id,i,combustion)
+}
 
 
 // Short spells have fast attacks and independent decays. Preserve the existing recordings' credits.
 function element(effect,ch){
     let seed=2461+ch*73+effect
     const random=()=>((seed=(1664525*seed+1013904223)>>>0)/2147483648-1)
-    const data=new Float64Array(rate*[1,1.5,2][effect])
+    const data=new Float64Array(rate*[.75,2,1.25][effect])
     const airy=filter(7800), muddy=filter(220),dc=filter(29)
     for(let i=0;i<data.length;i++){
         const t=i/rate
         const n=random()
         let signal
         if(effect===0){
-            signal=rock(t*1.94,ch)*.59+scrape(t*2.12,1-ch)*.31
-            for(const [hz,delay] of [[1497,0],[2249,.011],[3870,.027],[5020,.067],[1207,.121]]){
-                if(t<delay)continue
-                signal+=Math.sin(2*PI*hz*(t-delay))*.095*exp(-9*(t-delay))
-            }
-            signal+=airy(n)*.35*exp(-11*t)
+            signal=scrape(.18+t*1.92,ch)*.65+rock(t*1.53,1-ch)*.45+airy(n)*.41*exp(-12*t)
         }else if(effect===1){
-            signal=storm(3.35+t*1.18,ch)*.68
-            for(const delay of [0,.021,.068,.146,.254]){
-                if(t>=delay)signal+=n*.88*exp(-79*(t-delay)-delay*4)
+            const pressure=storm(3.346+t*.55,ch)+.88*storm(6.23+t*.66,1-ch)
+            signal=storm(3.35+t*1.21,ch)*.85+pressure*.6+muddy(pressure)*1.44
+            for(const delay of [0,.021,.103,.121,.193,.254]){
+                if(t>=delay)signal+=n*.8*exp(-119*(t-delay)-delay*5)
             }
         }else{
-            signal=rock(t*.65,ch)*.81+rock((t-.078)*.38,1-ch)*.69+scrape((t-.21)*.67,ch)*.54
-               +storm(6.23+t*.51,ch)*.87+muddy(n)*.74*exp(-3*t)
+            signal=rock(t*1.32,ch)*.96+rock((t-.062)*.52,1-ch)*.81+airy(n)*.43*exp(-9*t)
+            for(const [hz,delay] of [[893,0],[1871,.011],[2825,.027],[3660,.069],[1207,.121],[2013,.203]]){
+                if(t<delay)continue
+                signal+=Math.sin(2*PI*(hz+ch*4)*(t-delay))*.07*exp(-12*(t-delay))
+            }
         }
         data[i]=.73*tanh((signal-dc(signal))*1.69)*min(1,t*490,(data.length-i-1)/14400)*exp(-.85*t)
     }
     return data
 }
-for(const [i,id] of ['Rime','Storm','Shale'].entries())write(id,i,element)
+for(const [i,id] of ['Rime','Storm','RimeBreak'].entries())write(id,i,element)

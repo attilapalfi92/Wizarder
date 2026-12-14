@@ -19,6 +19,9 @@ internal sealed class Breakables
         public bool original;
         public bool tree;
         public bool hasCanopy;
+        public float ashSize;
+        public GameObject leaves;
+        public SphereCollider crown;
     }
     readonly List<Part> parts=new();
     readonly List<Part> originals=new();
@@ -29,14 +32,30 @@ internal sealed class Breakables
     const float CrownHeight=5.7f;
     public Part Find(string name)=>parts.Find(p=>p.obj.name==name);
 
-    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0)
+    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0,float ashSize=0)
     {
         var mesh=go.GetComponent<MeshFilter>().sharedMesh;
         var b=mesh.bounds;
         var box=go.AddComponent<BoxCollider>();
         var part=new Part{obj=go,mesh=mesh,box=box,support=support,light=light,original=original,
-            tree=go.name=="Tree",cuts=cuts};
-        if(part.tree)
+            tree=go.name=="Tree" || ashSize>0,cuts=cuts,ashSize=ashSize};
+        if(ashSize>0)
+        {
+            // A narrow trunk blocks walking. The high crown catches aimed spells
+            // and cushions the fall without using the full foliage bounds.
+            float low=original?0:Mathf.Max(0,b.min.y);
+            float high=Mathf.Min(4.1f*ashSize,b.max.y);
+            if(high>low)
+                b=new Bounds(Vector3.up*((high+low)*.5f),
+                    new Vector3(.81f*ashSize,high-low,.81f*ashSize));
+            if(original)
+            {
+                part.crown=go.AddComponent<SphereCollider>();
+                part.crown.center=Vector3.up*(6.42f*ashSize);
+                part.crown.radius=2.37f*ashSize;
+            }
+        }
+        else if(part.tree)
         {
             if(original && !trunk) (trunk,canopy)=MeshCut.PartitionTree(mesh,CrownHeight);
             // Only the trunk blocks walking. A canopy-sized collider would
@@ -107,7 +126,7 @@ internal sealed class Breakables
         go.transform.localScale=original.lossyScale;
         go.AddComponent<MeshFilter>().sharedMesh=mesh;
         go.AddComponent<MeshRenderer>().sharedMaterial=source.obj.GetComponent<MeshRenderer>().sharedMaterial;
-        return Add(go,null,-1,false,source.cuts+1);
+        return Add(go,null,-1,false,source.cuts+1,source.ashSize);
     }
     void AttachCrown(Part piece)
     {
@@ -124,7 +143,7 @@ internal sealed class Breakables
 
     (Mesh lower,Mesh upper) Cut(Part part,Plane plane,out bool carryCrown)
     {
-        carryCrown=part.tree && part.original && plane.normal.y>.65f && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
+        carryCrown=part.tree && part.ashSize==0 && part.original && plane.normal.y>.65f && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
         if(carryCrown) return MeshCut.Divide(trunk,plane);
         if(!part.hasCanopy) return MeshCut.Divide(part.mesh,plane);
         var whole=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
@@ -143,13 +162,25 @@ internal sealed class Breakables
     internal Vector3 FirstContact {get;private set;}
     internal List<Part> Targets()=>new(parts);
 
+    // A focused impact should fell only the tree that was struck.
+    public void HitTree(Collider target,Vector3 point,Vector3 direction)
+    {
+        foreach(var tree in parts)
+        {
+            if(!tree.tree || !tree.original || (target!=tree.box && target!=tree.crown))continue;
+            Strike(point,direction,Vector3.right,point.y,direction*4+Vector3.up*2,
+                new List<Part>{tree},blast:true,direct:true);
+            return;
+        }
+    }
+
     public void Blast(Vector3 center)
     {
         // Use the same fragment and support handling as a cut, with radial impulses.
         Strike(center,Vector3.forward,Vector3.right,center.y,Vector3.up*3,blast:true);
     }
 
-    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null)
+    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null,bool direct=false)
     {
         int hits=0;
         var snapshot=pending ?? Targets();
@@ -167,11 +198,20 @@ internal sealed class Breakables
             var point=Vector3.up*height;
             if(blast)
             {
-                if(b.SqrDistance(origin)>7.84f) continue;
+                if(!direct && b.SqrDistance(origin)>7.84f && (!part.crown || part.crown.bounds.SqrDistance(origin)>7.84f))continue;
                 var away=(b.center-origin).normalized;
-                impulse=away*3+Vector3.up*3.2f;
+                if(!direct)impulse=away*3+Vector3.up*3.2f;
                 point=b.center;
-                if(part.tree) point.y=Mathf.Clamp(origin.y,b.min.y+.46f,b.max.y-.1f);
+                if(part.tree)
+                {
+                    float top=b.max.y-.1f;
+                    if(part.original)
+                    {
+                        float limit=part.ashSize>0?2.42f*part.ashSize:(CrownHeight-.1f)*part.obj.transform.lossyScale.y;
+                        top=part.obj.transform.position.y+limit;
+                    }
+                    point.y=Mathf.Clamp(origin.y,b.min.y+.46f,top);
+                }
                 else normal=(Vector3.up+Vector3.Cross(away,Vector3.up)*.8f).normalized;
             }
             else if(sliceNormal.HasValue)
@@ -186,7 +226,8 @@ internal sealed class Breakables
                height<=b.min.y+.018f || height>=b.max.y-.018f) continue;
             var t=part.obj.transform;
             var plane=new Plane(t.InverseTransformDirection(normal),t.InverseTransformPoint(point));
-            var spin=Vector3.Cross(Vector3.up,impulse)*.88f;
+            // A falling trunk tips about its base more slowly than loose rubble.
+            var spin=Vector3.Cross(Vector3.up,impulse)*(part.tree?.34f:.88f);
             var velocity=part.body?part.body.linearVelocity:Vector3.zero;
             if(part.cuts<5 && parts.Count-originals.Count<100)
             {
@@ -200,6 +241,14 @@ internal sealed class Breakables
                 var lower=Fragment(part,lo);
                 var upper=Fragment(part,hi);
                 if(carryCrown) AttachCrown(upper);
+                if(part.leaves)
+                {
+                    var child=plane.GetDistanceToPoint(Vector3.up*(6.42f*part.ashSize))>=0?upper:lower;
+                    child.leaves=Object.Instantiate(part.leaves,child.obj.transform,false);
+                    child.crown=child.obj.AddComponent<SphereCollider>();
+                    child.crown.center=part.crown.center;
+                    child.crown.radius=part.crown.radius*.68f;
+                }
                 if(part.body) Launch(lower,velocity-impulse*.25f,part.body.angularVelocity);
                 else lower.support=part.support;
                 Launch(upper,velocity+impulse,spin);

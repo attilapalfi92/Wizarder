@@ -31,7 +31,7 @@ Shader "Wizarder/Portrait"
    float4 frag(V i):SV_Target
    {
        float4 albedo=_Portrait.Sample(sampler_LinearClamp,i.uv);
-       if(_Part>1.5)clip(albedo.a-(_Part>2.5?.26:.42));
+       if(_Part>1.5)clip(albedo.a-.26);
        float3 v=normalize(_WorldSpaceCameraPos-i.p),n=normalize(i.n);
        float day=Sunlight(_WorldSpaceCameraPos);
        float studio=step(800,_WorldSpaceCameraPos.y);
@@ -69,12 +69,7 @@ Shader "Wizarder/Portrait"
        }
        else
        {
-           float strands=albedo.r*.66;
-           float gloss=pow(saturate(dot(n,h)),9)*.15;
-           c=(float3(.022,.009,.005)+float3(.5,.252,.124)*strands)*light;
-           c+=gloss*(.12+.51*strands)*float3(1,.76,.62);
-           c+=float3(.14,.11,.079)*edge*strands;
-           if(_Part>2.5)c=lerp(float3(.16,.061,.036),.024,albedo.a*albedo.a)*light;
+           c=lerp(float3(.067,.046,.039),.009,albedo.a*albedo.a)*light;
        }
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(1,contact,.46),1);

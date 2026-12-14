@@ -4,7 +4,7 @@ First- and third-person Gothic fantasy prototype for Windows. The Courtyard scen
 
 ## Explore the Marches
 
-Turn around at spawn and walk south through the open fence. Hold **Left Shift** to run. The path opens onto 240 × 384 m of open country. Follow the cross trails west to the misty graves and paired spires or east to the amber groves and raised aqueduct. Supply caches, statues, headstones and bare trees provide outdoor targets. Look for shrines and extra supplies along both cross trails. The land, amber trees and scattered outcrops are fixed scenery.
+Turn around at spawn and walk south through the open fence. Hold **Left Shift** to run. The path opens onto 240 × 384 m of open country. Follow the cross trails west to the misty graves and paired spires or east to the amber groves and raised aqueduct. Supply caches, statues, headstones and trees provide outdoor targets. Look for shrines and extra supplies along both cross trails. The land and scattered outcrops are fixed scenery.
 
 Keep going south into the Sunstone Basin. The twelve censers mark the road to the ruined observatory. Break its central support to bring down three bronze rings. East of the observatory, curved fossils rise above the dust. Basalt pillars mark the western ridge.
 
@@ -12,29 +12,28 @@ Use **F5** for the first hunting ground, **F6** for the western graves, and **F7
 
 ## Camera and targeting
 
-Press **V** to switch between first person and a right-shoulder view. Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. In third person the brown-haired human sorcerer draws back, raises a crystal focus and follows through on release.
+Press **V** to switch between first person and a right-shoulder view. Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. Aurel wears his black hair long, with a pointed beard. His heartwood staff frames a pale stone in twisting roots. Watch the wrist turn as he gathers a spell, then snap forward on release.
 
 ## Structural damage
 
-Reality Fracture, Cinder Halo and Shale Uprising can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. The oldest large debris is retired after 38 detached pieces. **R** restores the structures.
+Reality Fracture and Cinder Halo can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. The oldest large debris is retired after 38 detached pieces. **R** restores the structures.
 
 [Landscape credits](Assets/StreamingAssets/LandscapeCredits.txt) lists the CC0 scans and 2K maps. The converted meshes are included. To repack them, put the corresponding Poly Haven 2K glTF, bin and diffuse files in `Logs/Scans` and run `node Tools/Pack-Meadow.cjs`.
 
 ## Spells
 
-Use **1–5** or scroll between spells while ready. Hold left mouse until the release cue, aim, then let go. Start another charge or switch spells immediately after release. Each active shot keeps its original trajectory.
+Use **1–4** or scroll between spells while ready. Hold left mouse until the release cue, aim, then let go. Start another charge or switch spells immediately after release. Each active shot keeps its original trajectory.
 
 | Key | Spell | Hold | Creature damage | Effect |
 | --- | --- | --- | --- | --- |
 | 1 | Reality Fracture | 0.65 s | 118 | Piercing cut, 30 m |
 | 2 | Cinder Halo | 0.65 s | 38–143 | Fire blast, up to 95 m |
-| 3 | Rime Needle | 0.16 s | 26 | Fast ice shard, 1.85 s slow |
+| 3 | Rime Swarm | 0.16 s | 26 | 64 ice fragments, 1.85 s slow |
 | 4 | Forked Sky | 0.29 s | 38 + 24 per jump | Lightning arcs to two nearby targets |
-| 5 | Shale Uprising | 0.44 s | 67 | Delayed eruption with a 2.57 m radius |
 
-The quick casts have their own audio, hit effects and lifetimes. Frost and lightning target monsters. Shale also damages breakable props and structures.
+Rime Swarm sends 64 circling fragments along a single path at 36 m/s for up to 62 m. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
 
-Cinder Halo travels edge-first and banks along the committed line of sight at 23 m/s. Its center collides with surfaces and detonates on impact, scattering nearby breakable objects. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
+Cinder Halo raises a 1.5 m ring of fire around the caster as a thick, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It then travels in a straight line from its held position toward the target you aimed at on release, at 23 m/s. Its center collides with surfaces and detonates on impact, scattering nearby breakable objects. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
 
 ## Play Reality Fracture
 
@@ -42,9 +41,11 @@ Run `Builds/Windows/Wizarder.exe` or press Play in Courtyard. Move with **WASD**
 
 Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild all eight stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
 
+Every standing tree can fall, including the amber trees in the eastern valley. Aim at a trunk with any spell. The crown falls with the upper trunk and **R** restores both.
+
 Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble is cosmetic debris. Props use approximate collision boxes and a fragment budget. Very thin cuts are skipped. Repeated cuts beyond five generations or the 100 additional parts budget remove prop fragments. The central stone has a separate 32-piece limit.
 
-After building, launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
+After building, use `-batchmode -spellCheck` for a short check of both cameras, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Bestiary
 

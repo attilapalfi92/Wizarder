@@ -11,7 +11,8 @@ internal sealed class Shape
     // Sample a continuous surface. The first parameter runs along the contour,
     // the second follows the length. Shared vertices keep highlights continuous.
     public void Surface(int cols,int rows,bool closed,System.Func<float,float,Vector3> sample,Color color,
-                        System.Func<float,float,float> shade=null,bool flip=false)
+                        System.Func<float,float,float> shade=null,bool flip=false,
+                        System.Func<float,float,Color> attributes=null)
     {
         int width=closed?cols:cols+1, start=v.Count;
         for(int j=0;j<=rows;j++)
@@ -20,7 +21,7 @@ internal sealed class Shape
             float u=i/(float)cols,t=j/(float)rows;
             v.Add(sample(u,t));
             float light=shade==null?1:shade(u,t);
-            c.Add(new Color(color.r*light,color.g*light,color.b*light,color.a));
+            c.Add(attributes!=null?attributes(u,t):new Color(color.r*light,color.g*light,color.b*light,color.a));
             if(j==0||i==cols)continue;
             int b=start+(j-1)*width+i,d=start+(j-1)*width+(i+1)%width;
             if(flip)(b,d)=(d,b);

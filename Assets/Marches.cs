@@ -317,14 +317,15 @@ internal sealed partial class Marches
     {
         var bark=new Masonry();
         var leaves=new Batch();
-        Vector3 root=At(x,z,-.25f);
+        Vector3 basePoint=At(x,z,-.25f);
+        Vector3 root=Vector3.zero;
         var fork=root+new Vector3(.43f*Sin(x),3.35f+.57f*Cos(z),.37f*Cos(x))*size;
         var wood=new Color(.145f,.103f,.08f);
         bark.Rib(root,fork,.46f*size,.22f*size,wood,10);
         for(int k=0;k<8;k++)
         {
             var end=root+Quaternion.Euler(0,k*45+x,0)*Vector3.forward*(1.15f+.53f*Sin(z+k))*size;
-            bark.Rib(root+Vector3.up*1.14f*size,At(end.x,end.z,-.14f),.26f*size,.057f,wood,7);
+            bark.Rib(root+Vector3.up*1.14f*size,At(basePoint.x+end.x,basePoint.z+end.z,-.14f)-basePoint,.26f*size,.057f,wood,7);
         }
         for(int k=0;k<18;k++)
         {
@@ -343,8 +344,9 @@ internal sealed partial class Marches
             }
         }
         var trunk=bark.Build("Amber ash",woodFinish);
-        var box=trunk.AddComponent<CapsuleCollider>();
-        box.center=root+Vector3.up*size*2; box.radius=.43f*size; box.height=4*size;
-        leaves.Build("Amber canopy",crown,0);
+        trunk.transform.position=basePoint;
+        var foliage=leaves.Build("Amber canopy",crown,0);
+        foliage.transform.SetParent(trunk.transform,false);
+        props.Add(trunk,ashSize:size).leaves=foliage;
     }
 }

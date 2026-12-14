@@ -91,7 +91,9 @@ Shader "Wizarder/Close"
            float eclipse=length(ray-normalize(float3(.24,.32,-1)));
            sunset+=float3(1,.37,.069)*(.016/(.017+abs(eclipse-.088)) + 3.8*exp(-abs(eclipse-.088)*210));
            sunset*=.04+.96*smoothstep(.082,.086,eclipse);
-           return float4(lerp(lerp(sky,azure,day),sunset,BasinLight(eye)),1);
+           float3 cloudDir=normalize(_StormAt.xyz+float3(0,9,0)-eye);
+           float thunder=_Thunder*(.19+f*f)*(.52+3.7*pow(saturate(dot(ray,cloudDir)),6));
+           return float4(lerp(lerp(sky,azure,day),sunset,BasinLight(eye))+float3(.26,.32,.71)*thunder,1);
        }
        bool stone=i.tag > -1.5;
        bool road=i.tag < -3.5 && i.tag > -4.5;
@@ -116,10 +118,10 @@ Shader "Wizarder/Close"
        if(_Bark>.5)
        {
            float2 scale=float2(.72,.48);
-           float3 wood=lerp(_Relic.Sample(sampler_TrilinearRepeat,p.xy*scale).rgb,
-                            _Relic.Sample(sampler_TrilinearRepeat,p.zy*scale).rgb,
-                            smoothstep(.38,.82,abs(i.n.x)));
-           base=wood*float3(.68,.49,.33)*(.61+.52*noise(p.xz+p.y*.57));
+           float3 wood=lerp(_Relic.Sample(sampler_TrilinearRepeat,q.xy*scale).rgb,
+                            _Relic.Sample(sampler_TrilinearRepeat,q.zy*scale).rgb,
+                            smoothstep(.38,.82,abs(localN.x)));
+           base=wood*float3(.68,.49,.33)*(.61+.52*noise(q.xz+q.y*.57));
        }
        base=lerp(base,dot(base,float3(.25,.65,.10)).xxx,.49-.41*day);
        base*=1-.36*wet;
