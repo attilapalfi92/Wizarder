@@ -92,4 +92,6 @@ Preserve the current movement speeds and the reticle position. Advance the gait 
 
 ## Working practices
 
+The user wants each completed change committed and pushed to the configured remote. Check the branch and working tree before staging.
+
 Keep the courtyard as a repeatable performance test. When changing destruction, verify both the visible result and collision after damage and reset. Report what was tested in the editor and what was measured in a standalone build separately. Update this file as design decisions and measured limits become clear.

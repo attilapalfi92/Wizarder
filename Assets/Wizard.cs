@@ -357,6 +357,7 @@ internal sealed partial class Wizard
         float sprint=gait.run*carry;
         if(first)
         {
+            gait.heightKnown=false;
             if(viewGlove.parent!=eye)viewGlove.SetParent(eye,false);
             float brace=Clamp01(draw+.53f*wind+.47f*drive);
             viewPalm.gameObject.SetActive(brace>.01f);

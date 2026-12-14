@@ -78,6 +78,8 @@ internal sealed partial class Wizard
         public bool backward,tracking,stepping;
         public int lead;
         public float yaw,turn,turnPhase,braking,reverse;
+        public float dt,hipY;
+        public bool heightKnown;
         // The left leg reaches forward at phase zero. Trailing arm follows a beat later.
         public float Swing=>Cos(Tau*(phase-.045f))*pace*(1-2*reverse);
     }
@@ -86,7 +88,7 @@ internal sealed partial class Wizard
         public Vector3 support,ankle,hip;
         public Quaternion rotation;
         public bool locked;
-        public float twist,rise;
+        public float twist,rise,floor;
     }
     Gait gait;
     readonly Foot[] feet=new Foot[2];
@@ -149,6 +151,7 @@ internal sealed partial class Wizard
     public void Advance(Vector3 delta,float yaw,float dt,bool grounded)
     {
         if(dt<=0)return;
+        gait.dt=dt;
         delta.y=0;
         float distance=delta.magnitude;
         float speed=Min(10,distance/dt);
@@ -245,6 +248,7 @@ internal sealed partial class Wizard
             var normal=root.InverseTransformDirection(ground.normal);
             slope=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,normal),1-Smooth(lift*6));
         }
+        foot.floor=floor;
         offset=root.InverseTransformPoint(world);
         // Rotate about the part of the sole touching the ground, not the ankle.
         var pivot=new Vector3(0,-Sole,pitch>0?.189f:-.058f);
@@ -263,9 +267,13 @@ internal sealed partial class Wizard
         float height=Lerp(.927f,.851f-.009f*gait.run-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing-.032f*gait.braking-.26f*(feet[0].rise+feet[1].rise);
         var pelvis=Quaternion.Euler(0,gait.heading+gait.Swing*(9+4*gait.run),-weight*4);
         var shift=Quaternion.Euler(0,gait.heading,0)*Vector3.right*(weight*.032f);
+        Step(0,draw,terrain);
+        Step(1,draw,terrain);
+        // The controller rides slightly above the contact surface. Carry the
+        // same clearance into the aerial phase to prevent a hop at toe-off.
+        height+=(feet[0].floor+feet[1].floor)*.5f;
         for(int k=0;k<2;k++)
         {
-            Step(k,draw,terrain);
             ref var foot=ref feet[k];
             foot.hip=shift+pelvis*new Vector3((2*k-1)*.088f,0,0);
             // Lower the pelvis only as much as needed to reach the lower foot.
@@ -274,9 +282,17 @@ internal sealed partial class Wizard
             float limit=span.y+Sqrt(Max(0,reach*reach-span.x*span.x-span.z*span.z));
             // A passing foot can lift further. Only supporting feet may
             // pull the body down when crossing an uneven surface.
-            if(foot.locked || pace<.97f)height=Min(height,Max(.733f,limit));
+            if(foot.locked || pace<.97f)height=Min(height,Max(.69f,limit));
             else if(limit<height)feet[k].ankle.y+=height-limit;
         }
+        // Bound abrupt changes between support surfaces, in world space.
+        // A second pose for the same controller step must not integrate twice.
+        float y=root.position.y;
+        if(gait.heightKnown && Abs(y+height-gait.hipY)<.45f)
+            height=MoveTowards(gait.hipY,y+height,2.05f*gait.dt)-y;
+        gait.hipY=y+height;
+        gait.heightKnown=terrain;
+        gait.dt=0;
         for(int k=0;k<2;k++)
         {
             var foot=feet[k];

@@ -617,7 +617,7 @@ public sealed class Courtyard : MonoBehaviour
         Travel(0,-17,180);
         float jump=0;
         var last=walker.transform.position;
-        float hips=mage.HipHeight+last.y,local=mage.HipHeight;
+        float hips=mage.HipHeight+last.y;
         for(int i=0;i<110;i++)
         {
             var dir=i<38?new Vector3(.707f,0,-.707f):i<76?Vector3.forward:Vector3.zero;
@@ -629,18 +629,15 @@ public sealed class Courtyard : MonoBehaviour
             // Account for the controller descending onto the ground at spawn.
             // Hip height relative to the capsule can jump as the foot IK settles.
             float next=mage.HipHeight+at.y;
-            if(Mathf.Abs(next-hips)>.05f || Mathf.Abs(mage.HipHeight-local)>.05f)
-                Debug.Log($"Motion sample {i}: world={next-hips:F4}, local={mage.HipHeight-local:F4}");
             jump=Mathf.Max(jump,Mathf.Abs(next-hips));
             hips=next;
-            local=mage.HipHeight;
             if(i==28)
             {
                 mage.Pose(at,yaw,0,10,false,0,0,transform);
                 Capture("FirstRun");
             }
         }
-        ok &= jump<.085f && mage.AtRest;
+        ok &= jump<.04f && mage.AtRest;
         Debug.Log($"Motion turns left={left}, right={right}, blocked={blocked}, largest hip change={jump:F4}");
         Debug.Log($"Motion check passed={ok}");
         Application.Quit(ok?0:1);
