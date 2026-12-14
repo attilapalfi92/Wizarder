@@ -3,23 +3,27 @@ using static UnityEngine.Mathf;
 
 internal sealed partial class Wizard
 {
-    const float Thigh=.415f, Shin=.417f, Sole=.101f;
-    // Four flexible sections follow the thighs separately. Bind seams, trim
-    // and studs with the same spatial weights so they stay on the fabric.
-    readonly Transform[] panels=new Transform[4];
+    const float Thigh=.433f, Shin=.430f, Sole=.101f, HipRest=.952f;
+    // Bind all embroidery in garment space so studs and seams move with
+    // the fabric. The belt and ribs can rotate independently, and each
+    // tail has a free end beyond the portion displaced by the thigh.
+    readonly Transform[] panels=new Transform[6];
     void BindCoat()
     {
         var cloth=new Shape();
+        Doublet(cloth);
+        Gorget(cloth);
         CoatTails(cloth);
-        var mesh=cloth.Bake("Split coat");
+        var mesh=cloth.Bake("Fitted riding coat");
         var skirt=new GameObject(mesh.name).transform;
         skirt.SetParent(root,false);
         skirt.localPosition=torso.localPosition;
-        var bones=new Transform[5];
-        bones[0]=torso;
-        for(int j=0;j<4;j++)
+        var bones=new Transform[8];
+        bones[0]=waist;
+        bones[7]=torso;
+        for(int j=0;j<panels.Length;j++)
         {
-            var panel=new GameObject(j<2?"Front hem":"Back hem").transform;
+            var panel=new GameObject(j<2?"Front hem":j<4?"Back hem":"Tail").transform;
             panel.SetParent(root,false);
             panel.localPosition=legs[j%2].localPosition;
             panels[j]=bones[1+j]=panel;
@@ -31,19 +35,21 @@ internal sealed partial class Wizard
         for(int i=0;i<weights.Length;i++)
         {
             var p=points[i];
-            float drape=Smooth(InverseLerp(.009f,-.14f,p.y));
-            float side=Smooth(InverseLerp(-.061f,.061f,p.x));
-            float front=Smooth(InverseLerp(-.094f,.070f,p.z));
-            int left=p.z>0?1:3;
-            // The centre front and back straddle both legs. The outside
-            // follows a single thigh with a smooth fold from front to rear.
-            float fold=left==1?front:1-front;
-            int other=left==1?3:1;
+            if(p.y>0)
+            {
+                float spine=Smooth(InverseLerp(.042f,.308f,p.y));
+                weights[i]=new BoneWeight{boneIndex0=0,weight0=1-spine,boneIndex1=7,weight1=spine};
+                continue;
+            }
+            int side=p.x>0?1:0;
+            float drape=Smooth(InverseLerp(0,-.144f,p.y));
+            float front=Smooth(InverseLerp(-.085f,.076f,p.z));
+            float tail=Smooth(InverseLerp(-.219f,-.555f,p.y));
             weights[i]=new BoneWeight{
                 boneIndex0=0,weight0=1-drape,
-                boneIndex1=left,weight1=drape*fold*(1-side),
-                boneIndex2=left+1,weight2=drape*fold*side,
-                boneIndex3=other+(side>.5f?1:0),weight3=drape*(1-fold)};
+                boneIndex1=1+side,weight1=drape*front,
+                boneIndex2=3+side,weight2=drape*(1-front)*(1-tail),
+                boneIndex3=5+side,weight3=drape*(1-front)*tail};
         }
         mesh.bindposes=bind;
         mesh.boneWeights=weights;
@@ -52,7 +58,7 @@ internal sealed partial class Wizard
         skin.sharedMaterial=material;
         skin.bones=bones;
         skin.rootBone=root;
-        skin.localBounds=new Bounds(Vector3.up*.681f,new Vector3(2.08f,1.61f,2.08f));
+        skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(2.08f,1.88f,2.08f));
     }
 
     void Drape(float settle)
@@ -71,6 +77,9 @@ internal sealed partial class Wizard
             float sweep=gait.turn*9*(1+.38f*gait.run);
             panels[k+2].localRotation=face*Quaternion.Euler(Max(4,bend*.83f)+trail+
                 settle*9+1.6f*billow+Evade*11,-sweep,flare*.64f-.48f*sweep);
+            panels[k+4].localPosition=legs[k].localPosition;
+            panels[k+4].localRotation=face*Quaternion.Euler(Max(3,bend*.48f)+trail+
+                settle*14+2.3f*billow+Evade*18,-sweep*1.35f,flare*.43f-.67f*sweep);
         }
     }
 
@@ -267,7 +276,7 @@ internal sealed partial class Wizard
         weight+=(feet[0].rise-feet[1].rise)*11;
         float load=Cos(2*Tau*(gait.phase-.5f*gait.stance+.026f));
         float bounce=(.036f+.016f*gait.run)*load;
-        float height=Lerp(.927f,.851f-.009f*gait.run-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing-.032f*gait.braking-.26f*(feet[0].rise+feet[1].rise);
+        float height=Lerp(HipRest,.88f-.009f*gait.run-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing-.032f*gait.braking-.26f*(feet[0].rise+feet[1].rise);
         var pelvis=Quaternion.Euler(0,gait.heading+gait.Swing*(9+4*gait.run),-weight*4);
         var shift=Quaternion.Euler(0,gait.heading,0)*Vector3.right*(weight*.032f);
         Step(0,draw,terrain);

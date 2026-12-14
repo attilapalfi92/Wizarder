@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 internal sealed partial class Wizard
 {
-    readonly Transform root,torso,head,focus;
+    readonly Transform root,waist,torso,head,focus;
     internal void InspectLids(float amount)=>likeness?.Blink(amount);
     internal bool StaffVisible { get=>focus.gameObject.activeSelf; set=>focus.gameObject.SetActive(value); }
     internal Vector3 PortraitCenter=>head.TransformPoint(0,.12f,0);
@@ -50,14 +50,14 @@ internal sealed partial class Wizard
     static void Doublet(Shape coat)
     {
         Vector4[] cut={
-            new(-.046f,.159f,.117f,0),new(.042f,.151f,.112f,0),new(.083f,.148f,.106f,.003f),
-            new(.169f,.158f,.117f,.004f),new(.262f,.184f,.129f,.002f),new(.326f,.192f,.137f,.002f),
-            new(.393f,.19f,.126f,-.009f),new(.443f,.197f,.103f,-.012f),new(.477f,.137f,.09f,-.008f),new(.501f,.071f,.074f,0)};
+            new(-.046f,.162f,.122f,0),new(.042f,.157f,.119f,0),new(.083f,.153f,.114f,.003f),
+            new(.169f,.163f,.124f,.003f),new(.262f,.18f,.128f,.002f),new(.326f,.19f,.132f,.002f),
+            new(.393f,.193f,.122f,-.005f),new(.443f,.19f,.103f,-.009f),new(.477f,.127f,.084f,-.004f),new(.501f,.071f,.073f,0)};
         Vector3 Fit(float a,float t,float lift)
         {
             var p=Shape.Profile(cut,t);
-            p.x-=.029f*Abs(Cos(a))*Bell((t-.79f)*9);
-            float fold=Fold(a,t,2)*(.0018f+.005f*Bell((t-.25f)*5));
+            p.x-=.036f*Abs(Cos(a))*Bell((t-.79f)*9);
+            float fold=Fold(a,t,2)*(.0016f+.004f*Bell((t-.25f)*5));
             return Radial(p,a,lift+fold);
         }
         coat.Surface(64,86,true,(u,t)=>Fit(Tau*u,t,0),velvet,(u,t)=>.83f+.12f*Fold(Tau*u,t,2));
@@ -112,9 +112,9 @@ internal sealed partial class Wizard
         }
         coat.Seam(t=>Fit(PI*.5f,.092f+t*.49f,.007f),28,.0031f,pewter);
         for(int j=0;j<7;j++)coat.Ball(Fit(PI*.5f,.171f+.061f*j,.009f),Vector3.one*.0057f,gold,9);
-        coat.Band(silk,52,.014f,(.454f,.092f,.092f,0),(.511f,.08f,.077f,0),(.542f,.074f,.073f,0));
-        coat.Band(ivory,52,0,(.526f,.083f,.082f,0),(.551f,.081f,.081f,0),(.554f,.048f,.047f,0));
-        Piping(coat,new(.531f,.083f,.082f,0),.003f,gold);
+        coat.Band(silk,52,.014f,(.454f,.092f,.092f,0),(.511f,.08f,.077f,0),(.534f,.074f,.073f,0));
+        coat.Band(ivory,52,0,(.519f,.08f,.081f,0),(.539f,.078f,.078f,0),(.541f,.048f,.047f,0));
+        Piping(coat,new(.523f,.08f,.081f,0),.0025f,gold);
         coat.Band(leather,48,.003f,(-.011f,.173f,.133f,0),(.009f,.17f,.129f,0),(.046f,.164f,.126f,0));
         for(int i=0;i<2;i++)Piping(coat,new(.043f-.05f*i,.165f+.009f*i,.128f+.005f*i,0),.0032f,pewter);
         coat.Seam(u=>new(.046f*Cos(Tau*u),.017f+.032f*Sin(Tau*u),.137f),36,.0064f,gold,8);
@@ -123,8 +123,8 @@ internal sealed partial class Wizard
     }
     static void CoatTails(Shape cloth)
     {
-        Vector4[] cut={new(-.319f,.233f,.171f,0),new(-.26f,.219f,.166f,0),new(-.17f,.207f,.154f,0),
-            new(-.072f,.188f,.146f,0),new(.008f,.164f,.126f,0),new(.038f,.157f,.117f,0)};
+        Vector4[] cut={new(-.295f,.211f,.162f,0),new(-.24f,.207f,.157f,0),new(-.17f,.199f,.15f,0),
+            new(-.072f,.182f,.143f,0),new(.008f,.164f,.126f,0),new(.033f,.157f,.117f,0)};
         Vector3 Panel(float a,float t,float lift)
         {
             var p=Shape.Profile(cut,t);
@@ -135,18 +135,20 @@ internal sealed partial class Wizard
             return Radial(p,a,lift+fold*(1-t));
         }
         Train(cloth);
-        cloth.Surface(96,38,true,(u,t)=>Panel(u*Tau,t,0),silk);
-        cloth.Seam(u=>Panel(u*Tau,.018f,.001f),85,.003f,pewter);
-        foreach(int side in new[]{-1,1})foreach(int sign in new[]{-1,1})
+        // A real vent lets each front panel ride its own knee. Leave some
+        // overlap above the slit so there is no opening through the waist.
+        foreach(int side in new[]{-1,1})
         {
+            float Vent(float t)=>.014f+.061f*(1-t)*(1-t);
+            Vector3 Skirt(float u,float t)=>Panel(PI*.5f+side*Lerp(Vent(t),PI,u),t,0);
+            cloth.Surface(48,38,false,Skirt,silk,flip:side<0);
+            cloth.Seam(u=>Skirt(u,.018f),44,.003f,pewter);
             Vector3 Tail(float u,float t,float lift)
             {
-                float gap=sign==1?.052f*(1-t)*(1-t):0;
-                var p=Panel(sign*PI*.5f+side*(gap+u*.474f),t,lift);
+                var p=Panel(PI*.5f+side*(Vent(t)+.018f+u*.424f),t,lift);
                 p.y+=.031f*u*(1-t)*(1-t)-.008f;
                 return p;
             }
-            if(sign<0)continue;
             cloth.Surface(23,44,false,(u,t)=>Tail(u,t,.005f),ivory,(u,t)=>.69f+.17f*t+.09f*Sin(u*8+t),side<0);
             for(int j=0;j<2;j++)cloth.Seam(t=>Tail(1-.059f*j,t,.007f),24,.003f,j==0?gold:pewter);
             cloth.Seam(t=>Tail(0,t,.006f),24,.002f,pewter);
@@ -158,17 +160,18 @@ internal sealed partial class Wizard
     void Arms(int i,int s)
     {
         var sleeve=new Shape();
-        Vector4[] cut={new(-.322f,.049f,.049f,0),new(-.282f,.053f,.055f,-.004f),
-            new(-.247f,.052f,.059f,0),new(-.191f,.061f,.069f,.006f),new(-.149f,.066f,.074f,.006f),
-            new(-.083f,.066f,.073f,0),new(-.035f,.076f,.09f,-.003f),new(.008f,.056f,.069f,-.005f),new(.041f,.029f,.043f,-.004f)};
+        Vector4[] cut={new(-.321f,.043f,.044f,0),new(-.282f,.048f,.048f,-.004f),
+            new(-.247f,.047f,.053f,0),new(-.191f,.055f,.061f,.006f),new(-.149f,.059f,.067f,.006f),
+            new(-.083f,.062f,.066f,0),new(-.035f,.067f,.08f,-.003f),new(.008f,.056f,.064f,-.005f),new(.041f,.029f,.043f,-.004f)};
         sleeve.Surface(38,53,true,(u,t)=>Radial(Shape.Profile(cut,t),Tau*u,.005f*Fold(u*Tau,t,s)),silk,
             (u,t)=>.79f+.19f*Fold(u*Tau,t,s));
         Vector3 Mantle(float u,float t,float extra=0)
         {
             float a=Tau*u, outer=s*Cos(a);
             float b=t*1.57f;
-            return new((.089f+extra)*Cos(a)*Cos(b)-s*.013f*t,
-              -.038f+.128f*Sin(b)-.021f*outer*(1-t),(.109f+extra)*Sin(a)*Cos(b)-.006f);
+            // A low cap tucks in under the scarf and rolls over the deltoid.
+            return new((.079f+extra)*Cos(a)*Cos(b)-s*.034f*t,
+              -.025f+.096f*Sin(b)-.021f*outer*(1-t),(.096f+extra)*Sin(a)*Cos(b)-.006f);
         }
         sleeve.Surface(46,21,true,(u,t)=>Mantle(u,t),ivory,(u,t)=>.57f+t*.46f);
         for(int k=0;k<3;k++)
@@ -178,23 +181,24 @@ internal sealed partial class Wizard
         // Lamellar borders below the domed shoulder, each with a rolled lip.
         for(int j=0;j<3;j++)
         {
-            float depth=j*.026f;
+            float depth=j*.022f;
             Vector3 Lamella(float u,float t)
             {
                 float a=Tau*u;
-                var p=Mantle(u,.035f*(1-t),.008f-.005f*j+.004f*Sin(t*PI));
-                p.y-=depth+t*(.031f+.014f*Cos(a*4));
+                var p=Mantle(u,.035f*(1-t),.004f-.005f*j+.004f*Sin(t*PI));
+                p.y-=depth+t*(.027f+.01f*Cos(a*4));
                 return p;
             }
             sleeve.Surface(40,7,true,Lamella,j==0?gold:j==1?ink:plate,(u,t)=>.45f+.55f*t);
             sleeve.Seam(u=>Lamella(u,1),47,.003f,j==0?trim:sun);
         }
-        Piping(sleeve,new(-.157f,.069f,.079f,.006f),.003f,trim);
-        arms[i]=sleeve.Mount(torso,new(s*.196f,.403f,-.006f),material,"Mantle");
+        Piping(sleeve,new(-.157f,.062f,.071f,.006f),.0025f,trim);
+        sleeve.Ball(new(0,-.303f,0),new(.047f,.048f,.051f),silk,18);
+        arms[i]=sleeve.Mount(torso,new(s*.191f,.409f,-.003f),material,"Mantle");
 
         var glove=new Shape();
-        Vector4[] cuff={new(-.252f,.068f,.069f,.003f),new(-.209f,.061f,.059f,0),new(-.155f,.051f,.052f,0),
-            new(-.099f,.057f,.064f,.002f),new(-.052f,.061f,.06f,0),new(.011f,.051f,.058f,0),new(.039f,.042f,.045f,0)};
+        Vector4[] cuff={new(-.252f,.058f,.061f,.003f),new(-.209f,.052f,.054f,0),new(-.155f,.044f,.047f,0),
+            new(-.099f,.053f,.057f,.002f),new(-.052f,.054f,.055f,0),new(.011f,.046f,.052f,0),new(.035f,.039f,.043f,0)};
         Vector3 BellCuff(float u,float t,float extra=0)
         {
             var p=Shape.Profile(cuff,t);
@@ -232,18 +236,18 @@ internal sealed partial class Wizard
         if(i==0)
             glove.Curve(new(.02f,-.295f,.026f),new(.052f,-.324f,.072f),new(.055f,-.353f,.06f),.016f,.009f,leather);
         else glove.Curve(new(-.02f*s,-.295f,.026f),new(-.044f*s,-.339f,.048f),new(-.013f*s,-.354f,.015f),.016f,.01f,leather);
-        elbows[i]=glove.Mount(arms[i],Vector3.down*.295f,material,"Glove");
+        elbows[i]=glove.Mount(arms[i],Vector3.down*.304f,material,"Glove");
     }
     void Legs(int i,int s)
     {
         var pants=new Shape();
-        Vector4[] thigh={new(-.463f,.06f,.069f,.006f),new(-.407f,.066f,.075f,.016f),
-            new(-.354f,.077f,.089f,.006f),new(-.292f,.081f,.097f,0),new(-.189f,.091f,.11f,.004f),
-            new(-.099f,.098f,.124f,-.009f),new(-.036f,.096f,.123f,-.019f),new(.02f,.09f,.116f,0)};
+        Vector4[] thigh={new(-Thigh-.033f,.049f,.056f,0),new(-Thigh,.059f,.069f,.007f),
+            new(-.376f,.064f,.074f,.006f),new(-.292f,.074f,.086f,.006f),new(-.189f,.084f,.105f,.006f),
+            new(-.099f,.092f,.115f,-.009f),new(-.036f,.092f,.119f,-.019f),new(.02f,.089f,.112f,0)};
         Vector3 Breeches(float u,float t)
         {
             float a=Tau*u;
-            float r=Fold(a,t,1.2f*s)*(.003f+.007f*Bell((t-.28f)*6));
+            float r=Fold(a,t,1.2f*s)*(.0023f+.0048f*Bell((t-.28f)*6));
             var point=Radial(Shape.Profile(thigh,t),a,r);
             point.x+=s*.012f*Sin(PI*t);
             return point;
@@ -251,29 +255,30 @@ internal sealed partial class Wizard
         pants.Surface(44,56,true,Breeches,velvet,(u,t)=>.84f+.18f*Fold(Tau*u,t,1.2f*s));
         pants.Seam(t=>Breeches(i*.5f,t),45,.003f,pewter);
         pants.Seam(u=>Breeches(u,.372f+.063f*Sin(Tau*u*3)),45,.0032f,trim);
-        legs[i]=pants.Mount(root,new(.088f*s,.929f,0),material,"Breeches");
+        pants.Ball(new(0,-Thigh,.004f),new(.059f,.067f,.067f),velvet,20);
+        legs[i]=pants.Mount(root,new(.088f*s,HipRest,0),material,"Breeches");
         var boot=new Shape();
-        Vector4[] shin={new(-.462f,.048f,.053f,-.007f),new(-.409f,.047f,.057f,-.002f),
-            new(-.367f,.042f,.06f,.003f),new(-.287f,.05f,.066f,.002f),new(-.202f,.065f,.083f,-.008f),
-            new(-.146f,.071f,.087f,-.011f),new(-.086f,.069f,.077f,-.007f),new(-.051f,.078f,.08f,.004f),new(.013f,.074f,.081f,.011f)};
+        Vector4[] shin={new(-Shin-.03f,.04f,.05f,-.007f),new(-Shin,.041f,.051f,-.002f),
+            new(-.368f,.038f,.054f,.003f),new(-.287f,.045f,.06f,0),new(-.202f,.058f,.072f,-.009f),
+            new(-.146f,.063f,.076f,-.014f),new(-.086f,.061f,.068f,-.007f),new(-.051f,.066f,.069f,0),new(.009f,.062f,.071f,.004f)};
         boot.Surface(40,54,true,(u,t)=>Radial(Shape.Profile(shin,t),Tau*u,.0036f*Fold(Tau*u,t,s)),leather,
             (u,t)=>.81f+.19f*Fold(Tau*u,t,s));
         var shoe=new Shape();
         // Last, instep and heel rise independently along the length of the foot.
-        Vector4[] last={new(-.084f,.0002f,.002f,.035f),new(-.067f,.045f,.106f,.023f),
-            new(-.022f,.054f,.133f,.023f),new(.034f,.052f,.142f,.023f),
-            new(.081f,.056f,.102f,.014f),new(.142f,.062f,.075f,.008f),new(.184f,.052f,.06f,.009f),
-            new(.214f,.028f,.047f,.01f),new(.223f,.00025f,.001f,.021f)};
+        Vector4[] last={new(-.078f,.0002f,.002f,.035f),new(-.062f,.041f,.095f,.023f),
+            new(-.022f,.049f,.126f,.023f),new(.034f,.047f,.136f,.023f),
+            new(.081f,.05f,.092f,.014f),new(.132f,.055f,.065f,.008f),new(.173f,.047f,.051f,.009f),
+            new(.204f,.027f,.039f,.016f),new(.213f,.00025f,.001f,.024f)};
         Vector3 Shoe(float u,float t)
         {
             var p=Shape.Profile(last,t);
             float a=Tau*u;
-            return new(p.y*Cos(a)+s*.009f*Sin(PI*t),Shin-.516f+p.w+p.z*Pow(Max(.001f,.5f+.5f*Sin(a)),1.49f),p.x);
+            return new(p.y*Cos(a)+s*.006f*Sin(PI*t),-Sole+.002f+p.w+p.z*Pow(Max(.001f,.5f+.5f*Sin(a)),1.49f),p.x);
         }
         shoe.Surface(38,43,true,Shoe,leather,(u,t)=>.75f+.21f*Sin(u*Tau),true);
         shoe.Surface(12,42,true,(u,t)=>{
             var p=Shape.Profile(last,t);
-            return new((p.y+.004f)*Cos(Tau*u)+s*.009f*Sin(PI*t),Shin-.51f+p.w+.014f*Sin(Tau*u),p.x);
+            return new((p.y+.004f)*Cos(Tau*u)+s*.006f*Sin(PI*t),-Sole+.006f+p.w+.014f*Sin(Tau*u),p.x);
         },shadow,null,true);
         for(int j=0;j<4;j++)
         {
@@ -286,7 +291,7 @@ internal sealed partial class Wizard
                 shoe.Curve(stud,Shoe(.25f,t+.03f)+Vector3.up*.025f,Eyelet(-sign,t+.062f),.0027f,.0027f,leather);
             }
         }
-        shoe.Ball(new(0,Shin-.497f,-.027f),new(.054f,.022f,.062f),shadow,16);
+        shoe.Ball(new(0,-Sole+.02f,-.024f),new(.049f,.02f,.057f),shadow,16);
         for(int j=0;j<3;j++)
         {
             float a=.255f+.307f*j;
@@ -311,14 +316,18 @@ internal sealed partial class Wizard
             material.SetTexture("_Silk_"+map,Resources.Load<Texture2D>("Library/quatrefoil_jacquard_fabric_"+map+"_1k"));
             material.SetTexture("_Calf_"+map,Resources.Load<Texture2D>("Library/brown_leather_"+map+"_1k"));
         }
-        var coat=new Shape();
-        Doublet(coat);
-        Gorget(coat);
-        torso=coat.Mount(root,Vector3.up*.975f,material,"Doublet");
+        waist=new GameObject("Sash").transform;
+        waist.SetParent(root,false);
+        torso=new GameObject("Rib cage").transform;
+        torso.SetParent(root,false);
+        waist.localPosition=torso.localPosition=Vector3.up*(HipRest+.039f);
         head=new GameObject("Head").transform;
         head.SetParent(torso,false);
-        head.localPosition=new Vector3(0,.567f,.029f);
+        head.localPosition=new Vector3(0,.576f,.036f);
         likeness=Likeness.Mount(head);
+        // One uniform scale keeps the photograph, eyelids and groom in
+        // registration. The standing figure measures about seven heads.
+        if(likeness!=null)head.localScale=Vector3.one*.901f;
         if(likeness==null)
         {
             hair=new Material(Resources.Load<Shader>("Raven"));
@@ -402,6 +411,8 @@ internal sealed partial class Wizard
         float lean=18*Evade-13*Flinch+gait.direction.z*(pace*(8+9*gait.run)+4*gait.braking);
         float bank=-gait.direction.x*pace*(7+6*gait.run)-gait.turn*(2+4*pace);
         torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+step*3);
+        waist.localPosition=hips+Vector3.up*.039f;
+        waist.localRotation=Quaternion.Slerp(Quaternion.Euler(0,gait.heading+step*8,0),torso.localRotation,.23f);
         head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f+gait.turn*6,draw*4-rest*1.35f-bank*.73f-step*2);
         Drape(settle);
         if(hair)hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step-.034f*gait.turn-.012f*gait.direction.x*pace,-.043f*pace-.019f*gait.run*pace-.023f*draw+.022f*drive,0,0));

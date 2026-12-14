@@ -51,10 +51,10 @@ internal sealed partial class Wizard
             {
                 float a=1.46f*u, flare=t*t;
                 float f=Sin(PI*t), w=Sin(11*u+2*t)*.008f+.004f*Cos(21*u-3*t);
-                float r=.141f+.078f*t+.073f*flare+layer+w*(.3f+.7f*f);
-                float x=r*1.21f*Sin(a)+.021f*flare-.009f*(1-t);
-                float y=.009f-t*(.708f-.299f*u*u+.064f*Sin(PI*u*1.59f));
-                return new(s*x,y,-r*Cos(a)-.079f*t-.037f*f);
+                float r=.143f+.072f*t+.024f*flare+layer+w*(.3f+.7f*f);
+                float x=r*1.06f*Sin(a)+.037f*flare-.009f*(1-t);
+                float y=.009f-t*(.599f-.257f*u*u+.057f*Sin(PI*u*1.59f));
+                return new(s*x,y,-r*Cos(a)-.086f*t-.037f*f);
             }
             cloth.Surface(48,51,false,(u,t)=>Folded(u,t,0),ink,
                 (u,t)=>.94f+.145f*Sin(11*u+2*t)+.11f*Cos(23*u-t),s<0);
@@ -82,10 +82,10 @@ internal sealed partial class Wizard
         Vector3 Wrap(float u,float t,float extra)
         {
             float a=u*Tau,front=Cos(a),slope=Sin(PI*t);
-            float high=.547f-.036f*front-.031f*Cos(2*a);
-            float low=.379f-.086f*Pow(Abs(front),3)-.014f*front;
-            float r=.103f+.084f*t+.029f*slope+.009f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
-            return new(Sin(a)*r,Lerp(high,low,t)+.011f*Sin(a*3+t),front*r*(.97f-.183f*t));
+            float high=.535f-.051f*front-.023f*Cos(2*a);
+            float low=.389f-.063f*Pow(Abs(front),3)-.014f*front;
+            float r=.091f+.075f*t+.023f*slope+.007f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
+            return new(Sin(a)*r,Lerp(high,low,t)+.009f*Sin(a*3+t),front*r*(.98f-.117f*t));
         }
         coat.Surface(76,33,true,(u,t)=>Wrap(u,t,0),ocean,
             (u,t)=>.69f+.24f*Sin(6*PI*t-.72f*Sin(u*Tau*3))+.127f*Cos(u*54+2*t));
