@@ -12,7 +12,8 @@ internal sealed class Hunt
         public Definition data;
         public Species species;
         public Vector3 home,drift,course;
-        public float attack,windup;
+        public float attack,windup,tell,strikePhase,cooldown;
+        public bool connected;
         public DrakeFlight flight;
         // Approximate occupied volume from the species' size in metres.
         public float Mass=>data.Height*data.Radius*data.Radius*data.Size*data.Size*data.Size*245;
@@ -94,7 +95,8 @@ internal sealed class Hunt
         {
             var m=pack[i];
             m.drift=m.course=Vector3.zero;
-            m.attack=m.windup=0;
+            m.attack=m.windup=m.tell=m.strikePhase=m.cooldown=0;
+            m.connected=false;
             m.contact.Clear();
             m.flight?.Reset(i*1.3f);
             m.incline=m.bank=m.gaze=m.attention=0;
@@ -112,7 +114,7 @@ internal sealed class Hunt
         p.y=Marches.Height(p.x,p.z)+fly+Sin(mob.stride)*(fly>0?.18f:.024f);
         return p;
     }
-    public void Tick(Vector3 player)
+    public void Tick(Vector3 player,Combat combat=null)
     {
         gore.Tick();
         float dt=Time.deltaTime;
@@ -133,6 +135,7 @@ internal sealed class Hunt
             m.ice=Max(0,m.ice-dt);m.stun=Max(0,m.stun-dt);
             if((oldIce>0 && m.ice==0) || (m.lastHit>=0 && Time.time-m.lastHit>=3 && Time.time-dt-m.lastHit<3))
                 foreach(var r in m.render)r.SetPropertyBlock(null);
+            if(d>62*62)m.windup=m.attack=m.strikePhase=m.tell=0;
             if(d>103*103)
             {
                 if(m.root.gameObject.activeSelf)m.root.gameObject.SetActive(false);
@@ -144,9 +147,14 @@ internal sealed class Hunt
             bool stalk=d<15*15 && player.z< -11;
             float notice=stalk?SmoothStep(0,1,InverseLerp(13,4,Sqrt(d))):0;
             m.attention=MoveTowards(m.attention,notice,dt*(m.ice>0?.57f:2.6f));
+            combat?.Prepare(m,player,stalk,dt);
             if(m.flight!=null)
             {
+                float before=m.flight.Stroke;
                 m.flight.Fly(m,player,dt,stalk);
+                if(d<18*18 && m.flight.Effort>.51f && Cos(before)>0 && Cos(m.flight.Stroke)<=0)
+                    combat?.audio.Play(WorldAudio.Cue.WingAir,m.Center,.44f,.97f);
+                combat?.Resolve(m,player);
                 Animate(m);
                 continue;
             }
@@ -155,11 +163,13 @@ internal sealed class Hunt
             if(!stalk)m.angle+=dt*m.data.Pace*.22f;
             if(stalk && v.magnitude<3.2f)delta=Vector3.Cross(Vector3.up,v);
             var speed=m.data.Pace*(m.ice>0?.22f:1)*(stalk?1.36f:1);
-            if(m.stun>0) speed=0;
-            var advance=delta.normalized;
+            if(m.stun>0 || m.windup>0)speed=0;
+            else if(m.attack>0)speed=Combat.Rush(m);
+            var advance=m.attack>0?m.course:delta.normalized;
             int mask=Physics.DefaultRaycastLayers & ~(1<<12);
             if(Physics.SphereCast(m.Center,.29f,advance,out var wall,.75f,mask,QueryTriggerInteraction.Ignore))
             {
+                if(m.attack>0)speed=0;
                 advance=Vector3.Cross(wall.normal,Vector3.up).normalized;
                 if(!stalk)m.angle+=dt;
             }
@@ -181,7 +191,9 @@ internal sealed class Hunt
             m.stride+=speed*dt*(m.species==Species.Colossus?4.4f:6.1f);
             p.z=Clamp(p.z,-387,-12);p.x=Clamp(p.x,-116,116);
             m.root.position=Floor(m,p);
-            Vector3 look=stalk?v:advance;
+            if(m.species==Species.Weaver && m.attack>0)m.root.position+=Vector3.up*(.68f*Sin(PI*m.strikePhase));
+            combat?.Resolve(m,player);
+            Vector3 look=m.attack>0 || m.windup>0?m.course:stalk?v:advance;
             float turn=m.species==Species.Colossus?2.8f:5.5f;
             if(look.sqrMagnitude>.001f)
             {
@@ -220,6 +232,8 @@ internal sealed class Hunt
         // and breath continue underneath it, even when the animal holds still.
         float attention=m.attention;
         float phaseTime=m.stride*.31f;
+        float warn=m.windup>0?SmoothStep(0,1,m.tell*1.54f):0;
+        float strike=m.attack>0?Sin(PI*m.strikePhase):0;
         // The passenger turns toward its quarry as the host closes the gap.
         // Offset the motion from the foot cycle and keep the roots planted.
         float reach=attention*(.87f+.13f*Sin(phaseTime*1.7f));
@@ -255,6 +269,12 @@ internal sealed class Hunt
                     Species.Mourner=>-3.5f*reach,
                     _=>0
                 };
+                hunch+=m.species switch{
+                    Species.Colossus=>-13*warn+21*strike,
+                    Species.Weaver=>14*warn-11*strike,
+                    Species.Mourner=>-9*warn+13*strike,
+                    _=>8*warn-5*strike
+                };
                 if(hunch!=0)
                 {
                     var pivot=Vector3.up*(m.species==Species.Mourner?1.54f:crawl?.54f:.87f);
@@ -282,16 +302,22 @@ internal sealed class Hunt
                     Species.Mourner=>-15*reach,
                     _=>0
                 };
+                pitch+=m.species switch{
+                    Species.Hart=>32*warn+18*strike,
+                    Species.Tusk=>19*warn-14*strike,
+                    Species.Mourner=>-26*warn+20*strike,
+                    _=>-13*warn+16*strike
+                };
                 float glance=5*Sin(m.stride*.32f)*(1-attention);
                 joint.localRotation=Quaternion.Euler(pitch+m.gaze+3*Sin(m.stride*.5f)-22*Exp(-hit*7),glance,tilt);
             }
-            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(9*Sin(m.stride)+16*twitch+14*reach,17*Sin(m.stride*.53f),7*breath);
+            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(9*Sin(m.stride)+16*twitch+14*reach-28*warn+66*strike,17*Sin(m.stride*.53f),7*breath);
             if(m.parts[i]=="Arm")
             {
                 float phase=m.stride*.5f;
                 joint.localRotation=m.species==Species.Mourner
-                    ?Quaternion.Euler(-7+11*Sin(phase+sign)-reach*(46+13*sign),-sign*14,sign*(7+6*Cos(phase)+11*reach))
-                    :Quaternion.Euler(wave*14,sign*4,sign*(3+3*Sin(phase)));
+                    ?Quaternion.Euler(-7+11*Sin(phase+sign)-reach*(46+13*sign),-sign*14,sign*(7+6*Cos(phase)+11*reach+45*warn+14*strike))
+                    :Quaternion.Euler(wave*14-110*warn+53*strike,sign*4,sign*(3+3*Sin(phase)+25*warn));
             }
             if(m.parts[i]=="Claw")joint.localRotation=Quaternion.Euler(21*wave-12*reach,-sign*reach*8,sign*23);
         }
@@ -305,7 +331,8 @@ internal sealed class Hunt
         Last=m;m.lastHit=Time.time;m.ice=Max(ice,m.ice);m.stun=.134f;
         if(collider==m.mouth || amount>=45 || ice>0)
         {
-            m.windup=m.attack=0;
+            m.cooldown=Max(m.cooldown,1.1f);
+            m.windup=m.attack=m.tell=m.strikePhase=0;
             m.stun=collider==m.mouth?.85f:.35f;
         }
         var push=Vector3.ProjectOnPlane(dir,Vector3.up)*(amount*3.8f/(m.Mass+38));

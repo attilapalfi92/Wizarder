@@ -44,6 +44,7 @@ internal sealed class Elements
     int kind,sequence;
     public bool Charging{get;private set;}
     public float Charge=>Charging?Clamp01((Time.unscaledTime-began)/Book[kind].time):0;
+    internal bool Dim;
     public float Kick{get;private set;}
     public Elements(Transform eye,Breakables props)
     {
@@ -192,7 +193,7 @@ internal sealed class Elements
             {
                 if(t<.13f && s.seed==sequence*701 && !Charging)s.staff=hand;
                 art.Storm(s.staff,s.at,s.sky,s.normal,s.jumps,s.count,t,s.seed,s.contact,s.ground,s.grounded);
-                float pulse=ElementArt.Flash(t);
+                float pulse=ElementArt.Flash(t)*(Dim?.23f:1);
                 if(pulse>flash)Shader.SetGlobalVector("_StormAt",s.at);
                 flash=Max(flash,pulse);
                 light=6.4f*pulse;

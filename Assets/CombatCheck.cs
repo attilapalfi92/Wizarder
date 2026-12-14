@@ -63,6 +63,32 @@ public sealed partial class Courtyard
         drop.SetActive(false);Destroy(drop);
         ResetCourt();
         Check(prey.Alive && prey.contact.energy==0 && hunt.Kills==0,"reset clears queued contacts");
+        var player=stage+Vector3.forward*1.25f;
+        for(int i=0;i<7;i++)
+        {
+            combat.Reset();combat.Step(2);
+            var enemy=Place(i,stage);
+            var stand=i==2?stage+Vector3.forward*8:player;
+            combat.Prepare(enemy,stand,true,.02f);
+            bool warns=enemy.windup>0 && combat.Threat==enemy;
+            for(int frame=0;frame<90 && !enemy.connected;frame++)
+            {
+                combat.Step(.02f);
+                combat.Prepare(enemy,stand,true,.02f);
+                combat.Resolve(enemy,player);
+            }
+            Check(warns && combat.Health<100,enemy.species+" warns and strikes");
+        }
+        combat.Reset();combat.Step(2);
+        combat.Evade(Vector3.right);
+        prey.attack=.5f;prey.course=Vector3.forward;prey.connected=false;
+        combat.Resolve(prey,player);
+        Check(prey.connected && combat.Health==100 && !combat.Evade(Vector3.right),"dodge and recovery");
+        combat.Toggle();combat.Step(2);prey.connected=false;
+        combat.Resolve(prey,player);
+        Check(combat.Health==100 && !prey.connected,"sandbox");
+        combat.Toggle();
+        ResetCourt();
         Debug.Log($"Combat check passed={ok}");
         Application.Quit(ok?0:1);
     }

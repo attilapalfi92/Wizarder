@@ -33,7 +33,7 @@ internal sealed class Veil
     {
         this.props=props;
         this.ambient=ambient;
-        moon=Object.FindFirstObjectByType<Light>();
+        moon=Object.FindAnyObjectByType<Light>();
         rest=moon.transform.rotation;
         wave=GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
         wave.name="Pressure front";

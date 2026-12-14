@@ -18,6 +18,8 @@ internal sealed partial class Wizard
         gait=default;
         feet[0]=feet[1]=default;
     }
+    public int Footfall=>gait.pace<.15f || gait.fall>.1f?-1:gait.phase<.5f?0:1;
+    public float Evade,Flinch;
     public bool Visible=>root.gameObject.activeSelf;
     internal Vector3 Forward=>root.forward;
     public float StaffClearance=>focus.TransformPoint(Vector3.back*WizardArt.Heel).y-root.position.y;
@@ -367,8 +369,9 @@ internal sealed partial class Wizard
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
         var hips=PlantFeet(draw,drive,eye!=null);
         float twist=draw*23-wind*16-drive*29+rest*9+gait.heading*.38f*(1-draw)-step*(7+5*gait.run);
+        hips.y-=.23f*Evade+.064f*Flinch;
         torso.localPosition=hips+new Vector3(.013f*rest-.029f*wind,.039f+.004f*breath,.055f*drive);
-        float lean=gait.direction.z*(pace*(8+9*gait.run)+4*gait.braking);
+        float lean=18*Evade-13*Flinch+gait.direction.z*(pace*(8+9*gait.run)+4*gait.braking);
         float bank=-gait.direction.x*pace*(7+6*gait.run)-gait.turn*(2+4*pace);
         torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+step*3);
         head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f+gait.turn*6,draw*4-rest*1.35f-bank*.73f-step*2);

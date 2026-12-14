@@ -30,6 +30,7 @@ public sealed partial class Courtyard : MonoBehaviour
     int Selected=>quick>=0?quick+2:fire?1:0;
     Vector3 Palm=>mage.Hand;
     Wizard mage;
+    Combat combat;
     Archive archive;
     Renderer skyRenderer;
     readonly List<Pyre> discs=new();
@@ -77,7 +78,7 @@ public sealed partial class Courtyard : MonoBehaviour
         Surface("Road","cobblestone_pavement");
         Surface("Wall","medieval_blocks_02");
         Surface("Rock","dark_rock");
-        var moon=FindFirstObjectByType<Light>();
+        var moon=FindAnyObjectByType<Light>();
         moon.transform.rotation=Quaternion.LookRotation(new Vector3(-.38f,-.77f,-1));
         moon.shadows=LightShadows.Soft;
         moon.shadowBias=.3f;
@@ -109,6 +110,7 @@ public sealed partial class Courtyard : MonoBehaviour
         fixedStep=Time.fixedDeltaTime;
         maxStep=Time.maximumDeltaTime;
         mage=new Wizard();
+        combat=new Combat();
         elements=new Elements(transform,props);
         for(int i=0;i<2;i++)
         {
@@ -217,6 +219,7 @@ public sealed partial class Courtyard : MonoBehaviour
     void RestoreCourt()
     {
         props.Restore();
+        combat.Reset();mage.Evade=mage.Flinch=0;
         paving.Restore();
         if(!monument.obj.activeSelf)monument.obj.SetActive(true);
         pieces.Add(monument);
@@ -348,7 +351,10 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         if(keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
         if(keys.rKey.wasPressedThisFrame){BeginReset();return;}
-        props.hunt.Tick(walker.transform.position);
+        if(keys.f9Key.wasPressedThisFrame)combat.Toggle();
+        if(keys.f10Key.wasPressedThisFrame)elements.Dim=!elements.Dim;
+        if(combat.Dead)return;
+        combat.Step(Time.deltaTime);
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
@@ -361,9 +367,17 @@ public sealed partial class Courtyard : MonoBehaviour
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
         var previous=walker.transform.position;
-        walker.SimpleMove(TravelDirection(move)*(keys.leftShiftKey.isPressed?9f:3.9f));
+        var course=TravelDirection(move);
+        if(keys.spaceKey.wasPressedThisFrame && combat.Evade(course==Vector3.zero?
+           Quaternion.Euler(0,yaw,0)*Vector3.back:course))CancelHold();
+        walker.SimpleMove(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
+        props.hunt.Tick(walker.transform.position,combat);
+        mage.Evade=combat.Dodge;
+        mage.Flinch=combat.Wince;
         AdvanceWizard(previous,Time.deltaTime,Time.unscaledDeltaTime);
+        combat.audio.Step(mage.Footfall,walker.transform.position,keys.leftShiftKey.isPressed);
         PositionCamera();
+        if(combat.Dead){CancelHold();return;}
         if(Ready)
         {
             if(keys.digit1Key.wasPressedThisFrame) Select(0);
@@ -494,6 +508,41 @@ public sealed partial class Courtyard : MonoBehaviour
         Line(w/2-12,h/2-1,8,2); Line(w/2+4,h/2-1,8,2);
         Line(w/2-1,h/2-1,2,2);
         label??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter};
+        if(combat.Dead)
+        {
+            GUI.color=new Color(.072f,.01f,.012f,.59f);
+            Line(0,0,w,h);
+            GUI.color=new Color(.95f,.81f,.62f);
+            label.fontSize=46;
+            GUI.Label(new Rect(0,h*.44f,w,64),"Aurel has fallen",label);
+            label.fontSize=18;
+            GUI.Label(new Rect(0,h*.44f+72,w,35),"R    Return to the courtyard",label);
+            return;
+        }
+        if(combat.Wince>0)
+        {
+            GUI.color=new Color(.69f,.035f,.01f,combat.Wince*.16f);
+            Line(0,0,w,h);
+        }
+        GUI.color=new Color(.01f,.02f,.04f,.72f);
+        Line(24,24,222,66);
+        GUI.color=new Color(.96f,.86f,.69f);
+        label.fontSize=15;
+        GUI.Label(new Rect(24,26,222,25),combat.Sandbox?"Free casting    /    F9 Combat":"Aurel     /     "+combat.Health+" HP     /     F9 Free",label);
+        GUI.color=new Color(.34f,.14f,.13f);
+        Line(39,56,192,6);
+        GUI.color=new Color(.92f,.35f,.21f);
+        Line(39,56,1.92f*combat.Health,6);
+        GUI.color=new Color(.47f,.83f,.88f);
+        Line(39,71,192*combat.DodgeReady,3);
+        if(combat.Threat is {Alive:true} enemy && enemy.windup>0)
+        {
+            GUI.color=new Color(.06f,.02f,.014f,.85f);
+            Line(w/2-142,h*.66f,284,36);
+            GUI.color=new Color(1,.76f,.47f);
+            GUI.Label(new Rect(w/2-142,h*.66f,284,32),enemy.data.Title+"   /   "+combat.Warning,label);
+            Line(w/2-142,h*.66f+33,284*enemy.tell,3);
+        }
         GUI.color=new Color(.01f,.02f,.04f,.64f);
         Line(w/2-361,h-82,722,64);
         GUI.color=new Color(.94f,.82f,.62f);
@@ -505,6 +554,6 @@ public sealed partial class Courtyard : MonoBehaviour
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-4   Spell   |   Hold LMB   |   WASD   Move   |   Shift   Run   |   R   Reset   |   F8   Archive   |   Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-4  Spell   |   Hold LMB   |   WASD   |   Shift  Run   |   Space  Dodge   |   R  Reset   |   F8  Archive   |   Esc  Exit",label);
     }
 }
