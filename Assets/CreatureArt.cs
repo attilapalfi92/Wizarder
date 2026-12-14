@@ -118,6 +118,11 @@ internal static partial class CreatureArt
         bool flyer=kind==Species.Drake;
         void Limb(Shape part,Vector3 at,string name)
         {
+            if(name=="Leg" || name=="Arm")
+            {
+                BeastRig.Mount(part,root.transform,at,mat,name,kind);
+                return;
+            }
             part.ShadeFolds();
             part.Mount(root.transform,at,mat,name);
         }
@@ -169,7 +174,8 @@ internal static partial class CreatureArt
                                 new(.061f*toe,-.829f,.167f,.001f));
                         }
                         Fetlock(leg,s,bend,hide);
-                        Limb(leg,new(s*(boar?.257f:.213f),.842f,j==0?-.47f:.41f),"Leg");
+                        BeastRig.Mount(leg,root.transform,new(s*(boar?.257f:.213f),.842f,j==0?-.47f:.41f),mat,
+                            "Leg",kind,new(.01f*s,-.504f,bend),new(-.014f*s,-.726f,.02f));
                     }
                 }
                 if(flyer)
@@ -295,7 +301,7 @@ internal static partial class CreatureArt
                         new((bend.x+knee.x)*.5f,(bend.y+knee.y)*.5f,(bend.z+knee.z)*.5f,.067f),
                         new(bend.x,bend.y,bend.z,.044f),new(heel.x,heel.y,heel.z,.037f),new(end.x,end.y,end.z,.003f));
                     ArthropodLeg(limb,s,j,knee,bend,end,scorpion);
-                    Limb(limb,new(s*.211f,.54f,z*.46f),"Leg");
+                    BeastRig.Mount(limb,root.transform,new(s*.211f,.54f,z*.46f),mat,"Leg",kind,knee,end);
                 }
                 if(!scorpion) continue;
                 var pincer=new Shape(reduced);

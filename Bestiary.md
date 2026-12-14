@@ -38,3 +38,14 @@ The [Scourge Beast model gallery](https://www.bloodborne-wiki.com/2024/08/scourg
 - The Weaver, Mourner and Keeper use deformed impressions of the project's adult head. Check the broken edge where the Weaver's shell meets the temples, the praying hands framed by the Mourner's mantle and the weight on the Keeper's divided stone feet.
 
 The Archive, approaches and native close-ups are saved under `Logs/Study*.png`, `Logs/Stalk*.png` and `Logs/Detail*.png`. The Archive and close-ups use the full mesh. The outdoor check retains the level of detail selected from the wizard's position at the start of the hunt, so distant creatures can have fewer fine hairs or smaller teeth. Flight poses can differ between captures.
+
+## Movement and contact
+
+`BeastRig.cs` binds each moving limb once for each mesh detail level. The bones share a single renderer per limb. `BeastMotion.cs` advances the gait from displacement and turning, holds supporting feet in world space and solves knees against the local ground. The turntable uses the same joint poses with a stationary return stroke. Breathing and head movements continue through the windup.
+
+- Watch the Palehart lower its antlers and the Briar Tusk lift its snout. Their rushes extend the stride into a bound. Look for level hooves on landing.
+- Watch the Weaver tuck its legs in flight. The Scourge braces on eight feet and swings its mouth along with the vulnerable tail.
+- Check the Keeper's weight transfer through each slow step and the movement of both wrists as it strikes. The Mourner's outer hands reach past the praying pair while its head tilts independently.
+- In flight, check the Drake's inside wing on a bank, flare before the dive and talons unfolding below the breast.
+
+Run the Windows player with `-batchmode -beastCheck` to measure planted ankle motion and foot clearance on a straight three-metre track and inspect the transition from windup to attack. The player saves `Logs/Walk*.png`, `Logs/Brace*.png` and `Logs/Strike*.png`. Use `-flightCheck` for the free flight path and `-combatCheck` for hit timing. In play, check sharp turns, uneven slopes and interrupted attacks separately.

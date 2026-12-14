@@ -3,7 +3,8 @@ using static UnityEngine.Mathf;
 
 internal sealed class DrakeFlight
 {
-    float yaw,speed,climb,phase,clock,effort,turn,roll,pitch,heave,fold;
+    float yaw,speed,climb,phase,clock,effort,turn,roll,pitch,heave,fold,flare,turnLoad;
+    internal Vector3 Impact;
     internal float Bank=>roll;
     internal float Stroke=>phase;
     internal float Effort=>effort;
@@ -48,7 +49,8 @@ internal sealed class DrakeFlight
 
     internal void Reset(float seed)
     {
-        yaw=climb=turn=roll=pitch=fold=heave=0;
+        yaw=climb=turn=roll=pitch=fold=heave=flare=turnLoad=0;
+        Impact=Vector3.zero;
         speed=3.2f;clock=seed;phase=seed*1.71f;effort=.75f;
     }
 
@@ -65,7 +67,7 @@ internal sealed class DrakeFlight
     {
         Beat(dt,action?.94f:.46f,0);
         roll=Sin(clock*1.5f)*(action?17:3);
-        m.root.position+=Vector3.up*(heave+.059f*Sin(clock*2));
+        m.root.position+=Vector3.up*(.059f*Sin(clock*2));
         m.root.rotation*=Quaternion.Euler(3*Sin(phase-.6f),0,roll);
         m.stride=phase;
     }
@@ -75,31 +77,47 @@ internal sealed class DrakeFlight
         var joint=m.joints[i];
         var rest=m.bind[i];
         float side=Sign(rest.x);
-        joint.localPosition=rest+Vector3.up*heave;
+        float hit=Time.time-m.lastHit;
+        Vector3 impact=hit<.46f?Impact*(Sin(hit*17)*Exp(-hit*7)):Vector3.zero;
+        joint.localPosition=rest+Vector3.up*heave+impact*.075f;
         // A quick power stroke and a longer recovery with a feathered wrist.
         float a=phase+.06f*side*Sin(clock*2.21f);
         float beat=Sin(a+.25f*Sin(a-PI));
         float recover=SmoothStep(0,1,Cos(a)*.71f+.42f)*effort;
         float feather=effort*Cos(a-.6f);
+        // The bird draws its feet back on entry, then brings both talons
+        // forward below the breast before banking away from the dive.
+        float strike=m.attack>0?SmoothStep(0,1,InverseLerp(.15f,.42f,m.strikePhase))*
+            (1-SmoothStep(0,1,InverseLerp(.72f,1,m.strikePhase))):0;
         switch(m.parts[i])
         {
             case "Wing":
                 var elbow=joint.GetChild(0);var wrist=elbow.GetChild(0);var fingers=wrist.GetChild(0);
-                joint.localRotation=Quaternion.Euler(4*feather,side*(7+18*fold+8*recover),
-                    side*(-12+33*beat*effort+2.8f*Sin(clock*2.6f))-roll*.12f);
-                elbow.localRotation=Quaternion.Euler(0,side*(9*recover+8*fold),side*(10*Sin(a-.55f)*effort+14*recover));
-                wrist.localRotation=Quaternion.Euler(11*feather,side*(17*recover+24*fold),
-                    side*(8*Sin(a-1.08f)*effort-31*recover+5));
-                fingers.localRotation=Quaternion.Euler(5*feather,side*(10*recover+9*fold),
-                    side*(-12*recover+10*Sin(a-1.53f)*effort+3*Sin(clock*2.78f)));
+                // The inside hand spills air in the turn. Elbow, carpus and
+                // the trailing fingers respond in succession to the load.
+                float inside=Max(0,side*turnLoad);
+                float stroke=effort*(1-.22f*inside);
+                float check=inside*9+14*Max(0,-side*impact.x);
+                joint.localRotation=Quaternion.Euler(4*feather-8*flare+impact.z*11,side*(7+18*fold+8*recover+check),
+                    side*(-12+33*beat*stroke+2.8f*Sin(clock*2.6f)+7*flare)-roll*.12f);
+                elbow.localRotation=Quaternion.Euler(0,side*(9*recover+8*fold-4*flare),
+                    side*(10*Sin(a-.55f)*stroke+14*recover));
+                wrist.localRotation=Quaternion.Euler(11*feather+9*flare,side*(17*recover+24*fold+check-8*flare),
+                    side*(8*Sin(a-1.08f)*stroke-31*recover+5-4*inside));
+                fingers.localRotation=Quaternion.Euler(5*feather+7*flare,side*(10*recover+9*fold+4*inside),
+                    side*(-12*recover+10*Sin(a-1.53f)*stroke+3*Sin(clock*2.78f)-5*flare));
                 break;
             case "Head":
-                joint.localRotation=Quaternion.Euler(m.gaze-pitch*.72f-3*feather,Clamp(turn*.17f,-19,19),-roll*.72f);
+                joint.localRotation=Quaternion.Euler(m.gaze-pitch*.72f-3*feather-14*flare+impact.z*24,
+                    Clamp(turn*.17f,-19,19)+18*impact.x,-roll*.72f);
                 break;
-            case "Talon":joint.localRotation=Quaternion.Euler(-18+6*feather+53*fold,side*9,side*4);break;
+            case "Talon":
+                joint.localRotation=Quaternion.Euler(-18+6*feather+48*fold-109*strike+5*side*turnLoad,
+                    side*(9-7*strike),side*(4+12*strike));
+                break;
             case "Rudder":
-                joint.localRotation=Quaternion.Euler(7*Sin(a-1.4f)*effort-pitch*.38f,
-                    -turn*.21f+8*Sin(clock*2.82f),roll*.29f);
+                joint.localRotation=Quaternion.Euler(7*Sin(a-1.4f)*effort-pitch*.38f-13*flare+10*strike,
+                    -turnLoad*24+8*Sin(clock*2.82f),roll*.29f);
                 break;
             default:joint.localRotation=Quaternion.identity;break;
         }
@@ -134,6 +152,8 @@ internal sealed class DrakeFlight
         float error=DeltaAngle(yaw,Atan2(desired.x,desired.z)*Rad2Deg);
         float limit=swoop?44:flaring?154:106;
         turn=MoveTowards(turn,Clamp(error*3.5f,-limit,limit),step*243);
+        turnLoad=Lerp(turnLoad,Clamp(turn/92,-1,1),1-Exp(-6*step));
+        flare=MoveTowards(flare,flaring?SmoothStep(0,1,m.tell*1.37f):0,step*4);
         yaw+=turn*step;
         forward=Quaternion.Euler(0,yaw,0)*Vector3.forward;
         float cruise=hunting?5.8f:4.35f;

@@ -123,7 +123,7 @@ internal sealed class Archive
             float offset=fly?.94f:species==CreatureArt.Species.Mourner?.14f:0;
             m.root.SetPositionAndRotation(stage+Vector3.up*offset,Quaternion.Euler(0,turn,0));
             if(fly)m.flight.Preview(m,Time.unscaledDeltaTime,action);
-            else m.stride+=Time.unscaledDeltaTime*(action?10:.28f);
+            else if(action)m.stride+=Time.unscaledDeltaTime*m.data.Pace*BeastMotion.Cadence(species);
             m.attention=MoveTowards(m.attention,action?1:0,Time.unscaledDeltaTime*2.4f);
             hunt.Animate(m,action);
             center=m.data.Size*m.data.Height*.5f+offset;

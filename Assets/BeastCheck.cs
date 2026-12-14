@@ -1,0 +1,99 @@
+using System.Collections;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+public sealed partial class Courtyard
+{
+    // Exercise actual bones on a straight three-metre track. Contact error
+    // is measured at the ankle transform after the joint solve.
+    IEnumerator BeastCheck()
+    {
+        yield return null;
+        bool ok=true;
+        var hunt=props.hunt;
+        const float dt=1f/60;
+        ToggleArchive();
+        for(int i=0;i<CreatureArt.Catalog.Length;i++)
+        {
+            archive.Show(i+1);
+            var m=archive.Subject;
+            var stage=m.root.position;
+            m.attention=1;
+            if(m.motion!=null)
+            {
+                m.motion.Reset(0);
+                var previous=new Vector3[m.joints.Length];
+                var planted=new bool[m.joints.Length];
+                float slip=0,clearance=0;
+                int samples=0,legs=0;
+                var step=Vector3.forward*(dt*m.data.Pace);
+                for(int frame=0;frame<3/step.z;frame++)
+                {
+                    var p=new Vector3(0,0,-18+frame*step.z);
+                    p.y=Marches.Height(p.x,p.z);
+                    m.root.SetPositionAndRotation(p,Quaternion.identity);
+                    m.motion.Advance(m,step,Vector3.forward,dt);
+                    m.motion.Pose(m,true,true,dt);
+                    for(int k=0;k<m.joints.Length;k++)
+                    {
+                        if(m.parts[k]!="Leg")continue;
+                        if(frame==0)legs++;
+                        var foot=m.joints[k].GetChild(0).GetChild(0);
+                        var point=foot.position;
+                        bool down=m.motion.Planted(k);
+                        if(frame>15 && down && planted[k])
+                        {
+                            samples++;
+                            slip=Max(slip,Vector3.Distance(point,previous[k]));
+                        }
+                        float sole=m.bind[k].y+foot.parent.localPosition.y+foot.localPosition.y;
+                        clearance=Max(clearance,point.y-p.y-sole*m.data.Size);
+                        previous[k]=point;
+                        planted[k]=down;
+                    }
+                }
+                if(legs>0)
+                {
+                    ok &= samples>legs*10 && slip<.025f && clearance>.06f;
+                    Debug.Log($"Gait {m.species} feet={legs} support frames={samples} peak slip={slip:F4} m lift={clearance:F3} m");
+                }
+            }
+            var facing=Quaternion.Euler(0,m.flight==null?53:18,0);
+            void Pose()
+            {
+                m.root.SetPositionAndRotation(stage,facing);
+                if(m.flight!=null)
+                {
+                    m.flight.Preview(m,dt,true);
+                    hunt.Animate(m);
+                }
+                else
+                {
+                    bool walking=m.windup<=0 && (m.attack<=0 || m.strikePhase>0);
+                    if(walking)m.stride+=dt*m.data.Pace*BeastMotion.Cadence(m.species);
+                    if(m.species==CreatureArt.Species.Weaver)m.root.position+=Vector3.up*(.68f*Sin(PI*m.strikePhase));
+                    m.motion.Pose(m,walking,false,dt);
+                }
+            }
+            var head=m.root.Find("Head");
+            Pose();
+            Capture("Walk"+m.species);
+            m.windup=.001f;m.tell=1;
+            Pose();
+            Capture("Brace"+m.species);
+            var before=head.localRotation;
+            m.windup=m.tell=0;m.attack=.5f;m.strikePhase=0;
+            Pose();
+            float jump=Quaternion.Angle(before,head.localRotation);
+            ok &= jump<4;
+            m.strikePhase=m.flight==null?.35f:.5f;
+            Pose();
+            Capture("Strike"+m.species);
+            Debug.Log($"Release {m.species} head discontinuity={jump:F2} degrees");
+            yield return null;
+        }
+        ToggleArchive();
+        Debug.Log($"Beast check passed={ok}");
+        Application.Quit(ok?0:1);
+    }
+}
