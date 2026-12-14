@@ -7,72 +7,86 @@ Shader "Wizarder/Pyre"
   {
    Blend One OneMinusSrcAlpha
    ZWrite Off
-   Cull Off
+   ZTest Always
+   Cull Front
    HLSLPROGRAM
+   #pragma target 4.5
    #pragma vertex vert
    #pragma fragment frag
-   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   #include "Cinder.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
-   float4 _Burn; // impact age and plume seed
-   struct V {float4 pos:SV_POSITION; float2 p:TEXCOORD0;};
-   V vert(float3 p:POSITION)
+   float4 _Burn;     // seconds, turbulence seed, normal incidence, flame radius
+   float4 _Surface;  // contact plane in local metres
+   float4 _Up;
+
+   // Gas initially moves downrange. The pressure front spreads out across
+   // the struck surface and the cooler smoke rises through the dying flame.
+   float4 plume(float3 p,float t)
    {
-       V o;
-       o.pos=TransformObjectToHClip(p);
-       o.p=p.xy*2;
-       return o;
-   }
-   float hash(float2 p)
-   {
-       float3 q=frac(p.xyx*float3(.1031,.103,.0973));
-       q+=dot(q,q.yzx+33.33);
-       return frac((q.x+q.y)*q.z);
-   }
-   float noise(float2 p)
-   {
-       float2 f=frac(p), i=floor(p);
-       f=f*f*(3-2*f);
-       return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),
-                   lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);
-   }
-   float turbulence(float2 p)
-   {
-       float sum=0;
-       float amp=.53;
-       [unroll] for(int j=0;j<5;j++)
-       {
-           sum+=amp*abs(2*noise(p)-1);
-           amp*=.5;
-           p=mul(float2x2(1.74,1.16,-1.16,1.74),p)+13;
-       }
-       return sum;
-   }
-   float3 flame(float heat)
-   {
-       float3 color=float3(1.8,.042,.001)*smoothstep(.04,.41,heat);
-       color+=float3(2,.67,.014)*smoothstep(.31,.71,heat);
-       color+=float3(3,3.7,1.16)*smoothstep(.59,.98,heat);
-       return color;
+       float3 q=p/_Burn.w;
+       float rise=dot(q,_Up.xyz);
+       float skin=dot(float4(p,1),_Surface);
+       float compression=_Burn.z*exp(-8*t);
+       float3 lobe=q;
+       lobe.z-=.26;
+       lobe.z*=lerp(.74,1.48,compression);
+       float dist=min(length(lobe),length(q+float3(0,0,.2))+.13);
+       if(dist>1.42)return 0;
+       float3 uv=(q-_Up.xyz*(t*.56))*2.54+_Burn.y;
+       uv.z-=1.31*t;
+       float swell=noise(uv*.78);
+       float n=billow(uv+swell*1.66);
+       float detail=noise(uv*4.21+n*3.85);
+       float turbulence=(swell-.5)*.49+(n-.5)*.86+(detail-.5)*.17;
+       float lobes=dist-turbulence;
+       float burn=1-smoothstep(.39,.94,t);
+       float fuel=.84-lobes+.11*rise;
+       float surge=exp(-t*13);
+       // A thin hot skirt splays out from the point of contact.
+       float skirt=exp(-abs(skin)*5.8-6*t)*_Burn.z;
+       fuel=max(fuel,.93-length(q)-.43+skirt*.8+turbulence*.55);
+       float density=smoothstep(-.10,.26,fuel)*(1-smoothstep(1.16,1.41,dist));
+       float heat=.21+fuel*.96+(n-.46)*1.54+(detail-.52)*.42+surge*.76+skirt*.54;
+       heat+=.14*exp(-abs(lobes-.64)*17);
+       heat-=t*.92+.12*rise;
+       float shadow=saturate(.48+.33*rise+.76*(n-.52)+.46*(swell-.5));
+       float3 soot=lerp(float3(.008,.006,.006),float3(.112,.097,.085),shadow*shadow);
+       float3 light=blackbody(heat)*burn;
+       light+=float3(.29,.032,.002)*exp(-t*3.7)*saturate(fuel+.31);
+       return float4(soot+light, density*(3.7+burn*2.3)/_Burn.w);
    }
    float4 frag(V i):SV_Target
    {
-       float2 p=i.p;
-       float r=length(p);
-       clip(1-r);
+       float3 eye,ray;
+       float start,end;
+       if(!interval(i,eye,ray,start,end))return 0;
        float t=_Burn.x;
-       float seed=_Burn.w;
-       float2 q=p*2.5+seed*17-float2(.18,1.27)*t;
-       float f=turbulence(q+turbulence(q*.91+t*.31));
-       float billow=turbulence(q*1.86+f*2.8-t*.83);
-       float rim=r+(f-.42)*.46+(billow-.41)*.23;
-       float density=1-smoothstep(.34,.74,rim);
-       float heat=1.02-rim*1.17+(billow-.27)*1.06-1.04*t+.38*exp(-14*t);
-       float alpha=density*(1-smoothstep(.59,1.72,t))*(1-smoothstep(.78,1,r));
-       float3 smoke=lerp(float3(.018,.012,.011),float3(.18,.136,.11),f);
-       float3 c=smoke+flame(heat)*.87;
-       float ring=exp(-abs(r-t*3.6)*53)*saturate(1-t*3.7)*(1-smoothstep(.87,1,r));
-       float3 shock=SampleSceneColor(saturate(GetNormalizedScreenSpaceUV(i.pos)+p*.038*ring));
-       return float4(c*alpha+(shock+.3)*ring*(1-alpha),alpha+ring*(1-alpha));
+       const int count=32;
+       float dt=(end-start)/count;
+       float jitter=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
+       float4 result=0;
+       float3 p=eye+ray*(start+dt*.5);
+       [loop] for(int k=0;k<count;k++)
+       {
+           float4 f=plume(p+ray*((jitter-.5)*dt*.38),t);
+           float opacity=1-exp(-f.a*dt);
+           result+=(1-result.a)*opacity*float4(f.rgb,1);
+           if(result.a>.974)break;
+           p+=ray*dt;
+           jitter=frac(jitter+.61803);
+       }
+       // A brief refractive pressure front around the gas, clipped by terrain.
+       if(t<.25)
+       {
+           float3 nearest=eye+ray*clamp(-dot(eye,ray),start,end);
+           float radius=length(nearest)/_Burn.w;
+           float wave=exp(-abs(radius-1.14-t)*19)*(1-smoothstep(.04,.25,t));
+           float2 uv=GetNormalizedScreenSpaceUV(i.pos);
+           float2 shift=TransformWorldToViewDir(TransformObjectToWorldDir(nearest,false),false).xy/_Span.x/_Burn.w;
+           float3 air=SampleSceneColor(saturate(uv-shift*(.018*wave)));
+           result+=(1-result.a)*wave*float4(air,1);
+       }
+       return result*(1-smoothstep(.65,1.76,t));
    }
    ENDHLSL
   }

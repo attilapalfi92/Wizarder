@@ -9,10 +9,14 @@ internal sealed class Pyre
     readonly Paving paving;
     readonly List<Stone> pieces;
     readonly AudioSource kindle,launch,burst;
-    readonly Transform[] sheets=new Transform[6];
-    readonly Material[] fire=new Material[6];
-    readonly Vector3[] offset=new Vector3[6];
+    readonly Transform plume;
+    readonly Material fire;
+    readonly HashSet<Rigidbody> pushed=new();
     readonly ParticleSystem sparks;
+    Vector3 contact,surface,drift;
+    float seed,incidence;
+    internal Vector3 PlumeCenter=>plume.position;
+    internal bool Burning=>plume.gameObject.activeSelf;
     Vector3 position,direction,right;
     float carry,began,launchTime=-10,impact=-10,travel,last;
     bool flying;
@@ -58,17 +62,6 @@ internal sealed class Pyre
             return voice;
         }
         kindle=Voice("Kindle",true);launch=Voice("Launch");burst=Voice("Burst");
-        for(int i=0;i<sheets.Length;i++)
-        {
-            var obj=GameObject.CreatePrimitive(PrimitiveType.Quad);
-            obj.name="Convection";
-            Object.Destroy(obj.GetComponent<Collider>());
-            sheets[i]=obj.transform;
-            var renderer=obj.GetComponent<Renderer>();
-            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.sharedMaterial=fire[i]=new Material(Resources.Load<Shader>("Pyre"));
-            obj.SetActive(false);
-        }
         // One small periodic noise field shared by the held ring and every cast.
         if(!Shader.GetGlobalTexture("_Eddies"))
         {
@@ -80,7 +73,7 @@ internal sealed class Pyre
             texture.Apply(false,true);
             Shader.SetGlobalTexture("_Eddies",texture);
         }
-        Transform Volume(string name,out Material mat)
+        Transform Volume(string name,out Material mat,string shader="FireCircle")
         {
             var box=GameObject.CreatePrimitive(PrimitiveType.Cube);
             box.name=name;
@@ -89,10 +82,11 @@ internal sealed class Pyre
             Object.Destroy(collider);
             var renderer=box.GetComponent<Renderer>();
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.sharedMaterial=mat=new Material(Resources.Load<Shader>("FireCircle"));
+            renderer.sharedMaterial=mat=new Material(Resources.Load<Shader>(shader));
             box.SetActive(false);
             return box.transform;
         }
+        plume=Volume("Impact plume",out fire,"Pyre");
         circle=Volume("Conjuration fire",out flames);
         disc=Volume("Cinder Halo",out plasma);
         plasma.EnableKeyword("DISC");
@@ -182,7 +176,7 @@ internal sealed class Pyre
         if(launch) launch.Stop();
         if(burst) burst.Stop();
         if(sparks) sparks.Clear();
-        foreach(var sheet in sheets) if(sheet) sheet.gameObject.SetActive(false);
+        if(plume)plume.gameObject.SetActive(false);
         if(circle)circle.gameObject.SetActive(false);
         if(disc)disc.gameObject.SetActive(false);
         RingLight=Glow=Vector4.zero;
@@ -195,33 +189,85 @@ internal sealed class Pyre
             startColor=new Color(1,Mathf.Lerp(.035f,.68f,Random.value*Random.value),.012f)};
         sparks.Emit(particle,1);
     }
-    void Explode(bool solid)
+    // Resolve incoming motion into impact pressure and the part that can
+    // continue sliding over the surface. A sky expiry has no contact plane.
+    void Explode(Vector3 normal)
     {
+        bool solid=normal.sqrMagnitude>.1f;
         impact=Time.unscaledTime;
         flying=false;
         launch.volume=.13f;
         burst.volume=solid?.87f:.51f;
         burst.Play();
-        for(int i=0;i<offset.Length;i++)
-            offset[i]=i==0?Vector3.zero:Random.onUnitSphere*1.49f+Vector3.up*.69f;
-        for(int i=0;i<245;i++)
-            Emit(position,Random.onUnitSphere*Random.Range(2f,12f)+Vector3.up*2,Random.Range(.44f,1.76f),Random.Range(.035f,.127f));
-        if(!solid) return;
-        props.buildings.Blast(position);
-        props.hunt.Blast(position);
-        props.Blast(position);
+        surface=normal;
+        contact=solid?position-normal*.24f:position;
+        incidence=Mathf.Clamp01(-Vector3.Dot(direction,normal));
+        var tangent=direction+normal*incidence;
+        drift=solid?tangent*2.55f+direction*.52f:direction*3.2f;
+        seed=Random.value*44;
+        var axis=(direction+tangent*3).normalized;
+        plume.rotation=Quaternion.LookRotation(axis,Mathf.Abs(axis.y)<.95f?Vector3.up:Vector3.forward);
+        // A short forward spray followed by grazing embers and a little
+        // backscatter. The existing particle simulation supplies gravity.
+        for(int i=0;i<216;i++)
+        {
+            float speed=Random.Range(3f,13f);
+            var scatter=Random.onUnitSphere;
+            var velocity=(direction*.94f+scatter*.54f)*speed;
+            if(solid && i>=76)
+            {
+                var fan=Vector3.ProjectOnPlane(scatter,normal);
+                velocity=(fan*.89f+tangent*.82f+normal*Random.Range(.04f,.43f))*speed;
+            }
+            Emit(position,velocity+Vector3.up*1.46f,Random.Range(.21f,1.09f),Random.Range(.023f,.086f));
+        }
+        if(!solid)return;
+        props.buildings.Blast(position,direction);
+        props.hunt.Blast(position,direction);
+        props.Blast(position,direction);
         paving.Break(position,direction);
         for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)
         {
             var s=pieces[i];
             var center=s.body.worldCenterOfMass;
-            if(Vector3.Distance(center,position)>3.65f) continue;
-            var normal=(Vector3.up+.45f*right).normalized;
-            if(s.Split(new Plane(normal,center),direction*3+Vector3.up*4,pieces)) pieces.RemoveAt(i);
+            if(Vector3.Distance(center,position)>3.65f)continue;
+            var split=(Vector3.up+.45f*right).normalized;
+            if(s.Split(new Plane(split,center),direction*2.7f+Vector3.up*2.3f,pieces))pieces.RemoveAt(i);
         }
-        foreach(var col in Physics.OverlapSphere(position,4.5f))
-            if(col.attachedRigidbody && !col.attachedRigidbody.isKinematic)
-                col.attachedRigidbody.AddExplosionForce(7.5f,position,4.5f,1.3f,ForceMode.VelocityChange);
+        // Apply one impulse per body, even when a trunk and crown share it.
+        // Most impulse goes into material in the path of the projectile.
+        pushed.Clear();
+        const float radius=4.5f;
+        foreach(var col in Physics.OverlapSphere(position,radius))
+        {
+            var body=col.attachedRigidbody;
+            if(!body || body.isKinematic || !pushed.Add(body))continue;
+            var delta=body.worldCenterOfMass-position;
+            float distance=delta.magnitude;
+            var radial=delta/Mathf.Max(.05f,distance);
+            float forward=Mathf.Clamp01(Vector3.Dot(radial,direction)*.67f+.5f);
+            float mass=Mathf.Clamp(Mathf.Sqrt(9f/Mathf.Max(1,body.mass)),.38f,1.12f);
+            float strength=mass*Mathf.Clamp01(1-distance/radius);
+            var impulse=direction*(5.4f*forward)+radial*2.5f+Vector3.up*1.25f;
+            body.AddForce(impulse*strength,ForceMode.VelocityChange);
+        }
+        pushed.Clear();
+    }
+    void Burn(float age)
+    {
+        // Short compression, a fast downrange surge arrested by drag, then
+        // buoyant rolling smoke. The volume stays in the impact frame.
+        float advance=1-Mathf.Exp(-age*7.6f);
+        float radius=.29f+2.08f*(1-Mathf.Exp(-age*10.4f))+.54f*age;
+        float lift=age*(.64f+.96f*age);
+        var center=contact+drift*advance+surface*(.045f+.26f*advance)+Vector3.up*lift;
+        plume.position=center;
+        plume.localScale=Vector3.one*(radius*3.52f);
+        var normal=plume.InverseTransformDirection(surface);
+        fire.SetVector("_Surface",new Vector4(normal.x,normal.y,normal.z,Vector3.Dot(surface,center-contact)));
+        fire.SetVector("_Span",plume.localScale);
+        fire.SetVector("_Burn",new Vector4(age,seed,incidence,radius));
+        fire.SetVector("_Up",plume.InverseTransformDirection(Vector3.up));
     }
     void GatherFire(float t,float strength,float merge,Vector3 at,Quaternion tilt,float radius)
     {
@@ -257,7 +303,7 @@ internal sealed class Pyre
     public void Tick(Ray? aim=null)
     {
         float now=Time.unscaledTime;
-        if(!Charging && !flying && SinceImpact>2 && !disc.gameObject.activeSelf && !sheets[0].gameObject.activeSelf) {Glow=Vector4.zero;return;}
+        if(!Charging && !flying && SinceImpact>2 && !disc.gameObject.activeSelf && !Burning) {Glow=Vector4.zero;return;}
         if(flying && now>last)
         {
             float step=Mathf.Min(95-travel,(now-last)*23);
@@ -265,13 +311,13 @@ internal sealed class Pyre
             if(step>0 && Physics.SphereCast(position,.17f,direction,out var hit,step,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             {
                 position=hit.point+hit.normal*.24f;
-                Explode(true);
+                Explode(hit.normal);
             }
             else
             {
                 travel+=step;
                 position=launchPoint+direction*travel;
-                if(travel>=94.99f) Explode(false);
+                if(travel>=94.99f) Explode(Vector3.zero);
             }
         }
         float age=now-impact;
@@ -318,21 +364,12 @@ internal sealed class Pyre
                 Emit(position+rim,spin+drift,Random.Range(.1f,.31f),.037f*strength);
             }
         }
-        for(int i=0;i<sheets.Length;i++)
-        {
-            var sheet=sheets[i];
-            bool visible=!active && age<1.72f;
-            if(sheet.gameObject.activeSelf!=visible) sheet.gameObject.SetActive(visible);
-            if(visible)
-            {
-                float spread=1-Mathf.Exp(-age*9);
-                var p=position+offset[i]*spread+Vector3.up*(age*age*1.55f+age*.89f);
-                sheet.SetPositionAndRotation(p,eye.rotation);
-                sheet.localScale=Vector3.one*(.42f+spread*(i==0?6.9f:3.45f)+age*1.45f);
-                fire[i].SetVector("_Burn",new Vector4(age,1,1,i));
-            }
-        }
-        float light=active?strength*(1.55f+.31f*Mathf.Sin(now*39)):12*Mathf.Exp(-age*4.2f);
-        Glow=new Vector4(position.x,position.y,position.z,light);
+        bool burning=!active && age<1.76f;
+        if(burning!=Burning)plume.gameObject.SetActive(burning);
+        if(burning)Burn(age);
+        var source=burning?plume.position:position;
+        float light=active?strength*(1.55f+.31f*Mathf.Sin(now*39)):
+            13*Mathf.Exp(-age*14)+6.4f*Mathf.Exp(-age*4.8f);
+        Glow=new Vector4(source.x,source.y,source.z,light);
     }
 }

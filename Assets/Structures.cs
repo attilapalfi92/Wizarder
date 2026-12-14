@@ -77,13 +77,13 @@ internal sealed class Structures
         }
         return any;
     }
-    internal void Blast(Vector3 center)
+    internal void Blast(Vector3 center,Vector3 direction)
     {
         foreach(var col in Physics.OverlapSphere(center,2.7f,1<<Layer))
         {
             if(!col.enabled || !col.gameObject.activeSelf || !sections.TryGetValue(col,out var s)) continue;
             var point=col.bounds.ClosestPoint(center);
-            var inward=(col.bounds.center-center).normalized;
+            var inward=(direction+.62f*(col.bounds.center-center).normalized).normalized;
             Damage(s,point,inward,Vector3.zero);
         }
     }

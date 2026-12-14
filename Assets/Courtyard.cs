@@ -677,8 +677,18 @@ public sealed class Courtyard : MonoBehaviour
         yield return new WaitForSecondsRealtime(.074f);
         PositionCamera();LateUpdate();Capture("FireMerge");
         ok &= Vector3.Distance(pyre.DiscCenter,pyre.LaunchPoint)<.001f;
-        yield return new WaitForSecondsRealtime(.63f);
-        ok &= !pyre.RingVisible && !pyre.Flying && pieces.Count==2;
+        float deadline=Time.unscaledTime+1;
+        while(pyre.Flying && Time.unscaledTime<deadline)yield return null;
+        yield return new WaitForSecondsRealtime(.08f);
+        PositionCamera();Capture("FireImpact");
+        var loose=pieces.Find(p=>!p.body.isKinematic);
+        float impulse=loose==null?0:Vector3.Dot(loose.body.linearVelocity,pyre.Direction);
+        Debug.Log($"Halo monument forward speed={impulse}");
+        ok &= !pyre.RingVisible && !pyre.Flying && pieces.Count==2 && pyre.Burning && impulse>0;
+        yield return new WaitForSecondsRealtime(.33f);
+        Capture("FireAftershock");
+        yield return new WaitForSecondsRealtime(.44f);
+        Capture("FireSmoke");
         Debug.Log($"Fire check passed={ok}, pieces={pieces.Count}");
         ResetCourt();
         Travel(0,-17,180);
@@ -691,7 +701,31 @@ public sealed class Courtyard : MonoBehaviour
         PositionCamera();LateUpdate();Capture("FireSouth");
         ok &= pyre.Flying;
         ResetCourt();
-        ok &= !pyre.RingVisible && !pyre.Flying;
+        ok &= !pyre.RingVisible && !pyre.Flying && !pyre.Burning;
+        // View a grazing hit from the side. Smoke and sparks should sweep
+        // along the road even when the camera leaves the launch position.
+        third=false;
+        Travel(0,-17,180);
+        pitch=14;PositionCamera();
+        yield return null;
+        BeginCast();
+        yield return new WaitForSecondsRealtime(.71f);
+        ReleaseCast();
+        deadline=Time.unscaledTime+1.4f;
+        while(pyre.Flying && Time.unscaledTime<deadline)yield return null;
+        var impact=pyre.Position;
+        var along=Vector3.ProjectOnPlane(pyre.Direction,Vector3.up).normalized;
+        transform.position=impact+new Vector3(-6.7f,2.3f,3);
+        transform.LookAt(impact+along*1.45f+Vector3.up*.95f);
+        yield return new WaitForSecondsRealtime(.131f);
+        Capture("FireSweep");
+        float carried=Vector3.Dot(pyre.PlumeCenter-impact,along);
+        Debug.Log($"Halo grazing plume moved forward={carried}");
+        ok &= carried>1 && pyre.Burning;
+        yield return new WaitForSecondsRealtime(.42f);
+        Capture("FireRolling");
+        ResetCourt();
+        ok &= !pyre.Burning;
         // Aim at the near face of the monument from inside the normal projection distance.
         third=false;
         PositionCamera();

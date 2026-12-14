@@ -174,10 +174,9 @@ internal sealed class Breakables
         }
     }
 
-    public void Blast(Vector3 center)
+    public void Blast(Vector3 center,Vector3 direction=default)
     {
-        // Use the same fragment and support handling as a cut, with radial impulses.
-        Strike(center,Vector3.forward,Vector3.right,center.y,Vector3.up*3,blast:true);
+        Strike(center,direction,Vector3.right,center.y,Vector3.up*3,blast:true);
     }
 
     public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null,bool direct=false)
@@ -200,7 +199,7 @@ internal sealed class Breakables
             {
                 if(!direct && b.SqrDistance(origin)>7.84f && (!part.crown || part.crown.bounds.SqrDistance(origin)>7.84f))continue;
                 var away=(b.center-origin).normalized;
-                if(!direct)impulse=away*3+Vector3.up*3.2f;
+                if(!direct)impulse=away*1.9f+forward*2.85f+Vector3.up*2.2f;
                 point=b.center;
                 if(part.tree)
                 {

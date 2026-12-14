@@ -252,12 +252,13 @@ internal sealed class Hunt
         }
         return any;
     }
-    public void Blast(Vector3 p)
+    public void Blast(Vector3 p,Vector3 direction)
     {
         foreach(var col in Physics.OverlapSphere(p,3.75f,1<<12))
         {
             float d=Vector3.Distance(p,col.ClosestPoint(p));
-            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)),(col.bounds.center-p).normalized);
+            var path=(direction+.71f*(col.bounds.center-p).normalized).normalized;
+            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)),path);
         }
     }
     public void Readout(float w,float h,GUIStyle label)
