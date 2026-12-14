@@ -102,7 +102,9 @@ internal sealed class Elements
         s.contact=target!=null;
         s.normal=s.contact?hit.normal:-s.dir;
         if(!s.contact)return;
-        if(target.gameObject.layer!=12)props.HitTree(target,s.at,s.dir);
+        var body=target.attachedRigidbody;
+        if(body && !body.isKinematic)Debris.Strike(body,hit.point,s.dir*(s.kind==0?1.6f:3.1f));
+        else if(target.gameObject.layer!=12)props.HitTree(target,s.at,s.dir);
         var spec=Book[s.kind];
         if(s.kind==0)
         {

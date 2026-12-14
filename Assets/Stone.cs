@@ -9,6 +9,7 @@ internal sealed class Stone
     internal readonly Rigidbody body;
     readonly List<Face> faces;
     readonly Mesh mesh;
+    readonly bool anchored;
     readonly struct Face
     {
         internal readonly Vector3[] points;
@@ -55,6 +56,7 @@ internal sealed class Stone
 
     Stone(Material material, List<Face> polygons, Vector3 position, Quaternion rotation, bool anchored)
     {
+        this.anchored=anchored;
         faces = polygons;
         var geometry = new Masonry();
         Vector3 center = default;
@@ -62,19 +64,25 @@ internal sealed class Stone
         foreach (var f in faces)
             foreach (var p in f.points) { center += p; count++; }
         center /= count;
+        // Tetrahedra from an interior point give the true volume of each
+        // clipped convex solid, including the crown and oblique recuts.
+        float volume=0;
         foreach (var f in faces)
-            geometry.Polygon(f.points, center, new Color(.36f,.32f,.29f), f.cutTime);
+        {
+            var p=f.points;
+            for(int j=2;j<p.Length;j++)
+                volume+=Mathf.Abs(Vector3.Dot(p[0]-center,Vector3.Cross(p[j-1]-center,p[j]-center)))/6;
+            geometry.Polygon(p, center, new Color(.36f,.32f,.29f), f.cutTime);
+        }
 
         obj = geometry.Build("Vigil stone", material);
         obj.transform.SetPositionAndRotation(position, rotation);
         mesh = obj.GetComponent<MeshFilter>().sharedMesh;
         var collider = obj.AddComponent<MeshCollider>();
         collider.convex = true;
-        body = obj.AddComponent<Rigidbody>();
-        body.isKinematic = anchored;
-        body.mass = Mathf.Max(1, mesh.bounds.size.y * 10);
-        body.interpolation = RigidbodyInterpolation.Interpolate;
-        body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        collider.sharedMaterial=Debris.Stone;
+        body=Debris.Body(collider,volume*Debris.StoneDensity);
+        body.isKinematic=anchored;
     }
 
     internal void Remove()
@@ -84,8 +92,9 @@ internal sealed class Stone
         Object.Destroy(mesh);
     }
 
-    internal bool Split(Plane world, Vector3 impulse, List<Stone> output)
+    internal bool Split(Plane world, Vector3 wave, List<Stone> output, Vector3? contact=null)
     {
+        if(body.isKinematic && !anchored)return false; // Temporarily suspended.
         Transform t = obj.transform;
         var plane = new Plane(t.InverseTransformDirection(world.normal),
             t.InverseTransformPoint(-world.distance * world.normal));
@@ -145,13 +154,11 @@ internal sealed class Stone
         var mat = obj.GetComponent<MeshRenderer>().sharedMaterial;
         var upper = new Stone(mat, above, t.position, t.rotation, false);
         var lower = new Stone(mat, below, t.position, t.rotation, body.isKinematic);
-        upper.body.linearVelocity = body.GetPointVelocity(upper.body.worldCenterOfMass) + impulse;
-        upper.body.angularVelocity = body.angularVelocity + Vector3.Cross(Vector3.up,impulse) * 1.15f;
-        if (!lower.body.isKinematic)
-        {
-            lower.body.linearVelocity = body.GetPointVelocity(lower.body.worldCenterOfMass) - impulse*.3f;
-            lower.body.angularVelocity = body.angularVelocity;
-        }
+        Debris.Inherit(upper.body,body);
+        if(!lower.body.isKinematic)Debris.Inherit(lower.body,body);
+        // The shear wave spans the full section. A projectile transfers
+        // its narrower pulse at the actual impact point.
+        Debris.Strike(upper.body,contact??upper.body.worldCenterOfMass,wave,contact.HasValue?1800:4200);
         output.Add(lower);
         output.Add(upper);
         Remove();

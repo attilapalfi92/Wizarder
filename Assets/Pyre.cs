@@ -11,7 +11,6 @@ internal sealed class Pyre
     readonly AudioSource kindle,launch,burst;
     readonly Transform plume;
     readonly Material fire;
-    readonly HashSet<Rigidbody> pushed=new();
     readonly ParticleSystem sparks;
     Vector3 contact,surface,drift;
     float seed,incidence;
@@ -239,6 +238,8 @@ internal sealed class Pyre
             }
         }
         if(!solid)return;
+        const float radius=4.5f;
+        var loose=Physics.OverlapSphere(position,radius);
         props.buildings.Blast(position,direction);
         props.hunt.Blast(position,direction);
         props.Blast(position,direction);
@@ -249,26 +250,9 @@ internal sealed class Pyre
             var center=s.body.worldCenterOfMass;
             if(Vector3.Distance(center,position)>3.65f)continue;
             var split=(Vector3.up+.45f*right).normalized;
-            if(s.Split(new Plane(split,center),direction*2.7f+Vector3.up*2.3f,pieces))pieces.RemoveAt(i);
+            if(s.Split(new Plane(split,center),direction*6.8f+Vector3.up*.68f,pieces,contact))pieces.RemoveAt(i);
         }
-        // Apply one impulse per body, even when a trunk and crown share it.
-        // Most impulse goes into material in the path of the projectile.
-        pushed.Clear();
-        const float radius=4.5f;
-        foreach(var col in Physics.OverlapSphere(position,radius))
-        {
-            var body=col.attachedRigidbody;
-            if(!body || body.isKinematic || !pushed.Add(body))continue;
-            var delta=body.worldCenterOfMass-position;
-            float distance=delta.magnitude;
-            var radial=delta/Mathf.Max(.05f,distance);
-            float forward=Mathf.Clamp01(Vector3.Dot(radial,direction)*.67f+.5f);
-            float mass=Mathf.Clamp(Mathf.Sqrt(9f/Mathf.Max(1,body.mass)),.38f,1.12f);
-            float strength=mass*Mathf.Clamp01(1-distance/radius);
-            var impulse=direction*(5.4f*forward)+radial*2.5f+Vector3.up*1.25f;
-            body.AddForce(impulse*strength,ForceMode.VelocityChange);
-        }
-        pushed.Clear();
+        Debris.Shock(loose,position,direction,radius);
     }
     void Burn(float age)
     {

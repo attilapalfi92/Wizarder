@@ -61,7 +61,7 @@ internal sealed class Cleave
         previous=0;
         ground=Physics.Raycast(ray,out var hit,Breakables.Reach) && hit.point.y<=.025f && forward.y<0;
         point=ground?hit.point:ray.GetPoint(Breakables.Reach);
-        impulse=(right*3.5f+Vector3.up*2.15f+forward*1.1f)*1.23f;
+        impulse=right*6.8f+Vector3.up*.82f+forward*1.2f;
         targets=props.Targets();
         pending.Clear();
         pending.AddRange(stones);
@@ -119,12 +119,6 @@ internal sealed class Cleave
             impact=Time.unscaledTime;
             at=new Plane(normal,origin).ClosestPointOnPlane(at);
             veil.Contact(at);
-            foreach(var collider in Physics.OverlapSphere(at,3.8f))
-            {
-                var body=collider.attachedRigidbody;
-                if(body && !body.isKinematic)
-                    body.AddExplosionForce(3,at,3.8f,.55f,ForceMode.VelocityChange);
-            }
         }
         active=distance<Breakables.Reach;
     }

@@ -18,6 +18,7 @@ internal sealed class Paving
         for(int z=0;z<16;z++)
         {
             var tile=root.AddComponent<BoxCollider>();
+            tile.sharedMaterial=Debris.Stone;
             tile.center=new Vector3(x-7.5f,-.09f,z-7.5f);
             tile.size=new Vector3(1,.18f,1);
             tiles[x,z]=tile;
@@ -90,16 +91,24 @@ internal sealed class Paving
             if(!tile.enabled || Vector3.Distance(tile.center,point)>1.27f) continue;
             tile.enabled=false;
             count++;
-            if(rubble.Count>=48) continue;
-            var batch=new Masonry();
-            batch.Block(Vector3.zero,new(.43f,.15f,.36f),new Color(.23f,.21f,.19f),.8f,6);
-            var chip=batch.Build("Broken cobbles",stone);
-            chip.transform.position=tile.center+Vector3.up*.23f;
-            chip.AddComponent<BoxCollider>();
-            var body=chip.AddComponent<Rigidbody>();
-            body.linearVelocity=direction*1.8f+Vector3.up*Random.Range(1.5f,3.4f);
-            body.angularVelocity=Random.insideUnitSphere*7;
-            rubble.Add(chip);
+            for(int i=0;i<4 && rubble.Count<48;i++)
+            {
+                var offset=new Vector3((i%2)*.5f-.25f,0,(i/2)*.5f-.25f);
+                var batch=new Masonry();
+                batch.Block(Vector3.zero,new(.45f,.15f,.39f),new Color(.23f,.21f,.19f),.8f,6);
+                var chip=batch.Build("Broken cobbles",stone);
+                chip.transform.position=tile.center+offset;
+                var hull=chip.AddComponent<MeshCollider>();
+                hull.convex=true;
+                hull.sharedMaterial=Debris.Stone;
+                var body=Debris.Body(hull,Debris.Volume(hull.sharedMesh.bounds.size,chip.transform)*Debris.StoneDensity*.60f);
+                // Lift from the underside, strongest directly under contact.
+                var delta=Vector3.ProjectOnPlane(chip.transform.position-point,Vector3.up);
+                float strength=Mathf.Clamp01(1-delta.magnitude/1.55f);
+                var wave=(Vector3.ProjectOnPlane(direction,Vector3.up)*1.9f+delta.normalized*2.3f+Vector3.up*4.2f)*strength;
+                Debris.Strike(body,hull.ClosestPoint(point+Vector3.down*.24f),wave);
+                rubble.Add(chip);
+            }
         }
         if(count>0) Rebuild();
         return count;

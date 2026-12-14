@@ -24,6 +24,7 @@ internal sealed class Structures
         var filter=obj.GetComponent<MeshFilter>();
         var collider=obj.GetComponent<MeshCollider>()??obj.AddComponent<MeshCollider>();
         collider.sharedMesh=filter.sharedMesh;
+        collider.sharedMaterial=Debris.Stone;
         obj.layer=Layer;
         var part=new Section{obj=obj,filter=filter,original=filter.sharedMesh,collider=collider,capacity=strength};
         sections.Add(collider,part);
@@ -55,7 +56,7 @@ internal sealed class Structures
         var obj=fallen.Dequeue();
         if(!obj) return;
         obj.SetActive(false);
-        Object.Destroy(obj.GetComponent<MeshFilter>().sharedMesh);
+        Debris.ReleaseMesh(obj,obj.GetComponent<MeshFilter>().sharedMesh);
         Object.Destroy(obj);
     }
 
@@ -88,7 +89,7 @@ internal sealed class Structures
         }
     }
 
-    void Loose(Section s,Mesh mesh,Vector3 impulse,bool large)
+    void Loose(Section s,Mesh mesh,Vector3 point,Vector3 wave,bool large)
     {
         if(!mesh) return;
         while(fallen.Count>=38) Recycle();
@@ -98,16 +99,16 @@ internal sealed class Structures
         obj.transform.localScale=t.lossyScale;
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         obj.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
-        var box=obj.AddComponent<BoxCollider>();
-        box.center=mesh.bounds.center;
-        box.size=Vector3.Max(Vector3.one*.07f,mesh.bounds.size*(large?.66f:.8f));
-        var body=obj.AddComponent<Rigidbody>();
-        body.mass=large?75:8;
-        body.linearVelocity=impulse;
-        body.angularVelocity=Random.insideUnitSphere*(large?1.1f:3.5f);
+        var hull=Debris.Hull(obj,mesh,large);
+        hull.sharedMaterial=Debris.Stone;
+        // A whole storey encloses empty rooms. A local breakout is
+        // mostly solid. Only the struck section receives a direct impulse.
+        float fill=large?.21f:.62f;
+        var body=Debris.Body(hull,Debris.Volume(mesh.bounds.size,obj.transform)*Debris.StoneDensity*fill);
+        Debris.Strike(body,hull.ClosestPoint(point),wave);
         fallen.Enqueue(obj);
     }
-    void Collapse(Section s,Vector3 impulse)
+    void Collapse(Section s,Vector3 point,Vector3 wave)
     {
         if(!s.obj.activeSelf) return;
         s.damage=s.capacity;
@@ -115,19 +116,44 @@ internal sealed class Structures
         var mesh=s.filter.sharedMesh;
         if(mesh)
         {
-            var cut=new Plane(new Vector3(.38f,1,.22f).normalized,mesh.bounds.center);
-            var (bottom,top)=MeshCut.Divide(mesh,cut);
-            Loose(s,bottom,impulse+Vector3.down*1.3f,true);
-            Loose(s,top,impulse+Vector3.right*1.3f,true);
+            // A failed bearing course crushes into rubble, leaving a real
+            // gap. Unsupported sections above it shear and fall under gravity.
+            var b=mesh.bounds;
+            if(wave.sqrMagnitude>0 && b.size.y>1.2f)
+            {
+                var level=b.min.y+Mathf.Min(b.size.y*.57f,3.2f);
+                var cut=new Plane(new Vector3(.14f,1,.08f).normalized,new Vector3(b.center.x,level,b.center.z));
+                var (baseMesh,top)=MeshCut.Divide(mesh,cut);
+                if(baseMesh)
+                {
+                    var rubble=new Masonry();
+                    for(int x=-1;x<=1;x++)
+                    for(int z=-1;z<=1;z++)
+                    {
+                        var at=new Vector3(b.center.x+x*b.size.x*.29f,b.min.y+.21f,b.center.z+z*b.size.z*.29f);
+                        rubble.Block(at,new Vector3(b.size.x*.29f,.42f+.09f*(x-z),b.size.z*.29f),new Color(.28f,.26f,.24f),.59f,5,x*21+z*47);
+                    }
+                    Object.Destroy(baseMesh);
+                    Loose(s,rubble.Geometry("Crushed course"),point,Vector3.zero,true);
+                }
+                Loose(s,top,point,wave,true);
+            }
+            else
+            {
+                var cut=new Plane(new Vector3(1,.55f,.16f).normalized,b.center);
+                var (bottom,top)=MeshCut.Divide(mesh,cut);
+                Loose(s,bottom,point,wave,true);
+                Loose(s,top,point,wave,true);
+            }
         }
-        foreach(var next in s.above) Collapse(next,impulse*.74f);
+        foreach(var next in s.above) Collapse(next,point,Vector3.zero);
     }
 
     internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge)
     {
         if(!s.obj.activeSelf) return;
-        var impulse=direction*2.8f+Vector3.up*1.6f;
-        if(++s.damage>=s.capacity) {Collapse(s,impulse);return;}
+        var wave=direction*5.2f;
+        if(++s.damage>=s.capacity) {Collapse(s,point,wave);return;}
         var t=s.obj.transform;
         bool slash=edge.sqrMagnitude>.1f;
         if(!slash) edge=Vector3.right;
@@ -156,12 +182,12 @@ internal sealed class Structures
             s.filter.sharedMesh=mesh;
             s.collider.sharedMesh=mesh;
             if(source!=s.original) Object.Destroy(source);
-            Loose(s,core,impulse,false);
+            Loose(s,core,point,wave,false);
         }
         else if(core)
         {
             Object.Destroy(core);
-            Collapse(s,impulse);
+            Collapse(s,point,wave);
         }
         else
         {
@@ -172,13 +198,13 @@ internal sealed class Structures
                 s.filter.sharedMesh=lo;
                 s.collider.sharedMesh=lo;
                 if(source!=s.original) Object.Destroy(source);
-                Loose(s,hi,impulse,false);
+                Loose(s,hi,point,wave,false);
             }
             else
             {
                 if(lo) Object.Destroy(lo);
                 if(hi) Object.Destroy(hi);
-                Collapse(s,impulse);
+                Collapse(s,point,wave);
             }
         }
         foreach(var item in remain) Object.Destroy(item.mesh);

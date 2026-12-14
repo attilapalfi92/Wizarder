@@ -1,0 +1,164 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Exercise the real scene, independently of frame rate and render load.
+public sealed partial class Courtyard
+{
+    IEnumerator PhysicsCheck()
+    {
+        yield return null;
+        try { Application.Quit(CheckPhysicsScene()?0:1); }
+        catch(System.Exception error)
+        {
+            Debug.LogException(error);
+            Application.Quit(1);
+        }
+    }
+    bool CheckPhysicsScene()
+    {
+        Physics.simulationMode=SimulationMode.Script;
+        const float dt=.02f;
+        void Step(int count)
+        {
+            Physics.SyncTransforms();
+            for(int i=0;i<count;i++)Physics.Simulate(dt);
+        }
+        bool ok=true;
+        void Verify(bool passed,string note)
+        {
+            ok &= passed;
+            Debug.Log($"Physics {passed} {note}");
+        }
+
+        // Same shape, same pulse, different mass. Check free fall and
+        // settling on actual courtyard paving, with no artificial floor.
+        Rigidbody Sample(float x,float mass,PhysicsMaterial surface)
+        {
+            var go=new GameObject("Drop");
+            go.transform.position=new Vector3(x,2.25f,-3);
+            var box=go.AddComponent<BoxCollider>();
+            box.size=Vector3.one*.5f;
+            box.sharedMaterial=surface;
+            return Debris.Body(box,mass);
+        }
+        var light=Sample(-2,12,Debris.Wood);
+        var heavy=Sample(2,294,Debris.Stone);
+        foreach(var body in new[]{light,heavy})
+            Debris.Strike(body,body.worldCenterOfMass,Vector3.forward*4);
+        float wood=light.linearVelocity.z,rock=heavy.linearVelocity.z;
+        Step(20);
+        Verify(wood>rock*1.5f && rock>0 && Mathf.Abs(heavy.position.y-1.426f)<.02f &&
+            Mathf.Abs(light.position.y-heavy.position.y)<.01f,$"equal pulse wood={wood:F2} stone={rock:F2} drop y={heavy.position.y:F3}");
+        Step(180);
+        Verify(heavy.IsSleeping() && light.IsSleeping() && Mathf.Abs(heavy.position.y-.25f)<.025f &&
+            light.position.z>heavy.position.z,$"settled wood={light.position} stone={heavy.position}");
+        foreach(var body in new[]{light,heavy}){body.gameObject.SetActive(false);Destroy(body.gameObject);}
+
+        ResetCourt();
+        var original=pieces[0];
+        float mass=original.body.mass;
+        var contact=new Vector3(0,1.62f,0);
+        original.Split(new Plane(Vector3.up,contact),Vector3.right*6.8f+Vector3.up*.82f,pieces);
+        pieces.Remove(original);
+        var top=pieces[1].body;
+        Verify(Mathf.Abs(top.mass+pieces[0].body.mass-mass)<.02f && mass>10000 &&
+            top.linearVelocity.y<.7f,$"monument kg={mass:F1} top kg={top.mass:F1} velocity={top.linearVelocity}");
+        Step(35);
+        Capture("StoneSlide");
+        Step(315);
+        Verify(top.worldCenterOfMass.x>1 && top.worldCenterOfMass.y<1.4f && top.linearVelocity.magnitude<.15f,
+            $"monument rest={top.worldCenterOfMass} speed={top.linearVelocity.magnitude:F3}");
+        Capture("StoneRest");
+        var old=pieces[1];
+        top.angularVelocity=Vector3.up*2;
+        top.linearVelocity=Vector3.right;
+        var previousCenter=top.worldCenterOfMass;
+        float previousMass=top.mass;
+        var plane=new Plane(Vector3.forward,previousCenter);
+        bool recut=old.Split(plane,Vector3.zero,pieces);
+        Verify(recut && Mathf.Abs(pieces[2].body.mass+pieces[3].body.mass-previousMass)<.03f &&
+            Vector3.Distance(pieces[2].body.linearVelocity,Vector3.right+Vector3.Cross(Vector3.up*2,
+                pieces[2].body.worldCenterOfMass-previousCenter))<.01f,$"rotating recut={recut} kg={previousMass:F1} left={pieces[^1].body.mass:F1} right={pieces[^2].body.mass:F1} velocity={pieces[^2].body.linearVelocity}");
+
+        ResetCourt();
+        foreach(string name in new[]{"Gaslight","Lantern","Barrel","Sentinel","Plinth","Lion","Moss","Coffer","Log","Ladder"})
+        {
+            var part=props.Find(name);
+            var sentinel=props.Find("Sentinel");
+            var center=part.shape.bounds.center;
+            props.Strike(center-Vector3.forward*2,Vector3.forward,Vector3.right,center.y,Vector3.right*5,
+                new List<Breakables.Part>{part});
+            var loose=props.Targets().Find(p=>p.body && p.obj.name==name);
+            Verify(!part.obj.activeSelf && loose!=null && loose.shape.bounds.size.sqrMagnitude>0 &&
+                (name!="Plinth" || !sentinel.obj.activeSelf),
+                $"{name} kg={part.mass:F1} loose kg={loose?.mass:F1} velocity={loose?.body.linearVelocity}");
+            Step(20);
+            ResetCourt();
+        }
+
+        // Use a clear fall line. The two courtyard trees are beside
+        // railings, and close neighbours can legitimately catch a crown.
+        var targets=props.Targets();
+        var isolated=targets.Find(p=>p.tree && p.obj.layer==8 && !targets.Exists(q=>q!=p && q.tree &&
+            Vector3.Distance(p.obj.transform.position,q.obj.transform.position)<13));
+        foreach(var tree in new[]{isolated,props.Find("Amber ash")})
+        {
+            var at=tree.obj.transform.position+Vector3.up*1.2f;
+            var ray=new Ray(at+Vector3.right*2,Vector3.left);
+            tree.shape.Raycast(ray,out var hit,4);
+            props.HitTree(hit.collider,hit.point,ray.direction);
+            var woodPart=props.Targets().Find(p=>p.tree && p.body);
+            var trunk=woodPart.body;
+            float lift=trunk.linearVelocity.y;
+            Debug.Log($"Trunk relative centre={trunk.worldCenterOfMass-at} spin={trunk.angularVelocity} size={woodPart.shape.bounds.size}");
+            transform.position=at+new Vector3(-2,5,-9);
+            transform.LookAt(at+new Vector3(-2,1.3f,0));
+            Step(32);
+            float tilt=Vector3.Angle(trunk.rotation*Vector3.up,Vector3.up);
+            Capture("Tip"+tree.obj.name);
+            Step(568);
+            float final=Vector3.Angle(trunk.rotation*Vector3.up,Vector3.up);
+            Capture("Rest"+tree.obj.name);
+            Verify(!tree.obj.activeSelf && lift<.9f && tilt>3 && final>45,
+                $"{tree.obj.name} kg={trunk.mass:F0} lift={lift:F2} tilt={tilt:F1} final={final:F1} speed={trunk.linearVelocity.magnitude:F2}");
+            ResetCourt();
+            Verify(tree.shape.Raycast(ray,out _,4) && !woodPart.obj.activeSelf,"restored standing tree");
+        }
+
+        int tiles=paving.Break(new Vector3(0,0,-3),Vector3.forward);
+        Step(12);
+        transform.LookAt(new Vector3(0,0,-3));
+        Capture("PavingLift");
+        Step(190);
+        var chips=GameObject.Find("Broken cobbles").GetComponent<Rigidbody>();
+        Verify(tiles>0 && chips.mass>20 && chips.linearVelocity.magnitude<.1f,$"pavers={tiles} chip kg={chips.mass:F1} speed={chips.linearVelocity.magnitude:F2}");
+        ResetCourt();
+        var tower=props.buildings.Find("Tower");
+        var b=tower.collider.bounds;
+        var face=b.center-Vector3.forward*b.extents.z;
+        for(int j=0;j<tower.capacity;j++)
+            props.buildings.Damage(tower,face+Vector3.up*(j%2),Vector3.forward,Vector3.zero);
+        transform.position=b.center+new Vector3(11,14,-16);
+        transform.LookAt(b.center+Vector3.up*7);
+        var roof=GameObject.Find("Fallen Spire").GetComponent<Rigidbody>();
+        float height=roof.worldCenterOfMass.y;
+        Step(100);
+        Capture("TowerFall");
+        for(int second=3;second<=14;second++)
+        {
+            Step(50);
+            Debug.Log($"Tower {second}s centre={roof.worldCenterOfMass} velocity={roof.linearVelocity}");
+        }
+        float fall=height-roof.worldCenterOfMass.y;
+        Capture("TowerRest");
+        Verify(!tower.obj.activeSelf && !tower.above[0].obj.activeSelf && fall>1 && fall<height+.4f && roof.linearVelocity.magnitude<1,
+            $"roof kg={roof.mass:F0} fall={fall:F2} speed={roof.linearVelocity.magnitude:F2}");
+        ResetCourt();
+        Verify(tower.obj.activeSelf && tower.collider.sharedMesh==tower.original && !roof.gameObject.activeSelf &&
+            Physics.Raycast(transform.position,transform.forward,out var target,9) && target.rigidbody==pieces[0].body,
+            "restored tower and monument colliders");
+        Debug.Log($"Physics check passed={ok}");
+        return ok;
+    }
+}

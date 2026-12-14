@@ -90,6 +90,12 @@ Keep both camera modes available for comparison with V. In third person keep the
 
 Preserve the current movement speeds and the reticle position. Advance the gait from the controller displacement once per move. Keep the feet grounded during the support phase and let the knees lift the front of the coat. The free hand, staff and hair should follow through without moving the first-person camera. Run the Windows player with `-batchmode -motionCheck` and inspect [the stride loops](Tools/Movement.html) when tuning the animation.
 
+## Physical destruction
+
+Keep world units in metres and kilograms. The monument uses its exact clipped volume. For hollow props and buildings estimate the occupied fraction of the model's envelope. Preserve the parent mass on recuts and carry point velocity into both pieces. Give newly fractured pieces one contact impulse. The secondary pulse only moves surviving loose bodies. Keep canopy collision separate from trunk weight.
+
+Use the Windows player with `-batchmode -physicsCheck` for fixed-step drop, friction, recut, tree, paving, support loss and reset checks. Review the contact and rest captures under `Logs` and run `-spellCheck` for the live cast and impact timing.
+
 ## Working practices
 
 The user wants each completed change committed and pushed to the configured remote. Check the branch and working tree before staging.

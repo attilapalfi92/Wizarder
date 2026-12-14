@@ -28,16 +28,20 @@ internal sealed partial class Masonry
         }
     }
 
-    internal GameObject Build(string name, Material material)
+    internal Mesh Geometry(string name)
     {
-        var go = new GameObject(name);
         var mesh = new Mesh { name=name, indexFormat=UnityEngine.Rendering.IndexFormat.UInt32 };
         mesh.SetVertices(vertices);
         mesh.SetColors(colors);
         mesh.SetUVs(0,data);
         mesh.SetTriangles(indices,0);
         mesh.RecalculateNormals();
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        return mesh;
+    }
+    internal GameObject Build(string name, Material material)
+    {
+        var go = new GameObject(name);
+        go.AddComponent<MeshFilter>().sharedMesh = Geometry(name);
         go.AddComponent<MeshRenderer>().sharedMaterial = material;
         return go;
     }
@@ -108,7 +112,9 @@ internal sealed partial class Masonry
             collider.center=pos;
             collider.size=size;
         }
-        Barrier(new(0,-.38f,0),new(20,.4f,20));
+        // Continue the foundation under the surrounding abbeys and
+        // watchtowers, up to the edge of the landscape at z = -8.
+        Barrier(new(0,-.38f,26),new(104,.4f,68));
         foreach(int sign in new[]{-1,1})
         {
             Barrier(new(8*sign,1,0),new(.86f,2,16));

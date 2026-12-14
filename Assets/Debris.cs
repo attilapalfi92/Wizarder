@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+// Distances are metres and masses are kilograms. The density of a prop's
+// envelope includes open space between its parts (staves, bars, branches).
+internal static class Debris
+{
+    static PhysicsMaterial Surface(string name,float grip,float slide,float bounce) =>
+        new PhysicsMaterial(name){staticFriction=grip,dynamicFriction=slide,bounciness=bounce};
+
+    internal static readonly PhysicsMaterial Stone=Surface("Rough masonry",.82f,.60f,.025f);
+    internal static readonly PhysicsMaterial Wood=Surface("Timber",.58f,.42f,.12f);
+    internal static readonly PhysicsMaterial Iron=Surface("Ironwork",.49f,.34f,.16f);
+    internal static readonly PhysicsMaterial Soft=Surface("Soft tissue",.78f,.65f,0);
+    internal const float StoneDensity=2350;
+
+    internal static (PhysicsMaterial surface,float density) Profile(string name) => name switch
+    {
+        "Tree" or "Amber ash" => (Wood,330),
+        "Stump" or "Log" => (Wood,430),
+        "Ladder" => (Wood,13),
+        "Barrel" or "Cask" or "Coffer" or "Pail" => (Wood,85),
+        "Gaslight" => (Iron,110),
+        "Lantern" => (Iron,180),
+        "Lion" or "Sentinel" => (Stone,680),
+        _ => (Stone,1550)
+    };
+
+    internal static float Volume(Vector3 size,Transform t)
+    {
+        var s=Vector3.Scale(size,t.lossyScale);
+        return Abs(s.x*s.y*s.z);
+    }
+
+    // A detailed carving can exceed PhysX's convex polygon limit. Keep
+    // surface triangles at the extremes in 26 directions for the contact
+    // hull only. The renderer and subsequent cuts retain the original mesh.
+    internal static MeshCollider Hull(GameObject obj,Mesh mesh,bool storey=false)
+    {
+        var filter=obj.GetComponent<MeshFilter>();
+        filter.sharedMesh=null;
+        var shape=obj.AddComponent<MeshCollider>();
+        shape.convex=true;
+        filter.sharedMesh=mesh;
+        if(mesh.vertexCount<=120 && !storey)shape.sharedMesh=mesh;
+        else
+        {
+            var vertices=mesh.vertices;
+            var triangles=mesh.triangles;
+            var samples=new List<Vector3>(78);
+            var center=mesh.bounds.center;
+            // Leave clearance between adjoining architectural modules.
+            var scale=storey?new Vector3(.84f,.96f,.84f):Vector3.one;
+            for(int x=-1;x<=1;x++)
+            for(int y=-1;y<=1;y++)
+            for(int z=-1;z<=1;z++)
+            {
+                if(x==0 && y==0 && z==0)continue;
+                var axis=new Vector3(x,y,z);
+                int index=0;
+                float best=float.NegativeInfinity;
+                for(int i=0;i<triangles.Length;i++)
+                {
+                    float dot=Vector3.Dot(axis,vertices[triangles[i]]);
+                    if(dot>best){ index=i; best=dot; }
+                }
+                index-=index%3;
+                for(int k=0;k<3;k++)
+                    samples.Add(center+Vector3.Scale(vertices[triangles[index+k]]-center,scale));
+            }
+            var indices=new int[samples.Count];
+            for(int i=0;i<indices.Length;i++)indices[i]=i;
+            var proxy=new Mesh{name="Contact hull"};
+            proxy.SetVertices(samples);
+            proxy.SetTriangles(indices,0);
+            shape.sharedMesh=proxy;
+        }
+        return shape;
+    }
+
+    internal static void ReleaseMesh(GameObject obj,Mesh mesh)
+    {
+        if(obj.TryGetComponent<MeshCollider>(out var hull) && hull.sharedMesh!=mesh)
+            Object.Destroy(hull.sharedMesh);
+        Object.Destroy(mesh);
+    }
+
+    internal static Rigidbody Body(Collider shape,float kg)
+    {
+        var body=shape.gameObject.AddComponent<Rigidbody>();
+        body.mass=Max(.02f,kg);
+        body.interpolation=RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+        body.maxDepenetrationVelocity=1.6f;
+        body.maxAngularVelocity=kg>500?5:12;
+        body.angularDamping=shape.sharedMaterial==Stone?.46f:.28f;
+        body.solverIterations=8;
+        body.solverVelocityIterations=3;
+        return body;
+    }
+
+    // The parent may already be tumbling. Each new centre has its own
+    // translational velocity, even if there is no second impact.
+    internal static void Inherit(Rigidbody piece,Rigidbody parent)
+    {
+        if(!parent || parent.isKinematic)return;
+        piece.linearVelocity=parent.GetPointVelocity(piece.worldCenterOfMass);
+        piece.angularVelocity=parent.angularVelocity;
+    }
+
+    // A finite pulse transfers momentum through its projected contact area.
+    // Broad light pieces move with the wave. Dense and thick pieces resist it.
+    internal static Vector3 Transfer(Rigidbody body,Vector3 wave,float pressure=900)
+    {
+        var shape=body.GetComponent<Collider>();
+        var scale=body.transform.lossyScale;
+        var s=shape switch
+        {
+            BoxCollider box => Vector3.Scale(box.size,scale),
+            MeshCollider hull => Vector3.Scale(hull.sharedMesh.bounds.size,scale),
+            _ => shape.bounds.size
+        };
+        var n=Quaternion.Inverse(body.rotation)*wave.normalized;
+        float area=Abs(n.x*s.y*s.z)+Abs(n.y*s.x*s.z)+Abs(n.z*s.x*s.y);
+        float load=pressure*Min(5,area);
+        return wave*(load/(body.mass+load));
+    }
+
+    internal static void Strike(Rigidbody body,Vector3 point,Vector3 wave,float pressure=900)
+    {
+        var dv=Transfer(body,wave,pressure);
+        if(dv.sqrMagnitude<.000001f)return;
+        // Spread pressure from the contact towards the centre. Resolve the
+        // angular impulse now so Fracture can suspend it in the same frame.
+        var arm=(point-body.worldCenterOfMass)*.36f;
+        var axes=body.rotation*body.inertiaTensorRotation;
+        var torque=Quaternion.Inverse(axes)*Vector3.Cross(arm,dv*body.mass);
+        var i=body.inertiaTensor;
+        var spin=new Vector3(torque.x/Max(.00001f,i.x),torque.y/Max(.00001f,i.y),torque.z/Max(.00001f,i.z));
+        body.linearVelocity+=dv;
+        body.angularVelocity=Vector3.ClampMagnitude(body.angularVelocity+axes*spin,body.maxAngularVelocity);
+    }
+
+    // Snapshot before fracturing. New fragments already receive their own
+    // contact impulse and a compound body can intercept the pulse only once.
+    internal static void Shock(Collider[] nearby,Vector3 at,Vector3 direction,float radius)
+    {
+        var seen=new HashSet<Rigidbody>();
+        foreach(var col in nearby)
+        {
+            if(!col || !col.gameObject.activeInHierarchy)continue;
+            var body=col.attachedRigidbody;
+            if(!body || body.isKinematic || !seen.Add(body))continue;
+            var delta=body.worldCenterOfMass-at;
+            float falloff=Clamp01(1-delta.magnitude/radius);
+            var radial=delta.normalized;
+            float forward=Clamp01(Vector3.Dot(radial,direction)*.67f+.5f);
+            Strike(body,col.ClosestPoint(at),(direction*(5.4f*forward)+radial*3)*falloff);
+        }
+    }
+}

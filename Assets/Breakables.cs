@@ -11,7 +11,8 @@ internal sealed class Breakables
     {
         public GameObject obj;
         public Mesh mesh;
-        public BoxCollider box;
+        public Collider shape;
+        public float mass;
         public Rigidbody body;
         public Part support;
         public int light;
@@ -21,7 +22,7 @@ internal sealed class Breakables
         public bool hasCanopy;
         public float ashSize;
         public GameObject leaves;
-        public SphereCollider crown;
+        public Collider crown;
     }
     readonly List<Part> parts=new();
     readonly List<Part> originals=new();
@@ -36,8 +37,7 @@ internal sealed class Breakables
     {
         var mesh=go.GetComponent<MeshFilter>().sharedMesh;
         var b=mesh.bounds;
-        var box=go.AddComponent<BoxCollider>();
-        var part=new Part{obj=go,mesh=mesh,box=box,support=support,light=light,original=original,
+        var part=new Part{obj=go,mesh=mesh,support=support,light=light,original=original,
             tree=go.name=="Tree" || ashSize>0,cuts=cuts,ashSize=ashSize};
         if(ashSize>0)
         {
@@ -50,9 +50,10 @@ internal sealed class Breakables
                     new Vector3(.81f*ashSize,high-low,.81f*ashSize));
             if(original)
             {
-                part.crown=go.AddComponent<SphereCollider>();
-                part.crown.center=Vector3.up*(6.42f*ashSize);
-                part.crown.radius=2.37f*ashSize;
+                var crown=go.AddComponent<SphereCollider>();
+                crown.center=Vector3.up*(6.42f*ashSize);
+                crown.radius=2.37f*ashSize;
+                part.crown=crown;
             }
         }
         else if(part.tree)
@@ -63,8 +64,23 @@ internal sealed class Breakables
             b.center=new Vector3(0,b.center.y,0);
             b.size=new Vector3(1.12f,b.size.y,1.12f);
         }
-        box.center=b.center;
-        box.size=Vector3.Max(b.size,Vector3.one*.025f);
+        var (surface,density)=Debris.Profile(go.name);
+        part.mass=Mathf.Max(.04f,Debris.Volume(b.size,go.transform)*density);
+        if(part.crown) part.crown.sharedMaterial=surface;
+        if(!original && !part.tree && Mathf.Min(b.size.x,b.size.y,b.size.z)>.015f)
+        {
+            // A tilted cut leaves two intersecting boxes. Let the actual
+            // cut faces support each other without an artificial separation kick.
+            part.shape=Debris.Hull(go,mesh);
+        }
+        else
+        {
+            var box=go.AddComponent<BoxCollider>();
+            box.center=b.center;
+            box.size=Vector3.Max(b.size,Vector3.one*.025f);
+            part.shape=box;
+        }
+        part.shape.sharedMaterial=surface;
         if(original) originals.Add(part);
         parts.Add(part);
         return part;
@@ -103,19 +119,44 @@ internal sealed class Breakables
     {
         p.obj.SetActive(false);
         if(p.original) return;
-        Object.Destroy(p.mesh);
+        Debris.ReleaseMesh(p.obj,p.mesh);
         Object.Destroy(p.obj);
     }
     internal System.Action<Rigidbody> onLaunch;
-    void Launch(Part piece,Vector3 velocity,Vector3 spin)
+    void Launch(Part piece,Rigidbody parent,Vector3 point,Vector3 wave,bool tip=false)
     {
-        var body=piece.obj.AddComponent<Rigidbody>();
-        body.mass=Mathf.Clamp(piece.box.bounds.size.y*6,.28f,32);
-        body.interpolation=RigidbodyInterpolation.Interpolate;
-        body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-        body.linearVelocity=velocity;
-        body.angularVelocity=spin;
-        piece.body=body;
+        var body=piece.body=Debris.Body(piece.shape,piece.mass);
+        if(piece.crown is BoxCollider crown)
+        {
+            // The canopy catches the ground but is mostly air. Keep the
+            // centre and inertia closer to those of the tapering trunk.
+            var box=(BoxCollider)piece.shape;
+            float bottom=box.center.y-box.size.y*.5f;
+            float length=crown.center.y+crown.size.y*.5f-bottom;
+            float h=length*body.transform.lossyScale.y;
+            float r=crown.size.x*.5f*body.transform.lossyScale.x;
+            body.centerOfMass=Vector3.up*((bottom+length*.42f)*body.transform.lossyScale.y);
+            body.angularDamping=.54f;
+            body.inertiaTensorRotation=Quaternion.identity;
+            body.inertiaTensor=piece.mass*new Vector3(h*h/12,r*r*.12f,h*h/12);
+        }
+        Debris.Inherit(body,parent);
+        if(tip)
+        {
+            // Start rotating around the cut edge, then let the stump, gravity
+            // and neighbouring trees determine where the trunk comes to rest.
+            var along=Vector3.ProjectOnPlane(wave,Vector3.up);
+            if(along.sqrMagnitude<.01f)along=Vector3.ProjectOnPlane(body.worldCenterOfMass-point,Vector3.up);
+            var box=(BoxCollider)piece.shape;
+            float radius=box.size.x*.5f*body.transform.lossyScale.x;
+            var pivot=body.transform.TransformPoint(box.center-Vector3.up*(box.size.y*.5f))+along.normalized*radius;
+            var lever=body.worldCenterOfMass-pivot;
+            float speed=Mathf.Min(Debris.Transfer(body,along).magnitude*.44f,2.1f);
+            var spin=Vector3.Cross(Vector3.up,along.normalized)*Mathf.Min(1.65f,speed/Mathf.Max(.2f,lever.y));
+            body.angularVelocity=spin;
+            body.linearVelocity=Vector3.Cross(spin,lever);
+        }
+        else Debris.Strike(body,point,wave);
         onLaunch?.Invoke(body);
     }
     Part Fragment(Part source,Mesh mesh)
@@ -128,6 +169,16 @@ internal sealed class Breakables
         go.AddComponent<MeshRenderer>().sharedMaterial=source.obj.GetComponent<MeshRenderer>().sharedMaterial;
         return Add(go,null,-1,false,source.cuts+1,source.ashSize);
     }
+    // The standing canopy is a broad spell target. After the cut only
+    // the branch forks bear weight. Flat contact patches arrest rolling.
+    static void Branches(Part piece,Vector3 center,float radius)
+    {
+        var crown=piece.obj.AddComponent<BoxCollider>();
+        crown.center=center;
+        crown.size=new Vector3(1.74f,1.36f,1.62f)*radius;
+        crown.sharedMaterial=Debris.Wood;
+        piece.crown=crown;
+    }
     void AttachCrown(Part piece)
     {
         var go=new GameObject("Crown");
@@ -137,8 +188,11 @@ internal sealed class Breakables
         piece.hasCanopy=true;
         var bounds=piece.mesh.bounds;
         bounds.Encapsulate(canopy.bounds);
-        piece.box.center=new Vector3(0,bounds.center.y,0);
-        piece.box.size=new Vector3(1.12f,bounds.size.y,1.12f);
+        var box=(BoxCollider)piece.shape;
+        box.center=new Vector3(0,bounds.center.y,0);
+        box.size=new Vector3(1.12f,bounds.size.y,1.12f);
+        Branches(piece,canopy.bounds.center,Mathf.Min(canopy.bounds.extents.x,canopy.bounds.extents.z)*.34f);
+        piece.mass=Debris.Volume(box.size,go.transform)*330;
     }
 
     (Mesh lower,Mesh upper) Cut(Part part,Plane plane,out bool carryCrown)
@@ -167,8 +221,8 @@ internal sealed class Breakables
     {
         foreach(var tree in parts)
         {
-            if(!tree.tree || !tree.original || (target!=tree.box && target!=tree.crown))continue;
-            Strike(point,direction,Vector3.right,point.y,direction*4+Vector3.up*2,
+            if(!tree.tree || !tree.original || (target!=tree.shape && target!=tree.crown))continue;
+            Strike(point,direction,Vector3.right,point.y,direction*5,
                 new List<Part>{tree},blast:true,direct:true);
             return;
         }
@@ -188,18 +242,24 @@ internal sealed class Breakables
         {
             var part=snapshot[index];
             if(!part.obj || !part.obj.activeSelf) {snapshot.RemoveAt(index); continue;}
-            var b=part.box.bounds;
+            var b=part.shape.bounds;
             float depth=Vector3.Dot(b.center-origin,forward);
             float Support(Vector3 axis)=>Mathf.Abs(axis.x)*b.extents.x+Mathf.Abs(axis.y)*b.extents.y+Mathf.Abs(axis.z)*b.extents.z;
             if(!blast && depth-Support(forward)>distance) continue;
             snapshot.RemoveAt(index);
+            var wave=impulse;
             var normal=Vector3.up;
             var point=Vector3.up*height;
             if(blast)
             {
                 if(!direct && b.SqrDistance(origin)>7.84f && (!part.crown || part.crown.bounds.SqrDistance(origin)>7.84f))continue;
                 var away=(b.center-origin).normalized;
-                if(!direct)impulse=away*1.9f+forward*2.85f+Vector3.up*2.2f;
+                if(!direct)
+                {
+                    float range=b.SqrDistance(origin);
+                    if(part.crown)range=Mathf.Min(range,part.crown.bounds.SqrDistance(origin));
+                    wave=(away*3.2f+forward*4.6f)*(1-Mathf.Sqrt(range)*.25f);
+                }
                 point=b.center;
                 if(part.tree)
                 {
@@ -225,33 +285,31 @@ internal sealed class Breakables
                height<=b.min.y+.018f || height>=b.max.y-.018f) continue;
             var t=part.obj.transform;
             var plane=new Plane(t.InverseTransformDirection(normal),t.InverseTransformPoint(point));
-            // A falling trunk tips about its base more slowly than loose rubble.
-            var spin=Vector3.Cross(Vector3.up,impulse)*(part.tree?.34f:.88f);
-            var velocity=part.body?part.body.linearVelocity:Vector3.zero;
-            if(part.cuts<5 && parts.Count-originals.Count<100)
+            if((part.body && part.body.isKinematic) || part.cuts>=5 || parts.Count-originals.Count>=100)continue;
+            var (lo,hi)=Cut(part,plane,out bool carryCrown);
+            if(!lo || !hi)
             {
-                var (lo,hi)=Cut(part,plane,out bool carryCrown);
-                if(!lo || !hi)
-                {
-                    if(lo) Object.Destroy(lo);
-                    if(hi) Object.Destroy(hi);
-                    continue;
-                }
-                var lower=Fragment(part,lo);
-                var upper=Fragment(part,hi);
-                if(carryCrown) AttachCrown(upper);
-                if(part.leaves)
-                {
-                    var child=plane.GetDistanceToPoint(Vector3.up*(6.42f*part.ashSize))>=0?upper:lower;
-                    child.leaves=Object.Instantiate(part.leaves,child.obj.transform,false);
-                    child.crown=child.obj.AddComponent<SphereCollider>();
-                    child.crown.center=part.crown.center;
-                    child.crown.radius=part.crown.radius*.68f;
-                }
-                if(part.body) Launch(lower,velocity-impulse*.25f,part.body.angularVelocity);
-                else lower.support=part.support;
-                Launch(upper,velocity+impulse,spin);
+                if(lo) Object.Destroy(lo);
+                if(hi) Object.Destroy(hi);
+                continue;
             }
+            var lower=Fragment(part,lo);
+            var upper=Fragment(part,hi);
+            if(carryCrown) AttachCrown(upper);
+            if(part.leaves)
+            {
+                var child=plane.GetDistanceToPoint(Vector3.up*(6.42f*part.ashSize))>=0?upper:lower;
+                child.leaves=Object.Instantiate(part.leaves,child.obj.transform,false);
+                Branches(child,Vector3.up*(6.42f*part.ashSize),1.61f*part.ashSize);
+            }
+            // Conserve the original mass even for hollow and open meshes.
+            float fraction=Mathf.Clamp(upper.mass/(upper.mass+lower.mass),.001f,.999f);
+            upper.mass=part.mass*fraction;
+            lower.mass=part.mass-upper.mass;
+            var contact=blast?part.shape.ClosestPoint(origin):new Plane(normal,point).ClosestPointOnPlane(b.center);
+            if(part.body) Launch(lower,part.body,contact,Vector3.zero);
+            else lower.support=part.support;
+            Launch(upper,part.body,contact,wave,part.tree && !part.body);
             if(hits==0 || Vector3.Dot(b.center-FirstContact,forward)<0)
                 FirstContact=b.center;
             Extinguish(part.light);
@@ -265,11 +323,11 @@ internal sealed class Breakables
             if(p.original)
             {
                 var loose=Fragment(p,Object.Instantiate(p.mesh));
-                Launch(loose,impulse*.55f,Vector3.Cross(Vector3.up,impulse));
+                Launch(loose,null,default,Vector3.zero);
                 Extinguish(p.light);
                 Delete(p); parts.Remove(p);
             }
-            else { p.support=null; Launch(p,impulse*.55f,Vector3.zero); }
+            else { p.support=null; Launch(p,null,default,Vector3.zero); }
         }
         return hits;
     }

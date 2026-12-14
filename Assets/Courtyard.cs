@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 
-public sealed class Courtyard : MonoBehaviour
+public sealed partial class Courtyard : MonoBehaviour
 {
     readonly List<Stone> pieces = new();
     Breakables props;
@@ -108,6 +108,13 @@ public sealed class Courtyard : MonoBehaviour
             Application.targetFrameRate=24;
             StartCoroutine(SpellCheck());
         }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-physicsCheck"))
+        {
+            testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
+            StartCoroutine(PhysicsCheck());
+        }
         else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-motionCheck"))
         {
             testing=true;
@@ -125,7 +132,15 @@ public sealed class Courtyard : MonoBehaviour
             testing=true;
             StartCoroutine(ArtCheck());
         }
-        else if(testing) StartCoroutine(Check());
+        else if(testing)
+        {
+            if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-lowImpact"))
+            {
+                camera.enabled=false;
+                Application.targetFrameRate=30;
+            }
+            StartCoroutine(Check());
+        }
         else Cursor.lockState=CursorLockMode.Locked;
     }
 
@@ -928,17 +943,17 @@ public sealed class Courtyard : MonoBehaviour
         ok &= !Charging && Shader.GetGlobalVector("_Element")==Vector4.zero && Shader.GetGlobalFloat("_Thunder")==0;
         foreach(var tree in new[]{props.Find("Tree"),props.Targets().Find(p=>p.tree && p.obj.layer==8),props.Find("Amber ash")})
         {
-            var b=tree.box.bounds;
+            var b=tree.shape.bounds;
             var cut=b.center;
             cut.y=tree.obj.transform.position.y+1.19f;
             transform.position=cut+new Vector3(4,2,7);
             transform.LookAt(cut+Vector3.up*1.4f);
             if(tree.leaves)Capture("AshBefore");
             var ray=new Ray(cut+Vector3.right*3,Vector3.left);
-            ok &= tree.box.Raycast(ray,out var trunkHit,5);
+            ok &= tree.shape.Raycast(ray,out var trunkHit,5);
             props.HitTree(trunkHit.collider,trunkHit.point,ray.direction);
             yield return new WaitForSecondsRealtime(.7f);
-            bool fell=!tree.obj.activeSelf && tree.box.bounds.size==Vector3.zero && !tree.box.Raycast(ray,out _,5);
+            bool fell=!tree.obj.activeSelf && tree.shape.bounds.size==Vector3.zero && !tree.shape.Raycast(ray,out _,5);
             if(tree.leaves)
             {
                 var moving=props.Targets().Find(p=>p.body && p.leaves);
@@ -946,7 +961,7 @@ public sealed class Courtyard : MonoBehaviour
                 Capture("AshFallen");
             }
             ResetCourt();
-            bool restored=tree.obj.activeSelf && tree.box.bounds.size==b.size && tree.box.Raycast(ray,out _,5);
+            bool restored=tree.obj.activeSelf && tree.shape.bounds.size==b.size && tree.shape.Raycast(ray,out _,5);
             if(tree.leaves)
             {
                 restored &= tree.leaves.activeInHierarchy;
@@ -957,7 +972,7 @@ public sealed class Courtyard : MonoBehaviour
                     new List<Breakables.Part>{tree},sliceNormal:Vector3.up);
                 ok &= !tree.obj.activeSelf;
                 ResetCourt();
-                ok &= tree.leaves.activeInHierarchy && tree.box.Raycast(ray,out _,5);
+                ok &= tree.leaves.activeInHierarchy && tree.shape.Raycast(ray,out _,5);
             }
             Debug.Log($"Tree {tree.obj.name} layer {tree.obj.layer}: fell={fell} restored={restored}");
             ok &= fell && restored;
@@ -1046,7 +1061,7 @@ public sealed class Courtyard : MonoBehaviour
             ResetCourt();
             var target=props.Find(name);
             var sentinel=props.Find("Sentinel");
-            var center=target.box.bounds.center;
+            var center=target.shape.bounds.center;
             if(name=="Tree") center.y=1.22f;
             var start=center-Vector3.forward*5;
             var timer=System.Diagnostics.Stopwatch.StartNew();
@@ -1110,7 +1125,7 @@ public sealed class Courtyard : MonoBehaviour
         ResetCourt();
         var coffer=props.Find("Coffer");
         transform.position=new Vector3(0,1.6f,-13);
-        transform.LookAt(coffer.box.bounds.center);
+        transform.LookAt(coffer.shape.bounds.center);
         pyre.Begin();
         yield return new WaitForSecondsRealtime(.7f);
         pyre.Release();
