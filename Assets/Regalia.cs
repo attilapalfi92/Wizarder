@@ -84,7 +84,7 @@ internal sealed partial class Wizard
             float a=u*Tau,front=Cos(a);
             float crease=Sin(4*PI*t+1.26f*Sin(a)+.53f*Cos(3*a));
             float lip=Smooth((t-.81f)/.19f);
-            float r=.117f-.044f*Smooth(t)-.031f*lip+.0035f*crease+extra;
+            float r=.129f-.043f*Smooth(t)-.044f*lip+.0035f*crease+extra;
             float neck=.538f-.017f*front+.006f*Sin(a*2);
             return new(r*Sin(a),Lerp(.421f,neck,t)-.006f*lip,r*front+.002f);
         }

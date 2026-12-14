@@ -77,7 +77,8 @@ internal sealed partial class Wizard
                 Vector3 A(float u,float t,float lift)=>Fit(face*PI*.5f+side*u,t,lift);
                 // Ivory shoulder yoke with scalloped inlay on the chest and back.
                 float EdgeAt(float u)=>.456f+.202f*Sqrt(u)+.044f*Sin(PI*u);
-                coat.Surface(36,22,false,(u,v)=>A(u*1.62f,Lerp(EdgeAt(u),.995f,v),.007f),ivory,
+                // The yoke ends inside the neck wrap, below its rolled edge.
+                coat.Surface(36,22,false,(u,v)=>A(u*1.62f,Lerp(EdgeAt(u),.851f+.144f*u,v),.007f),ivory,
                     (u,v)=>.62f+.35f*v+.08f*Cos(u*52f),side<0);
                 coat.Seam(u=>A(u*1.62f,EdgeAt(u),.009f),42,.006f,pewter);
                 coat.Seam(u=>A(u*1.62f,EdgeAt(u)+.026f,.01f),42,.0025f,trim);
@@ -130,7 +131,11 @@ internal sealed partial class Wizard
             var p=Shape.Profile(cut,t);
             float edge=(1-t)*(1-t);
             p.x+=edge*(.071f*Abs(Cos(a))+.035f*Sin(a)+.008f*Sin(7*a));
-            p.w-=.026f*edge;
+            // Allow for the bulk of the thigh beneath each front dart.
+            // Keep the back in its existing position under the long train.
+            float front=Smooth(InverseLerp(-.22f,.64f,Sin(a)));
+            p.y+=.011f*front*Smooth(1-t);
+            p.w+=.018f*front*Smooth(1-t)-.026f*edge*(1-front);
             float fold=.004f*Sin(8*a+2*t)+.002f*Cos(19*a+t)+.007f*Sin(4*a+1.4f*t);
             return Radial(p,a,lift+fold*(1-t));
         }
@@ -323,7 +328,7 @@ internal sealed partial class Wizard
         waist.localPosition=torso.localPosition=Vector3.up*(HipRest+.039f);
         head=new GameObject("Head").transform;
         head.SetParent(torso,false);
-        head.localPosition=new Vector3(0,.576f,.036f);
+        head.localPosition=new Vector3(0,.569f,.036f);
         likeness=Likeness.Mount(head);
         // One uniform scale keeps the photograph, eyelids and groom in
         // registration. The standing figure measures about seven heads.

@@ -100,7 +100,7 @@ internal sealed partial class Wizard
             }
             int side=p.x>0?1:0;
             float drape=Smooth(InverseLerp(0,-.097f,p.y));
-            float front=Smooth(InverseLerp(-.085f,.076f,p.z));
+            float front=Smooth(InverseLerp(-.081f,.053f,p.z));
             float tail=Smooth(InverseLerp(-.219f,-.555f,p.y));
             weights[i]=new BoneWeight{
                 boneIndex0=0,weight0=1-drape,
@@ -123,7 +123,7 @@ internal sealed partial class Wizard
             float side=k*2-1;
             float wave=Sin(Tau*(gait.phase-.14f)+k*PI);
             panels[k].localPosition=panels[k+2].localPosition=legs[k].localPosition;
-            panels[k].localRotation=face*Quaternion.Euler(Clamp(bend*.9f-4,-59,-2),side*2,flare*.86f);
+            panels[k].localRotation=face*Quaternion.Euler(Clamp(bend*.94f-3,-66,-2),side*2,flare*.94f);
             float billow=Sin(Time.time*2.5f+k)+.42f*Sin(Time.time*4.1f+1.9f*k);
             float sweep=gait.sweep*(8+4*gait.run);
             float clear=Max(4,bend*.78f);
