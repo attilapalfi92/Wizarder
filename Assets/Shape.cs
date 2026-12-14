@@ -112,7 +112,7 @@ internal sealed class Shape
         }
     }
 
-    public void Curve(Vector3 a,Vector3 b,Vector3 end,float width,float tip,Color tint,int steps=7,int sides=6)
+    public void Curve(Vector3 a,Vector3 b,Vector3 end,float width,float tip,Color tint,int steps=7,int sides=6,float sway=0)
     {
         Vector3 axis=(end-a).normalized;
         Vector3 refAxis=Vector3.Cross(axis,Abs(axis.y)<.94f?Vector3.up:Vector3.forward).normalized;
@@ -128,7 +128,8 @@ internal sealed class Shape
             {
                 float u=2*PI*k/sides;
                 v.Add(p+(x*Cos(u)+y*Sin(u))*Lerp(width,tip,t));
-                c.Add(tint);
+                // On loose strands the alpha channel stores signed tip travel.
+                c.Add(sway>0?new Color(tint.r,tint.g,tint.b,-sway*t*t):tint);
                 if(j==0) continue;
                 int h=start+(j-1)*sides+k,i=start+(j-1)*sides+(k+1)%sides;
                 tri.AddRange(new[]{h,i,h+sides,i,i+sides,h+sides});

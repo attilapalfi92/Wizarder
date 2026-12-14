@@ -27,6 +27,12 @@ Shader "Wizarder/Bestiary"
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
        V o;
+       if(c.a<0)
+       {
+           float phase=_Time.y*2.31+p.y*4.7+p.z*2.8+GetObjectToWorldMatrix()._m03*.41;
+           p.xz-=c.a*float2(sin(phase)+.32*cos(phase*2+p.x*9),cos(phase*.87));
+           c.a=.47;
+       }
        o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);
        o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=p;
        return o;
@@ -64,6 +70,12 @@ Shader "Wizarder/Bestiary"
            pigment=i.tint.rgb*(.53+16*m+6*pores)*lerp(float3(.32,.401,.45),lichen*3.6,.46);
            pigment*=.61+.47*smoothstep(.017,.095,m);
        }
+       // Broken capillaries under horn and wax, with a soft mask on
+       // distant pixels so the network fades before it can shimmer.
+       float marble=dot(i.q,float3(37,19,23))+sin(dot(i.q,float3(-48,43,27)))+pat*7;
+       float pale=smoothstep(.28,.61,i.tint.g);
+       float fissure=(1-smoothstep(.021,.153,abs(sin(marble))))*saturate(1-fwidth(marble)*.63);
+       pigment*=1-pale*fissure*float3(.22,.48,.43);
        float3 fill=lerp(float3(.139,.183,.24),float3(.26,.244,.206),day);
        float3 c=pigment*(lit*(1.16*saturate(dot(l,n))*shade)+FireLight(i.p)+fill*(.68+.43*n.y));
        // A cool opposing light picks out the far contour of wax,

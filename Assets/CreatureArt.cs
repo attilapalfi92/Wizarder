@@ -330,6 +330,11 @@ internal static partial class CreatureArt
         hurt.radius=spec.Radius;
         hurt.center=Vector3.up*spec.Height*.54f;
         hurt.height=spec.Height;
+        if(kind==Species.Weaver)
+        {
+            // Keep one damage volume per animal, including the raised brood sac.
+            hurt.height=1.59f;hurt.center=new(0,.808f,-.146f);
+        }
         if(kind==Species.Hart||kind==Species.Tusk||kind==Species.Drake)
         {
             hurt.direction=2;hurt.height=2.26f;hurt.center=new(0,.86f,.125f);

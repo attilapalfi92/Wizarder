@@ -121,7 +121,7 @@ internal static partial class CreatureArt
                 var a=new Vector3(s*(.123f+.185f*b),h,.384f+.22f*(1-b));
                 face.Curve(a-new Vector3(0,1.08f,.746f),new(s*(.37f+.09f*b),-.19f,.035f),
                     new(s*(.252f+.219f*b),-.391f-.37f*Grain(i*73),-.17f+.267f*b),
-                    .031f,.001f,i%7==0?vein:Dye(ash,.31f+.59f*b),6,4);
+                    .031f,.001f,i%7==0?vein:Dye(ash,.31f+.59f*b),8,4,.056f);
             }
         }
     }
@@ -156,7 +156,7 @@ internal static partial class CreatureArt
                 Vector3 r=new(s*(.211f+.043f*Sin(a)),-.184f+.085f*Cos(a),.338f+.062f*Sin(a));
                 face.Curve(r,r+new Vector3(s*.131f,-.066f,.132f),
                     r+new Vector3(s*.141f,-.092f-.168f*Grain(j+s),.147f),
-                    .012f,.0006f,j%7==0?blood:vein,6,4);
+                    .012f,.0006f,j%7==0?blood:vein,6,4,.028f);
             }
         }
     }
@@ -186,7 +186,7 @@ internal static partial class CreatureArt
             {
                 var top=Shell(.51f,1);
                 body.Curve(top,top+d*.17f+Vector3.down*.21f,top+Vector3.down*(.29f+.31f*h),
-                    .012f,.001f,sinew,10);
+                    .012f,.001f,sinew,10,6,.047f);
             }
         }
         Throat(face,new(0,-.081f,.241f),Quaternion.Euler(22,0,0),.086f,.097f,.052f,19);
@@ -253,7 +253,7 @@ internal static partial class CreatureArt
                     .042f,.002f,j%3==0?pearl:iron,14,6);
                 face.Curve(end,end+Vector3.down*.119f,
                     end+new Vector3(s*.14f,-.421f*Grain(j+8),-.437f),
-                    .016f,.0007f,vein,9,5);
+                    .016f,.0007f,vein,9,5,.055f);
             }
             for(int j=0;j<7;j++)
             {
@@ -270,27 +270,57 @@ internal static partial class CreatureArt
         // The keeper is a walking ossuary. Niches in the broken slate
         // contain wax funerary impressions, still trailing votive cloth.
         face.Ball(new(0,.02f,.199f),new(.249f,.348f,.16f),pitch,21);
-        Effigy(face,new(-.019f,-.018f,.309f),.23f,Quaternion.Euler(7,-8,-12),wax);
+        // Split reliquary. The stone halves are held apart by a bright,
+        // vertical pupil buried beneath the inner ribs of the shrine.
+        var heart=new Vector3(.002f,.029f,.396f);
+        face.Ball(heart,new(.081f,.166f,.066f),pitch,23);
+        face.Ball(heart+Vector3.forward*.041f,new(.029f,.127f,.031f),new(3.71f,1.47f,.312f,.05f),16);
+        face.Ball(heart+Vector3.forward*.066f,new(.011f,.079f,.012f),hollow,12);
+        for(int s=-1;s<=1;s+=2)
+        {
+            Vector3 Arch(float u,float t,float lift)
+            {
+                float w=Sin(PI*t), r=.064f+.11f*w;
+                float x=.012f+.092f*w+.019f*Sin(t*8)+u*r;
+                float y=-.339f+.785f*t+.118f*u*(t-.5f);
+                float z=.37f-.232f*u*u-.139f*Pow(2*t-1,2)+.015f*Sin(u*19)+lift;
+                return new(s*x,y,z);
+            }
+            face.Surface(14,27,false,(u,t)=>Arch(u,t,0),wax,
+                (u,t)=>.63f+.14f*Cos(u*35)+.137f*Sin(t*22+u),s<0);
+            foreach(float u in new[]{0f,.16f,.38f,.87f,1f})
+                face.Seam(t=>Arch(u,t,.006f),28,.012f,u==0?iron:verdigris);
+            for(int j=0;j<9;j++)
+            {
+                float t=.104f+j*.091f;
+                var p=Arch(.17f,t,0);
+                face.Curve(p,p+new Vector3(-.078f*s,.012f,.076f),
+                    p+new Vector3(-.103f*s,-.048f,.071f),.018f,.001f,j%3==0?iron:pearl,9);
+            }
+        }
         for(int s=-1;s<=1;s+=2)
         {
             for(int j=0;j<5;j++)
             {
                 float x=s*(.203f+.068f*j);
-                float h=.34f+.35f*Grain(77+s*j)+.41f*(1-j*.25f);
+                float h=.51f+.26f*Grain(77+s*j)+.48f*(1-j*.25f);
                 Vector3 basePoint=new(x,1.582f,.049f-j*.04f);
                 var end=basePoint+new Vector3(s*(.066f+.078f*j),h,-.199f);
                 body.Spindle(basePoint,end,.143f,.009f,j%2==0?ash:soot,5);
                 body.Curve(basePoint,end+new Vector3(s*.031f,-.23f,.156f),end,.042f,.003f,verdigris,10,5);
-                var a=Vector3.Lerp(basePoint,end,.408f)+Vector3.forward*.17f;
-                Effigy(body,a,.102f,Quaternion.Euler(6,12*s,21*s),j%2==0?wax:Dye(bone,.55f));
+                var a=Vector3.Lerp(basePoint,end,.54f)+Vector3.forward*.218f;
+                Effigy(body,a,.105f,Quaternion.Euler(6,12*s,21*s),j%2==0?pearl:Dye(bone,.95f));
             }
-            for(int i=0;i<16;i++)
+            for(int i=0;i<9;i++)
             {
                 float n=Grain(71+i*s);
-                var at=new Vector3((.172f+.036f*i)*s,1.67f+.141f*n,.276f-.007f*i);
+                var at=new Vector3((.172f+.066f*i)*s,1.67f+.141f*n,.276f-.007f*i);
+                body.Curve(at+new Vector3(-s*.106f,-.088f,-.213f),at+Vector3.up*.108f,at,
+                    .059f,.024f,vein,12,7);
+                body.Ball(at,new(.031f,.038f,.031f),iron,9);
                 body.Curve(at,at+new Vector3(.12f*s,-.217f,.349f),
-                    at+new Vector3(.073f*s,-.326f-.719f*n,.284f),.022f,.001f,
-                    i%4==0?verdigris:vein,9,5);
+                    at+new Vector3(.073f*s,-.326f-.719f*n,.284f),.024f,.001f,
+                    i%4==0?verdigris:vein,12,6,.061f);
             }
         }
         for(int j=0;j<10;j++)
@@ -312,7 +342,7 @@ internal static partial class CreatureArt
                 float r=.176f+j*.024f;
                 var a=new Vector3(s*.142f,.103f,.018f);
                 face.Curve(a,new(s*(r+.079f),.126f,.19f),new(s*r,-.234f-.367f*Grain(s*j),.088f),
-                    .019f,.0007f,j%4==0?wax:pitch,12,5);
+                    .019f,.0007f,j%4==0?wax:pitch,12,5,.065f);
             }
             // A second pair of arms is folded over the breast.
             var elbow=new Vector3(s*.342f,1.083f,.139f);
@@ -332,7 +362,31 @@ internal static partial class CreatureArt
                 float width=.51f+.031f*j;
                 var a=new Vector3(.168f*s,1.608f,.011f);
                 var end=new Vector3(s*width,.134f+.39f*Grain(j+11),-.454f);
-                body.Curve(a,new(width*s,1.448f+.133f*Sin(j),.044f),end,.038f,.002f,j%4==0?verdigris:pitch,17);
+                body.Curve(a,new(width*s,1.448f+.133f*Sin(j),.044f),end,.038f,.002f,j%4==0?verdigris:pitch,17,6,.089f);
+            }
+        }
+        // Scalloped layers of old mourning lace drape from the wrists
+        // of the folded arms to the front of the shroud.
+        for(int s=-1;s<=1;s+=2)
+        {
+            Vector3 Shroud(float u,float t)
+            {
+                float r=.137f+.127f*t+.137f*Sin(PI*t)+.029f*Sin(22*u+3*t);
+                float hem=.214f*Sin(PI*u)+.069f*Abs(Sin(6*PI*u))+.103f*Sin(u*7);
+                return new(s*(.058f+.147f*t+r*Sin(1.73f*u)),
+                    1.352f-.177f*u-(.947f+hem)*t,
+                    (.323f-.123f*t)*Cos(u*1.8f)-.297f*t*t);
+            }
+            body.Surface(44,27,false,Shroud,new(.087f,.036f,.048f,.32f),
+                (u,t)=>.66f+.21f*Sin(22*u+3*t)+.091f*Sin(u*96),s>0);
+            foreach(float u in new[]{.012f,.09f,.884f,.992f})
+                body.Seam(t=>Shroud(u,t),34,.005f,iron);
+            for(int j=0;j<2;j++)body.Seam(u=>Shroud(u,.94f+.056f*j),51,.006f,j==0?iron:wax);
+            for(int j=0;j<17;j++)
+            {
+                var p=Shroud(j/16f,.994f);
+                body.Curve(p,p+Vector3.down*.091f,p+new Vector3(.023f*s,-.2f*Grain(j*s+42),-.103f),
+                    .011f,.0006f,j%3==0?iron:vein,8,5,.03f);
             }
         }
         // A broken corona of tarnished filigree sockets into the spine.
