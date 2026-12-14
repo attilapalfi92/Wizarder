@@ -77,14 +77,29 @@ internal sealed partial class Wizard
 
     static void Gorget(Shape coat)
     {
+        // A bias-cut inner wrap rolls in towards the neck. Pull its leading
+        // edge down under the chin so the beard clears it as the head turns.
+        Vector3 Lining(float u,float t,float extra)
+        {
+            float a=u*Tau,front=Cos(a);
+            float crease=Sin(4*PI*t+1.26f*Sin(a)+.53f*Cos(3*a));
+            float lip=Smooth((t-.81f)/.19f);
+            float r=.117f-.044f*Smooth(t)-.031f*lip+.0035f*crease+extra;
+            float neck=.538f-.017f*front+.006f*Sin(a*2);
+            return new(r*Sin(a),Lerp(.421f,neck,t)-.006f*lip,r*front+.002f);
+        }
+        coat.Surface(72,31,true,(u,t)=>Lining(u,t,0),ocean,
+            (u,t)=>.41f+.27f*Sin(4*PI*t+1.26f*Sin(u*Tau)+.53f*Cos(3*u*Tau))+.14f*t);
+        coat.Seam(u=>Lining(u,.766f,.001f),72,.0014f,trim);
+
         // Three graduated folds of dyed silk roll around the neck, with
         // a higher silhouette at the back and a low V over the sternum.
         Vector3 Wrap(float u,float t,float extra)
         {
             float a=u*Tau,front=Cos(a),slope=Sin(PI*t);
-            float high=.535f-.051f*front-.023f*Cos(2*a);
-            float low=.389f-.063f*Pow(Abs(front),3)-.014f*front;
-            float r=.091f+.075f*t+.023f*slope+.007f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
+            float high=.538f-.039f*front-.021f*Cos(2*a);
+            float low=.376f-.077f*Pow(Abs(front),3)-.014f*front;
+            float r=.098f+.082f*t+.023f*slope+.007f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
             return new(Sin(a)*r,Lerp(high,low,t)+.009f*Sin(a*3+t),front*r*(.98f-.117f*t));
         }
         coat.Surface(76,33,true,(u,t)=>Wrap(u,t,0),ocean,
@@ -92,9 +107,9 @@ internal sealed partial class Wizard
         foreach(float t in new[]{.032f,.092f,.771f,.927f,.985f})
             coat.Seam(u=>Wrap(u,t,.003f),76,t>.98f?.004f:.002f,t>.9f?sun:trim);
         var clasp=Wrap(0,.94f,.008f);
-        coat.Ball(clasp,new(.041f,.046f,.016f),gold,17);
-        coat.Ball(clasp+Vector3.forward*.011f,new(.032f,.038f,.014f),plate,15);
-        coat.Ball(clasp+Vector3.forward*.017f,new(.017f,.021f,.015f),opal,11);
+        coat.Ball(clasp,new(.031f,.039f,.012f),gold,17);
+        coat.Ball(clasp+Vector3.forward*.011f,new(.025f,.032f,.01f),plate,15);
+        coat.Ball(clasp+Vector3.forward*.017f,new(.013f,.018f,.011f),opal,11);
     }
 
     static void Diadem(Transform head,Material finish)

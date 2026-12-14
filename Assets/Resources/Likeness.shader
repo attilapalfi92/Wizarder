@@ -68,14 +68,23 @@ Shader "Wizarder/Likeness"
        float3 v=normalize(_WorldSpaceCameraPos-i.p),n=normalize(i.n);
        // Blend the nape into the continuous neck beneath the hairline.
        float lower=(1-smoothstep(.064,.1,i.local.y))*(1-smoothstep(-.019,.033,i.local.z));
+       // Trace the two diagonal muscles from beneath the ears towards the
+       // front of the collar. Keep the central hollow at the base of the nape.
+       float ridge=(i.local.z+.029+.58*i.local.y)*62;
+       float side=smoothstep(.026,.059,abs(i.local.x));
+       float groove=1-smoothstep(.001,.017,abs(i.local.x));
        float3 neck=normalize(float3(i.local.x,.011,i.local.z+.044));
+       float tendon=ridge*exp(-ridge*ridge)*side;
+       neck=normalize(neck+float3(-.058*sign(i.local.x)*groove,.18*tendon,.34*tendon));
        n=normalize(lerp(n,TransformObjectToWorldNormal(neck),lower));
        // Use a single pigment field on the two overlapping loops. Their
        // UV angles do not agree where the narrower neck meets the jaw.
        float join=(1-smoothstep(.062,.079,i.local.y))*(1-smoothstep(-.018,.007,i.local.z));
-       float tendon=abs(i.local.x)+i.local.y*.31;
-       float muscle=1-.13*exp(-abs(tendon-.06)*170)-.065*smoothstep(.038,.082,i.local.y);
-       base=lerp(base,float3(.486,.228,.158)*muscle,join);
+       float hollow=.13*groove+.16*side*exp(-abs(ridge-.96)*2);
+       float hairline=smoothstep(.019,.078,i.local.y);
+       float collar=1-smoothstep(-.043,.009,i.local.y);
+       float muscle=(1-hollow)*(1-.24*hairline-.36*collar);
+       base=lerp(base,float3(.462,.209,.143)*muscle,join);
        float day=Sunlight(_WorldSpaceCameraPos);
        float studio=step(800,_WorldSpaceCameraPos.y);
        float3 l=normalize(lerp(float3(.38,.77,1),float3(.76,.92,.88),studio));

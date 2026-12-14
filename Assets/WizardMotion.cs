@@ -42,7 +42,7 @@ internal sealed partial class Wizard
                 continue;
             }
             int side=p.x>0?1:0;
-            float drape=Smooth(InverseLerp(0,-.144f,p.y));
+            float drape=Smooth(InverseLerp(0,-.097f,p.y));
             float front=Smooth(InverseLerp(-.085f,.076f,p.z));
             float tail=Smooth(InverseLerp(-.219f,-.555f,p.y));
             weights[i]=new BoneWeight{
@@ -58,6 +58,9 @@ internal sealed partial class Wizard
         skin.sharedMaterial=material;
         skin.bones=bones;
         skin.rootBone=root;
+        // The Archive can pose and render several times before the next
+        // Update. Keep the neck and shoulders on the current pose each time.
+        skin.forceMatrixRecalculationPerRender=true;
         skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(2.08f,1.88f,2.08f));
     }
 
@@ -73,7 +76,7 @@ internal sealed partial class Wizard
             float side=k*2-1;
             float wave=Sin(Tau*(gait.phase-.14f)+k*PI);
             panels[k].localPosition=panels[k+2].localPosition=legs[k].localPosition;
-            panels[k].localRotation=face*Quaternion.Euler(Clamp(bend*.87f-4,-52,-2),side*2,flare*.81f);
+            panels[k].localRotation=face*Quaternion.Euler(Clamp(bend*.9f-4,-59,-2),side*2,flare*.86f);
             float billow=Sin(Time.time*2.5f+k)+.42f*Sin(Time.time*4.1f+1.9f*k);
             float sweep=gait.sweep*(8+4*gait.run);
             float clear=Max(4,bend*.78f);

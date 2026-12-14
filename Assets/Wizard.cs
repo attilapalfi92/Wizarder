@@ -113,9 +113,6 @@ internal sealed partial class Wizard
         }
         coat.Seam(t=>Fit(PI*.5f,.092f+t*.49f,.007f),28,.0031f,pewter);
         for(int j=0;j<7;j++)coat.Ball(Fit(PI*.5f,.171f+.061f*j,.009f),Vector3.one*.0057f,gold,9);
-        coat.Band(silk,52,.014f,(.454f,.092f,.092f,0),(.511f,.08f,.077f,0),(.534f,.074f,.073f,0));
-        coat.Band(ivory,52,0,(.519f,.08f,.081f,0),(.539f,.078f,.078f,0),(.541f,.048f,.047f,0));
-        Piping(coat,new(.523f,.08f,.081f,0),.0025f,gold);
         coat.Band(leather,48,.003f,(-.011f,.173f,.133f,0),(.009f,.17f,.129f,0),(.046f,.164f,.126f,0));
         for(int i=0;i<2;i++)Piping(coat,new(.043f-.05f*i,.165f+.009f*i,.128f+.005f*i,0),.0032f,pewter);
         coat.Seam(u=>new(.046f*Cos(Tau*u),.017f+.032f*Sin(Tau*u),.137f),36,.0064f,gold,8);
@@ -472,7 +469,7 @@ internal sealed partial class Wizard
         // length to keep the ferrule just above the feet through a stride.
         float free=Clamp01(draw+drive+wind);
         var elbow=elbows[1];
-        float targetHeight=WizardArt.Heel+.044f+.039f*carry+.046f*pump+.039f*sprint+.012f*sway;
+        float targetHeight=WizardArt.Heel+.032f+.046f*carry+.046f*pump+.043f*sprint+.012f*sway;
         float drop=Clamp((at.y+targetHeight-elbow.position.y)/.345f,-.86f,.86f);
         var support=root.rotation*Quaternion.Euler(-90-Asin(drop)*Rad2Deg,11+5*sway,0);
         elbow.rotation=Quaternion.Slerp(support,elbow.rotation,free);
