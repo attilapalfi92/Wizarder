@@ -21,15 +21,20 @@ public sealed partial class Courtyard
         const float dt=.02f;
         double peakWork=0;
         var work=new System.Diagnostics.Stopwatch();
+        var timings=new List<double>(1024);
+        var total=new System.Diagnostics.Stopwatch();
         void Step(int count)
         {
             Physics.SyncTransforms();
             for(int i=0;i<count;i++)
             {
+                total.Restart();
                 Physics.Simulate(dt);
                 work.Restart();
                 props.buildings.Tick();
                 work.Stop();
+                total.Stop();
+                timings.Add(total.Elapsed.TotalMilliseconds);
                 peakWork=System.Math.Max(peakWork,work.Elapsed.TotalMilliseconds);
             }
         }
@@ -182,6 +187,7 @@ public sealed partial class Courtyard
         BringDown(west,Vector3.right);
         Verify(DamageAbove(east)==0,"neighbour intact before contact");
         peakWork=0;
+        timings.Clear();
         for(int j=0;j<6;j++)
         {
             Step(11);
@@ -199,6 +205,8 @@ public sealed partial class Courtyard
         buildings.SimulateDust(72*dt);
         Capture("TowerBreak");
         Step(528);
+        timings.Sort();
+        Debug.Log($"Tower pair physics + destruction {timings.Count} steps p50={timings[timings.Count/2]:F3} p95={timings[timings.Count*95/100]:F3} p99={timings[timings.Count*99/100]:F3} max={timings[^1]:F3} ms");
         buildings.SimulateDust(3);
         Capture("TowerRest");
         Verify(DirectHit(east) && buildings.SecondaryHits>0 && DamageAbove(east)>0 && buildings.FallingCount==0 && buildings.ReleasedBlocks>30,

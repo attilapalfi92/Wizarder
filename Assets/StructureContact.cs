@@ -33,7 +33,7 @@ internal sealed class StructureContact : MonoBehaviour
             var height=Vector3.Dot(contact.point-body.position,body.rotation*Vector3.up);
             float lever=Vector3.Dot(body.centerOfMass,Vector3.up);
             if(height<lever*.82f && Vector3.Dot(body.rotation*Vector3.up,Vector3.up)>.5f)return;
-            if(!cracked && speed>(hit.gameObject.layer==11?1.5f:3.6f))
+            if(!cracked && speed>(hit.collider.TryGetComponent<StructureContact>(out _)?1.5f:3.6f))
             {
                 cracked=true;
                 point=contact.point;

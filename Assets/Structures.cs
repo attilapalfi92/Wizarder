@@ -39,6 +39,7 @@ internal sealed partial class Structures
         {
             part.cells=Prepare(part.original);
             Weigh(part);
+            BearingCore(part);
         }
         support?.above.Add(part);
         return part;

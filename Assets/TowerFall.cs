@@ -52,11 +52,31 @@ internal sealed partial class Structures
         return patterns[source]=pieces.ToArray();
     }
 
+    // Keep the cut, windowed facade for character and spell queries. Heavy
+    // rubble bears on the inner masonry instead of solving against every
+    // cornice, window bar and triangle along the entire fall.
+    const int MasonryLayer=13;
+    static float CoreWidth(string name)=>name switch {"Tower"=>.53f,"Spire"=>.45f,_=>.84f};
+    void BearingCore(Section s)
+    {
+        s.collider.excludeLayers=1<<MasonryLayer;
+        var core=new GameObject("Bearing wall"){layer=2}; // Ignore Raycast
+        core.transform.SetParent(s.obj.transform,false);
+        var bounds=s.original.bounds;
+        var box=core.AddComponent<BoxCollider>();
+        float width=CoreWidth(s.obj.name);
+        box.center=bounds.center;
+        box.size=Vector3.Scale(bounds.size,new Vector3(width,.99f,width));
+        box.excludeLayers=~(1<<MasonryLayer);
+        box.sharedMaterial=Debris.Stone;
+        core.AddComponent<StructureContact>().Bind(this,s);
+    }
+
     // Pool both the rendering and physics components. A block references
     // an immutable shared mesh and has no runtime mesh cooking cost.
     sealed class Block
     {
-        internal readonly GameObject obj=new("Fallen masonry");
+        internal readonly GameObject obj=new("Fallen masonry"){layer=MasonryLayer};
         internal readonly MeshFilter filter;
         internal readonly MeshRenderer renderer;
         internal readonly BoxCollider box;
@@ -72,8 +92,9 @@ internal sealed partial class Structures
             body.angularDamping=.57f;
             body.maxAngularVelocity=5;
             body.maxDepenetrationVelocity=1.35f;
-            body.solverVelocityIterations=2;
-            body.interpolation=RigidbodyInterpolation.Interpolate;
+            body.solverIterations=4;
+            body.solverVelocityIterations=1;
+            body.sleepThreshold=.019f;
         }
     }
     readonly Block[] blocks=new Block[144];
@@ -212,7 +233,7 @@ internal sealed partial class Structures
             if(!s.obj.activeSelf)return;
             s.damage=s.capacity;
             s.obj.SetActive(false);
-            var go=new GameObject("Falling "+s.obj.name);
+            var go=new GameObject("Falling "+s.obj.name){layer=MasonryLayer};
             var pose=go.transform;
             pose.SetParent(root.transform,false);
             var original=s.obj.transform;
@@ -227,7 +248,7 @@ internal sealed partial class Structures
             box.center=b.center;
             // The structural core is inset from projecting cornices. The
             // base trim intersects the flanking buttresses in the level kit.
-            float width=s.obj.name switch {"Tower"=>.53f,"Spire"=>.45f,_=>.84f};
+            float width=CoreWidth(s.obj.name);
             box.size=Vector3.Scale(b.size,new Vector3(width,.97f,width));
             for(int k=0;k<s.mass.Length;k++)
                 if((s.missing&(1UL<<k))==0)mass+=s.mass[k];
@@ -286,6 +307,7 @@ internal sealed partial class Structures
         frame++;
         // Coalesce simultaneous contacts on the same wall. Secondary
         // impacts cannot recursively fracture a whole street in one frame.
+        bool processed=false;
         if(impacts.Count>0)
         {
             var wall=impacts.Dequeue();
@@ -294,10 +316,14 @@ internal sealed partial class Structures
             wall.cooldown=frame+5;
             if(wall.obj.activeSelf)
             {
+                processed=true;
                 SecondaryHits++;
                 Damage(wall,wall.point,wall.push,Vector3.zero,amount);
             }
         }
+        // Do not pay for a mesh change and a whole course of new bodies
+        // in one frame. Still drain the falls if impacts keep coming.
+        if(processed && frame%2==0)return;
         for(int i=falls.Count-1;i>=0;i--)
         {
             var fall=falls[i];
