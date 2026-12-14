@@ -429,6 +429,7 @@ public sealed partial class Courtyard : MonoBehaviour
            Quaternion.Euler(0,yaw,0)*Vector3.back:course))CancelHold();
         walker.SimpleMove(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
         props.hunt.Tick(walker.transform.position,combat);
+        props.hunt.Witness.Tick(walker.transform.position,combat,Time.deltaTime);
         graves.Tick(walker.transform.position,combat,Time.deltaTime);
         mage.Evade=combat.Dodge;
         mage.Flinch=combat.Wince;
@@ -635,6 +636,15 @@ public sealed partial class Courtyard : MonoBehaviour
         {
             GUI.color=new Color(.95f,.88f,.73f);
             GUI.Label(new Rect(24,115,222,26),elements.Dim?"Reduced lightning flashes":"Full lightning flashes",label);
+        }
+        var watcher=props.hunt.Witness;
+        if(watcher.Exposure>0)
+        {
+            GUI.color=new Color(.048f,.025f,.072f,.88f);
+            Line(w/2-155,h*.74f,310,38);
+            GUI.color=new Color(1,.74f,.39f);
+            GUI.Label(new Rect(w/2-155,h*.74f,310,32),watcher.Seen?"The Witness   /   Break its sight":"The gaze recedes",label);
+            Line(w/2-155,h*.74f+34,310*watcher.Exposure,4);
         }
         if(combat.Threat is {Alive:true} enemy && enemy.windup>0)
         {

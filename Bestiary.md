@@ -49,3 +49,11 @@ The Archive, approaches and native close-ups are saved under `Logs/Study*.png`, 
 - In flight, check the Drake's inside wing on a bank, flare before the dive and talons unfolding below the breast.
 
 Run the Windows player with `-batchmode -beastCheck` to measure planted ankle motion and foot clearance on a straight three-metre track and inspect the transition from windup to attack. The player saves `Logs/Walk*.png`, `Logs/Brace*.png` and `Logs/Strike*.png`. Use `-flightCheck` for the free flight path and `-combatCheck` for hit timing. In play, check sharp turns, uneven slopes and interrupted attacks separately.
+
+## The Witness
+
+One Mourner on the tower road carries a sighting instrument grown through its forehead. Six eyes sit in the inner arc, twelve line the outer arc, and the nineteenth stares out of the center. The pale ribs around them twitch with the head. The sighting instrument and its apertures share two meshes between the field and the last Archive study.
+
+This variant moves at 0.82 m/s before pursuit modifiers and has 164 HP. In combat, a clear forward sightline within 16 m builds exposure over just over four seconds. At full exposure the bell sounds, Aurel loses 31 HP and the eyes close for 3.2 seconds. Duck behind stone, move out of its view or strike the central cluster to interrupt the gaze. A solid obstruction drains a full bar in under two seconds. The ordinary dirge still has a separate windup.
+
+Use F4 twice from the courtyard to reach the encounter or F8 then A from the first Archive page to see the instrument. F9 disables both the gaze and the dirge for inspection. The Witness replaces one of the 73 field creatures.

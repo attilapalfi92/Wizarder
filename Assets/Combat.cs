@@ -29,6 +29,13 @@ internal sealed class Combat
     internal int Health{get;private set;}=100;
     internal bool Sandbox{get;private set;}
     internal bool Dead=>Health==0;
+    internal bool Vulnerable=>!Sandbox && !Dead && protection<=0 && dash<=.036f;
+    internal void Overwhelm(Vector3 player)
+    {
+        if(!Vulnerable || hurt>0)return;
+        Health=Max(0,Health-31);quiet=0;hurt=.58f;
+        audio.Play(WorldAudio.Cue.ChoirBell,player,.94f,.44f);
+    }
     internal float Wince=>Clamp01(hurt/.58f);
     internal float Dodge=>Sin(PI*Clamp01(dash/.32f));
     internal float DodgeReady=>1-Clamp01(recovery/.94f);

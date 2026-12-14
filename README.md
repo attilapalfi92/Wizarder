@@ -1,8 +1,24 @@
 # Wizarder
 
-Third-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
+Third-person Gothic fantasy prototype for Windows. The Courtyard scene generates a starlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
 
 Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading while you look around. Change the movement keys or release and press again to steer relative to the new view. Aurel turns to aim while charging, and the cast follows the reticle. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
+
+## The night watch
+
+All six spells are unlocked here. The [design brief and campaign proposals](NightWatch.md) describe the intended progression. Picking up a fragment gives you a little more of the story, with no required order.
+
+Press **E** by the two brass tokens near spawn. **Tab** opens the collection, **A / D** or **Left / Right** turns the page and **Tab / Esc** closes it. Reading pauses play and clears active spells just like the Archive. **R** in the field resets the five objects. They are local to the current run.
+
+| Destination | What to look for |
+| --- | --- |
+| **F5** south gate | Face south and look up about 30 degrees to see the bright center of the Milky Way. The bell keeper's scroll is on the road. |
+| **F6** graves | Search near the trail for a child's rubbing. The western sky stays dark. |
+| **F4** western ridge | The wizard faces the black hole. Look for the warped star field around the bright gas. |
+| **F4** again near the ridge | An empty eyecup and the Witness wait on the road to the twin towers. |
+| **F7** sun court | Look a little left of the observatory for the eclipsed sun. A letter lies beside the approach. |
+
+The sky uses a [NASA star chart](Assets/StreamingAssets/SkyCredits.txt) at La Palma's latitude, fixed at 18 hours local sidereal time. Clouds and the accretion disk move. Exposure, the size of the black hole and eclipse, and the light on the ground are art directed. Walking between areas blends the skies. Campaign events and time of day remain open design questions.
 
 ## Surviving a hunt
 
@@ -34,7 +50,9 @@ Reality Fracture and Cinder Halo can breach buildings. Hits remove a local volum
 
 ## Spells
 
-Use **1–4** or scroll between spells while ready. Hold left mouse until the release cue, aim, then let go. Start another charge or switch spells immediately after release. Each active shot keeps its original trajectory.
+Use **1–6** or scroll between spells while ready. For **1–4**, hold left mouse until the release cue, aim, then let go. Releasing early cancels the hold. **5** fires on press and repeats while held. **6** fires on release at any charge. Each shot keeps its original trajectory.
+
+While ready, use **minus / equals** to tune spell power from 50% to 200%, and **[ / ]** to tune casting speed from 50% to 160%. Both start at 100%. Values persist across courtyard resets for repeated tests and return to normal when restarting the player. The table gives base values. Damage scales once per hit, including chains. Charge time and apprentice recovery divide by cast speed.
 
 | Key | Spell | Hold | Creature damage | Effect |
 | --- | --- | --- | --- | --- |
@@ -42,6 +60,8 @@ Use **1–4** or scroll between spells while ready. Hold left mouse until the re
 | 2 | Cinder Halo | 0.65 s | 38–143 | Fire blast, up to 95 m |
 | 3 | Rime Swarm | 0.16 s | 26 | 64 ice fragments, 1.85 s slow |
 | 4 | Forked Sky | 0.29 s | 38 + 24 per jump | Lightning arcs to two nearby targets |
+| 5 | Starshot | Instant | 17 | One target up to 78 m, 0.32 s repeat |
+| 6 | High Tide | Tap to 0.85 s | 14–58 | A wave expands 2.8–6.4 m from the caster, 0.46 s recovery |
 
 Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across against creatures. Its narrower core checks terrain and cover. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
 
@@ -68,6 +88,8 @@ After building, run `-batchmode -physicsCheck` to compare the same impact on woo
 Use `-batchmode -spellCheck` for a short check of shoulder targeting, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` to `-veilTest` to cap the player at 30 FPS and render only the saved 960 × 600 snapshots. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Bestiary
+
+Run `-batchmode -nightCheck` for sky captures, collection and reset, both starter spells, cover and the Witness. Run `-batchmode -beastCheck` for foot contacts, attacks and sting alignment.
 
 See [The silent choir](Bestiary.md) for the design research and what to look for on each creature.
 
@@ -104,7 +126,7 @@ The original glTF models were converted to static meshes, with foliage removed a
 
 ## Character archive
 
-Press **F8** to inspect the human sorcerer and all seven creatures. Use **A** and **D** or the arrow keys to browse. Move the mouse sideways to turn the model, move it vertically to pan and scroll to zoom. **Hold LMB** for a casting pose or creature movement. **R** recenters the current model.
+Press **F8** to inspect the human sorcerer, all seven species and the Witness. Use **A** and **D** or the arrow keys to browse. Move the mouse sideways to turn the model, move it vertically to pan and scroll to zoom. **Hold LMB** for a casting pose or creature movement. **R** recenters the current model.
 
 On Aurel’s page, press **P** for a portrait. The turntable follows his head, and the staff moves out of view. Press **P** again for the full figure. The portrait uses the same animated character as the field. See [the local portrait guide](LIBRARY.md#local-portrait) for the optional fitted head.
 

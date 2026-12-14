@@ -37,6 +37,7 @@ internal sealed class Hunt
     readonly MaterialPropertyBlock props=new();
     readonly Remains gore=new();
     readonly GameObject[] originals=new GameObject[Catalog.Length];
+    internal readonly Observer Witness;
     internal Mob GraveKeeper{get;private set;}
     readonly Mesh[][] portrait=new Mesh[Catalog.Length][],field=new Mesh[Catalog.Length][];
     static Mesh[] Meshes(GameObject model)
@@ -100,6 +101,10 @@ internal sealed class Hunt
         GraveKeeper=pack[10];
         GraveKeeper.home=new Vector3(-60,0,-72);
         pack[7].home=new Vector3(-43,0,-57);
+        var observer=pack.Find(m=>m.species==Species.Mourner && m.home.z< -193);
+        observer.home=new Vector3(8.4f,0,-204);
+        Witness=new Observer(observer);
+        lookup.Add(observer.mouth,observer);
         Reset();
     }
     void Spawn(Species type,float x,float z)
@@ -130,7 +135,7 @@ internal sealed class Hunt
     public Mob At(int i)=>pack[i];
     public void Reset()
     {
-        Last=null;Kills=0;gore.Reset();
+        Last=null;Kills=0;gore.Reset();Witness.Reset();
         for(int i=0;i<pack.Count;i++)
         {
             var m=pack[i];
