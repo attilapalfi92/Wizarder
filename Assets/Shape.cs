@@ -148,6 +148,25 @@ internal sealed class Shape
         for(int k=0;k<4;k++)c.Add(tint);
         tri.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
     }
+    // Continuous normals across each lock, including the curved tips.
+    public void Strand(Vector3 root,Vector3 to,Vector3 bend,Vector3 kink,Vector3 width,Color colour,int steps)
+    {
+        for(int i=0;i<=steps;i++)
+        {
+            float t=i/(float)steps;
+            var p=root+to*t+(bend+kink*Sin(t*7))*(4*t*(1-t));
+            var r=width*(1-.99f*t);
+            int n=v.Count;
+            v.Add(p-r);v.Add(p+r);
+            var shade=colour*(.22f+.94f*t);
+            shade.a=.14f;
+            c.Add(shade);c.Add(shade);
+            if(i==0)continue;
+            tri.Add(n-2);tri.Add(n-1);tri.Add(n);
+            tri.Add(n);tri.Add(n-1);tri.Add(n+1);
+        }
+    }
+
     public Mesh Bake(string id)
     {
         var mesh=new Mesh{name=id};

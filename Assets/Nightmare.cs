@@ -10,24 +10,43 @@ internal static partial class CreatureArt
         nacre=new(.176f,.253f,.287f,.86f), pitch=new(.009f,.006f,.017f,.92f),
         verdigris=new(.056f,.17f,.143f,.74f), wax=new(.464f,.396f,.343f,.49f);
 
-    // Rings fold back around a black well. Each arc has a separate gum
-    // line, with long teeth at the poles and needles along the sides.
+    // Torn lips recede into the host. Teeth grow in two uneven rows
+    // from the inner folds, with the deepest row disappearing in shadow.
     static void Throat(Shape m,Vector3 p,Quaternion q,float x,float y,float depth,int teeth)
     {
-        Vector3 At(float a,float r,float z)=>p+q*new Vector3(x*r*Cos(a),y*r*Sin(a),depth*z);
-        m.Ball(p,new(x,y,depth*.37f),hollow,24,q);
-        for(int j=0;j<3;j++)
+        Vector3 At(float a,float r,float z)
         {
-            float r=1.04f-j*.137f;
-            m.Seam(t=>At(Tau*t,r+.036f*Sin(t*43),.21f+j*.124f+.12f*Sin(7*Tau*t)),
-                64,x*(j==0?.132f:.084f),j==0?vein:j==1?sinew:gum,7);
+            float lobe=1+.089f*Sin(3*a)+.061f*Cos(7*a+.4f)+.047f*Sin(11*a);
+            float taper=.74f+.18f*Cos(2*a)-.14f*Sin(a);
+            return p+q*new Vector3(x*(r*lobe*taper*Cos(a)+.108f*Sin(4*a)*r+.121f*Sin(a)),
+                y*r*lobe*Sin(a),depth*(z+r*(.127f*Sin(3*a+1)+.11f*Sin(8*a))));
+        }
+        m.Surface(65,15,true,(u,t)=>At(Tau*u,1.49f*t,.15f+.39f*Gauss((t-.62f)*7)-.64f*Pow(t,7)),
+            gum,null,true,(u,t)=>Dye(Color.Lerp(hollow,vein,SmoothStep(0,1,(t-.43f)*5)),.44f+.68f*t+.19f*Sin(93*u)));
+        for(int j=0;j<4;j++)
+        {
+            float r=.82f+j*.116f;
+            m.Seam(t=>At(Tau*t,r+.053f*Sin(t*41+j),.46f-j*.111f+.088f*Sin(11*Tau*t+j)),
+                64,x*(j==0?.101f:.077f),j==1?sinew:j==2?gristle:vein,6);
         }
         for(int i=0;i<teeth;i++)
         {
-            float a=i*Tau/teeth, n=Grain(i+42);
-            var start=At(a,.84f,.43f);
-            m.Curve(start,At(a+.044f,.75f,.92f),At(a+.16f,.64f-.36f*n,.29f+.35f*n),
-                x*(.037f+.039f*n),.0004f,Dye(pearl,.48f+.52f*n),6,5);
+            float a=(i+.47f*Grain(i+11))*Tau/teeth, n=Grain(i+42);
+            float h=.88f-.15f*Grain(i+98);
+            m.Curve(At(a,h,.39f),At(a+.067f,.74f,.97f),At(a+.25f*(n-.35f),.71f-.42f*n,.32f+.45f*n),
+                x*(.038f+.048f*n),.00045f,Dye(bone,.28f+.64f*n),6,5);
+            if(i%3!=0)
+                m.Curve(At(a,.69f,.26f),At(a-.076f,.54f,.59f),At(a-.09f,.23f+.29f*n,.29f),
+                    x*.047f,.0004f,Dye(skull,.27f),5,4);
+            float l=1.2f+Grain(18*i)*.39f;
+            m.Curve(At(a,1.01f,.36f),At(a+.071f,l,.28f),At(a+.17f,l+.17f,-.99f),
+                x*.061f,.001f,i%3==0?gristle:vein,7,4);
+        }
+        for(int k=0;k<6;k++)
+        {
+            float a=.27f+.241f*k;
+            m.Curve(At(-a,.87f,.51f),At(-a-.6f,.524f,.293f),At(-PI+a,.82f,.49f),
+                .0017f,.0006f,Dye(nacre,.44f),7,3);
         }
     }
 
@@ -114,27 +133,26 @@ internal static partial class CreatureArt
                     new(.42f*s,1.061f,z-.052f,.032f),new(.368f*s,.806f,z+.048f,.018f),
                     new(.286f*s,.69f,z+.184f,.002f));
             }
-            // Corded ruff, thinning to a few long strands at the brisket.
-            for(int i=0;i<46;i++)
-            {
-                float b=Grain(i*5+s),h=.95f+.4f*Grain(i+53);
-                var a=new Vector3(s*(.123f+.185f*b),h,.384f+.22f*(1-b));
-                face.Curve(a-new Vector3(0,1.08f,.746f),new(s*(.37f+.09f*b),-.19f,.035f),
-                    new(s*(.252f+.219f*b),-.391f-.37f*Grain(i*73),-.17f+.267f*b),
-                    .031f,.001f,i%7==0?vein:Dye(ash,.31f+.59f*b),8,4,.056f);
-            }
         }
     }
 
     static void Briar(Shape face,Shape body)
     {
         // Two halves of the snout have pulled back around a vertical maw.
-        Throat(face,new(0,-.086f,.548f),Quaternion.Euler(11,0,0),.104f,.215f,.081f,37);
+        Throat(face,new(0,-.071f,.533f),Quaternion.Euler(11,0,0),.104f,.217f,.089f,37);
         foreach(int s in new[]{-1,1})
         {
+            for(int k=0;k<7;k++)
+            {
+                float x=(.011f+k*.021f)*s;
+                Tendon(face,k==0?vein:Dye(soot,1.2f+.79f*Grain(k*s)),19,7,1.2f,
+                    new(x,.291f,.013f,.005f),new(x*1.3f,.257f-.01f*k,.098f,.021f),
+                    new(x*.91f,.124f-.008f*k,.235f,.028f),new(x*.74f,.069f-.006f*k,.391f,.031f),
+                    new(x*.89f,.093f-.009f*k,.513f,.009f));
+            }
             var cut=new Vector3(s*.12f,-.074f,.493f);
-            face.Ball(cut,new(.065f,.137f,.069f),sinew,15,Quaternion.Euler(9,0,-11*s));
-            face.Ball(cut+new Vector3(.003f*s,.021f,.06f),new(.029f,.047f,.012f),hollow,13);
+            face.Ball(cut,new(.072f,.108f,.064f),gristle,15,Quaternion.Euler(9,0,-11*s));
+            face.Ball(cut+new Vector3(.003f*s,.021f,.06f),new(.019f,.044f,.012f),hollow,13);
             for(int j=0;j<11;j++)
             {
                 float u=j/10f;

@@ -102,7 +102,7 @@ internal static partial class CreatureArt
         if(kind==Species.Hart || kind==Species.Tusk || flyer)
         {
             bool boar=kind==Species.Tusk;
-            Color hide=boar?new(.091f,.073f,.081f,.24f):flyer?new(.129f,.03f,.042f,.47f):fur;
+            Color hide=boar?new(.053f,.041f,.032f,.24f):flyer?new(.129f,.03f,.042f,.47f):fur;
             neck=flyer?new(0,1.26f,.876f):new(0,boar?.846f:1.08f,.746f);
             if(flyer)
             {
@@ -147,6 +147,7 @@ internal static partial class CreatureArt
                                 new(.031f*toe,-.776f,.059f,.047f),new(.046f*toe,-.796f,.128f,.041f),
                                 new(.061f*toe,-.829f,.167f,.001f));
                         }
+                        Fetlock(leg,s,bend,hide);
                         Limb(leg,new(s*(boar?.257f:.213f),.842f,j==0?-.47f:.41f),"Leg");
                     }
                 }

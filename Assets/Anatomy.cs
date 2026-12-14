@@ -6,7 +6,7 @@ using static UnityEngine.Mathf;
 internal static partial class CreatureArt
 {
     const float Tau=2*PI;
-    static readonly Color skull=new(.594f,.536f,.408f,.37f), gum=new(.142f,.011f,.009f,.52f),
+    static readonly Color skull=new(.417f,.368f,.279f,.37f), gum=new(.142f,.011f,.009f,.52f),
         hollow=new(.0031f,.0018f,.002f,.107f), blood=new(.236f,.014f,.009f,.64f),
         gristle=new(.17f,.059f,.037f,.54f), soot=new(.036f,.028f,.022f,.23f);
     static float Grain(int k)=>Repeat(Sin(k*34.115f+17.4f)*4567.196f,1);
@@ -59,8 +59,17 @@ internal static partial class CreatureArt
             Carve(face,skull,.68f,new(-.254f,.051f,.054f,.025f),new(-.133f,.211f,.201f,.031f),
                 new(.044f,.196f,.221f,.016f),new(.159f,.142f,.172f,-.002f),new(.217f,.106f,.131f,-.03f),
                 new(.379f,.091f,.091f,-.071f),new(.537f,.081f,.067f,-.111f),new(.611f,.011f,.018f,-.135f));
+            Tendon(face,Dye(skull,.7f),17,9,1,new(-.079f,-.277f,.46f,.017f),
+                new(-.043f,-.309f,.519f,.026f),new(.017f,-.317f,.529f,.024f),
+                new(.057f,-.298f,.489f,.019f),new(.081f,-.277f,.459f,.01f));
+            for(int i=-3;i<=3;i++)
+            {
+                var p=new Vector3(.012f*i,-.302f+.003f*Abs(i),.533f-.005f*Abs(i));
+                face.Curve(p,p+new Vector3(.003f*i,.021f,.022f),
+                    p+new Vector3(.003f*i,.026f+Grain(i+13)*.056f,.039f),.008f,.001f,Dye(bone,.76f),6,5);
+            }
             Carve(face,hollow,.6f,new(.11f,.12f,.06f,-.14f),new(.281f,.09f,.076f,-.191f),
-                new(.527f,.043f,.047f,-.255f),new(.563f,.003f,.002f,-.262f));
+                new(.433f,.037f,.019f,-.226f),new(.472f,.002f,.002f,-.24f));
         }
         else
         {
@@ -73,16 +82,26 @@ internal static partial class CreatureArt
         {
             float x=boar?.19f:.147f;
             float z=boar?.175f:.134f;
-            Vector3 eye=new(x*s,.039f,z);
-            // Recessed orbits. A very small glint stays visible in the shadow.
-            face.Ball(eye,new(.074f,.065f,.062f),hollow,20,Quaternion.Euler(0,s*32,s*21));
-            var glow=eye+new Vector3(.029f*s,-.007f,.05f);
-            face.Ball(glow,new(.011f,.009f,.01f),boar?eyes:frost,9);
-            face.Ball(new(.049f*s,boar?-.06f:-.102f,boar?.54f:.536f),
-                new(.029f,.021f,boar?.017f:.069f),hollow,11,Quaternion.Euler(17,18*s,19*s));
+            Orbit(face,s,x,z,boar);
+            if(!boar)
+            {
+                // Open nasal fissures and a thin, broken bridge.
+                face.Ball(new(.039f*s,-.105f,.548f),new(.026f,.042f,.066f),hollow,13,Quaternion.Euler(31,14*s,14*s));
+                Tendon(face,Dye(skull,.73f),17,8,1.1f,new(.016f*s,-.013f,.433f,.026f),
+                    new(.011f*s,-.063f,.539f,.019f),new(.026f*s,-.119f,.61f,.012f),new(.042f*s,-.15f,.595f,.001f));
+                for(int j=0;j<4;j++)
+                {
+                    float t=j*.016f;
+                    face.Curve(new(s*(.112f-t),.113f,.095f),new(s*(.088f-t),-.028f,.394f),
+                       new(s*(.064f-t),-.056f,.502f),.012f,.002f,j==2?gristle:Dye(skull,.54f+.09f*j),12,6);
+                }
+                Tendon(face,gristle,18,9,1.4f,new(.134f*s,-.11f,.162f,.04f),
+                    new(.111f*s,-.198f,.22f,.05f),new(.056f*s,-.252f,.376f,.038f),
+                    new(.017f*s,-.278f,.509f,.009f));
+            }
             Tendon(face,boar?hide:skull,19,10,1,
-                new(.04f*s,.048f,.295f,.017f),new(x*s,.115f,z+.044f,.038f),
-                new((x+.075f)*s,.101f,z-.044f,.039f),new(.23f*s,.139f,-.11f,.011f));
+                new(.057f*s,.064f,.185f,.011f),new(x*s,.097f,z+.018f,.029f),
+                new((x+.067f)*s,.078f,z-.055f,.029f),new(.179f*s,.09f,-.073f,.008f));
             Tendon(face,boar?gristle:skull,16,9,1,
                 new(x*s,.096f,.024f,.058f),new((x+.079f)*s,-.047f,.138f,.026f),
                 new(.136f*s,-.104f,.246f,.03f),new(.073f*s,-.14f,.52f,.015f));
@@ -92,12 +111,12 @@ internal static partial class CreatureArt
             face.Curve(new(.14f*s,-.082f,.171f),new(.092f*s,-.22f,.253f),new(.092f*s,-.226f,.364f),.031f,.016f,gum);
             for(int j=0;j<13;j++)
             {
-                float f=j/13f,dist=.211f+.326f*f;
+                float f=(j+.45f*Grain(j*s+24))/13f,dist=.211f+.326f*f;
                 float length=.027f+Grain(718*j+s)*.066f;
-                float width=.125f-.05f*f;
-                float y=-.102f-.068f*f;
+                float width=.118f-.053f*f;
+                float y=-.103f-.062f*f;
                 face.Curve(new(s*width,y,dist),new(s*(width+.01f),y-.037f,dist+.011f),
-                    new((width-.004f)*s,y-length,dist-.011f),.015f,.001f,Dye(bone,.74f+.26f*Grain(j)),5,5);
+                    new((width-.004f)*s,y-length*(j%5==0?1.47f:1f),dist-.011f),.015f,.001f,Dye(bone,.74f+.26f*Grain(j)),5,5);
                 face.Spindle(new(s*width,y-.132f,dist),new(s*width,y-.134f+length*.9f,dist+.016f),.012f,.001f,bone,6);
             }
             for(int j=0;j<5;j++)
@@ -132,14 +151,6 @@ internal static partial class CreatureArt
                 }
             }
         }
-        for(int j=0;j<620;j++)
-        {
-            float a=j*2.4f,z=.704f*Sin(j*5.04f);
-            float radius=Sqrt(Max(.04f,1-z*z/.72f));
-            var start=new Vector3((boar?.37f:.282f)*Cos(a)*radius,.951f+(.381f+.067f*z)*Sin(a)*radius,z);
-            float n=Grain(j+912);
-            var d=new Vector3(Cos(a)*(.06f+.077f*n),Sin(a)*(.136f+.15f*n)-.097f,-.227f*n);
-            body.Curve(start,start+d*.75f+Vector3.up*.044f,start+d,.023f,.0008f,Dye(hide,.43f+1.22f*n),3,4);
-        }
+        Pelt(body,face,boar);
     }
 }
