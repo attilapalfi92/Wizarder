@@ -145,9 +145,14 @@ internal sealed class Cleave
         veil.Draw(Charge,Age,distance,Time.unscaledTime-impact);
     }
 
-    internal void Clear()
+    internal void Clear(bool discarding=false)
     {
-        foreach(var h in held) if(h.body) h.body.isKinematic=false;
+        // Reset removes the suspended shards immediately. Do not wake them
+        // or let a delayed release touch colliders from the previous world.
+        if(!discarding)foreach(var h in held) if(h.body) h.body.isKinematic=false;
+        pending.Clear();
+        targets=null;
+        walls.Clear();
         held.Clear();
         active=Charging=false;
         fired=impact=-10;

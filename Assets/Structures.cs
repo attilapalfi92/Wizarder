@@ -53,9 +53,14 @@ internal sealed partial class Structures
         return null;
     }
 
-    internal void Reset()
+    internal void ClearDebris()
     {
         ClearFalls();
+        while(fallen.Count>0) Recycle();
+    }
+
+    internal void Restore()
+    {
         foreach(var s in sections.Values)
         {
             s.struckByTower=false;
@@ -68,7 +73,6 @@ internal sealed partial class Structures
             s.obj.SetActive(true);
             s.damage=0;
         }
-        while(fallen.Count>0) Recycle();
     }
     void Recycle()
     {

@@ -9,6 +9,8 @@ public sealed partial class Courtyard : MonoBehaviour
     readonly List<Stone> pieces = new();
     Breakables props;
     Paving paving;
+    Stone monument;
+    bool restoring;
     Material stone;
     CharacterController walker;
     Veil veil;
@@ -85,6 +87,7 @@ public sealed partial class Courtyard : MonoBehaviour
         props.RememberLayout();
         props.buildings.Warmup();
         paving=new Paving(stone);
+        monument=Stone.Create(stone);
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
         sky.name="Moon and cloud";
         Destroy(sky.GetComponent<Collider>());
@@ -130,6 +133,13 @@ public sealed partial class Courtyard : MonoBehaviour
             Application.targetFrameRate=24;
             StartCoroutine(PhysicsCheck());
         }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-resetCheck"))
+        {
+            testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
+            StartCoroutine(ResetCheck());
+        }
         else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-motionCheck"))
         {
             testing=true;
@@ -161,15 +171,41 @@ public sealed partial class Courtyard : MonoBehaviour
         else Cursor.lockState=CursorLockMode.Locked;
     }
 
+    // Bootstrap and fixed-step fixtures need an immediate world. A player
+    // reset crosses a frame boundary so Unity can retire destroyed bodies
+    // and their native meshes before we reactivate the original colliders.
     void ResetCourt()
     {
-        ClearEffects();
-        props.Reset();
-        paving.Reset();
-        foreach(var part in pieces) part.Remove();
-        pieces.Clear();
-        pieces.Add(Stone.Create(stone));
+        ClearCourt();
+        RestoreCourt();
+    }
+
+    void BeginReset()
+    {
+        if(restoring)return;
+        Debug.Log($"Court reset requested at frame {Time.frameCount}, blocks={props.buildings.ReleasedBlocks}, stones={pieces.Count}, kills={props.hunt.Kills}");
+        ClearCourt();
+        restoring=true;
+        Time.timeScale=0;
+        Debug.Log("Court reset cleared effects and debris");
+    }
+
+    void ClearCourt()
+    {
         walker.enabled=false;
+        ClearEffects(discarding:true);
+        props.ClearDebris();
+        paving.ClearRubble();
+        foreach(var part in pieces) if(part!=monument)part.Remove();
+        pieces.Clear();
+    }
+
+    void RestoreCourt()
+    {
+        props.Restore();
+        paving.Restore();
+        if(!monument.obj.activeSelf)monument.obj.SetActive(true);
+        pieces.Add(monument);
         walker.transform.position=new Vector3(0,.02f,-6.35f);
         walker.enabled=true;
         yaw=travelYaw=bodyYaw=bodyPitch=0; pitch=-3.6f;
@@ -257,6 +293,20 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void Update()
     {
+        if(restoring)
+        {
+            try
+            {
+                RestoreCourt();
+                Debug.Log($"Court reset restored at frame {Time.frameCount}");
+            }
+            finally
+            {
+                restoring=false;
+                Time.timeScale=1;
+            }
+            return;
+        }
         if(testing) return;
         var keys=Keyboard.current;
         var mouse=Mouse.current;
@@ -268,7 +318,6 @@ public sealed partial class Courtyard : MonoBehaviour
             else if(mouse.leftButton.wasPressedThisFrame)Cursor.lockState=CursorLockMode.Locked;
             return;
         }
-        props.hunt.Tick(walker.transform.position);
         if(keys.escapeKey.wasPressedThisFrame)
         {
             if(Charging) { if(quick>=0) elements.Cancel(); else if(fire) pyre.Clear(); else spell.Clear(); }
@@ -282,7 +331,8 @@ public sealed partial class Courtyard : MonoBehaviour
             return;
         }
         if(keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
-        if(keys.rKey.wasPressedThisFrame) ResetCourt();
+        if(keys.rKey.wasPressedThisFrame){BeginReset();return;}
+        props.hunt.Tick(walker.transform.position);
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
@@ -360,11 +410,11 @@ public sealed partial class Courtyard : MonoBehaviour
         else spell.Release(Aim());
     }
 
-    void ClearEffects()
+    void ClearEffects(bool discarding=false)
     {
         mage?.ResetPose();
         elements?.Clear();
-        foreach(var wave in waves) wave.Clear();
+        foreach(var wave in waves) wave.Clear(discarding);
         foreach(var disc in discs) disc.Clear();
         Shader.SetGlobalVector("_Bonfire",Vector4.zero);
         Shader.SetGlobalVector("_Ember",Vector4.zero);
@@ -375,6 +425,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
+        if(restoring)return;
         props.buildings.Tick();
         props.TrackLanterns();
         elements.Tick(Palm);

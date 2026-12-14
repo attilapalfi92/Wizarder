@@ -8,7 +8,7 @@ internal sealed class Paving
     readonly Material stone;
     readonly BoxCollider[,] tiles=new BoxCollider[16,16];
     readonly List<GameObject> rubble=new();
-    GameObject surface;
+    GameObject surface,intact;
 
     public Paving(Material material)
     {
@@ -25,9 +25,8 @@ internal sealed class Paving
         }
     }
 
-    public void Reset()
+    internal void ClearRubble()
     {
-        foreach(var tile in tiles) tile.enabled=true;
         foreach(var go in rubble)
         {
             go.SetActive(false);
@@ -35,17 +34,36 @@ internal sealed class Paving
             Object.Destroy(go);
         }
         rubble.Clear();
-        Rebuild();
+        if(surface && surface!=intact) RetireSurface();
+    }
+
+    public void Restore()
+    {
+        if(!intact)
+        {
+            Rebuild();
+            intact=surface;
+        }
+        if(surface==intact)return;
+        foreach(var tile in tiles) if(!tile.enabled)tile.enabled=true;
+        surface=intact;
+        surface.SetActive(true);
+    }
+
+    void RetireSurface()
+    {
+        surface.SetActive(false);
+        if(surface!=intact)
+        {
+            Object.Destroy(surface.GetComponent<MeshFilter>().sharedMesh);
+            Object.Destroy(surface);
+        }
+        surface=null;
     }
 
     void Rebuild()
     {
-        if(surface)
-        {
-            surface.SetActive(false);
-            Object.Destroy(surface.GetComponent<MeshFilter>().sharedMesh);
-            Object.Destroy(surface);
-        }
+        if(surface) RetireSurface();
         var batch=new Masonry();
         var state=Random.state;
         Random.InitState(118);

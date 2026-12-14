@@ -98,6 +98,8 @@ Tower modules share pre-cut courses. Keep tower collisions tied to contact speed
 
 Use the Windows player with `-batchmode -physicsCheck` for fixed-step drop, friction, recut, tree, paving, support loss and reset checks. Review the contact and rest captures under `Logs` and run `-spellCheck` for the live cast and impact timing.
 
+When changing reset behavior, run `-batchmode -resetCheck`. In play, R cancels casts and retires debris with the walker disabled. The next Update restores the saved court and resumes simulation. Keep cached, intact paving and monument geometry separate from disposable fragments. The synchronous startup and fixed-step helpers bypass the frame boundary, so the physics check alone does not cover the interactive path.
+
 ## Working practices
 
 The user wants each completed change committed and pushed to the configured remote. Check the branch and working tree before staging.

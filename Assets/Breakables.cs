@@ -127,15 +127,24 @@ internal sealed class Breakables
     public void SetLights(Vector4[] lights)
     {
         lights.CopyTo(initialLanterns,0);
-        Reset();
+        ClearDebris();
+        Restore();
     }
-    public void Reset()
+    internal void ClearDebris()
     {
         hunt.Reset();
-        buildings.Reset();
+        buildings.ClearDebris();
         foreach(var p in parts) if(!p.original) Delete(p);
         parts.Clear();
-        foreach(var p in originals) {p.obj.SetActive(true); parts.Add(p);}
+    }
+    internal void Restore()
+    {
+        buildings.Restore();
+        foreach(var p in originals)
+        {
+            if(!p.obj.activeSelf)p.obj.SetActive(true);
+            parts.Add(p);
+        }
         foreach(var (part,position,rotation) in looseProps)
         {
             var body=part.body;

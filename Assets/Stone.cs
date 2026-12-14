@@ -10,6 +10,7 @@ internal sealed class Stone
     readonly List<Face> faces;
     readonly Mesh mesh;
     readonly bool anchored;
+    readonly bool original;
     readonly struct Face
     {
         internal readonly Vector3[] points;
@@ -51,11 +52,12 @@ internal sealed class Stone
         Join(bottom, shoulder);
         Join(shoulder, crown);
         Join(crown, tip);
-        return new Stone(material, faces, Vector3.zero, Quaternion.identity, true);
+        return new Stone(material, faces, Vector3.zero, Quaternion.identity, true, true);
     }
 
-    Stone(Material material, List<Face> polygons, Vector3 position, Quaternion rotation, bool anchored)
+    Stone(Material material, List<Face> polygons, Vector3 position, Quaternion rotation, bool anchored, bool original=false)
     {
+        this.original=original;
         this.anchored=anchored;
         faces = polygons;
         var geometry = new Masonry();
@@ -88,6 +90,7 @@ internal sealed class Stone
     internal void Remove()
     {
         obj.SetActive(false);
+        if(original)return; // Keep the intact, cooked monument for the next reset.
         Object.Destroy(obj);
         Object.Destroy(mesh);
     }
