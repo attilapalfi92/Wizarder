@@ -7,7 +7,8 @@ internal sealed partial class Wizard
     internal Vector3 PortraitCenter=>head.TransformPoint(0,.12f,0);
     readonly MeshFilter locks;
     readonly Mesh fieldHair,portraitHair;
-    readonly Material hair=new Material(Resources.Load<Shader>("Raven"));
+    readonly Material hair;
+    readonly Likeness likeness;
     readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2],shoes=new Transform[2];
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
     static readonly Color silk=new(.014f,.013f,.019f,.045f), velvet=new(.024f,.023f,.028f,.105f),
@@ -315,6 +316,23 @@ internal sealed partial class Wizard
         head=new GameObject("Head").transform;
         head.SetParent(torso,false);
         head.localPosition=new Vector3(0,.567f,.029f);
+        likeness=Likeness.Mount(head);
+        if(likeness==null)
+        {
+            hair=new Material(Resources.Load<Shader>("Raven"));
+            locks=DefaultHead(head,material,out fieldHair,out portraitHair,hair);
+        }
+        for(int i=0;i<2;i++)
+        {
+            Arms(i,i*2-1);
+            Legs(i,i*2-1);
+        }
+        BindCoat();
+        focus=WizardArt.Staff(elbows[1],material);
+    }
+
+    static MeshFilter DefaultHead(Transform head,Material material,out Mesh fieldHair,out Mesh portraitHair,Material hair)
+    {
         var portrait=Resources.Load<Shader>("Portrait");
         void Surface(string name,string texture,int part)
         {
@@ -331,27 +349,25 @@ internal sealed partial class Wizard
         Surface("Brows","BrowHair",3);
         var raven=new GameObject("Raven hair and beard");
         raven.transform.SetParent(head,false);
-        locks=raven.AddComponent<MeshFilter>();
+        var locks=raven.AddComponent<MeshFilter>();
         locks.sharedMesh=fieldHair=WizardArt.Hair(false);
         portraitHair=WizardArt.Hair(true);
         raven.AddComponent<MeshRenderer>().sharedMaterial=hair;
         Diadem(head,material);
-        for(int i=0;i<2;i++)
-        {
-            Arms(i,i*2-1);
-            Legs(i,i*2-1);
-        }
-        BindCoat();
-        focus=WizardArt.Staff(elbows[1],material);
-
+        return locks;
     }
 
     public void Pose(Vector3 at,float yaw,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null)
     {
         root.gameObject.SetActive(visible);
         if(!visible && eye==null)return;
-        var desiredHair=eye==null || (eye.position-head.position).sqrMagnitude<1.7f?portraitHair:fieldHair;
-        if(locks.sharedMesh!=desiredHair)locks.sharedMesh=desiredHair;
+        bool near=eye==null || (eye.position-head.position).sqrMagnitude<1.7f;
+        if(likeness!=null)likeness.Detail(near);
+        else
+        {
+            var desiredHair=near?portraitHair:fieldHair;
+            if(locks.sharedMesh!=desiredHair)locks.sharedMesh=desiredHair;
+        }
         float pace=gait.pace,step=gait.Swing,breath=Sin(Time.time*2.57f);
         // Sweep in, turn the wrist up and brace. On release the shoulder leads
         // the wrist, then the head and the coat settle on separate beats.
@@ -386,7 +402,7 @@ internal sealed partial class Wizard
         torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+step*3);
         head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f+gait.turn*6,draw*4-rest*1.35f-bank*.73f-step*2);
         Drape(settle);
-        hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step-.034f*gait.turn-.012f*gait.direction.x*pace,-.043f*pace-.019f*gait.run*pace-.023f*draw+.022f*drive,0,0));
+        if(hair)hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step-.034f*gait.turn-.012f*gait.direction.x*pace,-.043f*pace-.019f*gait.run*pace-.023f*draw+.022f*drive,0,0));
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
