@@ -40,10 +40,10 @@ Shader "Wizarder/Raven"
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float nl=saturate(dot(n,l)*.76+.24)*shade;
        float tangent=dot(along,h);
-       float sheen=pow(saturate(1-tangent*tangent),24)*pow(saturate(dot(n,h)),4);
+       float sheen=pow(saturate(1-tangent*tangent),14)*pow(saturate(dot(n,h)),4);
        float3 light=.27+(.73+.38*sun)*nl+FireLight(i.p);
        float3 c=float3(.014,.013,.016)*light*(.64+.53*fiber);
-       c+=float3(.043,.049,.065)*sheen*nl*fiber*fiber;
+       c+=float3(.031,.037,.049)*sheen*nl*fiber;
        c+=float3(.048,.061,.082)*edge*fiber*(.38+.62*saturate(n.y+.5));
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(.43,1,ao),1);

@@ -4,6 +4,8 @@ using static UnityEngine.Mathf;
 internal sealed partial class Wizard
 {
     readonly Transform root,torso,head,focus;
+    readonly MeshFilter locks;
+    readonly Mesh fieldHair,portraitHair;
     readonly Material hair=new Material(Resources.Load<Shader>("Raven"));
     readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2],shoes=new Transform[2];
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
@@ -326,7 +328,12 @@ internal sealed partial class Wizard
         Surface("Human","Complexion",0);
         Surface("Eyes","BrownEyes",1);
         Surface("Brows","BrowHair",3);
-        WizardArt.Hair(head,hair);
+        var raven=new GameObject("Raven hair and beard");
+        raven.transform.SetParent(head,false);
+        locks=raven.AddComponent<MeshFilter>();
+        locks.sharedMesh=fieldHair=WizardArt.Hair(false);
+        portraitHair=WizardArt.Hair(true);
+        raven.AddComponent<MeshRenderer>().sharedMaterial=hair;
         Diadem(head,material);
         for(int i=0;i<2;i++)
         {
@@ -342,6 +349,8 @@ internal sealed partial class Wizard
     {
         root.gameObject.SetActive(visible);
         if(!visible && eye==null)return;
+        var desiredHair=eye==null || (eye.position-head.position).sqrMagnitude<1.7f?portraitHair:fieldHair;
+        if(locks.sharedMesh!=desiredHair)locks.sharedMesh=desiredHair;
         float pace=gait.pace,step=gait.Swing,breath=Sin(Time.time*2.57f);
         // Sweep in, turn the wrist up and brace. On release the shoulder leads
         // the wrist, then the head and the coat settle on separate beats.

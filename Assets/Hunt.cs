@@ -20,6 +20,7 @@ internal sealed class Hunt
         public CapsuleCollider hitbox;
         public SphereCollider mouth;
         public MobContact contact;
+        internal bool distant;
         public Renderer[] render;
         public string[] parts;
         public Transform[] joints;
@@ -36,6 +37,29 @@ internal sealed class Hunt
     readonly Remains gore=new();
     readonly GameObject[] originals=new GameObject[Catalog.Length];
     internal Mob GraveKeeper{get;private set;}
+    readonly Mesh[][] portrait=new Mesh[Catalog.Length][],field=new Mesh[Catalog.Length][];
+    static Mesh[] Meshes(GameObject model)
+    {
+        var parts=model.GetComponentsInChildren<Renderer>(true);
+        var set=new Mesh[parts.Length];
+        for(int j=0;j<parts.Length;j++)
+            set[j]=parts[j] is SkinnedMeshRenderer skin?skin.sharedMesh:parts[j].GetComponent<MeshFilter>().sharedMesh;
+        return set;
+    }
+
+    void Detail(Mob m,float distanceSq)
+    {
+        bool far=distanceSq>(m.distant?18*18:22*22);
+        if(far==m.distant)return;
+        m.distant=far;
+        var meshes=(far?field:portrait)[(int)m.species];
+        for(int j=0;j<m.render.Length;j++)
+        {
+            var part=m.render[j];
+            if(part is SkinnedMeshRenderer skin)skin.sharedMesh=meshes[j];
+            else part.GetComponent<MeshFilter>().sharedMesh=meshes[j];
+        }
+    }
     internal Mob Last;
     internal int Kills;
     internal int ActiveRemains=>gore.Active;
@@ -43,7 +67,15 @@ internal sealed class Hunt
     {
         var saved=Random.state;
         Random.InitState(1731);
-        for(int i=0;i<originals.Length;i++) originals[i]=Build((Species)i);
+        for(int i=0;i<originals.Length;i++)
+        {
+            originals[i]=Build((Species)i);
+            portrait[i]=Meshes(originals[i]);
+            var sample=Build((Species)i,true);
+            field[i]=Meshes(sample);
+            Object.Destroy(sample.GetComponentInChildren<Renderer>(true).sharedMaterial);
+            Object.Destroy(sample);
+        }
         Spawn(Species.Hart,-1,-23);
         Spawn(Species.Weaver,4,-31);
         Spawn(Species.Drake,-4,-42);
@@ -146,6 +178,7 @@ internal sealed class Hunt
                 if(m.root.gameObject.activeSelf)m.root.gameObject.SetActive(false);
                 continue;
             }
+            Detail(m,d);
             if(!m.root.gameObject.activeSelf)m.root.gameObject.SetActive(true);
             if(d>62*62)continue;
             var v=player-p;v.y=0;

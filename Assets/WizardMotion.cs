@@ -67,7 +67,10 @@ internal sealed partial class Wizard
             float trail=gait.pace*(10+7*gait.run+4*Sin(Tau*(gait.phase-.16f)+k*PI));
             panels[k].localPosition=panels[k+2].localPosition=legs[k].localPosition;
             panels[k].localRotation=face*Quaternion.Euler(Min(-2,bend*.96f-5),0,flare*.8f);
-            panels[k+2].localRotation=face*Quaternion.Euler(Max(4,bend*.83f)+trail+settle*9+1.2f*Sin(Time.time*2.5f+k),0,flare*.64f);
+            float billow=Sin(Time.time*2.5f+k)+.42f*Sin(Time.time*4.1f+1.9f*k);
+            float sweep=gait.turn*9*(1+.38f*gait.run);
+            panels[k+2].localRotation=face*Quaternion.Euler(Max(4,bend*.83f)+trail+
+                settle*9+1.6f*billow+Evade*11,-sweep,flare*.64f-.48f*sweep);
         }
     }
 

@@ -5,6 +5,8 @@ using static UnityEngine.Mathf;
 // One material and one combined mesh per moving joint.
 internal sealed class Shape
 {
+    internal readonly bool Reduced;
+    internal Shape(bool reduced=false){Reduced=reduced;}
     readonly List<Vector3> v=new();
     readonly List<Color> c=new();
     readonly List<int> tri=new();
@@ -14,6 +16,7 @@ internal sealed class Shape
                         System.Func<float,float,float> shade=null,bool flip=false,
                         System.Func<float,float,Color> attributes=null)
     {
+        if(Reduced){cols=Max(3,(cols+1)/2);rows=Max(1,(rows+1)/2);}
         int width=closed?cols:cols+1, start=v.Count;
         for(int j=0;j<=rows;j++)
         for(int i=0;i<width;i++)
@@ -95,6 +98,7 @@ internal sealed class Shape
     }
     public void Ball(Vector3 center,Vector3 radii,Color tint,int sides=14,Quaternion rotation=default)
     {
+        if(Reduced)sides=Max(5,(sides+1)/2);
         if(rotation==default) rotation=Quaternion.identity;
         int start=v.Count,rows=Max(5,sides/2);
         for(int j=0;j<=rows;j++)
@@ -114,6 +118,7 @@ internal sealed class Shape
 
     public void Curve(Vector3 a,Vector3 b,Vector3 end,float width,float tip,Color tint,int steps=7,int sides=6,float sway=0)
     {
+        if(Reduced){steps=Max(3,(steps+1)/2);sides=Max(3,(sides+1)/2);}
         Vector3 axis=(end-a).normalized;
         Vector3 refAxis=Vector3.Cross(axis,Abs(axis.y)<.94f?Vector3.up:Vector3.forward).normalized;
         int start=v.Count;

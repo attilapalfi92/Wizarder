@@ -7,7 +7,7 @@ internal static class WizardArt
 {
     const float Tau=PI*2;
     public const float Core=.98f, Heel=.98f;
-    public static void Hair(Transform head,Material raven)
+    public static Mesh Hair(bool portrait)
     {
         var hair=new Shape();
         int id=0;
@@ -16,7 +16,7 @@ internal static class WizardArt
             float seed=++id*2.39996f;
             var rows=new Vector4[points.Length];
             for(int i=0;i<rows.Length;i++) rows[i]=points[i];
-            int steps=3*(rows.Length-1);
+            int steps=(portrait?3:2)*(rows.Length-1);
             Vector3 At(float t)=>Shape.Profile(rows,t);
             var rings=new (Vector3 p,Vector3 x,Vector3 y,Vector3 axis)[steps+1];
             var side=Vector3.right;
@@ -44,9 +44,9 @@ internal static class WizardArt
                 var axis=rings[RoundToInt(t*steps)].axis;
                 return new Color(u+id,axis.x,axis.y,axis.z);
             }
-            hair.Surface(12,steps,false,(u,t)=>Strand(u,t,1),Color.white,flip:true,attributes:Fiber);
+            hair.Surface(portrait?12:8,steps,false,(u,t)=>Strand(u,t,1),Color.white,flip:true,attributes:Fiber);
             // Broken silhouettes at the temples, along the jaw and at the ends.
-            for(int i=0;i<2;i++)
+            for(int i=0;i<(portrait?2:1);i++)
             {
                 float a=seed+i*.34f;
                 hair.Surface(3,steps,false,(u,t)=>{
@@ -134,7 +134,7 @@ internal static class WizardArt
             }
         }
         Lock(.012f,.006f,new(0,.046f,.08f),new(0,.024f,.085f),new(.003f,-.015f,.097f),new(-.006f,-.081f,.124f));
-        hair.Mount(head,Vector3.zero,raven,"Raven hair and beard");
+        return hair.Bake("Raven hair and beard");
     }
 
     public static Transform Staff(Transform glove,Material wood)

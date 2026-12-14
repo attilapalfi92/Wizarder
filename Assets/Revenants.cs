@@ -83,7 +83,7 @@ internal static partial class CreatureArt
             for(int j=0;j<4;j++)
                 body.Curve(new(.271f*s,1.589f,.087f),new(.189f*s,1.25f-.093f*j,.336f),
                     new(0,1.287f-.053f*j,.243f),.013f,.005f,j==0?hem:iron,19);
-            var arm=new Shape();
+            var arm=new Shape(body.Reduced);
             Tendon(arm,linen,27,16,1.2f,new(0,.108f,0,.033f),new(0,-.004f,0,.146f),
                 new(.064f*s,-.202f,-.052f,.088f),new(.097f*s,-.416f,-.088f,.071f),
                 new(.148f*s,-.566f,.064f,.083f),new(.187f*s,-.73f,.173f,.039f));
@@ -150,7 +150,7 @@ internal static partial class CreatureArt
                 Slab(body,new((.187f+i*.035f)*s,.817f+.194f*i,.028f),new(.221f,.146f,.321f),s*(i*9-11),i%3==0?ore:shale);
                 Slab(body,new((.132f+i*.027f)*s,.902f+.154f*i,.29f),new(.153f,.108f,.163f),s*29,shale);
             }
-            var arm=new Shape();
+            var arm=new Shape(body.Reduced);
             Tendon(arm,soot,24,12,1,new(0,.174f,0,.201f),new(.12f*s,-.011f,0,.252f),
                 new(.252f*s,-.452f,-.088f,.122f),new(.233f*s,-.794f,.168f,.207f),new(.272f*s,-1.019f,.26f,.083f));
             for(int i=0;i<7;i++)
@@ -170,7 +170,7 @@ internal static partial class CreatureArt
                     new(.139f*s,-1.319f+.083f*Grain(++seed),.312f+a,.002f));
             }
             limb(arm,new(.466f*s,1.536f,-.04f),"Arm");
-            var leg=new Shape();
+            var leg=new Shape(body.Reduced);
             for(int j=0;j<4;j++)
                 Slab(leg,new(.042f*s*j,-j*.219f,j==2?.126f:.048f),new(.224f,.213f,.207f),s*(17-j*6),shale);
             Slab(leg,new(.147f*s,-.812f,.148f),new(.283f,.147f,.398f),3,shale);

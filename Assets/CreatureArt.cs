@@ -75,7 +75,7 @@ internal static partial class CreatureArt
         }
     }
 
-    internal static GameObject Build(Species kind)
+    internal static GameObject Build(Species kind,bool reduced=false)
     {
         var spec=Catalog[(int)kind];
         var root=new GameObject(spec.Title);
@@ -85,7 +85,7 @@ internal static partial class CreatureArt
         mat.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
         if(kind==Species.Colossus)mat.SetFloat("_Mineral",1);
         mat.SetTexture("_Skin",Resources.Load<Texture2D>("Library/"+spec.Surface));
-        var body=new Shape(); var face=new Shape();
+        var body=new Shape(reduced); var face=new Shape(reduced);
         var neck=Vector3.zero;
         bool flyer=kind==Species.Drake;
         void Limb(Shape part,Vector3 at,string name)=>part.Mount(root.transform,at,mat,name);
@@ -122,7 +122,7 @@ internal static partial class CreatureArt
             {
                 if(flyer)
                 {
-                    var talon=new Shape();
+                    var talon=new Shape(reduced);
                     talon.Ball(new(0,-.09f,-.026f),new(.128f,.206f,.187f),hide);
                     talon.Spindle(new(0,-.16f,.04f),new(.071f*s,-.281f,-.47f),.105f,.063f,iron,10);
                     for(int digit=-1;digit<=1;digit++)
@@ -133,7 +133,7 @@ internal static partial class CreatureArt
                 {
                     for(int j=0;j<2;j++)
                     {
-                        var leg=new Shape();
+                        var leg=new Shape(reduced);
                         float bend=j==0?.112f:-.154f;
                         Tendon(leg,hide,32,17,.65f,new(0,.246f,-.061f,.025f),new(0,.024f,0,.177f),
                             new(.012f*s,-.16f,.049f,.155f),new(.026f*s,-.317f,bend*.43f,.097f),
@@ -152,7 +152,7 @@ internal static partial class CreatureArt
                 }
                 if(flyer)
                 {
-                    var wing=new Shape();
+                    var wing=new Shape(reduced);
                     var wrist=new Vector3(s*.969f,.717f,.13f);
                     Tendon(wing,hide,21,11,.68f,new(0,0,0,.139f),new(.43f*s,.191f,-.011f,.112f),
                         new(.67f*s,.434f,.09f,.065f),new(wrist.x,wrist.y,wrist.z,.069f));
@@ -186,7 +186,7 @@ internal static partial class CreatureArt
             }
             if(flyer)
             {
-                var rudder=new Shape();
+                var rudder=new Shape(reduced);
                 rudder.Curve(Vector3.zero,new(.079f,-.427f,-.632f),new(0,.099f,-1.502f),.121f,.013f,hide,18);
                 Limb(rudder,new(0,.951f,-.598f),"Rudder");
             }
@@ -252,7 +252,7 @@ internal static partial class CreatureArt
                 face.Curve(new(s*.098f,-.089f,.102f),new(s*.265f,-.189f,.396f),new(s*.031f,-.421f,.277f),.083f,0,scorpion?skull:gristle);
                 for(int j=0;j<4;j++)
                 {
-                    var limb=new Shape();
+                    var limb=new Shape(reduced);
                     float z=(j-1.6f)*.39f;
                     var knee=new Vector3(s*(.565f+.183f*Sin(j)),.406f+.218f*Sin(j),z);
                     var end=new Vector3(s*(1.055f+.119f*Sin(j)),-.539f,z*1.87f);
@@ -276,7 +276,7 @@ internal static partial class CreatureArt
                     Limb(limb,new(s*.211f,.54f,z*.46f),"Leg");
                 }
                 if(!scorpion) continue;
-                var pincer=new Shape();
+                var pincer=new Shape(reduced);
                 var knuckle=new Vector3(.346f*s,.11f,.471f);
                 pincer.Spindle(Vector3.zero,knuckle,.086f,.135f,iron);
                 pincer.Ball(knuckle,new(.177f,.151f,.241f),hide,19);
@@ -301,7 +301,7 @@ internal static partial class CreatureArt
             }
             if(scorpion)
             {
-                var tail=new Shape();
+                var tail=new Shape(reduced);
                 Vector3 Point(float t)=>new(.159f*Sin(t*1.29f),.528f*(1-Cos(t))+.115f*t,-.704f*Sin(t)+.177f*t);
                 for(int k=0;k<10;k++)
                 {
