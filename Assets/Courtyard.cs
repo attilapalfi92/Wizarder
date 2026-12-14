@@ -556,7 +556,7 @@ public sealed class Courtyard : MonoBehaviour
                     contacts++;
                 }
                 if(phase<frame*.125f)continue;
-                transform.SetPositionAndRotation(at+Vector3.up*.97f-view*Vector3.forward*3.46f,view);
+                transform.SetPositionAndRotation(at+Vector3.up*1.065f-view*Vector3.forward*3.77f,view);
                 cam.targetTexture=target;
                 cam.Render();
                 RenderTexture.active=target;

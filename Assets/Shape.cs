@@ -142,16 +142,20 @@ internal sealed class Shape
         for(int k=0;k<4;k++)c.Add(tint);
         tri.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
     }
+    public Mesh Bake(string id)
+    {
+        var mesh=new Mesh{name=id};
+        if(v.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(tri,0);
+        mesh.RecalculateNormals();
+        return mesh;
+    }
     public Transform Mount(Transform parent,Vector3 offset,Material mat,string id)
     {
         var go=new GameObject(id);
         go.transform.SetParent(parent,false);
         go.transform.localPosition=offset;
-        var mesh=new Mesh{name=id};
-        if(v.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
-        mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(tri,0);
-        mesh.RecalculateNormals();
-        go.AddComponent<MeshFilter>().sharedMesh=mesh;
+        go.AddComponent<MeshFilter>().sharedMesh=Bake(id);
         go.AddComponent<MeshRenderer>().sharedMaterial=mat;
         return go.transform;
     }

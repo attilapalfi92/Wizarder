@@ -4,6 +4,73 @@ using static UnityEngine.Mathf;
 internal sealed partial class Wizard
 {
     const float Thigh=.415f, Shin=.417f, Sole=.101f;
+    // Four flexible sections follow the thighs separately. Bind seams, trim
+    // and studs with the same spatial weights so they stay on the fabric.
+    readonly Transform[] panels=new Transform[4];
+    void BindCoat()
+    {
+        var cloth=new Shape();
+        CoatTails(cloth);
+        var mesh=cloth.Bake("Split coat");
+        var skirt=new GameObject(mesh.name).transform;
+        skirt.SetParent(root,false);
+        skirt.localPosition=torso.localPosition;
+        var bones=new Transform[5];
+        bones[0]=torso;
+        for(int j=0;j<4;j++)
+        {
+            var panel=new GameObject(j<2?"Front hem":"Back hem").transform;
+            panel.SetParent(root,false);
+            panel.localPosition=legs[j%2].localPosition;
+            panels[j]=bones[1+j]=panel;
+        }
+        var bind=new Matrix4x4[bones.Length];
+        for(int j=0;j<bind.Length;j++)bind[j]=bones[j].worldToLocalMatrix*skirt.localToWorldMatrix;
+        var points=mesh.vertices;
+        var weights=new BoneWeight[points.Length];
+        for(int i=0;i<weights.Length;i++)
+        {
+            var p=points[i];
+            float drape=Smooth(InverseLerp(.013f,-.187f,p.y));
+            float side=Smooth(InverseLerp(-.098f,.098f,p.x));
+            float front=Smooth(InverseLerp(-.119f,.105f,p.z));
+            int left=p.z>0?1:3;
+            // The centre front and back straddle both legs. The outside
+            // follows a single thigh with a smooth fold from front to rear.
+            float fold=left==1?front:1-front;
+            int other=left==1?3:1;
+            weights[i]=new BoneWeight{
+                boneIndex0=0,weight0=1-drape,
+                boneIndex1=left,weight1=drape*fold*(1-side),
+                boneIndex2=left+1,weight2=drape*fold*side,
+                boneIndex3=other+(side>.5f?1:0),weight3=drape*(1-fold)};
+        }
+        mesh.bindposes=bind;
+        mesh.boneWeights=weights;
+        var skin=skirt.gameObject.AddComponent<SkinnedMeshRenderer>();
+        skin.sharedMesh=mesh;
+        skin.sharedMaterial=material;
+        skin.bones=bones;
+        skin.rootBone=root;
+        skin.localBounds=new Bounds(Vector3.up*.88f,Vector3.one*1.24f);
+    }
+
+    void Drape(float settle)
+    {
+        float yaw=gait.heading-gait.Swing*4;
+        var face=Quaternion.Euler(0,yaw,0);
+        for(int k=0;k<2;k++)
+        {
+            var leg=Quaternion.Inverse(face)*legs[k].localRotation*Vector3.down;
+            float bend=Atan2(-leg.z,-leg.y)*Rad2Deg;
+            float flare=Asin(Clamp(leg.x,-.6f,.6f))*Rad2Deg;
+            float trail=gait.pace*(10+7*gait.run+4*Sin(Tau*(gait.phase-.16f)+k*PI));
+            panels[k].localPosition=panels[k+2].localPosition=legs[k].localPosition;
+            panels[k].localRotation=face*Quaternion.Euler(Min(-2,bend*.93f-3),0,flare*.8f);
+            panels[k+2].localRotation=face*Quaternion.Euler(Max(2,bend*.88f)+trail+settle*9,0,flare*.64f);
+        }
+    }
+
     struct Gait
     {
         public float phase,pace,run,length,stance,heading,fall,landing;
@@ -64,7 +131,7 @@ internal sealed partial class Wizard
             // gain most of their length during the flight between contacts.
             float jog=SmoothStep(0,1,speed/3.9f);
             gait.length=Lerp(1.28f,2.27f,jog)+1.76f*gait.run;
-            gait.stance=Lerp(.55f,.36f,jog)-.138f*gait.run;
+            gait.stance=Lerp(.55f,.353f,jog)-.151f*gait.run;
             gait.phase=Repeat(gait.phase+distance/gait.length*(1-gait.fall),1);
         }
         gait.pace=MoveTowards(gait.pace,active,dt*(active>gait.pace?9:6));
@@ -88,12 +155,16 @@ internal sealed partial class Wizard
         float u=contact?phase/stance:(phase-stance)/(1-stance);
         float reach=(.5f*stance-phase)*gait.length;
         if(!contact)reach=gait.length*(Smooth(u)-(1-stance)*u-.5f*stance);
+        // Fold the foot back under the knee during recovery. Without the
+        // soft limit a long sprint stride would drag the hips down before landing.
+        float excess=Max(0,Abs(reach)-stance*gait.length*.5f);
+        reach-=Sign(reach)*excess*excess/(.071f+excess);
         if(gait.backward)u=1-u;
-        float toe=Lerp(31,43,gait.run),heel=Lerp(13,6,gait.run);
+        float toe=Lerp(31,43,gait.run),heel=Lerp(12,5,gait.run);
         float pitch=contact?toe*Smooth((u-.53f)/.47f)-heel*(1-Smooth(u/.32f)):
-            Lerp(toe,-heel,Smooth((u-.19f)/.63f))+18*Sin(Tau*u);
+            Lerp(toe,-heel,Smooth((u-.20f)/.60f))+17*Max(0,Sin(Tau*u));
         pitch*=pace;
-        float lift=contact?0:Sin(PI*u)*Sin(PI*u)*(.185f+.195f*gait.run)*(1+.35f*Cos(PI*u));
+        float lift=contact?0:Sin(PI*u)*Sin(PI*u)*(.16f+.178f*gait.run)*(1+.28f*Cos(PI*u));
         float flight=gait.fall;
         lift=pace*lift+flight*(.083f+.032f*side);
 
@@ -137,9 +208,9 @@ internal sealed partial class Wizard
     {
         float pace=gait.pace;
         float weight=-Cos(Tau*(gait.phase-.5f*gait.stance))*pace;
-        float load=Cos(2*Tau*(gait.phase-.5f*gait.stance));
-        float bounce=(.045f+.026f*gait.run)*load;
-        float height=Lerp(.927f,.858f-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing;
+        float load=Cos(2*Tau*(gait.phase-.5f*gait.stance+.026f));
+        float bounce=(.036f+.016f*gait.run)*load;
+        float height=Lerp(.927f,.851f-.009f*gait.run-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing;
         var pelvis=Quaternion.Euler(0,gait.heading+gait.Swing*(9+4*gait.run),-weight*4);
         var shift=Quaternion.Euler(0,gait.heading,0)*Vector3.right*(weight*.032f);
         for(int k=0;k<2;k++)
@@ -151,7 +222,10 @@ internal sealed partial class Wizard
             var span=foot.ankle-foot.hip;
             float reach=Thigh+Shin-.002f;
             float limit=span.y+Sqrt(Max(0,reach*reach-span.x*span.x-span.z*span.z));
-            height=Min(height,Max(.706f,limit));
+            // A passing foot can lift further. Only supporting feet may
+            // pull the body down when crossing an uneven surface.
+            if(foot.locked || pace<.97f)height=Min(height,Max(.733f,limit));
+            else if(limit<height)feet[k].ankle.y+=height-limit;
         }
         for(int k=0;k<2;k++)
         {
