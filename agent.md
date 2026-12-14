@@ -111,3 +111,16 @@ Run `-batchmode -flightCheck` for a fixed-step flight path and wing captures. Ru
 The user wants each completed change committed and pushed to the configured remote. Check the branch and working tree before staging.
 
 Keep the courtyard as a repeatable performance test. When changing destruction, verify both the visible result and collision after damage and reset. Report what was tested in the editor and what was measured in a standalone build separately. Update this file as design decisions and measured limits become clear.
+
+## Creature silhouette and performance checks
+
+The December 14, 2026 anatomy pass uses the same 73-creature population and the same joint renderer counts. Retain the two shared detail levels and the separate full-detail Archive. `-batchmode -artCheck` now saves native close-ups as well as normal Archive and outdoor views. Look for a visible connection at the edge of each face cast, antler root, digit, hoof and wing membrane. Check short-range material transitions separately from long-range silhouettes.
+
+Standalone Windows, Direct3D 11, Intel Arc, 1920 × 1200 offscreen. One run per row. The baseline was commit `3244905`. Timings include the five original scenes, with the last scene also listed separately.
+
+| Player | Native FPS | 83% FPS | 67% FPS | Seven deaths at native FPS |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 81.5 | 97.8 | 117.4 | 69.3 |
+| After | 79.4 | 99.2 | 117.0 | 69.4 |
+
+The separate `-batchmode -packBench` places all seven living species near the camera in the Marches. It checks that each is active, in view and using full detail. Each rig poses at a fixed location with a scripted stride. It measured 65.3 FPS, with a 95th percentile of 16.78 ms per frame across 80 three-frame groups. These figures exclude window presentation. The lineup measures animation and rendering without pursuit or attack decisions. Check the live hunt separately. A run writes `Logs/HuntLineup.png` after timing.

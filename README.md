@@ -75,6 +75,8 @@ There are 73 creatures across the two regions. Follow the south road to meet the
 
 Run `-batchmode -combatCheck` to test the seven attacks, dodging, damage, cover, heavy contacts and both shrine routes. Use `-batchmode -flightCheck` to sample ten simulated seconds of flight, capture the stroke sequence and check dismemberment and reset.
 
+Use `-batchmode -artCheck` for the Archive, close-ups and outdoor views. Use `-batchmode -packBench` to render all seven living species at full detail together at 1920 × 1200. This short offscreen check animates the rigs at fixed positions, reports the average frame rate and the 95th percentile of three-frame averages, and saves `Logs/HuntLineup.png` after timing.
+
 ## Graphics
 
 The PC profile starts at native resolution with SMAA. **F1** selects 67% render scale, **F2** selects 83% and **F3** restores native resolution. At 1920 × 1200 these correspond to approximately 1280 × 800, 1600 × 1000 and 1920 × 1200.

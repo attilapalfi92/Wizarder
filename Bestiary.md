@@ -27,3 +27,14 @@ Aurel wears the courtyard’s compass as a sign of his order. Its intact geometr
 Open **F8** and rotate each study. Look under the brood sac, behind the keeper’s split mask and between the mourner’s arms. Hold the left mouse button to see the gait and the posture each creature takes as it closes in. The loose cords should lag behind their anchors. In the field check the outline against both grass and sky. Keep the eyes, jaw, claws and weight-bearing joints readable as the articulation changes.
 
 The extra forms share their host’s moving meshes and materials. Build them once per species. Check the archive, outdoor lighting and the close approach frames (`Logs/Stalk*.png`) with `-batchmode -artCheck`, then test casts, kills and reset with `-batchmode -veilTest -lowImpact`.
+
+## Anatomy and surface review
+
+The [Scourge Beast model gallery](https://www.bloodborne-wiki.com/2024/08/scourge-beast-gallery.html) shows ragged clumps separating at joints, small eyes under a heavy brow and material changes along the same limb. Use those observations to judge weight and wear on the original hosts here. The game uses its own meshes, textures and rigs.
+
+- The Palehart and Briar Tusk have separate guard hairs along the ridge, cheeks, brisket and fetlocks. The coarse locks should follow the skeleton, while the fine ends stir slightly. Look for a continuous lower jaw and recessed eyes when the Hart lowers its head.
+- On the Bell Drake the folded gills sweep back into the neck. Check the throat bell from below and the wing veins across both the downstroke and the return. The wing carries its bind position in UV channel 1 so the texture stays attached.
+- On the Weaver and Scourge, look at the overlaps in the shell at each joint. The uneven black eye clusters sit on the animal. The mask on the Weaver belongs to the passenger. The Scourge still has a separate interruptible mouth.
+- The Weaver, Mourner and Keeper use deformed impressions of the project's adult head. Check the broken edge where the Weaver's shell meets the temples, the praying hands framed by the Mourner's mantle and the weight on the Keeper's divided stone feet.
+
+The Archive, approaches and native close-ups are saved under `Logs/Study*.png`, `Logs/Stalk*.png` and `Logs/Detail*.png`. The Archive and close-ups use the full mesh. The outdoor check retains the level of detail selected from the wizard's position at the start of the hunt, so distant creatures can have fewer fine hairs or smaller teeth. Flight poses can differ between captures.
