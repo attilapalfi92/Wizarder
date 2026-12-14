@@ -91,11 +91,12 @@ function pack(name,input,src,head=false){
     }
   }
   for(const index of indices)offset=out.writeInt32LE(index,offset)
-  fs.writeFileSync('Assets/Resources/Library/'+name+'.wmesh',out)
+  fs.writeFileSync(output(name)+name+'.wmesh',out)
   console.log(name,indices.length/3,'triangles')
 }
+function output(name){return name.startsWith('Chestnut')?'Tools/HeadSources/':'Assets/Resources/Library/'}
 pack('Human',data,human,true)
 for(const [source,name] of [['short03','Chestnut'],['eyebrow002','Brows'],['high-poly','Eyes']])
   pack(name,read(source+'.obj'),fit(source))
 for(const [source,name] of [['young_lightskinned_male_diffuse','Complexion'],['short03_diffuse','ChestnutHair'],['eyebrow002','BrowHair'],['brown_eye','BrownEyes']])
-  fs.copyFileSync('Logs/Scans/'+source+'.png','Assets/Resources/Library/'+name+'.png')
+  fs.copyFileSync('Logs/Scans/'+source+'.png',output(name)+name+'.png')
