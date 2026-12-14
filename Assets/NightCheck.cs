@@ -13,19 +13,36 @@ public sealed partial class Courtyard
             ok &= success;
         }
         Capture("NorthCourt");
+        Check(journal.Prompt!=null && journal.Collect(combat.audio) && journal.Count==1 && !journal.Collect(combat.audio),"collect once at spawn");
+        ToggleJournal();
+        Check(Time.timeScale==0 && journal.Open,"reading pauses the court");
+        ToggleJournal();
+        Check(Time.timeScale==1 && !journal.Open,"reading restores play");
+        void Take(float x,float z)
+        {
+            journal.Tick(new Vector3(x,Marches.Height(x,z),z));
+            Check(journal.Collect(combat.audio),"reach "+x+" / "+z);
+        }
+        Take(0,-17);Take(-38,-48);Take(12,-193);Take(0,-281);
+        journal.Turn(1);
+        Check(journal.Count==5,"five objects");
+        ResetCourt();
+        Check(journal.Count==0 && journal.Prompt!=null,"reset restores objects");
         void View(string name,float x,float z,float direction,float up)
         {
             Travel(x,z,direction);
+            journal.Tick(walker.transform.position);
             pitch=-up;
             PositionCamera();
             Capture(name,native:true);
         }
         Check(skyRenderer.sharedMaterial.GetTexture("_Stars") is Texture2D stars && stars.width==4096,"star map at full resolution");
         View("Meridian",0,-18,180,27);
-        View("NorthSky",0,-74,0,40);
+        View("NorthSky",0,-28,20,30);
         View("Valley",41,-82,157,7);
         View("MilkyWay",-38,-48,218,18);
-        View("Abyss",0,-184,200,20);
+        View("Abyss",12,-193,200,24);
+        View("Oculus",-42,-186,200,26);
         View("Corona",0,-281,166,13);
 
         ResetCourt();

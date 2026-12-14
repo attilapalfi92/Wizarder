@@ -28,7 +28,7 @@ Shader "Wizarder/Brush"
    {
        float4 tex=_Brush.Sample(sampler_LinearClamp,i.uv);
        float d=distance(_WorldSpaceCameraPos,i.p);
-       clip(tex.a-lerp(.48,.17,saturate(d/32)));
+       clip(tex.a*smoothstep(.25,1.35,d)-lerp(.48,.17,saturate(d/32)));
        float day=Sunlight(_WorldSpaceCameraPos);
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float3 c=i.c*tex.rgb*(.35+.65*shade)*lerp(float3(.085,.118,.16),float3(1.14,.94,.71),day);

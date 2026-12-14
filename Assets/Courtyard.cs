@@ -35,6 +35,7 @@ public sealed partial class Courtyard : MonoBehaviour
     Wizard mage;
     Combat combat;
     GraveBell graves;
+    Watchbook journal;
     Archive archive;
     Renderer skyRenderer;
     readonly List<Pyre> discs=new();
@@ -114,6 +115,7 @@ public sealed partial class Courtyard : MonoBehaviour
         mage=new Wizard();
         combat=new Combat();
         graves=new GraveBell(props,stone);
+        journal=new Watchbook(transform);
         elements=new Elements(transform,props);
         apprentice=new FirstLight(transform,props.hunt,combat.audio);
         for(int i=0;i<3;i++)
@@ -242,6 +244,7 @@ public sealed partial class Courtyard : MonoBehaviour
     void RestoreCourt()
     {
         props.Restore();
+        journal.Reset();
         graves.Reset();combat.Reset();mage.Evade=mage.Flinch=0;
         paving.Restore();
         if(!monument.obj.activeSelf)monument.obj.SetActive(true);
@@ -250,6 +253,7 @@ public sealed partial class Courtyard : MonoBehaviour
         walker.enabled=true;
         yaw=travelYaw=bodyYaw=bodyPitch=0; pitch=-3.6f;
         Physics.SyncTransforms();
+        journal.Tick(walker.transform.position);
         LookAtTarget(new Vector3(0,2,0));
     }
 
@@ -290,6 +294,14 @@ public sealed partial class Courtyard : MonoBehaviour
             pitch=Mathf.Clamp(Mathf.DeltaAngle(0,angles.x)+recoil,-89,89);
         }
         PositionCamera();
+    }
+
+    void ToggleJournal()
+    {
+        if(!journal.Open)ClearEffects();
+        journal.Open=!journal.Open;
+        Time.timeScale=journal.Open?0:1;
+        if(!journal.Open)PositionCamera();
     }
 
     void ToggleArchive()
@@ -353,6 +365,13 @@ public sealed partial class Courtyard : MonoBehaviour
         var keys=Keyboard.current;
         var mouse=Mouse.current;
         if(keys==null || mouse==null) return;
+        if(journal.Open)
+        {
+            if(keys.escapeKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame)ToggleJournal();
+            else if(keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame)journal.Turn(-1);
+            else if(keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame)journal.Turn(1);
+            return;
+        }
         if(archive?.Open==true)
         {
             if(keys.escapeKey.wasPressedThisFrame || keys.f8Key.wasPressedThisFrame)ToggleArchive();
@@ -381,14 +400,20 @@ public sealed partial class Courtyard : MonoBehaviour
             flashNotice=Time.unscaledTime;
         }
         if(combat.Dead)return;
+        if(keys.tabKey.wasPressedThisFrame){ToggleJournal();return;}
         combat.Step(Time.deltaTime);
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
         if(keys.f4Key.wasPressedThisFrame)
         {
-            Travel(0,-184,200);
-            pitch=-20;
+            // The ridge gives a clear view. A second press visits the road
+            // between the two towers directly below the disk.
+            var here=walker.transform.position;
+            bool ridge=Mathf.Abs(here.x+42)<15 && Mathf.Abs(here.z+186)<15;
+            if(ridge)Travel(12,-193,200);
+            else Travel(-42,-186,200);
+            pitch=ridge?-6:-26;
         }
         if(keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
         if(keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
@@ -411,6 +436,8 @@ public sealed partial class Courtyard : MonoBehaviour
         combat.audio.Step(mage.Footfall,walker.transform.position,keys.leftShiftKey.isPressed);
         PositionCamera();
         if(combat.Dead){CancelHold();return;}
+        journal.Tick(walker.transform.position);
+        if(keys.eKey.wasPressedThisFrame && journal.Collect(combat.audio)){ToggleJournal();return;}
         if(Ready)
         {
             craft.Read(keys);
@@ -507,7 +534,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
-        if(restoring || archive?.Open==true)return;
+        if(restoring || archive?.Open==true || journal.Open)return;
         props.buildings.Tick();
         props.TrackLanterns();
         elements.Tick(Palm);
@@ -555,6 +582,7 @@ public sealed partial class Courtyard : MonoBehaviour
         float s=Mathf.Max(.8f, Screen.height/900f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float w=Screen.width/s, h=Screen.height/s;
+        if(journal.Open){journal.Draw(w,h);return;}
         if(archive?.Open==true) {archive.Draw(w,h);return;}
         GUI.color=Ready || Charging ? new Color(1,.94f,.83f) : new Color(.47f,.4f,.35f);
         void Line(float x,float y,float width,float height) =>
@@ -617,17 +645,19 @@ public sealed partial class Courtyard : MonoBehaviour
             Line(w/2-142,h*.66f+33,284*enemy.tell,3);
         }
         GUI.color=new Color(.01f,.02f,.04f,.64f);
-        Line(w/2-361,h-82,722,64);
+        Line(w/2-394,h-82,788,64);
         GUI.color=new Color(.94f,.82f,.62f);
         if(Charging) Line(w/2-Charge*120,h-52,Charge*240,2);
         if(quick>=2 && apprentice.Recovery>0)Line(w/2-120,h-52,(1-apprentice.Recovery)*240,2);
-        if(transform.position.z>-8 && Time.time<15)
+        if(journal.Prompt!=null)
+            GUI.Label(new Rect(0,h-124,w,32),"E    Collect    /    "+journal.Prompt,label);
+        else if(transform.position.z>-8 && Time.time<15)
             GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
         GUI.Label(new Rect(0,h-80,w,30),(Selected==4?"Starshot   /   Fire or hold to repeat":Selected==5?"High Tide   /   Tap or hold to widen":quick>=0?Elements.Book[quick].name:fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-6  Spell   |   LMB  Cast   |   WASD   |   Shift  Run   |   Space  Dodge   |   R  Reset   |   F8  Archive   |   Esc  Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-6  Spell   |   LMB  Cast   |   WASD   |   Shift  Run   |   Space  Dodge   |   R  Reset   |   Tab  Journal   |   F8  Archive   |   Esc  Exit",label);
     }
 }
