@@ -42,6 +42,17 @@ public sealed partial class Courtyard : MonoBehaviour
     bool testing;
     GUIStyle label;
 
+    void Awake()
+    {
+        // Unity can remember a window size from a previous run. Resolve
+        // the current monitor each time the interactive player starts.
+        if(Application.isEditor || Application.isBatchMode)return;
+        var args=System.Environment.GetCommandLineArgs();
+        if(System.Array.IndexOf(args,"-screen-fullscreen")>=0)return;
+        var display=Screen.mainWindowDisplayInfo;
+        Screen.SetResolution(display.width,display.height,FullScreenMode.FullScreenWindow);
+    }
+
     void Start()
     {
         testing = System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-veilTest");
