@@ -61,7 +61,7 @@ internal sealed class Archive
     void Hide()
     {
         if(index>0)studies[index-1].root.gameObject.SetActive(false);
-        mage.Pose(stage,0,Vector3.zero,0,10,false,0,0);
+        mage.Pose(stage,0,0,10,false,0,0);
     }
     public void Show(int page)
     {
@@ -90,7 +90,7 @@ internal sealed class Archive
     void Pose(bool action)
     {
         float span=2.76f,center=1.09f;
-        if(index==0) mage.Pose(stage,turn,Vector3.zero,action?1:0,10,true,0,0);
+        if(index==0) mage.Pose(stage,turn,action?1:0,10,true,0,0);
         else
         {
             var m=studies[index-1];

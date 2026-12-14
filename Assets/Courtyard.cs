@@ -33,7 +33,6 @@ public sealed class Courtyard : MonoBehaviour
     readonly List<Veil> veils=new();
     float fixedStep,gesture=-10;
     int releasedSpell;
-    Vector3 moveInput;
     float recoil;
     bool Charging=>elements.Charging || pyre.Charging || spell.Charging;
     bool Ready=>!Charging;
@@ -107,6 +106,13 @@ public sealed class Courtyard : MonoBehaviour
             Application.targetFrameRate=24;
             StartCoroutine(SpellCheck());
         }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-motionCheck"))
+        {
+            testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
+            StartCoroutine(MotionCheck(camera));
+        }
         else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
         {
             testing=true;
@@ -161,7 +167,7 @@ public sealed class Courtyard : MonoBehaviour
                 offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
             transform.position+=offset;
         }
-        mage.Pose(walker.transform.position,yaw,moveInput,Charge,Time.unscaledTime-gesture,
+        mage.Pose(walker.transform.position,yaw,Charge,Time.unscaledTime-gesture,
                   third && Vector3.Distance(transform.position,pivot)>.78f,Charging?Selected:releasedSpell,pitch,transform);
     }
 
@@ -238,8 +244,9 @@ public sealed class Courtyard : MonoBehaviour
         pitch=Mathf.Clamp(pitch-delta.y*.105f,-89,89);
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
-        moveInput=move;
+        var previous=walker.transform.position;
         walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*(keys.leftShiftKey.isPressed?9f:3.9f));
+        mage.Advance(walker.transform.position-previous,yaw,Time.deltaTime,walker.isGrounded);
         PositionCamera();
         if(Ready)
         {
@@ -312,7 +319,7 @@ public sealed class Courtyard : MonoBehaviour
         foreach(var disc in discs) disc.Clear();
         Shader.SetGlobalVector("_Bonfire",Vector4.zero);
         Shader.SetGlobalVector("_Ember",Vector4.zero);
-        recoil=0; gesture=-10; moveInput=Vector3.zero;
+        recoil=0; gesture=-10;
         Time.timeScale=1;
         if(fixedStep>0) Time.fixedDeltaTime=fixedStep;
     }
@@ -502,6 +509,89 @@ public sealed class Courtyard : MonoBehaviour
     }
 
     // Short offscreen review. Only render the requested frames.
+    // Render one complete stride from several angles in the archive. Advance
+    // by fixed simulation steps so screenshot encoding cannot alter the gait.
+    IEnumerator MotionCheck(Camera cam)
+    {
+        yield return null;
+        third=true;
+        ResetCourt();
+        ToggleArchive();
+        const int w=288,h=336;
+        var stage=new Vector3(0,900,-91);
+        var target=RenderTexture.GetTemporary(w,h,24);
+        var sheet=new Texture2D(4*w,2*h,TextureFormat.RGB24,false);
+        var old=RenderTexture.active;
+        var folder=System.IO.Path.GetFullPath(Application.dataPath+"/../../../Logs");
+        System.IO.Directory.CreateDirectory(folder);
+        var names=new[]{"Walk","Sprint","Strafe","Backpedal","RunCast"};
+        bool ok=true;
+        for(int n=0;n<names.Length;n++)
+        {
+            mage.ResetPose();
+            float speed=n==1||n==4?9:3.9f;
+            var move=n==2?Vector3.right:n==3?Vector3.back:Vector3.forward;
+            var view=Quaternion.Euler(4,n==0?-90:n==1?118:n==2?165:n==3?52:-18,0);
+            float previous=0,slip=0,minY=2,maxY=0,staff=2;
+            int frame=0,contacts=0;
+            bool started=false;
+            const float dt=1f/120;
+            var delta=speed*dt*move;
+            var at=stage-delta*115;
+            for(int i=0;i<240 && frame<8;i++)
+            {
+                at+=delta;
+                mage.Advance(delta,0,dt,true);
+                mage.Pose(at,0,n==4?1:0,10,true,1,0,transform);
+                float phase=mage.Phase;
+                if(i>45 && phase<previous)started=true;
+                previous=phase;
+                if(!started)continue;
+                minY=Mathf.Min(minY,mage.HipHeight);
+                maxY=Mathf.Max(maxY,mage.HipHeight);
+                staff=Mathf.Min(staff,mage.StaffClearance);
+                if(mage.ContactError(out float error))
+                {
+                    slip=Mathf.Max(slip,error);
+                    contacts++;
+                }
+                if(phase<frame*.125f)continue;
+                transform.SetPositionAndRotation(at+Vector3.up*.97f-view*Vector3.forward*3.46f,view);
+                cam.targetTexture=target;
+                cam.Render();
+                RenderTexture.active=target;
+                sheet.ReadPixels(new Rect(0,0,w,h),w*(frame%4),h*(1-frame/4),false);
+                cam.targetTexture=null;
+                RenderTexture.active=old;
+                frame++;
+                yield return null;
+            }
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,names[n]+".png"),sheet.EncodeToPNG());
+            bool passed=frame==8 && contacts>8 && slip<.012f && minY>.68f && maxY<1 && staff>0;
+            Debug.Log($"Motion {names[n]} passed={passed}, contacts={contacts}, ankle error={slip:F4}, hips={minY:F3}..{maxY:F3}, staff={staff:F3}");
+            ok &= passed;
+        }
+        Destroy(sheet);
+        RenderTexture.ReleaseTemporary(target);
+        ToggleArchive();
+        ResetCourt();
+        // Exercise the actual controller and the floor probes outside the studio.
+        for(int i=0;i<60;i++)
+        {
+            var at=walker.transform.position;
+            walker.Move(new Vector3(0,-.05f,.05f));
+            mage.Advance(walker.transform.position-at,0,1f/78,walker.isGrounded);
+            PositionCamera();
+        }
+        Capture("Moving");
+        ok &= walker.transform.position.z>-3.6f;
+        for(int i=0;i<24;i++)mage.Advance(Vector3.zero,0,1f/60,true);
+        PositionCamera();
+        ok &= mage.AtRest;
+        Debug.Log($"Motion check passed={ok}");
+        Application.Quit(ok?0:1);
+    }
+
     IEnumerator SpellCheck()
     {
         yield return null;

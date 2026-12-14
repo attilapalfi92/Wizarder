@@ -1,18 +1,23 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-internal sealed class Wizard
+internal sealed partial class Wizard
 {
     readonly Transform root,torso,skirt,head,focus,viewGlove,viewStaff,viewPalm;
     readonly Material hair=new Material(Resources.Load<Shader>("Raven"));
-    readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2];
+    readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2],shoes=new Transform[2];
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
     static readonly Color silk=new(.014f,.013f,.019f,.045f), velvet=new(.024f,.023f,.028f,.105f),
         plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
         silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
         jewel=new(.076f,.16f,.32f,.86f);
-    float stride,pace,sideStep,forwardStep,gesture;
-    public void ResetPose()=>gesture=0;
+    float gesture;
+    public void ResetPose()
+    {
+        gesture=0;
+        gait=default;
+        feet[0]=feet[1]=default;
+    }
     public bool Visible=>root.gameObject.activeSelf;
     public float StaffClearance=>focus.TransformPoint(Vector3.back*WizardArt.Heel).y-root.position.y;
     public Vector3 Hand=>(Visible?focus:viewStaff).TransformPoint(Vector3.forward*WizardArt.Core);
@@ -227,6 +232,7 @@ internal sealed class Wizard
             new(-.146f,.071f,.087f,-.011f),new(-.086f,.069f,.077f,-.007f),new(-.051f,.078f,.08f,.004f),new(.013f,.074f,.081f,.011f)};
         boot.Surface(40,54,true,(u,t)=>Radial(Shape.Profile(shin,t),Tau*u,.0036f*Fold(Tau*u,t,s)),leather,
             (u,t)=>.81f+.19f*Fold(Tau*u,t,s));
+        var shoe=new Shape();
         // Last, instep and heel rise independently along the length of the foot.
         Vector4[] last={new(-.084f,.0002f,.002f,.035f),new(-.067f,.045f,.106f,.023f),
             new(-.022f,.054f,.133f,.023f),new(.034f,.052f,.142f,.023f),
@@ -236,12 +242,12 @@ internal sealed class Wizard
         {
             var p=Shape.Profile(last,t);
             float a=Tau*u;
-            return new(p.y*Cos(a)+s*.009f*Sin(PI*t),-.516f+p.w+p.z*Pow(Max(.001f,.5f+.5f*Sin(a)),1.49f),p.x);
+            return new(p.y*Cos(a)+s*.009f*Sin(PI*t),Shin-.516f+p.w+p.z*Pow(Max(.001f,.5f+.5f*Sin(a)),1.49f),p.x);
         }
-        boot.Surface(38,43,true,Shoe,leather,(u,t)=>.75f+.21f*Sin(u*Tau),true);
-        boot.Surface(12,42,true,(u,t)=>{
+        shoe.Surface(38,43,true,Shoe,leather,(u,t)=>.75f+.21f*Sin(u*Tau),true);
+        shoe.Surface(12,42,true,(u,t)=>{
             var p=Shape.Profile(last,t);
-            return new((p.y+.004f)*Cos(Tau*u)+s*.009f*Sin(PI*t),-.51f+p.w+.014f*Sin(Tau*u),p.x);
+            return new((p.y+.004f)*Cos(Tau*u)+s*.009f*Sin(PI*t),Shin-.51f+p.w+.014f*Sin(Tau*u),p.x);
         },shadow,null,true);
         for(int j=0;j<4;j++)
         {
@@ -250,11 +256,11 @@ internal sealed class Wizard
             for(int sign=-1;sign<=1;sign+=2)
             {
                 var stud=Eyelet(sign,t);
-                boot.Ball(stud,new(.0056f,.0039f,.0064f),trim,8);
-                boot.Curve(stud,Shoe(.25f,t+.03f)+Vector3.up*.025f,Eyelet(-sign,t+.062f),.0027f,.0027f,leather);
+                shoe.Ball(stud,new(.0056f,.0039f,.0064f),trim,8);
+                shoe.Curve(stud,Shoe(.25f,t+.03f)+Vector3.up*.025f,Eyelet(-sign,t+.062f),.0027f,.0027f,leather);
             }
         }
-        boot.Ball(new(0,-.497f,-.027f),new(.054f,.022f,.062f),shadow,16);
+        shoe.Ball(new(0,Shin-.497f,-.027f),new(.054f,.022f,.062f),shadow,16);
         for(int j=0;j<3;j++)
         {
             float a=.255f+.307f*j;
@@ -263,8 +269,10 @@ internal sealed class Wizard
             Piping(boot,new(p.x+.009f,p.y+.006f,p.z+.007f,p.w),.0028f,trim);
             boot.Ball(Radial(p,s>0?.45f:PI-.45f,.008f),new(.01f,.015f,.018f),pewter,10);
         }
-        boot.Seam(u=>Shoe(.5f*u,.669f)+Vector3.up*.002f,22,.003f,trim);
-        boots[i]=boot.Mount(legs[i],Vector3.down*.415f,material,"Riding boot");
+        shoe.Seam(u=>Shoe(.5f*u,.669f)+Vector3.up*.002f,22,.003f,trim);
+        shoe.Ball(new(0,-.014f,-.005f),new(.047f,.056f,.053f),leather,18);
+        boots[i]=boot.Mount(legs[i],Vector3.down*Thigh,material,"Riding boot");
+        shoes[i]=shoe.Mount(boots[i],Vector3.down*Shin,material,"Foot");
     }
 
     internal Wizard()
@@ -318,19 +326,14 @@ internal sealed class Wizard
         }
     }
 
-    public void Pose(Vector3 at,float yaw,Vector3 move,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null)
+    public void Pose(Vector3 at,float yaw,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null)
     {
         root.gameObject.SetActive(visible);
         bool first=eye!=null && !visible;
         viewGlove.gameObject.SetActive(first);
         if(!first)viewPalm.gameObject.SetActive(false);
         if(!visible && !first)return;
-        pace=MoveTowards(pace,Clamp01(move.magnitude),Time.unscaledDeltaTime*7);
-        var travel=move.normalized;
-        sideStep=MoveTowards(sideStep,travel.x,Time.deltaTime*8);
-        forwardStep=MoveTowards(forwardStep,travel.z,Time.deltaTime*8);
-        stride+=Time.deltaTime*10.7f*pace;
-        float step=Sin(stride)*pace,breath=Sin(Time.time*2.57f);
+        float pace=gait.pace,step=gait.Swing,breath=Sin(Time.time*2.57f);
         // Sweep in, turn the wrist up and brace. On release the shoulder leads
         // the wrist, then the head and the coat settle on separate beats.
         bool storm=spell==3, frost=spell==2, halo=spell==1;
@@ -381,22 +384,23 @@ internal sealed class Wizard
             return;
         }
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
-        float twist=draw*23-wind*16-drive*29+step*5+rest*9+sideStep*10;
-        torso.localPosition=new(.013f*rest-.029f*wind,.968f+.004f*breath+.016f*Abs(step)-draw*.052f-drive*.026f,.007f*pace+.055f*drive);
-        torso.localRotation=Quaternion.Euler(6*forwardStep+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f-sideStep*5);
-        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10,-twist*.66f,draw*4-rest*1.35f);
-        hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.012f*step,-.023f*pace-.023f*draw+.022f*drive,0,0));
-        skirt.localPosition=new(0,.968f+.016f*Abs(step)-draw*.026f,0);
-        skirt.localRotation=Quaternion.Euler(4*forwardStep,step*6+rest*3+sideStep*9+.38f*twist-settle*7,step*3);
+        var hips=PlantFeet(draw,drive,eye!=null);
+        float twist=draw*23-wind*16-drive*29+rest*9+gait.heading*.38f*(1-draw)-step*(7+5*gait.run);
+        torso.localPosition=hips+new Vector3(.013f*rest-.029f*wind,.039f+.004f*breath,.055f*drive);
+        float lean=gait.direction.z*pace*(8+9*gait.run);
+        float bank=-gait.direction.x*pace*(7+6*gait.run);
+        torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+step*3);
+        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f,draw*4-rest*1.35f-bank*.73f-step*2);
+        hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step,-.043f*pace-.023f*draw+.022f*drive,0,0));
+        skirt.localPosition=hips+Vector3.up*.039f;
+        skirt.localRotation=Quaternion.Euler(4*pace,-step*6+gait.heading+.38f*twist-settle*7,step*3);
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
-            legs[k].localRotation=Quaternion.Euler(step*sign*31*forwardStep-6*pace+rest*(sign*6-3),sign*(9+3*rest),sign*(4.8f+draw*4)+rest*1.6f-sign*step*sideStep*19);
-            boots[k].localRotation=Quaternion.Euler(Max(0,sign*Cos(stride))*pace*39+rest*(3-sign*6),0,-sign*4.8f-rest*1.6f);
             float aim=Clamp(pitch,-56,60);
             float lift=k==1?(storm?56:41)*draw+(102-.74f*aim)*drive+22*wind:
                 (75-.42f*aim)*draw+31*drive+54*wind;
-            arms[k].localRotation=Quaternion.Euler(4+rest*(sign*7+breath*1.25f)+sign*step*24*(1-draw)*(1-drive)-lift,
+            arms[k].localRotation=Quaternion.Euler(4+rest*(sign*7+breath*1.25f)-sign*step*24*(1-draw)*(1-drive)-lift,
                 -sign*12-twist*.68f,sign*(11+draw*(k==1?32:14)+wind*16+rest*breath+drive*(k==1?1:46)));
             if(halo)
             {
