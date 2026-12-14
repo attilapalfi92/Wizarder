@@ -128,7 +128,7 @@ internal sealed class Elements
     {
         float distance=Min(Book[0].range,age*ElementArt.Speed);
         float step=distance-s.distance;
-        if(step>0 && Physics.SphereCast(s.at,.1f,s.dir,out var hit,step))
+        if(step>0 && Physics.SphereCast(s.at,.1f*ElementArt.SwarmScale,s.dir,out var hit,step))
         {
             s.distance+=hit.distance;
             s.at=hit.point;

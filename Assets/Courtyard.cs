@@ -887,9 +887,11 @@ public sealed partial class Courtyard : MonoBehaviour
             float deviation=0,last=0;
             int samples=0;
             var launchUp=Vector3.Cross(line,transform.right).normalized;
-            float minBank=180,maxBank=0;
+            float bank=0;
+            var previousNormal=launchUp;
+            bool left=true;
             float normalError=0,edgeAlignment=1;
-            while(pyre.Flying && last<11)
+            while(pyre.Flying && last<22)
             {
                 yield return null;
                 yaw+=.12f;
@@ -903,9 +905,10 @@ public sealed partial class Courtyard : MonoBehaviour
                     samples++;
                     // The normal must stay perpendicular to the ray, even
                     // on the first frame after the stationary gather.
-                    float bank=Vector3.SignedAngle(launchUp,pyre.DiscNormal,line);
-                    minBank=Mathf.Min(minBank,bank);
-                    maxBank=Mathf.Max(maxBank,bank);
+                    float turn=Vector3.SignedAngle(previousNormal,pyre.DiscNormal,line);
+                    previousNormal=pyre.DiscNormal;
+                    bank+=turn;
+                    left &= turn>=-.001f && Mathf.Abs(bank-(54+9*distance))<.1f;
                     normalError=Mathf.Max(normalError,Mathf.Abs(Vector3.Dot(pyre.DiscNormal,line)));
                     edgeAlignment=Mathf.Min(edgeAlignment,Vector3.Dot(pyre.LeadingEdge,line));
                 }
@@ -913,9 +916,9 @@ public sealed partial class Courtyard : MonoBehaviour
                 last=distance;
                 if(Time.unscaledTime-gesture>2)break;
             }
-            Debug.Log($"Halo mode {mode}: {samples} flight samples, deviation={deviation}, distance={last}, normal error={normalError}, leading edge={edgeAlignment}, bank={minBank:F1}..{maxBank:F1}");
-            ok &= minBank>56 && maxBank>93 && maxBank-minBank>32;
-            ok &= samples>1 && last>=11 && deviation<.001f && normalError<.0001f && edgeAlignment>.9999f;
+            Debug.Log($"Halo mode {mode}: {samples} flight samples, deviation={deviation}, distance={last}, normal error={normalError}, leading edge={edgeAlignment}, bank={bank:F1}, continuous left={left}");
+            ok &= left && bank>240;
+            ok &= samples>1 && last>=22 && deviation<.001f && normalError<.0001f && edgeAlignment>.9999f;
             ResetCourt();
         }
         for(int k=0;k<Elements.Book.Length;k++)

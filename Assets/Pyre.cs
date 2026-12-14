@@ -346,9 +346,9 @@ internal sealed class Pyre
             if(flying)
             {
                 var flightFrame=Quaternion.LookRotation(direction,Vector3.Cross(direction,right));
-                // Bank through vertical over the first few metres. The
-                // only axis of rotation in flight is the committed ray.
-                float roll=78+20*Mathf.Sin(travel*.58f-.47f);
+                // Positive local Z banks left as seen from the caster. Accumulate
+                // by distance so a camera turn or frame hitch cannot reverse the roll.
+                float roll=54+9*travel;
                 var edgeFirst=flightFrame*Quaternion.AngleAxis(roll,Vector3.forward);
                 tilt=gathering?Quaternion.Slerp(heldTilt,edgeFirst,Mathf.SmoothStep(0,1,merge)):edgeFirst;
             }

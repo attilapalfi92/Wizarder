@@ -84,7 +84,7 @@ internal sealed class ElementArt
             {
                 float a=i*2.4f+now*(1+Noise(i)*.84f);
                 var radial=Wheel(x,y,a);
-                var b=p+(radial*(.14f+.29f*Noise(i+31))+z*.17f*Sin(a*2+time))*size;
+                var b=p+(radial*SwarmScale*(.14f+.29f*Noise(i+31))+z*.17f*Sin(a*2+time))*size;
                 var axis=(Wheel(x,y,a+1.57f)+z*.57f*Cos(a*3))*size;
                 float width=.015f+.023f*Noise(i+17);
                 ice.Shard(b-axis*width*1.5f,b+axis*width*2,width*size,a,charge);
@@ -94,6 +94,7 @@ internal sealed class ElementArt
         }
     }
 
+    public const float SwarmScale=2;
     public const float Drift=3.2f;
     public const float Speed=36;
     public void Swarm(Vector3 start,Vector3 staff,Vector3 dir,float distance,float after,int seed)
@@ -113,7 +114,7 @@ internal sealed class ElementArt
                 if(d<0 || d>distance)continue;
                 float a=i*2.39996f+phase+d*(.6f+.51f*Noise(id+2));
                 var radial=Wheel(x,y,a);
-                float r=(.09f+.43f*Noise(id+7))*SmoothStep(.22f,1,d*.42f);
+                float r=SwarmScale*(.09f+.43f*Noise(id+7))*SmoothStep(.22f,1,d*.42f);
                 var p=Path(d)+radial*r;
                 var tangent=Wheel(x,y,a+PI*.5f);
                 float width=.022f+.049f*Noise(id+5);
@@ -139,7 +140,7 @@ internal sealed class ElementArt
             var center=Path(d);
             var next=Path(Min(distance,d+.46f*skip));
             var fall=Vector3.down*(time*time*.048f);
-            float radius=(.13f+.21f*SmoothStep(0,1,d*.52f))*(1+.22f*time);
+            float radius=SwarmScale*(.13f+.21f*SmoothStep(0,1,d*.52f))*(1+.22f*time);
             for(int k=0;k<5;k++)
             {
                 int id=seed+i*29+k;
