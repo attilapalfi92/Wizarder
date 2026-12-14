@@ -33,6 +33,7 @@ Shader "Wizarder/Vestment"
    float4 frag(V i):SV_Target
    {
        float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.world);
+       n*=dot(n,v)<0?-1:1;
        float day=Sunlight(_WorldSpaceCameraPos);
        float studio=step(800,_WorldSpaceCameraPos.y);
        float3 l=normalize(lerp(float3(.38,.77,1),float3(.8,.73,.62),studio));
@@ -67,6 +68,7 @@ Shader "Wizarder/Vestment"
        float gloss=pow(saturate(dot(H,n)),lerp(14,87,metal+leather*.41)+polish*16);
        c+=(metal*1.21+leather*.19+.045)*gloss*direct*shadow*(.35+grain+polish);
        c+=rim*(.035+.154*leather+.4*metal)*float3(.52,.65,.86);
+       c+=pigment*(.068+.17*saturate(-n.x+.3*n.y))*float3(.76,.87,1.06);
        c+=metal*pigment*pow(abs(reflect(-v,n).y),4)*.82;
        if(m>.98)c=i.tint.rgb*(.58+diffuse*.33+rim*.68)+FireLight(i.world)*.66+gloss;
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;

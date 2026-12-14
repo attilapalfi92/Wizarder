@@ -52,7 +52,7 @@ internal sealed partial class Wizard
         skin.sharedMaterial=material;
         skin.bones=bones;
         skin.rootBone=root;
-        skin.localBounds=new Bounds(Vector3.up*.88f,Vector3.one*1.24f);
+        skin.localBounds=new Bounds(Vector3.up*.681f,new Vector3(2.08f,1.61f,2.08f));
     }
 
     void Drape(float settle)
@@ -67,7 +67,7 @@ internal sealed partial class Wizard
             float trail=gait.pace*(10+7*gait.run+4*Sin(Tau*(gait.phase-.16f)+k*PI));
             panels[k].localPosition=panels[k+2].localPosition=legs[k].localPosition;
             panels[k].localRotation=face*Quaternion.Euler(Min(-2,bend*.96f-5),0,flare*.8f);
-            panels[k+2].localRotation=face*Quaternion.Euler(Max(2,bend*.88f)+trail+settle*9,0,flare*.64f);
+            panels[k+2].localRotation=face*Quaternion.Euler(Max(4,bend*.83f)+trail+settle*9+1.2f*Sin(Time.time*2.5f+k),0,flare*.64f);
         }
     }
 

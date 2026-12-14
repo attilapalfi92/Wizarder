@@ -56,6 +56,19 @@ internal static class WizardArt
                 },Color.white,flip:true,attributes:Fiber);
             }
         }
+        // Fine, uneven locks break up the hairline and the edge of the beard.
+        for(int s=-1;s<=1;s+=2)
+        for(int j=0;j<18;j++)
+        {
+            float f=j/17f,n=Sin(j*123.45f+s),d=Cos(j*14.5f);
+            Vector3 P(float x,float y,float z)=>new(s*x*.001f,y*.001f,z*.001f);
+            Lock(.0034f,.0031f,P(9+53*f,36+49*f,83-31*f),P(8+57*f,16+34*f,96-31*f),
+                P(8+51*f+4*n,-29+19*f,117-33*f),P(8+37*f+7*d,-93+22*f,148-32*f+12*n),
+                P(7+36*f+4*n,-152+67*f,161-31*f+13*d),P(2+25*f+6*n,-215+107*f+18*d,162-12*f));
+            Lock(.003f,.003f,P(11+44*f,199,67-15*f),P(32+26*f,212-17*f,92-14*f),
+                P(74+5*n,179-12*f,71-12*f),P(69+8*d,131-13*f,58-11*f),
+                P(76+8*n,68-49*f,57-14*f),P(74+14*d,23-84*f,74-21*f));
+        }
         // Swept waves from the part, fanning out past the collar.
         for(int s=-1;s<=1;s+=2)
         {

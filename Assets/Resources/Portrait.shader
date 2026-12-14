@@ -54,6 +54,13 @@ Shader "Wizarder/Portrait"
            float stubble=beard*(1-smoothstep(.00036,.00148,length(fwidth(p))))*smoothstep(.22,.86,pepper);
            float3 skin=albedo.rgb*float3(.95,.83,.76)*(1-.26*sockets);
            skin*=(1-beard*float3(.39,.31,.22))*(1-.34*stubble)*(.93+.13*pepper);
+           // Creases trace the brow, temple and lower eyelid.
+           float brow=xy.y-.157-.003*cos(xy.x*86);
+           float crease=abs(sin(531*brow+.22*sin(233*p.x)));
+           float forehead=smoothstep(.147,.163,xy.y)*(1-smoothstep(.172,.193,xy.y));
+           float lid=xy.y-.119-3.8*(xy.x-.031)*(xy.x-.031);
+           float fold=exp(-abs(lid)*850)*(1-smoothstep(.012,.026,abs(xy.x-.031)));
+           skin*=1-(.22*(1-smoothstep(.02,.53,crease))*forehead+.24*fold)*smoothstep(.02,.061,p.z);
            c=skin*(light+float3(.125,.049,.033)*(1-nl));
            c+=.097*pow(saturate(dot(n,h)),34)*shadow;
            c+=float3(.38,.173,.098)*edge*(.43+.57*day);
@@ -65,7 +72,12 @@ Shader "Wizarder/Portrait"
            float3 iris=_Portrait.Sample(sampler_LinearClamp,float2(.705,.701)+pupil*18).rgb;
            float eyelid=.29+.28*(1-smoothstep(-.003,.004,pupil.y));
            c=iris*light*eyelid+.006;
+           float d=length(pupil);
+           float ring=smoothstep(.0018,.003,d)*(1-smoothstep(.0044,.0058,d));
+           float fibers=.78+.22*sin(37*atan2(pupil.y,pupil.x)+d*691);
+           c=lerp(c,float3(.071,.281,.299)*fibers*(.84+light),ring*.86);
            c+=pow(saturate(dot(h,n)),230)*1.35;
+           c+=.74*exp(-length(pupil-float2(.0014,.0016))*1620);
        }
        else
        {

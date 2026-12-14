@@ -91,6 +91,7 @@ internal sealed partial class Wizard
                 }
             }
         }
+        Meridian(coat,(x,y,d)=>Fit(-PI*.5f+.47f*x,.317f+.201f*y,.014f+d),.0031f);
         // Two stitched lapel edges follow the curved chest and run into the belt.
         foreach(int side in new[]{-1,1})
         {
@@ -125,6 +126,7 @@ internal sealed partial class Wizard
             float fold=.004f*Sin(8*a+2*t)+.002f*Cos(19*a+t)+.007f*Sin(4*a+1.4f*t);
             return Radial(p,a,lift+fold*(1-t));
         }
+        Train(cloth);
         cloth.Surface(96,38,true,(u,t)=>Panel(u*Tau,t,0),silk);
         cloth.Seam(u=>Panel(u*Tau,.018f,.001f),85,.003f,pewter);
         foreach(int side in new[]{-1,1})foreach(int sign in new[]{-1,1})
@@ -136,6 +138,7 @@ internal sealed partial class Wizard
                 p.y+=.031f*u*(1-t)*(1-t)-.008f;
                 return p;
             }
+            if(sign<0)continue;
             cloth.Surface(23,44,false,(u,t)=>Tail(u,t,.005f),ivory,(u,t)=>.69f+.17f*t+.09f*Sin(u*8+t),side<0);
             for(int j=0;j<2;j++)cloth.Seam(t=>Tail(1-.059f*j,t,.007f),24,.003f,j==0?gold:pewter);
             cloth.Seam(t=>Tail(0,t,.006f),24,.002f,pewter);
@@ -164,6 +167,20 @@ internal sealed partial class Wizard
             sleeve.Seam(u=>Mantle(u,k*.065f,.002f),46,k==0?.0051f:.0026f,k==1?pewter:trim);
         for(int j=0;j<13;j++)
             sleeve.Seam(u=>Mantle((j+u)/13,.14f+.123f*Sin(u*PI),.001f),11,.0019f,trim);
+        // Lamellar borders below the domed shoulder, each with a rolled lip.
+        for(int j=0;j<3;j++)
+        {
+            float depth=j*.026f;
+            Vector3 Lamella(float u,float t)
+            {
+                float a=Tau*u;
+                var p=Mantle(u,.035f*(1-t),.008f-.005f*j+.004f*Sin(t*PI));
+                p.y-=depth+t*(.031f+.014f*Cos(a*4));
+                return p;
+            }
+            sleeve.Surface(40,7,true,Lamella,j==0?gold:j==1?ink:plate,(u,t)=>.45f+.55f*t);
+            sleeve.Seam(u=>Lamella(u,1),47,.003f,j==0?trim:sun);
+        }
         Piping(sleeve,new(-.157f,.069f,.079f,.006f),.003f,trim);
         arms[i]=sleeve.Mount(torso,new(s*.196f,.403f,-.006f),material,"Mantle");
 
@@ -288,6 +305,7 @@ internal sealed partial class Wizard
         }
         var coat=new Shape();
         Doublet(coat);
+        Gorget(coat);
         torso=coat.Mount(root,Vector3.up*.975f,material,"Doublet");
         head=new GameObject("Head").transform;
         head.SetParent(torso,false);

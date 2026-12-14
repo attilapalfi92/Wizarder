@@ -31,7 +31,7 @@ Shader "Wizarder/Raven"
        float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.p);
        float3 l=normalize(float3(.46,.77,1)),h=normalize(l+v);
        float3 along=normalize(i.axis);
-       float u=i.strand*6.283185;
+       float u=i.strand*6.283185+.19*sin(42*i.p.y+.9*i.strand);
        float band=sin(u*7+sin(u*12)*.62)*.15+sin(u*3)*.18;
        float fine=(sin(18*u)+sin(31*u)*.64)*(1-smoothstep(.006,.037,fwidth(i.strand)));
        float fiber=.79+band+.27*fine;
@@ -43,7 +43,7 @@ Shader "Wizarder/Raven"
        float sheen=pow(saturate(1-tangent*tangent),24)*pow(saturate(dot(n,h)),4);
        float3 light=.27+(.73+.38*sun)*nl+FireLight(i.p);
        float3 c=float3(.014,.013,.016)*light*(.64+.53*fiber);
-       c+=float3(.073,.079,.091)*sheen*nl*fiber*fiber;
+       c+=float3(.043,.049,.065)*sheen*nl*fiber*fiber;
        c+=float3(.048,.061,.082)*edge*fiber*(.38+.62*saturate(n.y+.5));
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(.43,1,ao),1);

@@ -1,0 +1,109 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+// The meridian pattern on Aurel's vestments repeats the seal in the courtyard.
+// All embroidery follows the garment's surface and is skinned with its host.
+internal sealed partial class Wizard
+{
+    static readonly Color ink=new(.019f,.034f,.053f,.15f),
+        ocean=new(.029f,.126f,.149f,.16f), lining=new(.182f,.029f,.041f,.17f),
+        sun=new(.743f,.448f,.148f,.75f), opal=new(.143f,.841f,1.11f,1);
+
+    static void Meridian(Shape cloth,System.Func<float,float,float,Vector3> at,float thread)
+    {
+        // The compass, crescent and paths are drawn on the same cloth in
+        // panel coordinates. X and Y run from -1 to 1.
+        void Arc(float radius,float height,float width,Color color)
+            =>cloth.Seam(t=>at(Cos(Tau*t)*radius,Sin(Tau*t)*height,0),40,width,color);
+        Arc(.82f,.35f,thread,sun);
+        Arc(.71f,.31f,thread*.58f,trim);
+        for(int j=0;j<8;j++)
+        {
+            float a=j*Tau/8;
+            float r=j%4==2?1.88f:j%2==0?1.21f:.84f;
+            Vector3 Petal(float t,float sign)
+            {
+                float axis=Lerp(.13f,r,t),breadth=Sin(t*PI)*.098f*sign;
+                return at((axis*Cos(a)+breadth*Sin(a))*.77f,
+                    (axis*Sin(a)-breadth*Cos(a))*.342f,.001f);
+            }
+            for(int s=-1;s<=1;s+=2)
+                cloth.Seam(t=>Petal(t,s),9,thread*(j%2==0?.89f:.58f),j%2==0?sun:trim);
+            cloth.Ball(Petal(1,0),Vector3.one*thread*1.74f,silver,7);
+        }
+        cloth.Ball(at(0,0,.002f),Vector3.one*thread*4,gold,12);
+        cloth.Ball(at(0,0,.007f),Vector3.one*thread*2.85f,opal,11);
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            cloth.Seam(t=>at(.92f*Sin(t*PI)*(.81f+.19f*t),sign*(.447f+.393f*t),0),17,thread*.64f,gold);
+            cloth.Seam(t=>at(-.92f*Sin(t*PI)*(.81f+.19f*t),sign*(.447f+.393f*t),0),17,thread*.64f,gold);
+            cloth.Seam(t=>at(0,sign*(.53f+.428f*t),0),12,thread,trim);
+        }
+    }
+
+    static void Train(Shape cloth)
+    {
+        // Fan the two coat tails behind the knees. The inner folds open
+        // independently over each heel at full extension.
+        for(int s=-1;s<=1;s+=2)
+        {
+            Vector3 Folded(float u,float t,float layer)
+            {
+                float a=1.46f*u, flare=t*t;
+                float f=Sin(PI*t), w=Sin(11*u+2*t)*.008f+.004f*Cos(21*u-3*t);
+                float r=.141f+.078f*t+.073f*flare+layer+w*(.3f+.7f*f);
+                float x=r*1.21f*Sin(a)+.021f*flare-.009f*(1-t);
+                float y=.009f-t*(.708f-.299f*u*u+.064f*Sin(PI*u*1.59f));
+                return new(s*x,y,-r*Cos(a)-.079f*t-.037f*f);
+            }
+            cloth.Surface(48,51,false,(u,t)=>Folded(u,t,0),ink,
+                (u,t)=>.94f+.145f*Sin(11*u+2*t)+.11f*Cos(23*u-t),s<0);
+            cloth.Surface(11,44,false,(u,t)=>Folded(.861f+.139f*u,t,.002f),lining,
+                (u,t)=>.74f+.19f*Cos(7*u),s<0);
+            cloth.Surface(16,44,false,(u,t)=>Folded(.019f+.393f*u,t,.003f),ocean,
+                (u,t)=>.76f+.19f*Sin(8*u+3*t),s<0);
+            foreach(float u in new[]{.019f,.061f,.41f,.444f,.84f,.98f})
+                cloth.Seam(t=>Folded(u,t,.005f),36,.0029f,u>.9f || u<.04f?sun:trim);
+            for(int j=0;j<2;j++)
+                cloth.Seam(u=>Folded(u,.986f-.022f*j,.005f),41,j==0?.004f:.002f,gold);
+            for(int j=0;j<10;j++)
+            {
+                float a=.045f+.088f*j;
+                cloth.Seam(u=>Folded(a+.088f*u,.963f-.045f*Sin(PI*u),.005f),9,.002f,sun);
+            }
+            Meridian(cloth,(x,y,d)=>Folded(.232f+.177f*x,.685f-.207f*y,.007f+d),.0022f);
+        }
+    }
+
+    static void Gorget(Shape coat)
+    {
+        // Three graduated folds of dyed silk roll around the neck, with
+        // a higher silhouette at the back and a low V over the sternum.
+        Vector3 Wrap(float u,float t,float extra)
+        {
+            float a=u*Tau,front=Cos(a),slope=Sin(PI*t);
+            float high=.547f-.036f*front-.031f*Cos(2*a);
+            float low=.379f-.086f*Pow(Abs(front),3)-.014f*front;
+            float r=.103f+.084f*t+.029f*slope+.009f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
+            return new(Sin(a)*r,Lerp(high,low,t)+.011f*Sin(a*3+t),front*r*(.97f-.183f*t));
+        }
+        coat.Surface(76,33,true,(u,t)=>Wrap(u,t,0),ocean,
+            (u,t)=>.69f+.24f*Sin(6*PI*t-.72f*Sin(u*Tau*3))+.127f*Cos(u*54+2*t));
+        foreach(float t in new[]{.032f,.092f,.771f,.927f,.985f})
+            coat.Seam(u=>Wrap(u,t,.003f),76,t>.98f?.004f:.002f,t>.9f?sun:trim);
+        var clasp=Wrap(0,.94f,.008f);
+        coat.Ball(clasp,new(.041f,.046f,.016f),gold,17);
+        coat.Ball(clasp+Vector3.forward*.011f,new(.032f,.038f,.014f),plate,15);
+        coat.Ball(clasp+Vector3.forward*.017f,new(.017f,.021f,.015f),opal,11);
+        for(int s=-1;s<=1;s+=2)
+        {
+            float u=s*.25f;
+            for(int i=0;i<4;i++)
+            {
+                var q=Wrap(u+i*.012f,.849f,.004f);
+                coat.Curve(q,q+new Vector3(s*.078f,.036f,-.025f),
+                    q+new Vector3(s*.093f,.102f+.018f*i,-.097f),.017f,.0005f,i==0?sun:plate,10);
+            }
+        }
+    }
+}
