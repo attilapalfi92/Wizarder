@@ -108,13 +108,16 @@ public sealed partial class Courtyard
                 var deformed=pose.vertices;
                 Destroy(pose);
                 var offset=flower.parent.localPosition+flower.localPosition;
+                // The CPU skin bake contains the root's uniform species
+                // scale already. Apply only the tail's position and rotation.
+                var toWorld=Matrix4x4.TRS(skin.transform.position,skin.transform.rotation,Vector3.one);
                 float error=0;
                 int samples=0;
                 for(int k=0;k<original.Length;k++)
                 {
                     var local=original[k]-offset;
                     if((local-m.mouth.center).sqrMagnitude>.17f*.17f)continue;
-                    error=Max(error,Vector3.Distance(skin.transform.TransformPoint(deformed[k]),flower.TransformPoint(local)));
+                    error=Max(error,Vector3.Distance(toWorld.MultiplyPoint3x4(deformed[k]),flower.TransformPoint(local)));
                     samples++;
                 }
                 Debug.Log($"Sting contact at local {tip}, {samples} mouth vertices, peak offset={error:F4} m");
