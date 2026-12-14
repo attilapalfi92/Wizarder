@@ -45,6 +45,18 @@ Use `-batchmode -spellCheck` for a short 960 × 600 review of Aurel, shoulder ta
 
 ## Creature surfaces
 
-[Coat.cs](Assets/Coat.cs) builds the guard hairs and eye sockets. [Chitin.cs](Assets/Chitin.cs) builds shell plates, sensory bristles and eyes. The human impressions use the same local MakeHuman head mesh as Aurel. Each one is warped and merged into an existing moving part. Small casts and distant models weld adjacent vertices.
+[Coat.cs](Assets/Coat.cs) builds the guard hairs and eye sockets. [Chitin.cs](Assets/Chitin.cs) builds shell plates, sensory bristles and eyes. The human impressions always use the stock MakeHuman head mesh. Each one is warped and merged into an existing moving part. Small casts and distant models weld adjacent vertices.
 
 Run `node Tools/Husk.cjs` from the project root to regenerate `Assets/Resources/Library/Husk.tga`. Keep it in linear colour space with mipmaps and alpha. Red and green store the slopes of a periodic surface, blue stores stains and cracks, and alpha holds the fine fibre pattern. [Bestiary.shader](Assets/Resources/Bestiary.shader) samples the packed map at two scales. Vertex alpha supplies gloss or, for negative values, the amount a cord or lock can move. [Shape.ShadeFolds](Assets/Shape.cs) estimates local crowding from triangle areas on a 5 cm grid once per moving part of each shared template and darkens the vertex colours in crevices.
+
+## Local portrait
+
+[The fitted head](Assets/Likeness.cs) uses a private pack in `Assets/Resources/PortraitLocal/`. Without it, the wizard loads the bundled MakeHuman head and long hair. The six source JPEGs, intermediate pixel data in Logs, and the baked meshes and texture stay outside Git. Local Windows builds include the fitted likeness when the pack is present. Review which version you are distributing before sharing a build.
+
+Run [Bake.ps1](Tools/Portrait/Bake.ps1) from PowerShell with Node installed to regenerate the pack from the original six 1920 × 2560 references. The rig and projection are specific to these photos. They are the six JPEGs with 19-digit filenames at the root of Assets. In ascending filename order they show the frontal study, left-facing profile, right-facing profile, right-facing low angle, left-facing low angle and second front view. Keep these orientations and framing intact.
+
+- [Sculpt](Tools/Portrait/Sculpt.cjs) defines the head sections, orbital relief, nose, lips, ears and neck. [Fit](Tools/Portrait/Fit.cjs) places them on the animated neck pivot.
+- [Atlas](Tools/Portrait/Atlas.cjs) maps the plates into a single 2048 × 2048 skin and hair texture. The unseen back of the head is extrapolated. The player does not load the JPEGs.
+- [Groom](Tools/Portrait/Groom.cjs) writes strand axes into the normal channel. Its second UV channel carries pigment, width, side and distance from the root. [The strand shader](Assets/Resources/Groom.shader) filters coverage against pixel size.
+- The field uses 28,816 head triangles and 11,082 hair triangles. Within 1.3 m and in the Archive, the denser pair uses 107,020 and 161,728. Both pairs share the neck joint and switch without regenerating geometry.
+- After rebuilding, run the Windows player with `-batchmode -portraitCheck`. It saves the field view, full figure, seven angles, a native portrait, two blink phases and a casting pose under Logs. It checks that the staff is hidden in portrait mode and restored when leaving.

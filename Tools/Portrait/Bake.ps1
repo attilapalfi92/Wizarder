@@ -4,8 +4,11 @@ Push-Location (Resolve-Path "$PSScriptRoot/../..")
 try {
     Add-Type -AssemblyName System.Drawing
     $cache = New-Item -Force -ItemType Directory -Path 'Logs/PortraitCache'
+    $plates = @(Get-ChildItem -LiteralPath Assets -File |
+        Where-Object { $_.Name -match '^[0-9]{19}\.jpg$' } | Sort-Object Name)
+    if ($plates.Count -ne 6) { throw 'Expected six local portrait references in Assets' }
     foreach ($index in 2..7) {
-        $path = Resolve-Path "Assets/583929333686960540$index.jpg"
+        $path = Resolve-Path -LiteralPath $plates[$index-2].FullName
         $bitmap = [System.Drawing.Bitmap]::new($path.Path)
         try {
             if ($bitmap.Width -ne 1920 -or $bitmap.Height -ne 2560) {

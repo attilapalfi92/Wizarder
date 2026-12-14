@@ -24,7 +24,7 @@ Press **F6** or follow the western trail toward the paired towers. The Palehart 
 
 ## Camera and targeting
 
-Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. Aurel wears his black hair long, with a pointed beard. His heartwood staff frames a pale stone in twisting roots. Watch the wrist turn as he gathers a spell, then snap forward on release.
+Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. Aurel can wear a fitted portrait with a swept crop and short full beard. The bundled fallback has long black hair and a pointed beard. His heartwood staff frames a pale stone in twisting roots. Watch the wrist turn as he gathers a spell, then snap forward on release.
 
 ## Structural damage
 
@@ -105,6 +105,8 @@ The original glTF models were converted to static meshes, with foliage removed a
 ## Character archive
 
 Press **F8** to inspect the human sorcerer and all seven creatures. Use **A** and **D** or the arrow keys to browse. Move the mouse sideways to turn the model, move it vertically to pan and scroll to zoom. **Hold LMB** for a casting pose or creature movement. **R** recenters the current model.
+
+On Aurel’s page, press **P** for a portrait. The turntable follows his head, and the staff moves out of view. Press **P** again for the full figure. The portrait uses the same animated character as the field. See [the local portrait guide](LIBRARY.md#local-portrait) for the optional fitted head.
 
 **F8** or **Esc** returns to the field. Opening the archive clears active spells. Creature health, kills and structural damage are preserved.
 
