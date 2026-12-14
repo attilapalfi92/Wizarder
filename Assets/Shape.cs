@@ -159,7 +159,8 @@ internal sealed class Shape
             int n=v.Count;
             v.Add(p-r);v.Add(p+r);
             var shade=colour*(.22f+.94f*t);
-            shade.a=.14f;
+            // Negative values below -1 encode flexible guard hair tips.
+            shade.a=Reduced?.14f:-1-.031f*to.magnitude*t*t;
             c.Add(shade);c.Add(shade);
             if(i==0)continue;
             tri.Add(n-2);tri.Add(n-1);tri.Add(n);

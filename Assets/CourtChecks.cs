@@ -9,11 +9,11 @@ public sealed partial class Courtyard : MonoBehaviour
     // Delay PNG compression until after impact to avoid skipping the passing wave.
     Texture2D delayedFrame;
     string delayedPath;
-    void Capture(string name,bool delay=false)
+    void Capture(string name,bool delay=false,bool native=false)
     {
         LateUpdate();
         var cam=GetComponent<Camera>();
-        var rt=cam.enabled?RenderTexture.GetTemporary(1920,1200,24):RenderTexture.GetTemporary(960,600,24);
+        var rt=(cam.enabled||native)?RenderTexture.GetTemporary(1920,1200,24):RenderTexture.GetTemporary(960,600,24);
         var old=RenderTexture.active;
         cam.targetTexture=rt;
         cam.Render();
@@ -119,7 +119,7 @@ public sealed partial class Courtyard : MonoBehaviour
         cam.targetTexture=null;
         RenderTexture.ReleaseTemporary(rt);
         Destroy(sync);
-        Capture("HuntLineup");
+        Capture("HuntLineup",native:true);
         Application.Quit(valid?0:1);
     }
 
@@ -702,7 +702,7 @@ public sealed partial class Courtyard : MonoBehaviour
             float range=(species==CreatureArt.Species.Drake?2.12f:species==CreatureArt.Species.Mourner?1.15f:1.64f)*model.data.Size;
             transform.position=focus+model.root.rotation*new Vector3(.21f,.145f,1)*range;
             transform.LookAt(focus);
-            Capture("Detail"+species);
+            Capture("Detail"+species,native:true);
             int triangles=0;
             foreach(var r in model.render)
             {

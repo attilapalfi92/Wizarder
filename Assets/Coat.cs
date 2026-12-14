@@ -49,12 +49,31 @@ internal static partial class CreatureArt
         }
         for(int s=-1;s<=1;s+=2)
         {
+            // The short crest breaks up the transition between the two
+            // shoulder humps. Longer hackles sweep away from the torn snout.
+            if(boar)
+            {
+                for(int i=0;i<97;i+=face.Reduced?4:1)
+                {
+                    float n=Grain(s*17+i),t=Grain(13*i);
+                    var p=new Vector3(s*.194f*n,.28f+.071f*t-.13f*n*n,.102f-.257f*t);
+                    Lock(face,p,new(.061f*s,.121f+.127f*n,-.256f-.143f*t),
+                        new(s*.028f,.069f,.041f),.012f,Dye(i%4==0?salt:hide,.45f+.49f*t),74*i+s);
+                }
+                for(int i=0;i<49;i+=face.Reduced?3:1)
+                {
+                    float n=Grain(i+s*23),t=Grain(11*i+s);
+                    Vector3 at=new(s*(.087f+.069f*n),-.118f+.196f*t,.469f-.037f*n);
+                    face.Curve(at,at+new Vector3(s*.064f,.046f,.043f),at+new Vector3(s*(.048f+.169f*n),-.057f-.122f*n,-.075f*t),
+                        .0046f,.0004f,i%3==0?chaff:soot,6,3);
+                }
+            }
             for(int j=0;j<193;j+=face.Reduced?3:1)
             {
                 float n=Grain(j*71+s),b=Grain(j+53),w=Grain(13*j+s);
                 float cheek=(boar?.244f:.174f)*(.68f+.46f*w);
                 var p=new Vector3(s*cheek,.23f-.334f*b,.121f-.23f*n);
-                var far=new Vector3(s*(.094f+.15f*n), .191f-.406f*b-.233f*w,-.172f-.303f*n);
+                var far=new Vector3(s*(.094f+.15f*n),.191f-.406f*b-.233f*w,-.172f-.303f*n);
                 Lock(face,p,far,new(s*.07f,.029f+.05f*n,.015f),.007f+.01f*n,
                     Dye(j%7==0?salt:j%4==0?under:hide,.47f+.77f*w),j*17+s);
             }

@@ -31,8 +31,10 @@ Shader "Wizarder/Bestiary"
        if(c.a<0)
        {
            float phase=_Time.y*2.31+p.y*4.7+p.z*2.8+GetObjectToWorldMatrix()._m03*.41;
-           p.xz-=c.a*float2(sin(phase)+.32*cos(phase*2+p.x*9),cos(phase*.87));
-           c.a=.47;
+           bool hair=c.a<=-1;
+           float displacement=hair?c.a+1:c.a;
+           p.xz-=displacement*float2(sin(phase)+.32*cos(phase*2+p.x*9),cos(phase*.87));
+           c.a=hair?.14:.47;
        }
        o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);
        o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=dot(abs(web),float3(1,1,1))>.0001?web:bind;

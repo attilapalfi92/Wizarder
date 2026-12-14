@@ -188,12 +188,12 @@ internal static partial class CreatureArt
             {
                 float u=j/10f;
                 var start=new Vector3((.162f+.143f*Sin(u*PI))*s,.12f+.14f*u,.191f-.321f*u);
-                var tip=new Vector3(s*(.344f+.17f*u),.264f+.313f*Grain(j+s),.26f-.57f*u);
+                var tip=new Vector3(s*(.266f+.22f*u),.229f+.321f*Grain(j+s),.177f-.57f*u);
                 face.Curve(start,Vector3.Lerp(start,tip,.55f)+Vector3.back*.118f,tip,
-                    .037f,.001f,j%3==0?pearl:claw,10);
+                    .037f,.001f,j%3==0?Dye(bone,.55f):claw,10);
                 float h=Grain(j*8+s);
                 var root=new Vector3(s*(.27f+h*.1f),1.168f,.439f-.081f*j);
-                Tendon(body,j%3==0?nacre:Dye(bone,.39f+.34f*h),17,7,.94f,
+                Tendon(body,j%3==0?Dye(soot,1.7f):Dye(bone,.27f+.36f*h),17,7,.94f,
                     new(root.x,root.y,root.z,.059f),new(s*.483f,1.32f,root.z-.021f,.041f),
                     new(s*(.441f+h*.136f),1.45f+h*.215f,root.z-.095f,.023f),
                     new(s*(.284f+h*.218f),1.53f+h*.251f,root.z-.27f,.001f));
@@ -215,8 +215,25 @@ internal static partial class CreatureArt
         // The false head is suspended above the real one on the brood sac.
         // Porcelain cheeks grow out of a ring of split, recurved shell.
         var cranium=new Vector3(0,1.163f,-.421f);
-        body.Ball(cranium,new(.31f,.382f,.25f),vein,22);
+        body.Ball(cranium,new(.284f,.362f,.219f),Dye(vein,.53f),22);
         Effigy(body,cranium+new Vector3(.021f,.012f,.146f),.293f,Quaternion.Euler(11,14,18),pearl);
+        // The host closes over the edges of the face. Anchor the fibres
+        // on the temple and let them pull into the old abdominal seam.
+        for(int k=0;k<47;k+=body.Reduced?3:1)
+        {
+            float a=Tau*(k+.31f*Grain(k))/47;
+            float x=Cos(a),y=Sin(a),n=Grain(138*k);
+            var anchor=cranium+new Vector3(.017f+.192f*x,.021f+.282f*y,.194f-.081f*y);
+            var tuck=cranium+new Vector3(.282f*x,.376f*y,.154f+.036f*n);
+            var end=cranium+new Vector3(.293f*x,.323f*y-.119f,-.126f-.086f*n);
+            Tendon(body,Dye(k%5==0?gristle:k%4==0?soot:vein,.49f+.44f*n),13,6,1.05f,
+                new(anchor.x,anchor.y,anchor.z,.003f),new(tuck.x,tuck.y,tuck.z,.016f+.023f*n),
+                new(end.x,end.y,end.z,.012f));
+            if(body.Reduced)continue;
+            body.Curve(tuck,tuck+new Vector3(.062f*x,-.193f,.086f),
+                tuck+new Vector3(.077f*x,-.127f-.287f*n,.074f),
+                .005f,.0006f,k%4==0?gristle:pitch,7,4,.019f);
+        }
         for(int j=0;j<17;j++)
         {
             float a=Tau*(j+.33f*Grain(11*j))/17;
@@ -225,12 +242,12 @@ internal static partial class CreatureArt
             Vector3 Shell(float u,float t)
             {
                 float b=a+(u-.5f)*(.38f+.26f*h)*(1-t*t)+.061f*Sin(4*t+j);
-                float r=.244f+.119f*Sin(t*PI)+.167f*t*h+.044f*Sin(u*PI)+.021f*Sin(9*u+j);
+                float r=.247f+.133f*Sin(t*PI)+.182f*t*h+.044f*Sin(u*PI)+.021f*Sin(9*u+j);
                 return cranium+new Vector3(r*Cos(b),r*1.21f*Sin(b),-.19f+.44f*t+.163f*h*t*t);
             }
             body.Surface(7,12,false,Shell,j%3==0?Dye(nacre,.27f):shell,
                 (u,t)=>.42f+.59f*t+.14f*Sin(u*21+t),true);
-            body.Seam(t=>Shell(.51f,t),13,.009f,j%2==0?wax:vein);
+            body.Seam(t=>Shell(.51f,t),13,.007f,j%2==0?Dye(wax,.49f):vein);
             if(j%2==0)
             {
                 var top=Shell(.51f,1);
@@ -296,7 +313,7 @@ internal static partial class CreatureArt
             {
                 float f=j/11f, phase=Grain(89*j+s), tear=Grain(41*j+s);
                 float angle=1.18f-2.41f*f+.096f*phase-.119f*s;
-                float length=.22f+.26f*phase+.155f*Sin(PI*f);
+                float length=.16f+.31f*phase+.159f*Sin(PI*f)-.077f*Cos(j*2+s);
                 var start=new Vector3(.123f*s,.091f-.26f*f,.04f-.166f*phase);
                 Vector3 Web(float u,float v)
                 {
