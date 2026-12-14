@@ -134,9 +134,9 @@ internal sealed class Archive
         if(closeUp)
         {
             span=.39f*Max(1,1.25f/camera.aspect)/zoom;
-            var focus=mage.PortraitCenter+new Vector3(.093f*camera.aspect*span,height*span,0);
+            var focus=mage.PortraitCenter+new Vector3(0,height*span,0);
             float range=span/(2*Tan(camera.fieldOfView*Deg2Rad*.5f))+.05f;
-            camera.transform.SetPositionAndRotation(focus+Vector3.forward*range,Quaternion.Euler(0,180,0));
+            camera.transform.SetPositionAndRotation(focus+Vector3.forward*range,Quaternion.Euler(0,180-Atan(.186f*camera.aspect*Tan(camera.fieldOfView*Deg2Rad*.5f))*Rad2Deg,0));
             return;
         }
         float distance=span/(2*Tan(camera.fieldOfView*Deg2Rad*.5f)*zoom);

@@ -5,7 +5,7 @@ const {angle,uv,earUV,bake}=require('./Atlas.cjs')
 const folder='Assets/Resources/PortraitLocal/'
 fs.mkdirSync(folder,{recursive:true})
 const scale=.000222
-const world=([x,y,z])=>[-x*scale,(2010-y)*scale,(z-156)*scale]
+const world=([x,y,z])=>[-x*scale*1.037,(2010-y)*scale,(z-156)*scale]
 const norm=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d)}
 function surface(close){
     const vertices=[],indices=[]
@@ -48,7 +48,7 @@ function surface(close){
         const a=2*PI*u
         return [ear(side,v,a),earUV(side,v*Math.cos(a),v*Math.sin(a))]
     },side<0)
-    grid(52,10,(u,v)=>[neck(v,(2*u-1)*PI),[.82,.176-.167*v]])
+    grid(52,10,(u,v)=>[neck(v,(2*u-1)*PI),[(1040+u*988)/2048,1-(1680+356*v)/2048]])
     const data=Buffer.alloc(8+36*vertices.length+4*indices.length)
     data.writeInt32LE(vertices.length);data.writeInt32LE(indices.length,4)
     let off=8

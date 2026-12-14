@@ -62,6 +62,24 @@ function temple(x,y,z,earOnly=false){
     }
     return c
 }
+// Reconstruct the unseen nape with clipped fibres. Noise is stationary
+// in the atlas so filtering follows the surface at every camera distance.
+let seed=177
+function grain(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return seed/4294967296-.5
+}
+function throat(y,a){
+    const n=Math.abs(a)
+    const rim=step(1.28,2.1,n)
+    const line=1642+35*cos(n*2)+6*cos(n*13)+5*cos(y*.18)
+    const cut=step(line+94,line-86,y)*rim
+    const short=.95+.15*grain()+.06*sin(a*389+.068*y+.91*sin(a*45+y*.01))
+    const shadow=1-.46*step(1910,1760,y)*step(1.79,.6,n)
+    const tendon=1+.047*bell(n-1.12+(y-1935)*.001,.16)-.068*bell(n-1.35+(y-1935)*.001,.18)
+    const flesh=gain(skin,(.95+.056*grain())*shadow*tendon)
+    return mix(flesh,gain([61,45,39],short),cut)
+}
 function complexion([x,y,z],a,axis){
     const u=abs(a)
     let c=frontal(x,y,z,axis)
@@ -69,18 +87,25 @@ function complexion([x,y,z],a,axis){
     const outer=step(.77+.17*hair,1.4+.11*hair,u)
     if(outer>0){
         let side=temple(x,y,z)
-        const nape=step(2,2.91,u)
-        const edge=step(1620,1820,y)*step(42,-166,z)
-        side=mix(side,mix([49,37,33],gain(skin,.77),step(1630,1800,y)),max(edge,nape*.84))
+        const nape=step(1.95,2.51,u)
+        const auricle=step(145,55,z)*step(-268,-187,z)*step(1225,1340,y)*step(1770,1690,y)
+        const trim=step(140,0,z)*step(1570,1750,y)
+        const clipped=gain([57,42,37],1+.52*grain()+.14*sin(487*a+.16*y+.2*cos(18*a+.123*y)))
+        const behind=mix(clipped,throat(y,a),step(1480,1610,y))
+        side=mix(side,behind,max(auricle,nape,trim))
+        side=mix(side,gain(skin,.87+.08*grain()),step(185,50,z)*step(-79,0,z)*step(1278,1426,y)*step(1712,1630,y))
         c=mix(c,side,outer)
     }
     // The crown and return under the chin are silhouettes in every plate.
     // Fade their samples into neighbouring hair instead of the room behind it.
-    const top=step(1045,960,y)
-    const back=step(1.15,1.6,u)*step(1370,1180,y)
+    const top=step(1058,988,y)
+    const back=step(.85,1.45,u)*step(1295,1115,y)
     const jaw=step(1880,2020,y)*step(25,224,z)
     const shade=step(67,132,value(c))
-    c=mix(c,dark,max(top,back)*(.18+.81*shade))
+    const tint=step(.15,.97,u)*step(1210,1085,y)
+    c=mix(c,dark,max(top,back,tint)*(.31+.69*shade))
+    c=mix(c,gain(dark,.98+.32*grain()),step(1.9,2.65,u)*step(1430,1100,y))
+    if(y>1520)c=mix(c,throat(y,a),step(123,-75,z)*step(1570,1710,y))
     c=mix(c,chestnut,jaw*(.1+.8*step(105,156,value(c))))
     return c
 }
@@ -106,7 +131,7 @@ function bake(folder){
     for(let j=1672;j<size;j++)for(let i=0;i<size;i++){
         const s=i<512?-1:1,h=(i+.5-(s===1?772:260))/220,v=(j+.5-1856)/177
         const p=ear(s,min(1,sqrt(sq(h)+sq(v))),Math.atan2(v,h))
-        const c=i<1024?temple(...p,true):gain(skin,.65+.15*(j-1672)/376)
+        const c=i<1024?temple(...p,true):throat(1620+(j-1680)*900/356,PI*((i-1040)/494-1))
         write(i,j,c)
     }
     fs.writeFileSync(folder+'Pigment.tga',out)

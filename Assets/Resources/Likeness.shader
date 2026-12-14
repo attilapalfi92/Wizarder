@@ -28,6 +28,10 @@ Shader "Wizarder/Likeness"
    {
        float3 base=_Pigment.Sample(sampler_LinearClamp,i.uv).rgb;
        float3 v=normalize(_WorldSpaceCameraPos-i.p),n=normalize(i.n);
+       // Blend the nape into the continuous neck beneath the hairline.
+       float lower=(1-smoothstep(.059,.089,i.local.y))*(1-smoothstep(-.039,.022,i.local.z));
+       float3 neck=normalize(float3(i.local.x,.011,i.local.z+.044));
+       n=normalize(lerp(n,TransformObjectToWorldNormal(neck),lower));
        float day=Sunlight(_WorldSpaceCameraPos);
        float studio=step(800,_WorldSpaceCameraPos.y);
        float3 l=normalize(lerp(float3(.38,.77,1),float3(.76,.92,.88),studio));
@@ -39,9 +43,15 @@ Shader "Wizarder/Likeness"
        float edge=pow(1-saturate(dot(n,v)),3);
        float3 light=key*nl*shadow+fill*(.92+.29*n.y)+FireLight(i.p);
        float skin=smoothstep(.065,.41,base.r);
+       float3 q=i.local;
+       float2 eye=(float2(abs(q.x),q.y)-float2(.036,.1324))*float2(53,117);
+       float socket=exp(-dot(eye,eye))*smoothstep(.039,.053,q.z);
+       light=lerp(light,fill+.76*key,.46*socket);
        float3 c=base*(light+float3(.12,.054,.036)*(1-nl)*skin);
        c+=.035*pow(saturate(dot(n,h)),39)*shadow*skin;
-       c+=float3(.083,.099,.124)*edge*(.42+.58*day);
+       float2 cornea=eye-float2(sign(q.x)*.094,.176);
+       c+=socket*(.19*exp(-dot(cornea,cornea)*169)+.034*pow(saturate(dot(n,h)),21));
+       c+=float3(.046,.058,.072)*edge*(.42+.58*day)*smoothstep(.0,.53,dot(n,l)+.28);
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(1,ao,.4),1);
    }
