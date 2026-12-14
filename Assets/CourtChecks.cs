@@ -677,6 +677,28 @@ public sealed partial class Courtyard : MonoBehaviour
         Application.Quit(ok?0:1);
     }
 
+    IEnumerator PortraitCheck()
+    {
+        yield return null;
+        PositionCamera();
+        Capture("FieldHair");
+        ToggleArchive();
+        archive.Show(0);
+        Capture("FullFigure");
+        foreach(int angle in new[]{0,36,90,145,180,-90,-42})
+        {
+            archive.Inspect(angle);
+            Capture("Sitting"+angle);
+        }
+        archive.Inspect(0);
+        Capture("Likeness",native:true);
+        archive.Inspect(39,true);
+        Capture("Gesture");
+        ToggleArchive();
+        Debug.Log("Portrait check complete");
+        Application.Quit(0);
+    }
+
     IEnumerator ArtCheck()
     {
         yield return null;

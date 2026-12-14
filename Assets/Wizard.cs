@@ -4,6 +4,7 @@ using static UnityEngine.Mathf;
 internal sealed partial class Wizard
 {
     readonly Transform root,torso,head,focus;
+    internal Vector3 PortraitCenter=>head.TransformPoint(0,.12f,0);
     readonly MeshFilter locks;
     readonly Mesh fieldHair,portraitHair;
     readonly Material hair=new Material(Resources.Load<Shader>("Raven"));

@@ -24,3 +24,9 @@ Thumbs.db
 .DS_Store
 
 /.codex-attachments/
+
+# Personal reference photos and locally baked likeness. Keep them off the remote.
+/Assets/[0-9]*.jpg
+/Assets/[0-9]*.jpg.meta
+/Assets/Resources/PortraitLocal/
+/Assets/Resources/PortraitLocal.meta

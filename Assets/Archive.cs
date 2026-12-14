@@ -23,6 +23,7 @@ internal sealed class Archive
         "The mouth above the sting tastes the wind. The claws turn toward whatever it remembers.",
         "Two hands pray for you. The other two are already measuring your shroud."
     };
+    bool closeUp;
     int index;
     float zoom,turn,height,fov;
     GUIStyle type;
@@ -71,6 +72,7 @@ internal sealed class Archive
     {
         Hide();
         index=(page+studies.Length+1)%(studies.Length+1);
+        closeUp=false;
         zoom=1;turn=index==0?15:27;height=0;
         if(index>0)
         {
@@ -86,11 +88,22 @@ internal sealed class Archive
         if(keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame)Show(index-1);
         if(keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame)Show(index+1);
         if(keys.rKey.wasPressedThisFrame)Show(index);
+        if(index==0 && keys.pKey.wasPressedThisFrame)
+        {
+            closeUp=!closeUp;
+            zoom=1;turn=0;height=0;
+        }
         var delta=mouse.delta.ReadValue();
         turn+=delta.x*.22f;
         height=Clamp(height+delta.y*.0013f/zoom,-.51f,.59f);
-        zoom=Clamp(zoom*Pow(1.19f,Clamp(mouse.scroll.ReadValue().y,-1,1)),.76f,3.75f);
+        zoom=Clamp(zoom*Pow(1.19f,Clamp(mouse.scroll.ReadValue().y,-1,1)),.76f,closeUp?1.7f:3.75f);
         Pose(mouse.leftButton.isPressed);
+    }
+    internal void Inspect(float degrees,bool casting=false)
+    {
+        closeUp=true;
+        turn=degrees;
+        Pose(casting);
     }
     void Pose(bool action)
     {
@@ -118,6 +131,14 @@ internal sealed class Archive
             if(fly){center=2.22f;span=4.82f;}
             span*=Max(1,1.51f/camera.aspect);
         }
+        if(closeUp)
+        {
+            span=.39f*Max(1,1.25f/camera.aspect)/zoom;
+            var focus=mage.PortraitCenter+new Vector3(.093f*camera.aspect*span,height*span,0);
+            float range=span/(2*Tan(camera.fieldOfView*Deg2Rad*.5f))+.05f;
+            camera.transform.SetPositionAndRotation(focus+Vector3.forward*range,Quaternion.Euler(0,180,0));
+            return;
+        }
         float distance=span/(2*Tan(camera.fieldOfView*Deg2Rad*.5f)*zoom);
         var target=stage+new Vector3(.098f*camera.aspect*span/zoom,center+height*span,0);
         target.y=Max(stage.y+.09f,target.y);
@@ -143,6 +164,7 @@ internal sealed class Archive
         GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);
         Text(top+75,16,gold,index==0?"Court sorcerer":meta.Health+" HP      /      "+meta.Pace.ToString("0.00")+" m/s");
         Text(top+109,16,grey,notes[index],100);
+        if(index==0)Text(h-181,15,white,closeUp?"P      Full figure":"P      Portrait");
         Text(h-153,15,white,"A   /   D      Browse");
         Text(h-123,15,grey,"Mouse      Rotate and pan");
         Text(h-95,15,grey,"Wheel      Zoom");
