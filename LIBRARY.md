@@ -8,7 +8,7 @@ Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the w
 
 | Collection | Source | How it is used |
 | --- | --- | --- |
-| Human sorcerer | [Wizard.cs](Assets/Wizard.cs), [locks and staff](Assets/WizardArt.cs), [hair shader](Assets/Resources/Raven.shader), [head and fabric](Assets/Resources/Library) | The camera drives `Pose` from movement, charge, pitch and elapsed time since release. The animated hand positions the visible spell. |
+| Human sorcerer | [Wizard.cs](Assets/Wizard.cs), [locomotion](Assets/WizardMotion.cs), [locks and staff](Assets/WizardArt.cs), [hair shader](Assets/Resources/Raven.shader), [head and fabric](Assets/Resources/Library) | Call `Advance` once after moving the controller. `Pose` combines the stride, charge, pitch and time since release. The animated hand positions the visible spell. |
 | Sculpted parts | [Shape.cs](Assets/Shape.cs) | Build smooth surfaces from cross sections and parametric grids. Use `Seam` for piping or veins and `Curve` for tapered organic forms. Mount one mesh per animated joint. |
 | Creatures | [CreatureArt.cs](Assets/CreatureArt.cs), [Anatomy.cs](Assets/Anatomy.cs), [Revenants.cs](Assets/Revenants.cs), [Bestiary shader](Assets/Resources/Bestiary.shader) | Each species has one shared template with a capsule, material, named limbs and head. The skin is projected in local space. |
 | Encounters | [Hunt.cs](Assets/Hunt.cs), [Remains.cs](Assets/Remains.cs) | Spawn, move, freeze, damage, dismember and reset. Creature hitboxes use layer 12. Debris uses the Ignore Raycast layer. |
@@ -35,5 +35,7 @@ The [portrait shader](Assets/Resources/Portrait.shader) uses the fitted mesh's s
 Keep credits alongside the build. See [head and surface provenance](Assets/StreamingAssets/LibraryCredits.txt), [landscape sources](Assets/StreamingAssets/LandscapeCredits.txt), [audio licenses](Assets/StreamingAssets/AudioCredits.txt) and the [courtyard model table](README.md#courtyard-models).
 
 ## Review a build
+
+Use `-batchmode -motionCheck` to render six 16-frame stride sheets and check leg reach, staff clearance, pivot steps, stopping against the monument and direction changes while charging. Open the [movement viewer](Tools/Movement.html) locally after the run. The PNGs stay in `Logs`.
 
 Use `-batchmode -spellCheck` for a short 960 × 600 review of Aurel, both camera modes, staff clearance, fire convergence, straight flight from the held disc, ice trails, chain damage, tree falls and collision after reset in `Logs`. Use `-batchmode -artCheck` for close portraits, the third-person view and all seven creatures in the field and archive. Run the Windows player with `-batchmode -veilTest`. Check the exit code and inspect the PNGs in `Logs`, particularly Human, Shoulder, Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Rupture, Rime, Storm, Observatory, Fossils, CourtSorcerer and the Study captures. Rupture and some impact captures contain gore. Run `-batchmode -veilBench` separately to compare render scales without screenshot encoding.

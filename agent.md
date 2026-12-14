@@ -86,6 +86,10 @@ Use the [library guide](LIBRARY.md) to locate editable models, materials, sounds
 
 Keep both camera modes available for comparison with V. Test that fire and fracture aim from the caster to the camera reticle, respect nearby cover and allow immediate recharging after release. A flying spell must retain its own trajectory, timing and effects while another spell charges. Keep character designs, equipment and animation original.
 
+## Wizard movement
+
+Preserve the current movement speeds and the reticle position. Advance the gait from the controller displacement once per move. Keep the feet grounded during the support phase and let the knees lift the front of the coat. The free hand, staff and hair should follow through without moving the first-person camera. Run the Windows player with `-batchmode -motionCheck` and inspect [the stride loops](Tools/Movement.html) when tuning the animation.
+
 ## Working practices
 
 Keep the courtyard as a repeatable performance test. When changing destruction, verify both the visible result and collision after damage and reset. Report what was tested in the editor and what was measured in a standalone build separately. Update this file as design decisions and measured limits become clear.

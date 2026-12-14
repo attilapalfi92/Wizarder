@@ -31,9 +31,9 @@ internal sealed partial class Wizard
         for(int i=0;i<weights.Length;i++)
         {
             var p=points[i];
-            float drape=Smooth(InverseLerp(.013f,-.187f,p.y));
-            float side=Smooth(InverseLerp(-.098f,.098f,p.x));
-            float front=Smooth(InverseLerp(-.119f,.105f,p.z));
+            float drape=Smooth(InverseLerp(.009f,-.14f,p.y));
+            float side=Smooth(InverseLerp(-.061f,.061f,p.x));
+            float front=Smooth(InverseLerp(-.094f,.070f,p.z));
             int left=p.z>0?1:3;
             // The centre front and back straddle both legs. The outside
             // follows a single thigh with a smooth fold from front to rear.
@@ -57,7 +57,7 @@ internal sealed partial class Wizard
 
     void Drape(float settle)
     {
-        float yaw=gait.heading-gait.Swing*4;
+        float yaw=gait.heading+gait.Swing*6-5*gait.turn;
         var face=Quaternion.Euler(0,yaw,0);
         for(int k=0;k<2;k++)
         {
@@ -66,7 +66,7 @@ internal sealed partial class Wizard
             float flare=Asin(Clamp(leg.x,-.6f,.6f))*Rad2Deg;
             float trail=gait.pace*(10+7*gait.run+4*Sin(Tau*(gait.phase-.16f)+k*PI));
             panels[k].localPosition=panels[k+2].localPosition=legs[k].localPosition;
-            panels[k].localRotation=face*Quaternion.Euler(Min(-2,bend*.93f-3),0,flare*.8f);
+            panels[k].localRotation=face*Quaternion.Euler(Min(-2,bend*.96f-5),0,flare*.8f);
             panels[k+2].localRotation=face*Quaternion.Euler(Max(2,bend*.88f)+trail+settle*9,0,flare*.64f);
         }
     }
@@ -75,15 +75,18 @@ internal sealed partial class Wizard
     {
         public float phase,pace,run,length,stance,heading,fall,landing;
         public Vector3 direction;
-        public bool backward;
+        public bool backward,tracking,stepping;
+        public int lead;
+        public float yaw,turn,turnPhase,braking,reverse;
         // The left leg reaches forward at phase zero. Trailing arm follows a beat later.
-        public float Swing=>Cos(Tau*(phase-.045f))*pace*(backward?-1:1);
+        public float Swing=>Cos(Tau*(phase-.045f))*pace*(1-2*reverse);
     }
     struct Foot
     {
         public Vector3 support,ankle,hip;
         public Quaternion rotation;
         public bool locked;
+        public float twist,rise;
     }
     Gait gait;
     readonly Foot[] feet=new Foot[2];
@@ -91,6 +94,7 @@ internal sealed partial class Wizard
     internal float Phase=>gait.phase;
     internal float HipHeight=>(legs[0].localPosition.y+legs[1].localPosition.y)*.5f;
     internal bool AtRest=>gait.pace==0 && gait.heading==0 && gait.fall==0;
+    internal float PivotLift(int k)=>feet[k].rise;
     internal bool ContactError(out float error)
     {
         error=0;
@@ -104,6 +108,42 @@ internal sealed partial class Wizard
         return planted;
     }
 
+    // Keep both shoes in place for a small look-around. For a larger turn,
+    // replant the leading foot first and transfer the weight before the other.
+    void Pivot(float yaw,float dt,bool moving)
+    {
+        float delta=gait.tracking?DeltaAngle(gait.yaw,yaw):0;
+        gait.tracking=true;
+        gait.yaw=yaw;
+        gait.turn=Lerp(gait.turn,Clamp(delta/(240*dt),-1,1),1-Exp(-12*dt));
+        for(int k=0;k<2;k++)
+        {
+            ref var foot=ref feet[k];
+            foot.twist=moving?MoveTowards(foot.twist,0,dt*425):Clamp(foot.twist-delta,-60,60);
+            foot.rise=MoveTowards(foot.rise,0,dt*.46f);
+        }
+        if(moving)
+        {
+            gait.stepping=false;
+            return;
+        }
+        if(!gait.stepping)
+        {
+            float total=feet[0].twist+feet[1].twist;
+            if(Abs(total)<52 && Abs(feet[0].twist-feet[1].twist)<17)return;
+            gait.lead=Abs(feet[0].twist-feet[1].twist)>12?
+                (Abs(feet[0].twist)>Abs(feet[1].twist)?0:1):(total<0?1:0);
+            gait.stepping=true;
+            gait.turnPhase=0;
+        }
+        ref var step=ref feet[gait.lead];
+        float before=Smooth(gait.turnPhase);
+        gait.turnPhase=Min(1,gait.turnPhase+dt*6.3f);
+        step.twist*= (1-Smooth(gait.turnPhase))/Max(.0001f,1-before);
+        step.rise=.059f*Sin(PI*gait.turnPhase);
+        if(gait.turnPhase>=1)gait.stepping=false;
+    }
+
     // Advance once per controller move, even in first person. Changing camera
     // or recomputing a shot can pose the same instant several times.
     public void Advance(Vector3 delta,float yaw,float dt,bool grounded)
@@ -113,6 +153,11 @@ internal sealed partial class Wizard
         float distance=delta.magnitude;
         float speed=Min(10,distance/dt);
         float active=SmoothStep(0,1,InverseLerp(.075f,1.24f,speed));
+        Pivot(yaw,dt,active>.01f || !grounded);
+        // Let the shoulders decelerate after the controller stops. Rotate
+        // the feet back to neutral while the passing foot is still clear.
+        bool stopping=active<.01f && gait.pace>.01f;
+        gait.braking=MoveTowards(gait.braking,stopping?1:0,dt*(stopping?10:6));
         if(grounded && gait.fall>.35f)gait.landing=gait.fall;
         gait.fall=MoveTowards(gait.fall,grounded?0:1,dt*6);
         gait.landing=MoveTowards(gait.landing,0,dt*4.8f);
@@ -126,6 +171,7 @@ internal sealed partial class Wizard
             }
             gait.direction=Vector3.MoveTowards(gait.direction,course,dt*14);
             gait.backward=gait.direction.z<(gait.backward?-.27f:-.55f);
+            gait.reverse=MoveTowards(gait.reverse,gait.backward?1:0,dt*7);
             gait.run=MoveTowards(gait.run,InverseLerp(4,8.7f,speed),dt*5);
             // Contact distance stays close to one leg length. Faster strides
             // gain most of their length during the flight between contacts.
@@ -137,7 +183,8 @@ internal sealed partial class Wizard
         gait.pace=MoveTowards(gait.pace,active,dt*(active>gait.pace?9:6));
         if(gait.pace==0)gait.run=0;
         var face=gait.backward?-gait.direction:gait.direction;
-        float heading=Clamp(Atan2(face.x,face.z)*Rad2Deg,-65,65)*gait.pace;
+        float heading=Clamp(Atan2(face.x,Max(.08f,face.z))*Rad2Deg,-65,65)*gait.pace
+            +.5f*(feet[0].twist+feet[1].twist);
         gait.heading=MoveTowards(gait.heading,heading,dt*585);
     }
 
@@ -159,20 +206,22 @@ internal sealed partial class Wizard
         // soft limit a long sprint stride would drag the hips down before landing.
         float excess=Max(0,Abs(reach)-stance*gait.length*.5f);
         reach-=Sign(reach)*excess*excess/(.071f+excess);
-        if(gait.backward)u=1-u;
         float toe=Lerp(31,43,gait.run),heel=Lerp(12,5,gait.run);
-        float pitch=contact?toe*Smooth((u-.53f)/.47f)-heel*(1-Smooth(u/.32f)):
-            Lerp(toe,-heel,Smooth((u-.20f)/.60f))+17*Max(0,Sin(Tau*u));
-        pitch*=pace;
-        float lift=contact?0:Sin(PI*u)*Sin(PI*u)*(.16f+.178f*gait.run)*(1+.28f*Cos(PI*u));
+        float Roll(float t)=>contact?toe*Smooth((t-.53f)/.47f)-heel*(1-Smooth(t/.32f)):
+            Lerp(toe,-heel,Smooth((t-.20f)/.60f))+17*Max(0,Sin(Tau*t));
+        float pitch=Lerp(Roll(u),Roll(1-u),gait.reverse)*pace;
+        float arch=1+.28f*Cos(PI*u)*(1-2*gait.reverse);
+        float lift=contact?0:Sin(PI*u)*Sin(PI*u)*(.16f+.178f*gait.run)*arch;
         float flight=gait.fall;
-        lift=pace*lift+flight*(.083f+.032f*side);
+        float brake=Sin(PI*pace)*gait.braking;
+        lift=pace*lift+flight*(.083f+.032f*side)+foot.rise+(contact?.017f:.051f)*brake;
 
         float width=Lerp(.148f+.043f*draw,.091f+.045f*Abs(gait.direction.x),pace);
-        var facing=Quaternion.Euler(0,gait.heading,0);
+        float angle=gait.heading+.5f*(foot.twist-feet[1-k].twist);
+        var facing=Quaternion.Euler(0,angle,0);
         var offset=facing*new Vector3(side*width,0,side*(1-pace)*(.062f+.074f*draw));
         offset+=gait.direction*(reach*pace);
-        var heading=Quaternion.Euler(0,gait.heading+side*Lerp(12,5,pace),0);
+        var heading=Quaternion.Euler(0,angle+side*Lerp(12,5,pace),0);
 
         // Anchor contact in the world through turns and speed changes. Release
         // the anchor if the step would overextend during a sudden reversal.
@@ -208,9 +257,10 @@ internal sealed partial class Wizard
     {
         float pace=gait.pace;
         float weight=-Cos(Tau*(gait.phase-.5f*gait.stance))*pace;
+        weight+=(feet[0].rise-feet[1].rise)*11;
         float load=Cos(2*Tau*(gait.phase-.5f*gait.stance+.026f));
         float bounce=(.036f+.016f*gait.run)*load;
-        float height=Lerp(.927f,.851f-.009f*gait.run-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing;
+        float height=Lerp(.927f,.851f-.009f*gait.run-bounce,pace)-.049f*draw-.027f*drive-.086f*gait.landing-.032f*gait.braking-.26f*(feet[0].rise+feet[1].rise);
         var pelvis=Quaternion.Euler(0,gait.heading+gait.Swing*(9+4*gait.run),-weight*4);
         var shift=Quaternion.Euler(0,gait.heading,0)*Vector3.right*(weight*.032f);
         for(int k=0;k<2;k++)

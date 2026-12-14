@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wizarder · Aurel in motion</title>
+<style>
+*{box-sizing:border-box}body{background:#0a0e13;color:#f4e8d8;font:16px system-ui;margin:0;padding:4vh 5vw;color-scheme:dark}
+main{max-width:800px;margin:auto}h1{font:normal clamp(2rem,5vw,3rem) Georgia,serif;margin:.3rem 0 1.4rem}
+small{color:#d2b47f;text-transform:uppercase;letter-spacing:.22em;font-size:12px}
+section{display:flex;gap:24px;align-items:center}aside{display:grid;gap:6px;flex:1}
+button,select{background:#10161e;color:#d6dce4;font:inherit;cursor:pointer;border:1px solid #2a3340;border-radius:3px;padding:.56em .8em}
+aside button{text-align:left}button:hover,select:hover{border-color:#bc9d67}
+[aria-pressed=true]{color:#ffe5b5;border-color:#b8945b;background:#29241d}
+#view{width:min(56%,47vh);aspect-ratio:6/7;background-size:400% 400%;outline:1px solid #514231}
+footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0}
+#play{min-width:82px}input{flex:1;min-width:75px;accent-color:#d6b175}output{font:14px monospace;color:#d8bf91}
+p{color:#9ca9ba;font-size:14px;line-height:1.5}
+@media(max-width:600px){section{display:block}#view{width:min(94%,41vh);margin:0 auto 16px}aside{grid-template-columns:1fr 1fr;font-size:14px}footer{gap:6px;font-size:14px}input{order:5;min-width:100%}}
+</style>
+<main>
+<small>Wizarder &nbsp; / &nbsp; Animation study</small>
+<h1>Aurel in motion</h1>
+<section>
+<div id="view" role="img" aria-label="Wizard movement captured in the Windows game"></div>
+<aside>
+<button data-src="RunRear" data-speed="9" aria-pressed="true">Sprint · rear</button>
+<button data-src="Sprint" data-speed="9">Sprint · three-quarter</button>
+<button data-src="Walk">Normal pace</button>
+<button data-src="Strafe">Sidestep</button>
+<button data-src="Backpedal">Backpedal</button>
+<button data-src="RunCast" data-speed="9">Sprint while casting</button>
+<p id="detail"></p>
+</aside>
+</section>
+<footer>
+<button id="play">Pause</button>
+<input type="range" min="0" max="15" value="0" id="seek" aria-label="Stride frame">
+<output id="count"></output>
+<select id="rate" aria-label="Playback speed"><option value="1">1× speed</option><option value=".5">½ speed</option><option value=".25">¼ speed</option></select>
+</footer>
+<p id="info">Each loop shows one stride from the Windows build. Drag the slider to pause and inspect foot placement.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const choices=document.querySelectorAll('aside button')
+let playing=true, phase=0, cadence=0, previous=performance.now()
+function draw(){
+  const frame=Math.floor(phase*16)
+  el('view').style.backgroundPosition=(frame%4)*100/3+'% '+Math.floor(frame/4)*100/3+'%'
+  el('count').textContent=String(frame+1).padStart(2,'0')+' / 16'
+  el('seek').value=frame
+}
+function choose(b){
+  choices.forEach(c=>c.setAttribute('aria-pressed',String(c===b)))
+  const speed=Number(b.dataset.speed||3.9)
+  cadence=speed/(speed===9?4.03:2.27)
+  el('detail').textContent=speed+' m/s   ·   '+Math.round(120*cadence)+' steps/min'
+  const img=new Image()
+  img.onerror=()=>{el('info').textContent='Run the Windows player with -batchmode -motionCheck to generate the stride sheets in Logs.'}
+  img.src='../Logs/'+b.dataset.src+'.png'
+  el('view').style.backgroundImage='url("'+img.src+'")'
+  draw()
+}
+function play(on){playing=on;el('play').textContent=on?'Pause':'Play'}
+function tick(now){
+  if(playing){
+    phase=(phase+Math.min(100,now-previous)*cadence*el('rate').value/1000)%1
+    draw()
+  }
+  previous=now
+  requestAnimationFrame(tick)
+}
+choices.forEach(b=>b.onclick=()=>choose(b))
+el('play').onclick=()=>play(!playing)
+el('seek').oninput=e=>{play(false);phase=Number(e.target.value)/16;draw()}
+choose(choices[0])
+requestAnimationFrame(tick)
+</script>
+</html>

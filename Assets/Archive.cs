@@ -41,6 +41,8 @@ internal sealed class Archive
         dais.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         dais.gameObject.SetActive(false);
     }
+    // Keep the turntable centred under a tracked subject during stride previews.
+    internal void CenterStage(Vector3 at)=>dais.position=at;
     public void Enter()
     {
         Open=true;
@@ -53,6 +55,7 @@ internal sealed class Archive
     public void Leave()
     {
         Hide();
+        dais.position=stage;
         camera.fieldOfView=fov;
         vault.sharedMaterial=sky;
         dais.gameObject.SetActive(false);

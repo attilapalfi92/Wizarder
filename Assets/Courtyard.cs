@@ -520,25 +520,25 @@ public sealed class Courtyard : MonoBehaviour
         const int w=288,h=336;
         var stage=new Vector3(0,900,-91);
         var target=RenderTexture.GetTemporary(w,h,24);
-        var sheet=new Texture2D(4*w,2*h,TextureFormat.RGB24,false);
+        var sheet=new Texture2D(4*w,4*h,TextureFormat.RGB24,false);
         var old=RenderTexture.active;
         var folder=System.IO.Path.GetFullPath(Application.dataPath+"/../../../Logs");
         System.IO.Directory.CreateDirectory(folder);
-        var names=new[]{"Walk","Sprint","Strafe","Backpedal","RunCast"};
+        var names=new[]{"Walk","Sprint","Strafe","Backpedal","RunCast","RunRear"};
         bool ok=true;
         for(int n=0;n<names.Length;n++)
         {
             mage.ResetPose();
-            float speed=n==1||n==4?9:3.9f;
+            float speed=n==1||n>=4?9:3.9f;
             var move=n==2?Vector3.right:n==3?Vector3.back:Vector3.forward;
-            var view=Quaternion.Euler(4,n==0?-90:n==1?118:n==2?165:n==3?52:-18,0);
+            var view=Quaternion.Euler(4,n==0?-90:n==1?132:n==2?165:n==3?52:n==4?-18:14,0);
             float previous=0,slip=0,minY=2,maxY=0,staff=2;
             int frame=0,contacts=0;
             bool started=false;
             const float dt=1f/120;
             var delta=speed*dt*move;
             var at=stage-delta*115;
-            for(int i=0;i<240 && frame<8;i++)
+            for(int i=0;i<240 && frame<16;i++)
             {
                 at+=delta;
                 mage.Advance(delta,0,dt,true);
@@ -555,19 +555,21 @@ public sealed class Courtyard : MonoBehaviour
                     slip=Mathf.Max(slip,error);
                     contacts++;
                 }
-                if(phase<frame*.125f)continue;
-                transform.SetPositionAndRotation(at+Vector3.up*1.065f-view*Vector3.forward*3.77f,view);
+                if(phase<frame/16f)continue;
+                archive.CenterStage(at);
+                var focus=at+Vector3.up*1.065f+(n==1?Vector3.forward*.21f:Vector3.zero);
+                transform.SetPositionAndRotation(focus-view*Vector3.forward*(n==1?4.18f:3.77f),view);
                 cam.targetTexture=target;
                 cam.Render();
                 RenderTexture.active=target;
-                sheet.ReadPixels(new Rect(0,0,w,h),w*(frame%4),h*(1-frame/4),false);
+                sheet.ReadPixels(new Rect(0,0,w,h),w*(frame%4),h*(3-frame/4),false);
                 cam.targetTexture=null;
                 RenderTexture.active=old;
                 frame++;
                 yield return null;
             }
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,names[n]+".png"),sheet.EncodeToPNG());
-            bool passed=frame==8 && contacts>8 && slip<.012f && minY>.68f && maxY<1 && staff>0;
+            bool passed=frame==16 && contacts>8 && slip<.012f && minY>.72f && maxY-minY<.116f && staff>0;
             Debug.Log($"Motion {names[n]} passed={passed}, contacts={contacts}, ankle error={slip:F4}, hips={minY:F3}..{maxY:F3}, staff={staff:F3}");
             ok &= passed;
         }
@@ -588,6 +590,58 @@ public sealed class Courtyard : MonoBehaviour
         for(int i=0;i<24;i++)mage.Advance(Vector3.zero,0,1f/60,true);
         PositionCamera();
         ok &= mage.AtRest;
+        // The feet should each lift in turn during a 90 degree pivot.
+        bool left=false,right=false;
+        for(int i=1;i<=54;i++)
+        {
+            yaw=Mathf.Min(90,i*4);
+            mage.Advance(Vector3.zero,yaw,1f/60,true);
+            PositionCamera();
+            left |= mage.PivotLift(0)>.04f;
+            right |= mage.PivotLift(1)>.04f;
+            ok &= Mathf.Min(mage.PivotLift(0),mage.PivotLift(1))<.002f;
+        }
+        ok &= left && right;
+        // Switch from diagonal sprint to reverse travel while sustaining
+        // a cast. Test both views and a stopped controller against the monument.
+        ResetCourt();
+        for(int i=0;i<156;i++)
+        {
+            var at=walker.transform.position;
+            walker.Move(new Vector3(0,-.04f,.072f));
+            mage.Advance(walker.transform.position-at,0,1f/60,walker.isGrounded);
+            PositionCamera();
+        }
+        bool blocked=mage.AtRest && walker.transform.position.z<0;
+        ok &= blocked;
+        Travel(0,-17,180);
+        float jump=0;
+        var last=walker.transform.position;
+        float hips=mage.HipHeight+last.y,local=mage.HipHeight;
+        for(int i=0;i<110;i++)
+        {
+            var dir=i<38?new Vector3(.707f,0,-.707f):i<76?Vector3.forward:Vector3.zero;
+            walker.Move(dir*.15f-Vector3.up*.12f);
+            var at=walker.transform.position;
+            mage.Advance(at-last,yaw,1f/60,walker.isGrounded);
+            last=at;
+            mage.Pose(at,yaw,Mathf.Clamp01((i-28)/22f),10,true,1,0,transform);
+            // Account for the controller descending onto the ground at spawn.
+            // Hip height relative to the capsule can jump as the foot IK settles.
+            float next=mage.HipHeight+at.y;
+            if(Mathf.Abs(next-hips)>.05f || Mathf.Abs(mage.HipHeight-local)>.05f)
+                Debug.Log($"Motion sample {i}: world={next-hips:F4}, local={mage.HipHeight-local:F4}");
+            jump=Mathf.Max(jump,Mathf.Abs(next-hips));
+            hips=next;
+            local=mage.HipHeight;
+            if(i==28)
+            {
+                mage.Pose(at,yaw,0,10,false,0,0,transform);
+                Capture("FirstRun");
+            }
+        }
+        ok &= jump<.085f && mage.AtRest;
+        Debug.Log($"Motion turns left={left}, right={right}, blocked={blocked}, largest hip change={jump:F4}");
         Debug.Log($"Motion check passed={ok}");
         Application.Quit(ok?0:1);
     }

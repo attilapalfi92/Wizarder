@@ -352,7 +352,7 @@ internal sealed partial class Wizard
         float sustain=halo?draw*(1-drive):0;
         float orbit=Time.unscaledTime*3.9f;
         float carry=pace*(1-draw)*(1-drive);
-        float pump=Cos(Tau*(gait.phase-.09f))*carry*(gait.backward?-1:1);
+        float pump=Cos(Tau*(gait.phase-.09f))*carry*(1-2*gait.reverse);
         float sway=Sin(Tau*gait.phase)*carry;
         float sprint=gait.run*carry;
         if(first)
@@ -378,14 +378,14 @@ internal sealed partial class Wizard
                 .432f-.043f*draw+.18f*drive);
             grip+=new Vector3(.121f*gather+.034f*sustain,.066f*gather-.023f*roll*sustain,.051f*sustain);
             // The hand absorbs the step while the camera and reticle stay steady.
-            grip+=new Vector3(.015f*sway-.026f*sprint,
+            grip+=new Vector3(.015f*sway-.026f*sprint-.014f*gait.turn,
                 -.013f*carry*Cos(2*Tau*gait.phase)+.015f*pump-.013f*sprint,
-                .038f*pump-.046f*sprint);
+                .038f*pump-.046f*sprint+.025f*gait.braking);
             viewGlove.localRotation=Quaternion.Euler(-70-10*draw-21*drive,-19,8+wind*27);
             viewGlove.localPosition=grip-viewGlove.localRotation*viewStaff.localPosition;
             var angle=Quaternion.Euler(-38-(storm?1:-7)*draw+wind*10+flick*26+4*settle+roll,
                 -5+2*draw-9*wind-3*drive+step*2,14+draw*60-95*flick);
-            angle*=Quaternion.Euler(5*pump+13*sprint,3*sway-7*sprint,6*pump);
+            angle*=Quaternion.Euler(5*pump+13*sprint+4*gait.braking,3*sway+2*sprint-4*gait.turn,6*pump);
             if(halo)angle*=Quaternion.Euler(15*gather+4*sustain,21*gather+6*sustain,-44*gather);
             viewStaff.localRotation=Quaternion.Inverse(viewGlove.localRotation)*angle;
             return;
@@ -394,12 +394,12 @@ internal sealed partial class Wizard
         var hips=PlantFeet(draw,drive,eye!=null);
         float twist=draw*23-wind*16-drive*29+rest*9+gait.heading*.38f*(1-draw)-step*(7+5*gait.run);
         torso.localPosition=hips+new Vector3(.013f*rest-.029f*wind,.039f+.004f*breath,.055f*drive);
-        float lean=gait.direction.z*pace*(8+9*gait.run);
-        float bank=-gait.direction.x*pace*(7+6*gait.run);
+        float lean=gait.direction.z*(pace*(8+9*gait.run)+4*gait.braking);
+        float bank=-gait.direction.x*pace*(7+6*gait.run)-gait.turn*(2+4*pace);
         torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+step*3);
-        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f,draw*4-rest*1.35f-bank*.73f-step*2);
+        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f+gait.turn*6,draw*4-rest*1.35f-bank*.73f-step*2);
         Drape(settle);
-        hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step,-.043f*pace-.023f*draw+.022f*drive,0,0));
+        hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step-.034f*gait.turn-.012f*gait.direction.x*pace,-.043f*pace-.019f*gait.run*pace-.023f*draw+.022f*drive,0,0));
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
@@ -429,7 +429,7 @@ internal sealed partial class Wizard
         var support=root.rotation*Quaternion.Euler(-90-Asin(drop)*Rad2Deg,15+5*sway,0);
         elbow.rotation=Quaternion.Slerp(support,elbow.rotation,free);
         var idle=Quaternion.Euler(-82+breath*1.4f+15*carry+18*sprint+6*sway,
-            22-22*carry+6*pump,8+11*sway);
+            22-22*carry+6*pump-7*gait.turn,8+11*sway+6*gait.turn);
         var raised=Quaternion.Euler((storm?-55:frost?-20:-31)+roll*2+pitch*.38f,8+roll*3,spell==1?76:34);
         var poised=Quaternion.Slerp(idle,raised,draw)*Quaternion.Euler(19*wind,29*wind,67*wind);
         if(halo)poised*=Quaternion.Euler(29*gather+3*roll*sustain,26*gather+12*sustain,34*gather);

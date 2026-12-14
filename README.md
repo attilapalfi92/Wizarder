@@ -2,6 +2,8 @@
 
 First- and third-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
 
+Use **V** for the shoulder view. Aurel plants his feet for small turns and steps around for larger ones. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
+
 ## Explore the Marches
 
 Turn around at spawn and walk south through the open fence. Hold **Left Shift** to run. The path opens onto 240 × 384 m of open country. Follow the cross trails west to the misty graves and paired spires or east to the amber groves and raised aqueduct. Supply caches, statues, headstones and trees provide outdoor targets. Look for shrines and extra supplies along both cross trails. The land and scattered outcrops are fixed scenery.
