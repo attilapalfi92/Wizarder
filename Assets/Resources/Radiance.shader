@@ -12,6 +12,7 @@ Shader "Wizarder/Radiance"
    #pragma vertex vert
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   float _Cinder;
    struct V {float4 p:SV_POSITION; float2 uv:TEXCOORD0; float4 color:COLOR;};
    V vert(float3 p:POSITION,float2 uv:TEXCOORD0,float4 c:COLOR)
    {
@@ -24,7 +25,11 @@ Shader "Wizarder/Radiance"
    float4 frag(V i):SV_Target
    {
        float d=length(i.uv);
-       return i.color*pow(saturate(1-d),3);
+       float falloff=saturate(1-d);
+       // Keep a narrow incandescent centre in the stretched ember trails.
+       float3 glow=i.color.rgb*(falloff*falloff*falloff);
+       glow+=_Cinder*i.color.rgb*float3(3.4,2.85,1.9)*smoothstep(.27,.91,falloff);
+       return float4(glow,i.color.a*falloff*falloff*falloff);
    }
    ENDHLSL
   }

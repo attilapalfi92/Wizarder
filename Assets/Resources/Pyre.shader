@@ -38,7 +38,12 @@ Shader "Wizarder/Pyre"
        float n=billow(uv+swell*1.66);
        float detail=noise(uv*4.21+n*3.85);
        float turbulence=(swell-.5)*.49+(n-.5)*.86+(detail-.5)*.17;
-       float lobes=dist-turbulence;
+       // Instability at the edge of the front stretches small tongues out
+       // from the core and leaves cooler pockets between them.
+       float3 radial=q/max(.31,length(q));
+       float ridges=noise(radial*4.8+float3(_Burn.y,t*2,0)+swell);
+       float jets=smoothstep(.44,.91,ridges)*exp(-t*3.25);
+       float lobes=dist-turbulence+.106-.49*jets;
        float burn=1-smoothstep(.39,.94,t);
        float fuel=.84-lobes+.11*rise;
        float surge=exp(-t*13);
@@ -46,12 +51,13 @@ Shader "Wizarder/Pyre"
        float skirt=exp(-abs(skin)*5.8-6*t)*_Burn.z;
        fuel=max(fuel,.93-length(q)-.43+skirt*.8+turbulence*.55);
        float density=smoothstep(-.10,.26,fuel)*(1-smoothstep(1.16,1.41,dist));
-       float heat=.21+fuel*.96+(n-.46)*1.54+(detail-.52)*.42+surge*.76+skirt*.54;
+       float heat=.17+fuel*1.04+(n-.46)*1.76+(detail-.52)*.61+surge*.79+skirt*.54;
+       heat+=.47*jets+.18*exp(-abs(lobes-.42)*16)-.13*smoothstep(.57,.85,dist);
        heat+=.14*exp(-abs(lobes-.64)*17);
        heat-=t*.92+.12*rise;
        float shadow=saturate(.48+.33*rise+.76*(n-.52)+.46*(swell-.5));
        float3 soot=lerp(float3(.008,.006,.006),float3(.112,.097,.085),shadow*shadow);
-       float3 light=blackbody(heat)*burn;
+       float3 light=blackbody(heat)*burn*smoothstep(-.07,.27,heat);
        light+=float3(.29,.032,.002)*exp(-t*3.7)*saturate(fuel+.31);
        return float4(soot+light, density*(3.7+burn*2.3)/_Burn.w);
    }
@@ -61,14 +67,21 @@ Shader "Wizarder/Pyre"
        float start,end;
        if(!interval(i,eye,ray,start,end))return 0;
        float t=_Burn.x;
-       const int count=32;
+       // Trim the empty corners of the box before integration.
+       float along=-dot(eye,ray);
+       float3 close=eye+ray*along;
+       float halfSpan=sqrt(max(0,2.89*_Burn.w*_Burn.w-dot(close,close)));
+       start=max(start,along-halfSpan);
+       end=min(end,along+halfSpan);
+       if(end<=start)return 0;
+       const int count=36;
        float dt=(end-start)/count;
        float jitter=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
        float4 result=0;
        float3 p=eye+ray*(start+dt*.5);
        [loop] for(int k=0;k<count;k++)
        {
-           float4 f=plume(p+ray*((jitter-.5)*dt*.38),t);
+           float4 f=plume(p+ray*((jitter-.5)*dt*.19),t);
            float opacity=1-exp(-f.a*dt);
            result+=(1-result.a)*opacity*float4(f.rgb,1);
            if(result.a>.974)break;

@@ -706,6 +706,8 @@ public sealed class Courtyard : MonoBehaviour
         // along the road even when the camera leaves the launch position.
         third=false;
         Travel(0,-17,180);
+        // Isolate the ground response from the creature normally on the trail.
+        props.hunt.At(0).root.gameObject.SetActive(false);
         pitch=14;PositionCamera();
         yield return null;
         BeginCast();
@@ -713,6 +715,7 @@ public sealed class Courtyard : MonoBehaviour
         ReleaseCast();
         deadline=Time.unscaledTime+1.4f;
         while(pyre.Flying && Time.unscaledTime<deadline)yield return null;
+        mage.Pose(walker.transform.position,yaw,0,10,false,0,0);
         var impact=pyre.Position;
         var along=Vector3.ProjectOnPlane(pyre.Direction,Vector3.up).normalized;
         transform.position=impact+new Vector3(-6.7f,2.3f,3);
@@ -721,7 +724,7 @@ public sealed class Courtyard : MonoBehaviour
         Capture("FireSweep");
         float carried=Vector3.Dot(pyre.PlumeCenter-impact,along);
         Debug.Log($"Halo grazing plume moved forward={carried}");
-        ok &= carried>1 && pyre.Burning;
+        ok &= carried>1 && pyre.Burning && props.hunt.Kills==0;
         yield return new WaitForSecondsRealtime(.42f);
         Capture("FireRolling");
         ResetCourt();

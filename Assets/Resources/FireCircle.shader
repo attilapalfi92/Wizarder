@@ -35,7 +35,7 @@ Shader "Wizarder/CinderVolume"
            float3 uv=float3(spiral*3.35,q.y*1.84-t*1.25);
            uv.xy+=.72*noise(float3(q.xz*5,t*1.94+q.y));
            float n=billow(uv);
-           float vein=noise(uv*3.54+n*2.15);
+           float vein=noise(uv*3.54+n*2.64);
            float fine=noise(uv*7.8+n*4.37+vein);
            float edge=r-.804+(n-.5)*.28+(warp-.5)*.11;
            float shell=length(float2(edge,q.y*1.12));
@@ -51,7 +51,9 @@ Shader "Wizarder/CinderVolume"
            heat+=(n-.46)*1.45+(vein-.52)*.68+(fine-.5)*.31;
            heat+=.28*exp(-streak*11)+.51*exp(-streak*68);
            heat+=.24*exp(-abs(q.y+.022*(vein-.5))*33)*smoothstep(.8,1.034,r);
-           heat+=.34*exp(-r*r*7.4);
+           heat+=.41*exp(-r*r*7.4);
+           float thread=abs(fine-.42+.24*(vein-.5));
+           heat+=.39*exp(-thread*24)*smoothstep(.22,.87,n)-.08*smoothstep(.49,.72,vein);
            // Thin tongues of cooler gas peel off the hot spinning rim.
            float wake=1.02-r+(n-.46)*.81+(vein-.5)*.28-abs(q.y)*2.1;
            float red=smoothstep(-.055,.12,wake)*smoothstep(.83,1.06,r)*(1-smoothstep(1.24,1.4,r));
@@ -76,14 +78,16 @@ Shader "Wizarder/CinderVolume"
            uv.xy+=tangent*(.91*h+(drift-.5)*2.1+.39*sin(t*2.5+h*5));
            uv.xy+=radial*d*1.47;
            float n=billow(uv);
-           float fine=noise(uv*3.25+n*2.87);
+           float fine=noise(uv*3.85+n*3.28);
            float offset=(drift-.5)*.44+(n-.5)*.18;
            float wall=abs(d-offset+.061*h);
-           float plume=1.13-h*1.37-wall*(2.87+.94*h)+(n-.48)*2.23+(fine-.5)*.46;
-           float heat=plume*.76+.17*(1-h)+.37*(fine-.33)-.095*h;
+           float curl=abs(2*fine-1);
+           float plume=1.09-h*1.31-wall*(2.97+1.08*h)+(n-.48)*2.54+(fine-.5)*.53;
+           plume+=.22*(curl-.33);
+           float heat=plume*.81+.14*(1-h)+.54*(fine-.33)-.115*h;
            float density=smoothstep(-.1,.24,plume)*(1-smoothstep(.87,1,h));
            density*=smoothstep(0,.19,charge)*(1-smoothstep(.61,1,merge));
-           return float2(density*6.2,heat);
+           return float2(density*5.74,heat);
        #endif
    }
    float4 frag(V i):SV_Target

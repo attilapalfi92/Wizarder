@@ -104,8 +104,9 @@ internal sealed class Pyre
         size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,1,1,0));
         var rendererFX=sparks.GetComponent<ParticleSystemRenderer>();
         rendererFX.sharedMaterial=new Material(Resources.Load<Shader>("Radiance"));
+        rendererFX.sharedMaterial.SetFloat("_Cinder",1);
         rendererFX.renderMode=ParticleSystemRenderMode.Stretch;
-        rendererFX.velocityScale=.023f;
+        rendererFX.velocityScale=.031f;
         rendererFX.lengthScale=1;
         sparks.Play();
     }
@@ -221,6 +222,22 @@ internal sealed class Pyre
             }
             Emit(position,velocity+Vector3.up*1.46f,Random.Range(.21f,1.09f),Random.Range(.023f,.086f));
         }
+        // Hot fragments shed slower sparks along common paths. At shallow
+        // incidence the streaks follow the surface rather than spraying upward.
+        for(int j=0;j<19;j++)
+        {
+            var radial=Random.onUnitSphere;
+            var jet=solid?Vector3.ProjectOnPlane(radial,normal)+tangent*.88f+
+                normal*Random.Range(.06f,.38f):radial+direction;
+            var speed=Random.Range(10f,21f);
+            var velocity=jet.normalized*speed;
+            for(int k=0;k<5;k++)
+            {
+                float scale=1-k*.083f;
+                Emit(position,velocity*scale+Random.insideUnitSphere*.68f,
+                    Random.Range(.21f,.54f),Random.Range(.032f,.071f)*scale);
+            }
+        }
         if(!solid)return;
         props.buildings.Blast(position,direction);
         props.hunt.Blast(position,direction);
@@ -297,7 +314,7 @@ internal sealed class Pyre
             var end=at+east*radial.x+north*radial.z;
             var velocity=Vector3.up*Random.Range(1.2f,3.4f)+Vector3.Cross(radial,Vector3.up)*1.53f;
             Emit(Vector3.Lerp(start,end,merge),Vector3.Lerp(velocity,(end-start)*6,merge),
-                Random.Range(.17f,.47f),Random.Range(.024f,.079f));
+                Random.Range(.17f,.47f),Random.Range(.014f,.043f));
         }
     }
     public void Tick(Ray? aim=null)
