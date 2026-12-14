@@ -128,7 +128,10 @@ public sealed partial class Courtyard
             var at=tree.obj.transform.position+Vector3.up*1.2f;
             var ray=new Ray(at+Vector3.right*2,Vector3.left);
             tree.shape.Raycast(ray,out var hit,4);
+            var trunkWatch=System.Diagnostics.Stopwatch.StartNew();
             props.HitTree(hit.collider,hit.point,ray.direction);
+            trunkWatch.Stop();
+            Debug.Log($"Trunk cut {tree.obj.name} {trunkWatch.Elapsed.TotalMilliseconds:F2} ms");
             var woodPart=props.Targets().Find(p=>p.tree && p.body);
             var trunk=woodPart.body;
             float lift=trunk.linearVelocity.y;

@@ -93,7 +93,9 @@ Shader "Wizarder/Close"
            sunset*=.04+.96*smoothstep(.082,.086,eclipse);
            float3 cloudDir=normalize(_StormAt.xyz+float3(0,9,0)-eye);
            float thunder=_Thunder*(.19+f*f)*(.52+3.7*pow(saturate(dot(ray,cloudDir)),6));
-           return float4(lerp(lerp(sky,azure,day),sunset,BasinLight(eye))+float3(.26,.32,.71)*thunder,1);
+           float3 clouds=lerp(lerp(sky,azure,day),sunset,BasinLight(eye));
+           clouds=lerp(mist,clouds,smoothstep(-.005,.135,ray.y));
+           return float4(clouds+float3(.26,.32,.71)*thunder,1);
        }
        bool stone=i.tag > -1.5;
        bool road=i.tag < -3.5 && i.tag > -4.5;

@@ -65,7 +65,7 @@ public sealed partial class Courtyard : MonoBehaviour
         camera.nearClipPlane=.045f;
         camera.farClipPlane=480;
         var cull=new float[32];
-        cull[8]=42; cull[9]=85; cull[10]=26;
+        cull[8]=108; cull[9]=108; cull[10]=26;
         camera.layerCullDistances=cull;
         camera.clearFlags=CameraClearFlags.SolidColor;
         stone=new Material(Resources.Load<Shader>("Close"));
@@ -82,7 +82,7 @@ public sealed partial class Courtyard : MonoBehaviour
         moon.shadows=LightShadows.Soft;
         moon.shadowBias=.3f;
         moon.shadowNormalBias=.45f;
-        props=new Breakables();
+        props=new Breakables{observer=transform};
         new Masonry().Construct(stone,props);
         props.RememberLayout();
         props.buildings.Warmup();

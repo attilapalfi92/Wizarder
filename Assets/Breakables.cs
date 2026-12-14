@@ -33,6 +33,8 @@ internal sealed class Breakables
     readonly Vector4[] lanterns=new Vector4[3];
     readonly Vector4[] initialLanterns=new Vector4[3];
     Mesh trunk,canopy;
+    MeshCut.TreeSlices treeSlices;
+    internal Transform observer;
     const float CrownHeight=5.7f;
     public Part Find(string name)=>parts.Find(p=>p.obj.name==name);
 
@@ -61,7 +63,24 @@ internal sealed class Breakables
         }
         else if(part.tree)
         {
-            if(original && !trunk) (trunk,canopy)=MeshCut.PartitionTree(mesh,CrownHeight);
+            if(original && !trunk)
+            {
+                (trunk,canopy)=MeshCut.PartitionTree(mesh,CrownHeight);
+                treeSlices=new MeshCut.TreeSlices(trunk,mesh);
+            }
+            if(original && go.layer==8)
+            {
+                var silhouette=new GameObject("Winter branches"){layer=8};
+                silhouette.transform.SetParent(go.transform,false);
+                silhouette.AddComponent<MeshFilter>().sharedMesh=treeSlices.distant;
+                var near=go.GetComponent<MeshRenderer>();
+                var far=silhouette.AddComponent<MeshRenderer>();
+                far.sharedMaterial=near.sharedMaterial;
+                far.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                var lod=go.AddComponent<LODGroup>();
+                lod.SetLODs(new[]{new LOD(.23f,new Renderer[]{near}),new LOD(.004f,new Renderer[]{far})});
+                lod.RecalculateBounds();
+            }
             // Only the trunk blocks walking. A canopy-sized collider would
             // throw the player across the court on the first falling branch.
             b.center=new Vector3(0,b.center.y,0);
@@ -255,7 +274,8 @@ internal sealed class Breakables
     (Mesh lower,Mesh upper) Cut(Part part,Plane plane,out bool carryCrown)
     {
         carryCrown=part.tree && part.ashSize==0 && part.original && plane.normal.y>.65f && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
-        if(carryCrown) return MeshCut.Divide(trunk,plane);
+        if(carryCrown) return plane.normal.y>.999999f && plane.normal.x==0 && plane.normal.z==0
+            ?treeSlices.Cut(plane):MeshCut.Divide(trunk,plane);
         if(!part.hasCanopy) return MeshCut.Divide(part.mesh,plane);
         var whole=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
         whole.CombineMeshes(new[]{new CombineInstance{mesh=part.mesh},new CombineInstance{mesh=canopy}},true,false);
@@ -288,6 +308,27 @@ internal sealed class Breakables
     public void Blast(Vector3 center,Vector3 direction=default)
     {
         Strike(center,direction,Vector3.right,center.y,Vector3.up*3,blast:true);
+    }
+
+    // Discard the farthest settled loose piece, keeping fixed stumps and supports.
+    // A pending wave may still have the retired item in its snapshot.
+    bool MakeRoom(Part target,Vector3 origin)
+    {
+        if(parts.Count-originals.Count<100)return true;
+        var eye=observer?observer.position:origin;
+        float best=0;
+        Part old=null;
+        foreach(var p in parts)
+        {
+            if(p==target || p.original || !p.body || p.body.isKinematic)continue;
+            float distance=(p.body.worldCenterOfMass-eye).sqrMagnitude;
+            if(distance<12*12 || !p.body.IsSleeping() && distance<55*55)continue;
+            float score=distance*(p.body.IsSleeping()?4:1);
+            if(score>best){old=p;best=score;}
+        }
+        if(old==null)return false;
+        Delete(old);parts.Remove(old);
+        return true;
     }
 
     public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null,bool direct=false)
@@ -342,9 +383,9 @@ internal sealed class Breakables
                height<=b.min.y+.018f || height>=b.max.y-.018f) continue;
             var t=part.obj.transform;
             var plane=new Plane(t.InverseTransformDirection(normal),t.InverseTransformPoint(point));
-            if((part.body && part.body.isKinematic) || part.cuts>=5 || parts.Count-originals.Count>=100)continue;
+            if((part.body && part.body.isKinematic) || part.cuts>=5)continue;
             var (lo,hi)=Cut(part,plane,out bool carryCrown);
-            if(!lo || !hi)
+            if(!lo || !hi || !MakeRoom(part,origin))
             {
                 if(lo) Object.Destroy(lo);
                 if(hi) Object.Destroy(hi);
