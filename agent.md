@@ -94,6 +94,8 @@ Preserve the current movement speeds and the reticle position. Advance the gait 
 
 Keep world units in metres and kilograms. The monument uses its exact clipped volume. For hollow props and buildings estimate the occupied fraction of the model's envelope. Preserve the parent mass on recuts and carry point velocity into both pieces. Give newly fractured pieces one contact impulse. The secondary pulse only moves surviving loose bodies. Keep canopy collision separate from trunk weight. Reuse collision meshes for identical intact props. Capture freestanding props after placement, let them sleep until contact, and restore their pose and lighting on reset.
 
+Tower modules share pre-cut courses. Keep tower collisions tied to contact speed and mass, and stage secondary damage outside the solver. The tower pool holds 144 blocks. In the paired tower check, only the western tower receives direct spell damage. Verify that it physically strikes the eastern tower and breaks into smaller pieces. Time the individual hits independently of rendering.
+
 Use the Windows player with `-batchmode -physicsCheck` for fixed-step drop, friction, recut, tree, paving, support loss and reset checks. Review the contact and rest captures under `Logs` and run `-spellCheck` for the live cast and impact timing.
 
 ## Working practices

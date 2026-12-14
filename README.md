@@ -18,7 +18,7 @@ Press **V** to switch between first person and a right-shoulder view. Move with 
 
 ## Structural damage
 
-Reality Fracture and Cinder Halo can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. The oldest large debris is retired after 38 detached pieces. **R** restores the structures.
+Reality Fracture and Cinder Halo can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. A damaged tower tips toward the hit direction and can bring down the neighboring structure. Hard collisions break floors and spires into individual blocks. Up to 144 tower blocks and 38 other structural fragments stay in the world. **R** restores the structures.
 
 [Landscape credits](Assets/StreamingAssets/LandscapeCredits.txt) lists the CC0 scans and 2K maps. The converted meshes are included. To repack them, put the corresponding Poly Haven 2K glTF, bin and diffuse files in `Logs/Scans` and run `node Tools/Pack-Meadow.cjs`.
 
@@ -35,7 +35,7 @@ Use **1–4** or scroll between spells while ready. Hold left mouse until the re
 
 Rime Swarm sends 64 circling fragments along a single path at 36 m/s for up to 62 m. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
 
-Cinder Halo raises a 1.5 m ring of fire around the caster as a steeply tilted, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It tips edge-first before launch and travels in a straight line from its held position toward the target you aimed at on release, at 23 m/s. A direct hit drives debris forward. A glancing hit sends flame and embers along the surface before the smoke rises. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
+Cinder Halo raises a 1.5 m ring of fire around the caster as a steeply tilted, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It tips edge-first before launch and banks between 58° and 98° around the line of flight and travels in a straight line from its held position toward the target you aimed at on release, at 23 m/s. A direct hit drives debris forward. A glancing hit sends flame and embers along the surface before the smoke rises. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
 
 ## Play Reality Fracture
 
@@ -49,7 +49,7 @@ Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barre
 
 Try walking into the barrel beneath the courtyard lantern or the pails at the first camp. Freestanding barrels, casks, coffers, lanterns, ladders, logs and pails can move before breaking. Heavy objects resist the wizard's push. A hit near an edge turns an object, and a second cut carries its motion into the new pieces. **R** puts everything back.
 
-After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and collapse a tower. The check runs with fixed physics steps and saves snapshots under `Logs`.
+After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and topple one of the paired towers into its neighbor. The check runs with fixed physics steps and saves snapshots under `Logs`.
 
 Use `-batchmode -spellCheck` for a short check of both cameras, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` to `-veilTest` to cap the player at 30 FPS and render only the saved 960 × 600 snapshots. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 

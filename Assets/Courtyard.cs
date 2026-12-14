@@ -83,6 +83,7 @@ public sealed partial class Courtyard : MonoBehaviour
         props=new Breakables();
         new Masonry().Construct(stone,props);
         props.RememberLayout();
+        props.buildings.Warmup();
         paving=new Paving(stone);
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
         sky.name="Moon and cloud";
@@ -391,6 +392,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
+        props.buildings.Tick();
         props.TrackLanterns();
         elements.Tick(Palm);
         float speed=1;

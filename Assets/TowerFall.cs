@@ -1,0 +1,332 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+// One fracture pattern per source mesh. Architectural modules share the
+// surfaces and UVs of the original model, including windows and roof tiles.
+internal sealed partial class Structures
+{
+    readonly Dictionary<Mesh,Mesh[]> patterns=new();
+    readonly Queue<Section> impacts=new();
+    int frame;
+    internal int SecondaryHits {get;private set;}
+    internal int ReleasedBlocks {get;private set;}
+
+    Mesh[] Prepare(Mesh source)
+    {
+        if(patterns.TryGetValue(source,out var shared))return shared;
+        var pieces=new List<Mesh>();
+        // Longitudinal joints alternate between courses. Split the long,
+        // tapered roof horizontally before cutting the wider lower courses.
+        void Split(Mesh mesh,int courses,int across,int deep)
+        {
+            var b=mesh.bounds;
+            int count=courses>1?courses:across>1?across:deep;
+            if(count<=1)
+            {
+                pieces.Add(mesh);
+                return;
+            }
+            var axis=courses>1?Vector3.up:across>1?Vector3.right:Vector3.forward;
+            float stagger=pieces.Count%2==0?.06f:-.06f;
+            var normal=axis+new Vector3(stagger,.073f,-.045f);
+            var center=b.min+Vector3.Scale(b.size,Vector3.one*.5f+axis*((count/2)/(float)count-.5f));
+            var (low,high)=MeshCut.Divide(mesh,new Plane(normal.normalized,center),-2);
+            if(mesh!=source)Object.Destroy(mesh);
+            void Continue(Mesh piece,int left)
+            {
+                if(!piece)return;
+                if(courses>1)
+                {
+                    var size=piece.bounds.size;
+                    Split(piece,left,size.x<1.8f?1:across,size.z<1.8f?1:deep);
+                }
+                else if(across>1)Split(piece,1,left,deep);
+                else Split(piece,1,1,left);
+            }
+            Continue(low,count/2);
+            Continue(high,count-count/2);
+        }
+        int rows=Mathf.Clamp(Mathf.CeilToInt(source.bounds.size.y/2.55f),2,12);
+        Split(source,rows,rows<=2?3:2,2);
+        return patterns[source]=pieces.ToArray();
+    }
+
+    // Pool both the rendering and physics components. A block references
+    // an immutable shared mesh and has no runtime mesh cooking cost.
+    sealed class Block
+    {
+        internal readonly GameObject obj=new("Fallen masonry");
+        internal readonly MeshFilter filter;
+        internal readonly MeshRenderer renderer;
+        internal readonly BoxCollider box;
+        internal readonly Rigidbody body;
+        internal Block()
+        {
+            obj.SetActive(false);
+            box=obj.AddComponent<BoxCollider>();
+            box.sharedMaterial=Debris.Stone;
+            filter=obj.AddComponent<MeshFilter>();
+            renderer=obj.AddComponent<MeshRenderer>();
+            body=obj.AddComponent<Rigidbody>();
+            body.angularDamping=.57f;
+            body.maxAngularVelocity=5;
+            body.maxDepenetrationVelocity=1.35f;
+            body.solverVelocityIterations=2;
+            body.interpolation=RigidbodyInterpolation.Interpolate;
+        }
+    }
+    readonly Block[] blocks=new Block[144];
+    int cursor;
+
+    internal void Warmup()
+    {
+        for(int i=0;i<64;i++)blocks[i]=new Block();
+    }
+
+    void Release(Section s,int index,Transform pose,Rigidbody parent,Vector3 point,Vector3 wave)
+    {
+        var cell=s.cells[index];
+        s.missing|=1UL<<index;
+        var block=blocks[cursor]??=new Block();
+        cursor=(cursor+1)%blocks.Length;
+        block.obj.SetActive(false);
+        var t=block.obj.transform;
+        t.SetPositionAndRotation(pose.position,pose.rotation);
+        t.localScale=pose.lossyScale;
+        block.filter.sharedMesh=cell;
+        block.renderer.sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
+        var bounds=cell.bounds;
+        block.box.center=bounds.center;
+        block.box.size=Vector3.Max(Vector3.one*.055f,bounds.size*.86f);
+        var body=block.body;
+        body.mass=Mathf.Max(5,Debris.Volume(bounds.size,t)*Density(s));
+        block.obj.SetActive(true);
+        body.position=t.position;
+        body.rotation=t.rotation;
+        body.linearVelocity=Vector3.zero;
+        body.angularVelocity=Vector3.zero;
+        Debris.Inherit(body,parent);
+        Debris.Strike(body,block.box.ClosestPoint(point),wave);
+        body.WakeUp();
+        ReleasedBlocks++;
+    }
+
+    static float Density(Section s)=>s.obj.name switch
+    {
+        "Spire"=>195, "Belfry"=>380, "Watchtower"=>520, _=>710
+    };
+
+    internal void Impact(Section s,Vector3 point,Vector3 direction,int damage)
+    {
+        if(!s.obj.activeSelf || frame<s.cooldown || damage<=s.queuedDamage)return;
+        if(s.queuedDamage==0)impacts.Enqueue(s);
+        s.queuedDamage=damage;
+        s.point=point;
+        s.push=direction;
+    }
+
+    void DamageTower(Section s,Vector3 point,Vector3 wave,int amount)
+    {
+        var t=s.obj.transform;
+        if(s.damage>=s.capacity)
+        {
+            Topple(s,point,wave);
+            return;
+        }
+        var local=t.InverseTransformPoint(point);
+        for(int j=0;j<amount;j++)
+        {
+            int nearest=-1;
+            float best=float.MaxValue;
+            for(int k=0;k<s.cells.Length;k++)
+            {
+                if((s.missing&(1UL<<k))!=0)continue;
+                var b=s.cells[k].bounds;
+                float d=b.SqrDistance(local)+.04f*(b.center-local).sqrMagnitude;
+                if(d<best){nearest=k;best=d;}
+            }
+            if(nearest<0)break;
+            Release(s,nearest,t,null,point,wave);
+        }
+        var remain=new List<CombineInstance>(s.cells.Length);
+        for(int k=0;k<s.cells.Length;k++)
+            if((s.missing&(1UL<<k))==0)remain.Add(new CombineInstance{mesh=s.cells[k]});
+        if(remain.Count==0){Topple(s,point,wave);return;}
+        var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+        mesh.CombineMeshes(remain.ToArray(),true,false);
+        if(s.filter.sharedMesh!=s.original)Object.Destroy(s.filter.sharedMesh);
+        s.filter.sharedMesh=mesh;
+        s.collider.sharedMesh=mesh;
+    }
+
+    sealed class Fall
+    {
+        internal readonly List<(Section section,Transform pose)> floors=new();
+        internal Rigidbody body;
+        internal StructureContact contact;
+        internal HingeJoint hinge;
+        internal Vector3 direction;
+        internal float slowTime;
+    }
+    readonly List<Fall> falls=new();
+    internal int FallingCount=>falls.Count;
+    internal float Tip=>falls.Count==0?0:Vector3.Angle(Vector3.up,falls[0].body.rotation*Vector3.up);
+
+    void Topple(Section foot,Vector3 point,Vector3 wave)
+    {
+        var along=Vector3.ProjectOnPlane(wave,Vector3.up);
+        if(along.sqrMagnitude<.01f)along=Vector3.ProjectOnPlane(foot.collider.bounds.center-point,Vector3.up);
+        if(along.sqrMagnitude<.01f)along=foot.obj.transform.forward;
+        along.Normalize();
+        var root=new GameObject("Failing tower");
+        root.transform.position=foot.obj.transform.TransformPoint(foot.original.bounds.center-
+            Vector3.up*foot.original.bounds.extents.y);
+        var fall=new Fall{direction=along};
+        float mass=0;
+        void Add(Section s)
+        {
+            if(!s.obj.activeSelf)return;
+            s.damage=s.capacity;
+            s.obj.SetActive(false);
+            var go=new GameObject("Falling "+s.obj.name);
+            var pose=go.transform;
+            pose.SetParent(root.transform,false);
+            var original=s.obj.transform;
+            pose.SetPositionAndRotation(original.position,original.rotation);
+            pose.localScale=original.lossyScale;
+            var mesh=s.filter.sharedMesh;
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
+            var b=mesh.bounds;
+            var box=go.AddComponent<BoxCollider>();
+            box.sharedMaterial=Debris.Stone;
+            box.center=b.center;
+            // The structural core is inset from projecting cornices. The
+            // base trim intersects the flanking buttresses in the level kit.
+            float width=s.obj.name switch {"Tower"=>.53f,"Spire"=>.45f,_=>.84f};
+            box.size=Vector3.Scale(b.size,new Vector3(width,.97f,width));
+            mass+=Debris.Volume(box.size,pose)*Density(s);
+            if(s==foot)
+            {
+                // The embedded foundation is the fulcrum, not a moving
+                // collider that has to be pushed back out of the terrain.
+                float gap=Mathf.Min(1.15f,box.size.y*.4f);
+                box.size-=Vector3.up*gap;
+                box.center+=Vector3.up*(gap*.5f);
+            }
+            fall.floors.Add((s,pose));
+            foreach(var next in s.above)Add(next);
+        }
+        Add(foot);
+        var body=fall.body=root.AddComponent<Rigidbody>();
+        body.mass=mass;
+        body.interpolation=RigidbodyInterpolation.Interpolate;
+        body.maxDepenetrationVelocity=1.4f;
+        body.angularDamping=.055f;
+        body.solverIterations=10;
+        body.solverVelocityIterations=3;
+        body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+        fall.contact=root.AddComponent<StructureContact>();
+        falls.Add(fall);
+
+        // A short unsupported course crumbles immediately. Taller stacks
+        // rotate around the last bearing edge. Gravity accelerates the tip.
+        var center=body.worldCenterOfMass-root.transform.position;
+        if(center.y<3 || fall.floors.Count==1 && foot.obj.name!="Watchtower")
+        {
+            fall.contact.cracked=true;
+            fall.contact.point=point;
+            body.linearVelocity=along*.85f;
+            return;
+        }
+        var axis=Vector3.Cross(Vector3.up,along);
+        float radius=foot.original.bounds.extents.x*foot.obj.transform.lossyScale.x*.57f;
+        var anchor=along*radius+Vector3.up*.65f;
+        var hinge=fall.hinge=root.AddComponent<HingeJoint>();
+        hinge.axis=axis;
+        hinge.autoConfigureConnectedAnchor=false;
+        hinge.anchor=anchor;
+        hinge.connectedAnchor=root.transform.position+anchor;
+        // Supply enough momentum to lift the centre past the support edge.
+        float rise=(center-anchor).magnitude-(center-anchor).y;
+        var principal=Quaternion.Inverse(body.inertiaTensorRotation)*axis;
+        float inertia=Vector3.Dot(Vector3.Scale(principal,principal),body.inertiaTensor)/mass+(center-anchor).sqrMagnitude;
+        var spin=axis*Mathf.Sqrt(2*9.81f*(rise+.64f)/inertia);
+        body.angularVelocity=spin;
+        body.linearVelocity=Vector3.Cross(spin,center-anchor);
+    }
+
+    internal void Tick()
+    {
+        frame++;
+        // Coalesce simultaneous contacts on the same wall. Secondary
+        // impacts cannot recursively fracture a whole street in one frame.
+        if(impacts.Count>0)
+        {
+            var wall=impacts.Dequeue();
+            int amount=wall.queuedDamage;
+            wall.queuedDamage=0;
+            wall.cooldown=frame+5;
+            if(wall.obj.activeSelf)
+            {
+                SecondaryHits++;
+                Damage(wall,wall.point,wall.push,Vector3.zero,amount);
+            }
+        }
+        for(int i=falls.Count-1;i>=0;i--)
+        {
+            var fall=falls[i];
+            var body=fall.body;
+            if(!fall.contact.cracked)
+            {
+                float tilt=Vector3.Dot(body.rotation*Vector3.up,Vector3.up);
+                fall.slowTime=body.angularVelocity.sqrMagnitude<.0025f?fall.slowTime+Time.deltaTime:0;
+                if(tilt>.22f && !body.IsSleeping() && fall.slowTime<.66f)continue;
+                fall.contact.cracked=true;
+                fall.contact.point=body.worldCenterOfMass;
+            }
+            if(fall.hinge)Object.Destroy(fall.hinge);
+            // Start with the floor nearest the collision. Keep the other
+            // courses moving until their blocks enter the simulation.
+            int closest=0;
+            float best=float.MaxValue;
+            var point=fall.contact.point;
+            for(int k=0;k<fall.floors.Count;k++)
+            {
+                float d=fall.floors[k].pose.GetComponent<BoxCollider>().bounds.SqrDistance(point);
+                if(d<best){closest=k;best=d;}
+            }
+            var (section,pose)=fall.floors[closest];
+            for(int k=0;k<section.cells.Length;k++)
+            {
+                if((section.missing&(1UL<<k))!=0)continue;
+                var offset=pose.TransformPoint(section.cells[k].bounds.center)-point;
+                var scatter=offset.normalized*(1.6f/(1+.28f*offset.magnitude));
+                Release(section,k,pose,body,point,fall.direction*.68f+scatter);
+            }
+            pose.gameObject.SetActive(false);
+            fall.floors.RemoveAt(closest);
+            if(fall.floors.Count==0)
+            {
+                body.gameObject.SetActive(false);
+                Object.Destroy(body.gameObject);
+                falls.RemoveAt(i);
+            }
+            break;
+        }
+    }
+
+    void ClearFalls()
+    {
+        foreach(var f in falls)
+        {
+            f.body.gameObject.SetActive(false);
+            Object.Destroy(f.body.gameObject);
+        }
+        falls.Clear();
+        impacts.Clear();
+        foreach(var block in blocks)block?.obj.SetActive(false);
+        cursor=ReleasedBlocks=SecondaryHits=0;
+    }
+}

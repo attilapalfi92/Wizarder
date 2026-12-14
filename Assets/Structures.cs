@@ -4,7 +4,7 @@ using Object=UnityEngine.Object;
 
 // Each storey, arcade bay or facade is a separate load-bearing section.
 // Intact meshes stay shared. A hit excises a local volume from only the struck section.
-internal sealed class Structures
+internal sealed partial class Structures
 {
     const int Layer=11;
     internal sealed class Section
@@ -14,6 +14,11 @@ internal sealed class Structures
         internal Mesh original;
         internal MeshCollider collider;
         internal int capacity,damage;
+        internal Mesh[] cells;
+        internal ulong missing;
+        internal bool struckByTower;
+        internal int queuedDamage,cooldown;
+        internal Vector3 point,push;
         internal readonly List<Section> above=new();
     }
     readonly Dictionary<Collider,Section> sections=new();
@@ -28,20 +33,29 @@ internal sealed class Structures
         obj.layer=Layer;
         var part=new Section{obj=obj,filter=filter,original=filter.sharedMesh,collider=collider,capacity=strength};
         sections.Add(collider,part);
+        obj.AddComponent<StructureContact>().Bind(this,part);
+        if(obj.name is "Tower" or "Belfry" or "Spire" or "Watchtower")
+            part.cells=Prepare(part.original);
         support?.above.Add(part);
         return part;
     }
 
-    internal Section Find(string name)
+    internal Section Find(string name,Vector3? near=null)
     {
-        foreach(var part in sections.Values) if(part.obj.name==name) return part;
+        foreach(var part in sections.Values)
+            if(part.obj.name==name && (!near.HasValue || (part.obj.transform.position-near.Value).sqrMagnitude<4))
+                return part;
         return null;
     }
 
     internal void Reset()
     {
+        ClearFalls();
         foreach(var s in sections.Values)
         {
+            s.struckByTower=false;
+            s.missing=0;
+            s.queuedDamage=s.cooldown=0;
             if(s.damage==0) continue;
             if(s.filter.sharedMesh!=s.original) Object.Destroy(s.filter.sharedMesh);
             s.filter.sharedMesh=s.original;
@@ -149,11 +163,13 @@ internal sealed class Structures
         foreach(var next in s.above) Collapse(next,point,Vector3.zero);
     }
 
-    internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge)
+    internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge,int amount=1)
     {
         if(!s.obj.activeSelf) return;
         var wave=direction*5.2f;
-        if(++s.damage>=s.capacity) {Collapse(s,point,wave);return;}
+        s.damage+=amount;
+        if(s.cells!=null){DamageTower(s,point,wave,amount);return;}
+        if(s.damage>=s.capacity) {Collapse(s,point,wave);return;}
         var t=s.obj.transform;
         bool slash=edge.sqrMagnitude>.1f;
         if(!slash) edge=Vector3.right;

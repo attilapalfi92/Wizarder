@@ -19,10 +19,19 @@ public sealed partial class Courtyard
     {
         Physics.simulationMode=SimulationMode.Script;
         const float dt=.02f;
+        double peakWork=0;
+        var work=new System.Diagnostics.Stopwatch();
         void Step(int count)
         {
             Physics.SyncTransforms();
-            for(int i=0;i<count;i++)Physics.Simulate(dt);
+            for(int i=0;i<count;i++)
+            {
+                Physics.Simulate(dt);
+                work.Restart();
+                props.buildings.Tick();
+                work.Stop();
+                peakWork=System.Math.Max(peakWork,work.Elapsed.TotalMilliseconds);
+            }
         }
         bool ok=true;
         void Verify(bool passed,string note)
@@ -134,25 +143,63 @@ public sealed partial class Courtyard
         Verify(tiles>0 && chips.mass>20 && chips.linearVelocity.magnitude<.1f,$"pavers={tiles} chip kg={chips.mass:F1} speed={chips.linearVelocity.magnitude:F2}");
         ResetCourt();
         var tower=props.buildings.Find("Tower");
-        var b=tower.collider.bounds;
-        var face=b.center-Vector3.forward*b.extents.z;
-        for(int j=0;j<tower.capacity;j++)
-            props.buildings.Damage(tower,face+Vector3.up*(j%2),Vector3.forward,Vector3.zero);
-        transform.position=b.center+new Vector3(11,14,-16);
-        transform.LookAt(b.center+Vector3.up*7);
-        var roof=GameObject.Find("Fallen Spire").GetComponent<Rigidbody>();
-        float height=roof.worldCenterOfMass.y;
-        Step(100);
-        Capture("TowerFall");
-        Step(600);
-        float fall=height-roof.worldCenterOfMass.y;
-        Capture("TowerRest");
-        Verify(!tower.obj.activeSelf && !tower.above[0].obj.activeSelf && fall>1 && fall<height+.4f && roof.linearVelocity.magnitude<1,
-            $"roof kg={roof.mass:F0} fall={fall:F2} speed={roof.linearVelocity.magnitude:F2}");
+        var buildings=props.buildings;
+        void BringDown(Structures.Section foot,Vector3 direction)
+        {
+            var b=foot.collider.bounds;
+            var face=b.center-Vector3.Scale(direction,b.extents);
+            var damageTimer=new System.Diagnostics.Stopwatch();
+            for(int j=0;j<foot.capacity;j++)
+            {
+                damageTimer.Restart();
+                buildings.Damage(foot,face+Vector3.up*(j%2),direction,Vector3.zero);
+                damageTimer.Stop();
+                Debug.Log($"Tower hit {j+1} took {damageTimer.Elapsed.TotalMilliseconds:F2} ms");
+            }
+        }
+        BringDown(tower,Vector3.forward);
+        Verify(!tower.obj.activeSelf && !tower.above[0].obj.activeSelf && buildings.FallingCount>0,"failed support");
         ResetCourt();
-        Verify(tower.obj.activeSelf && tower.collider.sharedMesh==tower.original && !roof.gameObject.activeSelf &&
+        Verify(tower.obj.activeSelf && tower.collider.sharedMesh==tower.original && buildings.FallingCount==0 &&
             Physics.Raycast(transform.position,transform.forward,out var target,9) && target.rigidbody==pieces[0].body,
             "restored tower and monument colliders");
+
+        // Two actual landmark towers. Only the western one receives a cast.
+        Vector3 Base(float x)=>new(x,Marches.Height(x,-72)-.55f,-72);
+        var west=buildings.Find("Tower",Base(-67));
+        var east=buildings.Find("Tower",Base(-53));
+        int DamageAbove(Structures.Section floor)
+        {
+            int count=floor.damage;
+            foreach(var next in floor.above)count+=DamageAbove(next);
+            return count;
+        }
+        bool DirectHit(Structures.Section floor)=>floor.struckByTower || floor.above.Exists(DirectHit);
+        transform.position=Base(-60)+new Vector3(1,16,-34);
+        transform.LookAt(Base(-60)+Vector3.up*16);
+        Capture("TowerPair");
+        BringDown(west,Vector3.right);
+        Verify(DamageAbove(east)==0,"neighbour intact before contact");
+        peakWork=0;
+        for(int j=0;j<6;j++)
+        {
+            Step(11);
+            Debug.Log($"Tower tilt={buildings.Tip:F1} eastern damage={DamageAbove(east)} blocks={buildings.ReleasedBlocks}");
+        }
+        Capture("TowerFall");
+        for(int i=0;i<60;i++)
+        {
+            Step(5);
+            if(i%10==0)Debug.Log($"Fall {i} moving={buildings.FallingCount} secondary={buildings.SecondaryHits} blocks={buildings.ReleasedBlocks} east={DamageAbove(east)}");
+            if(DamageAbove(east)>0)break;
+        }
+        Capture("TowerContact");
+        Step(600);
+        Capture("TowerRest");
+        Verify(DirectHit(east) && buildings.SecondaryHits>0 && DamageAbove(east)>0 && buildings.FallingCount==0 && buildings.ReleasedBlocks>30,
+            $"impact chain direct={DirectHit(east)} east={DamageAbove(east)} secondary={buildings.SecondaryHits} blocks={buildings.ReleasedBlocks} moving={buildings.FallingCount} peak work={peakWork:F2} ms");
+        ResetCourt();
+        Verify(DamageAbove(east)+DamageAbove(west)==0 && buildings.ReleasedBlocks==0 && buildings.SecondaryHits==0,"restored tower pair");
         var testBody=Sample(0,60,Debris.Wood);
         var here=testBody.worldCenterOfMass;
         Debris.Strike(testBody,here+Vector3.up*.25f,Vector3.right*3);
