@@ -215,16 +215,16 @@ internal static partial class CreatureArt
         Effigy(body,cranium+new Vector3(.021f,.012f,.146f),.293f,Quaternion.Euler(11,14,18),pearl);
         for(int j=0;j<17;j++)
         {
-            float a=Tau*j/17;
+            float a=Tau*(j+.33f*Grain(11*j))/17;
             float h=Grain(3*j+91);
             var d=new Vector3(Cos(a),Sin(a),0);
             Vector3 Shell(float u,float t)
             {
-                float b=a+(u-.5f)*.56f*(1-t*t);
-                float r=.244f+.119f*Sin(t*PI)+.147f*t+.044f*Sin(u*PI);
-                return cranium+new Vector3(r*Cos(b),r*1.21f*Sin(b),-.22f+.51f*t+.204f*h*t*t);
+                float b=a+(u-.5f)*(.38f+.26f*h)*(1-t*t)+.061f*Sin(4*t+j);
+                float r=.244f+.119f*Sin(t*PI)+.167f*t*h+.044f*Sin(u*PI)+.021f*Sin(9*u+j);
+                return cranium+new Vector3(r*Cos(b),r*1.21f*Sin(b),-.19f+.44f*t+.163f*h*t*t);
             }
-            body.Surface(7,12,false,Shell,j%3==0?nacre:claw,
+            body.Surface(7,12,false,Shell,j%3==0?Dye(nacre,.27f):shell,
                 (u,t)=>.42f+.59f*t+.14f*Sin(u*21+t),true);
             body.Seam(t=>Shell(.51f,t),13,.009f,j%2==0?wax:vein);
             if(j%2==0)
@@ -240,12 +240,12 @@ internal static partial class CreatureArt
             // Fine ivory pedipalps independently probe below the chelicerae.
             for(int j=0;j<4;j++)
             {
-                float x=.274f+.065f*j;
-                Tendon(face,j==0?pearl:wax,21,7,.63f,
+                float x=.228f+.054f*j+.042f*Grain(5*j+s);
+                Tendon(face,j==0?Dye(bone,.53f):Dye(wax,.24f+.34f*Grain(33*j+s)),21,7,1.21f,
                     new(s*.179f,-.029f,.072f,.034f),new(x*s,-.002f,.193f,.029f),
                     new((x+.067f)*s,-.078f,.317f,.022f),
-                    new((x-.119f)*s,-.287f-.047f*j,.553f-.042f*j,.008f),
-                    new((x-.16f)*s,-.391f-.033f*j,.539f-.042f*j,.001f));
+                    new((x-.119f)*s,-.257f-.047f*j,.503f-.043f*j,.014f),
+                    new((x-.181f)*s,-.301f-.045f*j-.087f*Grain(j*s),.473f-.066f*j,.001f));
             }
         }
     }
@@ -258,13 +258,19 @@ internal static partial class CreatureArt
         Throat(tail,crown+Vector3.forward*.148f,Quaternion.Euler(6,0,0),.144f,.154f,.08f,32);
         for(int j=0;j<16;j++)
         {
-            float a=j*Tau/16;
+            float a=(j+Grain(7*j)*.46f)*Tau/16;
             var d=new Vector3(Cos(a),Sin(a),0);
             var e=new Vector3(-d.y,d.x,0);
             var r=crown+d*.147f;
             tail.Curve(r,r+d*(.174f+.105f*Grain(j+22))+e*.109f,
-                r+d*.155f+e*.083f+Vector3.forward*(.184f+.16f*Grain(j+76)),
-                .042f,.002f,j%3==1?sinew:pearl,14,7);
+                r+d*(.071f+.131f*Grain(j*19))+e*.083f+Vector3.forward*(.147f+.173f*Grain(j+76)),
+                .039f,.002f,j%3==1?sinew:Dye(bone,.33f+.62f*Grain(j)),14,7);
+            for(int k=0;k<3;k++)
+            {
+                float h=Grain(13*j+k);
+                tail.Curve(r,r+d*.24f+e*(.08f*h),r+d*(.18f+.14f*h)+Vector3.down*(.071f+.26f*h)+Vector3.forward*.12f,
+                     .009f,.0006f,k==1?gristle:vein,9,4,.029f);
+            }
         }
         for(int i=0;i<11;i++)
         {
@@ -272,7 +278,7 @@ internal static partial class CreatureArt
             var a=new Vector3(.159f*Sin(t*1.29f),.528f*(1-Cos(t))+.115f*t,-.704f*Sin(t)+.177f*t);
             for(int s=-1;s<=1;s+=2)
                 tail.Curve(a,a+new Vector3(.259f*s,-.103f,-.227f),
-                    a+new Vector3(.233f*s,.211f,-.161f),.057f,.002f,wax,10);
+                    a+new Vector3(.216f*s,.11f+.16f*Grain(i+s),-.161f),.047f,.002f,Dye(bone,.68f),10);
         }
     }
 
