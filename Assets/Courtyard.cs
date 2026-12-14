@@ -726,6 +726,7 @@ public sealed class Courtyard : MonoBehaviour
             var line=pyre.Direction;
             float deviation=0,last=0;
             int samples=0;
+            float facing=1;
             while(pyre.Flying && last<11)
             {
                 yield return null;
@@ -735,13 +736,17 @@ public sealed class Courtyard : MonoBehaviour
                 float distance=Vector3.Dot(delta,line);
                 deviation=Mathf.Max(deviation,Vector3.Cross(delta,line).magnitude);
                 ok &= distance>=last-.001f && Vector3.Distance(pyre.DiscCenter,pyre.Position)<.001f;
-                if(distance>.05f)samples++;
+                if(distance>.05f)
+                {
+                    samples++;
+                    facing=Mathf.Min(facing,pyre.FaceAlignment);
+                }
                 if(last<4 && distance>=4)Capture("FireFlight"+mode);
                 last=distance;
                 if(Time.unscaledTime-gesture>2)break;
             }
-            Debug.Log($"Halo mode {mode}: {samples} flight samples, deviation={deviation}, distance={last}");
-            ok &= samples>1 && last>=11 && deviation<.001f;
+            Debug.Log($"Halo mode {mode}: {samples} flight samples, deviation={deviation}, distance={last}, face alignment={facing}");
+            ok &= samples>1 && last>=11 && deviation<.001f && facing>.76f && facing<.91f;
             ResetCourt();
         }
         for(int k=0;k<Elements.Book.Length;k++)

@@ -45,32 +45,41 @@ Shader "Wizarder/CinderVolume"
            // A torus of liquid fire wrapped around a spinning, lenticular core.
            // Both the turbulent rim and the vortex inside have a vertical profile.
            float3 q=p/_Field.w;
+           // Compress the volume along its normal, keeping a rounded cross-section.
+           q.y*=1.75;
            float r=length(q.xz);
            if(r>1.45 || abs(q.y)>.48)return 0;
-           float a=4.4*r-3.6*t;
+           float warp=noise(float3(q.xz*2.6,t*1.53));
+           float a=3.72*r-3.18*t+.38*(warp-.5);
            float2 spiral=mul(float2x2(cos(a),sin(a),-sin(a),cos(a)),q.xz);
            float3 uv=float3(spiral*3.35,q.y*1.84-t*1.25);
            uv.xy+=.72*noise(float3(q.xz*5,t*1.94+q.y));
            float n=billow(uv);
            float vein=noise(uv*3.54+n*2.15);
            float fine=noise(uv*7.8+n*4.37+vein);
-           float edge=r-.834+(n-.5)*.235;
+           float edge=r-.804+(n-.5)*.28+(warp-.5)*.11;
            float shell=length(float2(edge,q.y*1.12));
            float core=.128-.058*r*r-abs(q.y)+(n-.5)*.19;
-           float fire=.181-shell+(vein-.5)*.114+(n-.48)*.285;
+           float fire=.172-shell+(vein-.5)*.137+(n-.48)*.31;
            float2 u=spiral/max(.001,r);
            float arms=u.x*(4*u.x*u.x-3);
            float form=smoothstep(-.32,.22,arms*.62+charge*2.24-1.18+(vein-.5)*.42);
            float mass=max(fire,core-.23*(1-charge)-.62*smoothstep(.78,1.35,r));
            // Fine incandescent filaments between dark channels of swirling gas.
            float streak=abs(edge+.042+(vein-.5)*.062);
-           float heat=.174+1.22*mass+.055*merge-.29*abs(q.y);
+           float heat=.207+1.21*mass+.05*merge-.29*abs(q.y);
            heat+=(n-.46)*1.45+(vein-.52)*.68+(fine-.5)*.31;
-           heat+=.45*exp(-streak*9)+.61*exp(-streak*83);
-           heat+=.48*exp(-abs(q.y+.022*(vein-.5))*33)*smoothstep(.8,1.034,r);
+           heat+=.28*exp(-streak*11)+.51*exp(-streak*68);
+           heat+=.24*exp(-abs(q.y+.022*(vein-.5))*33)*smoothstep(.8,1.034,r);
+           heat+=.34*exp(-r*r*7.4);
+           // Thin tongues of cooler gas peel off the hot spinning rim.
+           float wake=1.02-r+(n-.46)*.81+(vein-.5)*.28-abs(q.y)*2.1;
+           float red=smoothstep(-.055,.12,wake)*smoothstep(.83,1.06,r)*(1-smoothstep(1.24,1.4,r));
            float density=smoothstep(-.073,.062,mass)*form*charge;
-           density*=smoothstep(.045,.43,heat);
-           return float2(density*10/max(.21,_Field.w),heat);
+           density*=smoothstep(.018,.32,heat);
+           heat=lerp(heat,.34+.32*(vein-.5),red*.87);
+           density+=red*form*charge*.71;
+           return float2(density*17.5/max(.21,_Field.w),heat);
        #else
            // Feet, body and tips of each flame advect at different speeds.
            float h=p.y/_Lean.w+.5;
@@ -91,17 +100,20 @@ Shader "Wizarder/CinderVolume"
            float offset=(drift-.5)*.44+(n-.5)*.18;
            float wall=abs(d-offset+.061*h);
            float plume=1.13-h*1.37-wall*(2.87+.94*h)+(n-.48)*2.23+(fine-.5)*.46;
-           float heat=plume*.72+.21*(1-h)+.32*(fine-.35);
-           float density=smoothstep(-.043,.25,plume)*(1-smoothstep(.87,1,h));
+           float heat=plume*.76+.17*(1-h)+.37*(fine-.33)-.095*h;
+           float density=smoothstep(-.1,.24,plume)*(1-smoothstep(.87,1,h));
            density*=smoothstep(0,.19,charge)*(1-smoothstep(.61,1,merge));
            return float2(density*6.2,heat);
        #endif
    }
    float3 blackbody(float heat)
    {
-       float3 c=float3(1.77,.043,.002)*smoothstep(.035,.33,heat);
-       c+=float3(1.7,.64,.014)*smoothstep(.31,.68,heat);
-       c+=float3(2.65,3.12,.91)*smoothstep(.6,.98,heat);
+       // Linear emission. Wide ranges of ember red and burnt orange leave
+       // the hottest yellow-white highlights confined to narrow filaments.
+       float3 c=lerp(float3(.015,.002,.001),float3(.59,.006,.002),smoothstep(.015,.31,heat));
+       c+=float3(1.27,.038,.002)*smoothstep(.28,.54,heat);
+       c+=float3(1.34,.415,.012)*smoothstep(.48,.8,heat);
+       c+=float3(1.91,2.1,.62)*smoothstep(.78,1.17,heat);
        return c;
    }
    float4 frag(V i):SV_Target
@@ -150,7 +162,7 @@ Shader "Wizarder/CinderVolume"
            float span=min(dt,end-start-k*dt);
            if(span<=0)break;
            // Stagger consecutive samples to avoid aligned bands at grazing angles.
-           float2 f=sampleFire(p+ray*((jitter-.5)*.28*span+.5*(span-dt)));
+           float2 f=sampleFire(p+ray*((jitter-.5)*.18*span+.5*(span-dt)));
            jitter=frac(jitter+.61803399);
            p+=ray*dt;
            float opacity=1-exp(-f.x*span);

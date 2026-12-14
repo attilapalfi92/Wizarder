@@ -26,11 +26,16 @@ internal sealed class Pyre
     readonly Transform circle,disc;
     readonly Material flames,plasma;
     internal const float MergeTime=.25f;
+    // Tilt the face towards the caster, then cant it across the line of sight.
+    // Pitch and roll affect only the art, never the projectile's velocity.
+    static Quaternion Bank(float pitch,float roll)=>
+        Quaternion.AngleAxis(roll,Vector3.forward)*Quaternion.Euler(-pitch,0,0);
     const float RingRadius=1.06f,Projection=1.98f;
     Vector3 origin,launchPoint;
     Quaternion heldTilt;
     float ash;
     public bool RingVisible=>circle.gameObject.activeSelf;
+    internal float FaceAlignment=>Mathf.Abs(Vector3.Dot(disc.up,direction));
     internal Vector3 DiscCenter=>disc.position;
     internal Vector3 LaunchPoint=>launchPoint;
     public Vector4 RingLight{get;private set;}
@@ -129,14 +134,14 @@ internal sealed class Pyre
         // target on the reticle can be closer than the usual casting position.
         float reach=Mathf.Clamp01(.72f*focus/Projection);
         float shoulder=Mathf.Clamp01(Vector3.Dot(eye.position-pivot,eye.right));
-        var offset=(eye.forward*Projection-eye.up*.39f+eye.right*(shoulder*.57f))*reach;
+        var offset=(eye.forward*Projection-eye.up*.515f+eye.right*(shoulder*.57f))*reach;
         // Never form the projectile on the far side of nearby cover.
         if(Physics.SphereCast(pivot,.19f,offset.normalized,out var cover,offset.magnitude,
             Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             offset=offset.normalized*Mathf.Max(0,cover.distance-.025f);
         projectionScale=Mathf.Clamp(offset.magnitude/Projection,.12f,1);
         position=pivot+offset;
-        heldTilt=eye.rotation*Quaternion.Euler(-15,0,-4);
+        heldTilt=eye.rotation*Bank(47,32);
         return ray.GetPoint(focus);
     }
     public void Release(Ray? aim=null)
@@ -187,7 +192,7 @@ internal sealed class Pyre
     {
         var particle=new ParticleSystem.EmitParams{
             position=p,velocity=v,startLifetime=lifetime,startSize=scale,
-            startColor=new Color(1,Random.Range(.19f,.83f),.038f)};
+            startColor=new Color(1,Mathf.Lerp(.035f,.68f,Random.value*Random.value),.012f)};
         sparks.Emit(particle,1);
     }
     void Explode(bool solid)
@@ -226,7 +231,9 @@ internal sealed class Pyre
         float orbit=Mathf.Lerp(RingRadius,radius*.83f,pull);
         var root=origin+Vector3.up*(height*.5f-.12f);
         var lift=4*pull*(1-pull);
-        var lean=Vector3.ProjectOnPlane(at-root,Vector3.up)*(.66f*lift);
+        var face=Quaternion.FromToRotation(Vector3.up,tilt*Vector3.up);
+        circle.rotation=Quaternion.Slerp(Quaternion.identity,face,pull);
+        var lean=circle.InverseTransformDirection(at-root)*(.66f*lift);
         circle.position=Vector3.Lerp(root,at,pull)+Vector3.up*(.26f*lift);
         circle.localScale=new Vector3(2*orbit+1.3f+Mathf.Abs(lean.x),height,2*orbit+1.3f+Mathf.Abs(lean.z));
         flames.SetVector("_Span",circle.localScale);
@@ -286,27 +293,29 @@ internal sealed class Pyre
         {
             float t=now-began;
             float form=Mathf.SmoothStep(0,1,strength);
-            float radius=.072f+.49f*form+.18f*merge+.33f*Mathf.Clamp01(travel/6);
+            float radius=.072f+.49f*form+.12f*merge+.32f*Mathf.Clamp01(travel/6);
             radius*=Mathf.Lerp(projectionScale,1,Mathf.Clamp01(travel*1.6f));
             var tilt=heldTilt;
             if(flying)
             {
                 var plane=Quaternion.LookRotation(direction,Vector3.Cross(direction,right));
                 // Bank the rim about the flight axis without steering the centre.
-                plane*=Quaternion.Euler(-6,0,-5+9*Mathf.Sin(travel*.28f));
+                plane*=Bank(55,38+5*Mathf.Sin(travel*.27f));
                 tilt=Quaternion.Slerp(heldTilt,plane,Mathf.SmoothStep(0,1,merge));
             }
             if(gathering)GatherFire(t,strength,merge,position,tilt,radius);
             disc.SetPositionAndRotation(position,tilt);
-            disc.localScale=new Vector3(2.9f,.96f,2.9f)*radius;
+            disc.localScale=new Vector3(2.9f,.55f,2.9f)*radius;
             plasma.SetVector("_Span",disc.localScale);
             plasma.SetVector("_Field",new Vector4(t,strength,merge,radius));
             carry+=Mathf.Min(.05f,Time.unscaledDeltaTime)*(Charging?126:347)*strength;
             for(;carry>=1;carry--)
             {
                 var v=Random.insideUnitCircle.normalized;
-                var rim=tilt*new Vector3(v.x,Random.Range(-.16f,.16f),v.y)*radius*.87f;
-                Emit(position+rim,Vector3.Cross(disc.up,rim)*4+Vector3.up*1.6f,Random.Range(.14f,.46f),.046f*strength);
+                var rim=tilt*new Vector3(v.x,Random.Range(-.09f,.09f),v.y)*radius*.87f;
+                var spin=Vector3.Cross(disc.up,rim)*3.6f;
+                var drift=Vector3.up*1.3f+direction*(flying?Random.Range(3f,11f)*merge:0);
+                Emit(position+rim,spin+drift,Random.Range(.1f,.31f),.037f*strength);
             }
         }
         for(int i=0;i<sheets.Length;i++)

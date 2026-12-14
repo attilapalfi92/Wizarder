@@ -14,5 +14,5 @@ float3 FireLight(float3 p)
     float3 f=p-_Bonfire.xyz;
     float radial=length(f.xz)-1.06;
     float fire=_Bonfire.w*2.45/(1+radial*radial*3.8+(f.y-.4)*(f.y-.4)*2.7);
-    return float3(1,.19,.024)*fire+_Thunder*float3(.32,.36,.72)+float3(1,.24,.043)*_Ember.w/(1+dot(d,d)*.46)+_Hue.rgb*_Element.w/(1+dot(e,e)*1.5);
+    return float3(1,.088,.014)*fire+_Thunder*float3(.32,.36,.72)+float3(1,.139,.023)*_Ember.w/(1+dot(d,d)*.46)+_Hue.rgb*_Element.w/(1+dot(e,e)*1.5);
 }
