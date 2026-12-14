@@ -4,6 +4,8 @@ Wizarder is a wizard game with a third-person shoulder camera set in an original
 
 ## Current priority
 
+Follow [The night watch](NightWatch.md) for the sky, item storytelling, human motion and future progression brief. Keep the sandbox fully unlocked. The local portrait and short swept hair supersede the earlier long-hair concept.
+
 Preserve the working Windows courtyard as a resettable proving ground. Extend it into varied, connected landscapes. Develop distinct spells whose look, sound and physical consequences agree.
 
 ## What the playtests taught us
@@ -74,7 +76,7 @@ The long-term goal is to let players cut, breach or collapse buildings, props an
 
 ## Resource library
 
-See [The silent choir](Bestiary.md) for the design of each creature and its movement. The human court sorcerer wears a tailored black and ivory coat with embroidered teal tails, a high collar, a gold diadem, dark trousers and a full-length twisted heartwood staff. Preserve the legible shoulder silhouette, long black hair, tapered beard and human proportions. Review front, rear and casting poses. Keep each bestiary silhouette distinct even at a distance. Check moving creatures against uneven ground, hit reactions and the direction of ejected remains.
+See [The silent choir](Bestiary.md) for the design of each creature and its movement. The human court sorcerer wears a tailored black and ivory coat with embroidered teal tails, a high collar, a gold diadem, dark trousers and a full-length twisted heartwood staff. Preserve the legible shoulder silhouette, swept dark hair, shaped beard and human proportions. Review front, rear and casting poses. Keep each bestiary silhouette distinct even at a distance. Check moving creatures against uneven ground, hit reactions and the direction of ejected remains.
 
 Use the `-batchmode -artCheck` player option to review the face at portrait distance, the shoulder view, and the seven species in both archive and landscape lighting. Check that eyes remain legible under the fringe, collar geometry stays closed, and antler branches, claws and wing membranes join the moving parts.
 
