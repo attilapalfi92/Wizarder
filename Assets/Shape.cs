@@ -167,6 +167,39 @@ internal sealed class Shape
         }
     }
 
+    // Weld nearby samples on the tiny reliefs. Each impression stays in
+    // the host body mesh so the shrine pays no extra draw per face.
+    public void Impression(Mesh mesh,System.Func<Vector3,Vector3> sample,System.Func<Vector3,Color> tint,bool small)
+    {
+        var points=mesh.vertices;
+        var indices=mesh.triangles;
+        int[] remap=new int[points.Length];
+        var cells=new Dictionary<Vector3Int,int>();
+        float scale=small?88:9000;
+        int Index(int i)
+        {
+            if(remap[i]!=0)return remap[i]-1;
+            var p=points[i];
+            var key=Vector3Int.RoundToInt(p*scale);
+            if(!cells.TryGetValue(key,out int k))
+            {
+                k=v.Count;cells.Add(key,k);
+                v.Add(sample(p));c.Add(tint(p));
+            }
+            remap[i]=k+1;
+            return k;
+        }
+        for(int i=0;i<indices.Length;i+=3)
+        {
+            int a=indices[i],b=indices[i+1],d=indices[i+2];
+            if(points[a].y<.005f||points[b].y<.005f||points[d].y<.005f)continue;
+            if(points[a].z<-.053f && points[b].z<-.053f && points[d].z<-.053f)continue;
+            a=Index(a);b=Index(b);d=Index(d);
+            if(a==b||a==d||b==d)continue;
+            tri.Add(a);tri.Add(b);tri.Add(d);
+        }
+    }
+
     public Mesh Bake(string id)
     {
         var mesh=new Mesh{name=id};

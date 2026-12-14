@@ -39,25 +39,32 @@ internal static partial class CreatureArt
                 return v;
             },i%8==0?hem:coal,(u,t)=>.46f+.5f*u+.39f*Sin(11*u+5*t));
         }
-        // A mouth held open behind the cloth with individual broken teeth.
-        face.Ball(new(0,.028f,0),new(.139f,.188f,.133f),hollow,22);
-        face.Ball(new(0,-.088f,.127f),new(.065f,.119f,.036f),hollow,17);
-        face.Ball(new(0,.061f,.072f),new(.113f,.112f,.076f),pallid,22);
-        for(int i=0;i<12;i++)
+        // The jaw pulls the lips down into the shadows of the cowl.
+        Effigy(face,new(0,.049f,.046f),.132f,Quaternion.Euler(7,0,-3),new(.36f,.289f,.25f,.39f),true);
+        face.Ball(new(0,-.103f,.107f),new(.046f,.079f,.043f),hollow,21);
+        for(int i=0;i<5;i++)
         {
-            float x=(i-5.5f)*.0087f;
-            face.Spindle(new(x,-.026f,.168f),new(x*.93f,-.044f-Grain(i)*.028f,.169f),.0063f,.0014f,bone);
-            face.Spindle(new(x,-.171f,.16f),new(x*.9f,-.161f+Grain(i*33)*.045f,.168f),.006f,.002f,skull);
+            float r=.039f+.004f*i;
+            face.Seam(t=>new(r*Sin(Tau*t)*(.92f+.077f*Sin(t*31+i))+.004f*Cos(t*17),
+                 -.099f+(.059f+.0043f*i)*Cos(Tau*t),.15f-.006f*i+.003f*Sin(7*Tau*t)),
+                 39,.0056f,i<2?vein:i==2?gristle:Dye(pallid,.53f),5);
         }
         for(int s=-1;s<=1;s+=2)
         {
-            face.Ball(new(.052f*s,.055f,.137f),new(.053f,.035f,.021f),hollow,14,Quaternion.Euler(0,15*s,14*s));
-            face.Ball(new(.054f*s,.047f,.156f),new(.008f,.004f,.007f),frost,9);
-            face.Curve(new(0,.014f,.156f),new(.043f*s,.034f,.147f),new(.134f*s,.049f,.059f),.023f,.026f,pallid);
-            face.Curve(new(.103f*s,.011f,.096f),new(.047f*s,-.246f,.164f),new(0,-.184f,.154f),.028f,.017f,pallid,16);
-            for(int j=0;j<7;j++)
-                face.Curve(new(s*(.044f+.004f*j),-.007f,.153f),new(s*.06f,-.081f,.183f),
-                    new(s*(.038f+.003f*j),-.181f,.143f),.003f,.0016f,j%3==0?blood:gristle,9);
+            for(int j=0;j<9;j++)
+            {
+                float n=Grain(36*j+s), x=s*(.037f+.012f*n);
+                face.Curve(new(x,-.024f,.141f),new(x*1.43f,-.088f,.16f),
+                    new(x*.74f,-.176f-.019f*n,.132f),.004f+.002f*n,.001f,j%3==0?vein:gristle,12,5);
+            }
+            for(int j=0;j<4;j++)
+            {
+                float x=(.005f+j*.008f)*s;
+                face.Curve(new(x,-.039f-j*.003f,.147f),new(x,-.047f-j*.004f,.153f),new(x*.94f,-.052f-.019f*Grain(j*s),.153f),
+                    .006f,.002f,Dye(bone,.74f),6,5);
+                face.Curve(new(x,-.16f+j*.003f,.144f),new(x,-.15f,.153f),new(x*.95f,-.146f+.014f*Grain(j+55*s),.152f),
+                    .006f,.001f,Dye(skull,.53f),6,5);
+            }
         }
         Vector4[] veil={new(-.487f,.292f,.281f,-.094f),new(-.274f,.283f,.305f,-.092f),
             new(-.062f,.211f,.244f,-.027f),new(.101f,.202f,.232f,-.005f),new(.219f,.164f,.177f,-.01f),
@@ -104,6 +111,30 @@ internal static partial class CreatureArt
             }
             limb(arm,new(s*.302f,1.56f,.06f),"Arm");
         }
+        // A mantle of soaked, torn folds breaks up the straight contours
+        // from the shoulder joints. Frayed tails show below the elbow.
+        for(int s=-1;s<=1;s+=2)
+        {
+            for(int i=0;i<27;i+=body.Reduced?2:1)
+            {
+                float a=i*.151f, n=Grain(i*27+s);
+                float length=.29f+.71f*n;
+                body.Surface(5,13,false,(u,t)=>{
+                    float angle=a+.351f*u+.063f*Sin(t*7+n*8);
+                    float r=.141f+.201f*Sin(t*2.4f)+.154f*t+.019f*Sin(11*u+t*4);
+                    float drape=t*length*(.81f+.074f*Cos(u*9+3*i)+.16f*u);
+                    return new Vector3(s*(.127f+r*Sin(angle)),1.62f+.104f*Sin(angle)-drape,
+                         .049f+r*Cos(angle)-.277f*t*t);
+                },Dye(i%5==0?soot:coal,.61f+1.41f*n),(u,t)=>.42f+.32f*Sin(14*u+3*t)+.39f*t);
+            }
+            for(int i=0;i<126;i+=face.Reduced?4:1)
+            {
+                float a=.68f+Grain(i*s)*1.86f;
+                var p=new Vector3(s*.141f*Sin(a),.134f+.054f*Sin(i*2),.12f*Cos(a));
+                var fall=new Vector3(s*(.059f+.105f*Grain(i+37)),-.227f-.68f*Grain(i+s*22),.07f*Cos(37*i));
+                Lock(face,p,fall,new(s*.075f,.056f,.094f*Sin(13*i)),.007f+.008f*Grain(18*i),Dye(soot,.76f+.91f*Grain(22*i)),i*23+s);
+            }
+        }
         return neck;
     }
 
@@ -111,7 +142,7 @@ internal static partial class CreatureArt
     {
         var shale=new Color(.136f,.142f,.129f,.284f);
         var ore=new Color(.064f,.046f,.029f,.51f);
-        var fire=new Color(3.93f,.318f,.029f,.03f);
+        var fire=new Color(.18f,.032f,.013f,.46f);
         int seed=145;
         // Uneven fracture faces on interlocking slate, with chipped lips on the edges.
         void Slab(Shape shape,Vector3 center,Vector3 size,float roll,Color tint)
@@ -136,7 +167,7 @@ internal static partial class CreatureArt
             float a=Tau*j/18;
             float r=.236f+.118f*Grain(++seed);
             float h=.269f+.282f*Grain(++seed);
-            Slab(body,new(r*Cos(a),1.688f+.121f*Sin(a),-.1f+r*Sin(a)),new(.135f,h,.123f),-27*Cos(a),shale);
+            Slab(body,new(r*Cos(a),1.688f+.121f*Sin(a),-.1f+r*Sin(a)),new(.115f,h*(1+.29f*Cos(a)),.114f),-27*Cos(a),shale);
         }
         Slab(face,new(0,-.04f,0),new(.216f,.196f,.17f),10,soot);
         Slab(face,new(0,.134f,.078f),new(.279f,.136f,.191f),-14,shale);
@@ -147,8 +178,8 @@ internal static partial class CreatureArt
             Slab(face,new(.117f*s,.061f,.174f),new(.151f,.064f,.12f),17*s,shale);
             for(int i=0;i<5;i++)
             {
-                Slab(body,new((.187f+i*.035f)*s,.817f+.194f*i,.028f),new(.221f,.146f,.321f),s*(i*9-11),i%3==0?ore:shale);
-                Slab(body,new((.132f+i*.027f)*s,.902f+.154f*i,.29f),new(.153f,.108f,.163f),s*29,shale);
+                Slab(body,new((.187f+i*.035f)*s,.817f+.194f*i,.028f),new(.162f+.048f*i/4,.146f,.278f),s*(i*9-11),i%3==0?ore:shale);
+                Slab(body,new((.132f+i*.027f)*s,.902f+.154f*i,.29f),new(.119f,.099f,.117f),s*29,shale);
             }
             var arm=new Shape(body.Reduced);
             Tendon(arm,soot,24,12,1,new(0,.174f,0,.201f),new(.12f*s,-.011f,0,.252f),
@@ -156,7 +187,7 @@ internal static partial class CreatureArt
             for(int i=0;i<7;i++)
             {
                 float t=i/6f;
-                float r=.138f+.116f*Cos(PI*t*1.79f)*Cos(PI*t*1.79f);
+                float r=.102f+.126f*Cos(PI*t*1.79f)*Cos(PI*t*1.79f);
                 var p=new Vector3(s*(.116f+.136f*t),.069f-.965f*t,.419f*t*t-.131f*t);
                 Slab(arm,p,new(r,.179f,r*1.23f),s*31*(t-.3f),shale);
                 Slab(arm,p+new Vector3(s*r*.66f,.072f,r*.52f),new(.091f,.202f,.143f),-s*41,Grain(++seed)>.48f?ore:shale);
@@ -169,11 +200,11 @@ internal static partial class CreatureArt
                     new(.316f*s,-1.068f,.267f+a,.073f),new(.253f*s,-1.234f,.273f+a,.044f),
                     new(.139f*s,-1.319f+.083f*Grain(++seed),.312f+a,.002f));
             }
-            limb(arm,new(.466f*s,1.536f,-.04f),"Arm");
+            limb(arm,new(.451f*s,1.514f+.069f*s,-.04f),"Arm");
             var leg=new Shape(body.Reduced);
             for(int j=0;j<4;j++)
-                Slab(leg,new(.042f*s*j,-j*.219f,j==2?.126f:.048f),new(.224f,.213f,.207f),s*(17-j*6),shale);
-            Slab(leg,new(.147f*s,-.812f,.148f),new(.283f,.147f,.398f),3,shale);
+                Slab(leg,new(.042f*s*j,-j*.219f,j==2?.126f:.048f),new(.166f,.218f,.18f),s*(17-j*6),shale);
+            Slab(leg,new(.147f*s,-.812f,.148f),new(.231f,.139f,.326f),3,shale);
             limb(leg,new(.213f*s,.931f,0),"Leg");
             for(int j=0;j<6;j++)
             {
