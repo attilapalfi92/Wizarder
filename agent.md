@@ -92,7 +92,7 @@ Preserve the current movement speeds and the reticle position. Advance the gait 
 
 ## Physical destruction
 
-Keep world units in metres and kilograms. The monument uses its exact clipped volume. For hollow props and buildings estimate the occupied fraction of the model's envelope. Preserve the parent mass on recuts and carry point velocity into both pieces. Give newly fractured pieces one contact impulse. The secondary pulse only moves surviving loose bodies. Keep canopy collision separate from trunk weight.
+Keep world units in metres and kilograms. The monument uses its exact clipped volume. For hollow props and buildings estimate the occupied fraction of the model's envelope. Preserve the parent mass on recuts and carry point velocity into both pieces. Give newly fractured pieces one contact impulse. The secondary pulse only moves surviving loose bodies. Keep canopy collision separate from trunk weight. Reuse collision meshes for identical intact props. Capture freestanding props after placement, let them sleep until contact, and restore their pose and lighting on reset.
 
 Use the Windows player with `-batchmode -physicsCheck` for fixed-step drop, friction, recut, tree, paving, support loss and reset checks. Review the contact and rest captures under `Logs` and run `-spellCheck` for the live cast and impact timing.
 

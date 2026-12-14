@@ -71,6 +71,7 @@ public sealed partial class Courtyard : MonoBehaviour
         moon.shadowNormalBias=.45f;
         props=new Breakables();
         new Masonry().Construct(stone,props);
+        props.RememberLayout();
         paving=new Paving(stone);
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
         sky.name="Moon and cloud";
@@ -379,6 +380,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
+        props.TrackLanterns();
         elements.Tick(Palm);
         float speed=1;
         recoil=elements.Kick;

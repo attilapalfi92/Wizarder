@@ -4,15 +4,17 @@ using static UnityEngine.Mathf;
 
 // Distances are metres and masses are kilograms. The density of a prop's
 // envelope includes open space between its parts (staves, bars, branches).
-internal static class Debris
+[Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+internal static partial class Debris
 {
     static PhysicsMaterial Surface(string name,float grip,float slide,float bounce) =>
         new PhysicsMaterial(name){staticFriction=grip,dynamicFriction=slide,bounciness=bounce};
 
-    internal static readonly PhysicsMaterial Stone=Surface("Rough masonry",.82f,.60f,.025f);
-    internal static readonly PhysicsMaterial Wood=Surface("Timber",.58f,.42f,.12f);
-    internal static readonly PhysicsMaterial Iron=Surface("Ironwork",.49f,.34f,.16f);
-    internal static readonly PhysicsMaterial Soft=Surface("Soft tissue",.78f,.65f,0);
+    static PhysicsMaterial stone,wood,iron,soft;
+    internal static PhysicsMaterial Stone=>stone??=Surface("Rough masonry",.82f,.60f,.025f);
+    internal static PhysicsMaterial Wood=>wood??=Surface("Timber",.58f,.42f,.12f);
+    internal static PhysicsMaterial Iron=>iron??=Surface("Ironwork",.49f,.34f,.16f);
+    internal static PhysicsMaterial Soft=>soft??=Surface("Soft tissue",.78f,.65f,0);
     internal const float StoneDensity=2350;
 
     internal static (PhysicsMaterial surface,float density) Profile(string name) => name switch
@@ -36,14 +38,15 @@ internal static class Debris
     // A detailed carving can exceed PhysX's convex polygon limit. Keep
     // surface triangles at the extremes in 26 directions for the contact
     // hull only. The renderer and subsequent cuts retain the original mesh.
-    internal static MeshCollider Hull(GameObject obj,Mesh mesh,bool storey=false)
+    internal static MeshCollider Hull(GameObject obj,Mesh mesh,bool storey=false,Dictionary<Mesh,Mesh> cache=null)
     {
         var filter=obj.GetComponent<MeshFilter>();
         filter.sharedMesh=null;
         var shape=obj.AddComponent<MeshCollider>();
         shape.convex=true;
         filter.sharedMesh=mesh;
-        if(mesh.vertexCount<=120 && !storey)shape.sharedMesh=mesh;
+        if(cache!=null && cache.TryGetValue(mesh,out var shared))shape.sharedMesh=shared;
+        else if(mesh.vertexCount<=120 && !storey)shape.sharedMesh=mesh;
         else
         {
             var vertices=mesh.vertices;
@@ -75,6 +78,7 @@ internal static class Debris
             proxy.SetVertices(samples);
             proxy.SetTriangles(indices,0);
             shape.sharedMesh=proxy;
+            if(cache!=null)cache.Add(mesh,proxy);
         }
         return shape;
     }

@@ -89,7 +89,7 @@ public sealed partial class Courtyard
             var center=part.shape.bounds.center;
             props.Strike(center-Vector3.forward*2,Vector3.forward,Vector3.right,center.y,Vector3.right*5,
                 new List<Breakables.Part>{part});
-            var loose=props.Targets().Find(p=>p.body && p.obj.name==name);
+            var loose=props.Targets().Find(p=>!p.original && p.body && p.obj.name==name);
             Verify(!part.obj.activeSelf && loose!=null && loose.shape.bounds.size.sqrMagnitude>0 &&
                 (name!="Plinth" || !sentinel.obj.activeSelf),
                 $"{name} kg={part.mass:F1} loose kg={loose?.mass:F1} velocity={loose?.body.linearVelocity}");
@@ -181,6 +181,22 @@ public sealed partial class Courtyard
         }
         float crate=Nudge(12,Debris.Wood),slab=Nudge(294,Debris.Stone);
         Verify(crate>.005f && slab<.005f,$"walking contact wood={crate:F3} stone={slab:F3}");
+
+        var barrel=props.Find("Barrel");
+        var lantern=props.Targets().Find(p=>p.light==6);
+        var start=barrel.body.position;
+        var lightStart=lantern.body.position;
+        Debris.Strike(barrel.body,barrel.body.worldCenterOfMass,Vector3.right*3.8f);
+        Step(160);
+        props.TrackLanterns();
+        float shift=Vector3.Distance(start,barrel.body.position);
+        Vector3 glow=Shader.GetGlobalVectorArray("_Lanterns")[2];
+        Verify(shift>.1f && barrel.obj.activeSelf && lantern.body.position.y<lightStart.y-.4f &&
+            Vector3.Distance(glow,lantern.body.worldCenterOfMass)<.4f,
+            $"intact barrel movement={shift:F2} lantern height={lantern.body.position.y:F2} glow={glow}");
+        ResetCourt();
+        Verify(Vector3.Distance(barrel.body.position,start)<.001f && barrel.body.IsSleeping() &&
+            Vector3.Distance(lantern.body.position,lightStart)<.001f,"restored barrel, lantern and sleep");
 
         var hunt=props.hunt;
         var small=hunt.At(1);

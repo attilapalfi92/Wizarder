@@ -26,6 +26,9 @@ internal sealed class Breakables
     }
     readonly List<Part> parts=new();
     readonly List<Part> originals=new();
+    readonly Dictionary<Mesh,Mesh> reusableHulls=new();
+    readonly List<(Part part,Vector3 position,Quaternion rotation)> looseProps=new();
+    readonly (Transform lamp,Vector3 offset)[] movingLights=new (Transform,Vector3)[3];
     readonly Vector4[] gas=(Vector4[])Masonry.Lamps.Clone();
     readonly Vector4[] lanterns=new Vector4[3];
     readonly Vector4[] initialLanterns=new Vector4[3];
@@ -67,11 +70,12 @@ internal sealed class Breakables
         var (surface,density)=Debris.Profile(go.name);
         part.mass=Mathf.Max(.04f,Debris.Volume(b.size,go.transform)*density);
         if(part.crown) part.crown.sharedMaterial=surface;
-        if(!original && !part.tree && Mathf.Min(b.size.x,b.size.y,b.size.z)>.015f)
+        bool movable=original && go.name is ("Barrel" or "Cask" or "Pail" or "Coffer" or "Ladder" or "Log" or "Lantern");
+        if((!original || movable) && !part.tree && Mathf.Min(b.size.x,b.size.y,b.size.z)>.015f)
         {
             // A tilted cut leaves two intersecting boxes. Let the actual
             // cut faces support each other without an artificial separation kick.
-            part.shape=Debris.Hull(go,mesh);
+            part.shape=Debris.Hull(go,mesh,cache:movable?reusableHulls:null);
         }
         else
         {
@@ -81,9 +85,43 @@ internal sealed class Breakables
             part.shape=box;
         }
         part.shape.sharedMaterial=surface;
+        if(movable)
+        {
+            // Rest on the actual surface. A lantern can slide off a
+            // barrel before either object has been cut.
+            part.support=null;
+            part.body=Debris.Body(part.shape,part.mass);
+        }
         if(original) originals.Add(part);
         parts.Add(part);
         return part;
+    }
+
+    // Capture the final pose after level placement, including leaning ladders.
+    internal void RememberLayout()
+    {
+        foreach(var p in originals)
+        {
+            if(!p.body)continue;
+            var t=p.obj.transform;
+            looseProps.Add((p,t.position,t.rotation));
+            if(p.light>=4)movingLights[p.light-4]=(t,t.InverseTransformPoint(initialLanterns[p.light-4]));
+        }
+    }
+
+    internal void TrackLanterns()
+    {
+        bool changed=false;
+        for(int i=0;i<movingLights.Length;i++)
+        {
+            var (lamp,offset)=movingLights[i];
+            if(!lamp || !lamp.gameObject.activeSelf)continue;
+            Vector3 current=lamp.TransformPoint(offset);
+            if((current-(Vector3)lanterns[i]).sqrMagnitude<.000001f)continue;
+            lanterns[i]=current;
+            changed=true;
+        }
+        if(changed)Shader.SetGlobalVectorArray("_Lanterns",lanterns);
     }
 
     public void SetLights(Vector4[] lights)
@@ -98,6 +136,16 @@ internal sealed class Breakables
         foreach(var p in parts) if(!p.original) Delete(p);
         parts.Clear();
         foreach(var p in originals) {p.obj.SetActive(true); parts.Add(p);}
+        foreach(var (part,position,rotation) in looseProps)
+        {
+            var body=part.body;
+            body.transform.SetPositionAndRotation(position,rotation);
+            body.position=position;
+            body.rotation=rotation;
+            body.linearVelocity=Vector3.zero;
+            body.angularVelocity=Vector3.zero;
+            body.Sleep();
+        }
         Masonry.Lamps.CopyTo(gas,0);
         initialLanterns.CopyTo(lanterns,0);
         UpdateLights();

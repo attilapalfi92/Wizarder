@@ -45,7 +45,9 @@ Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates o
 
 Every standing tree can fall, including the amber trees in the eastern valley. Aim at a trunk with any spell. The crown falls with the upper trunk and **R** restores both.
 
-Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble is cosmetic debris. Props use approximate collision boxes and a fragment budget. Very thin cuts are skipped. Repeated cuts beyond five generations or the 100 additional parts budget remove prop fragments. The central stone has a separate 32-piece limit.
+Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble collides with the world. Most cut pieces use simplified convex surfaces. Very thin cuts are skipped. Further cuts stop at five generations or a budget of 100 additional prop fragments. The central stone has a separate 32-piece limit.
+
+Try walking into the barrel beneath the courtyard lantern or the pails at the first camp. Freestanding barrels, casks, coffers, lanterns, ladders, logs and pails can move before breaking. Heavy objects resist the wizard's push. A hit near an edge turns an object, and a second cut carries its motion into the new pieces. **R** puts everything back.
 
 After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and collapse a tower. The check runs with fixed physics steps and saves snapshots under `Logs`.
 
