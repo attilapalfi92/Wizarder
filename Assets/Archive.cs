@@ -14,14 +14,14 @@ internal sealed class Archive
     readonly Transform dais;
     readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length];
     readonly string[] notes={
-        "A court sorcerer in embroidered silk, with a heartwood staff and an ivory surcoat.",
-        "Asymmetric antlers crown a bare skull. Strips of hide still cling to the ribs.",
-        "Pale sacs cling to its back. Fine bristles tremble at the joints of its eight hooked legs.",
-        "The sound of the bell beneath its jaw once warned the valley of a passing flock.",
-        "Its stone plates carry the same lichen that grows on the fallen watchtowers.",
-        "Twin pairs of tusks part the briars. A ridge of coarse spines runs down its back.",
-        "A rusted carapace shields the joints of this low, fast hunter.",
-        "The shroud trails behind her. When she tilts her head, you can see the teeth inside the veil."
+        "The compass on his coat points to the court he served. It has been turning for years.",
+        "A veil hangs from the antlers. When the hart listens, the seam in its skull opens wide.",
+        "The sleeper on its back has never opened her eyes. Her tears tell the weaver where to go.",
+        "Once, the valley heard a bell before the flock arrived. Now the sound comes from its gills.",
+        "The little faces on its shoulders once watched over graves. One eye keeps watch for them all.",
+        "Its snout has split around a second mouth. The old jaws still chew in its sleep.",
+        "The mouth above the sting tastes the wind. The claws turn toward whatever it remembers.",
+        "Two hands pray for you. The other two are already measuring your shroud."
     };
     int index;
     float zoom,turn,height,fov;
@@ -102,6 +102,7 @@ internal sealed class Archive
             float offset=fly?.94f:species==CreatureArt.Species.Mourner?.14f:0;
             m.root.SetPositionAndRotation(stage+Vector3.up*offset,Quaternion.Euler(0,turn,0));
             m.stride+=Time.unscaledDeltaTime*(action?10:fly?2.5f:.28f);
+            m.attention=MoveTowards(m.attention,action?1:0,Time.unscaledDeltaTime*2.4f);
             hunt.Animate(m,action);
             center=m.data.Size*m.data.Height*.5f+offset;
             span=Max(2.86f,center*2.75f);

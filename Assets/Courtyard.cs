@@ -1007,6 +1007,10 @@ public sealed partial class Courtyard : MonoBehaviour
             transform.position=mob.Center+mob.root.rotation*new Vector3(1.76f,1.02f,3.8f)*mob.data.Size;
             transform.LookAt(mob.Center+Vector3.up*.15f);
             Capture(mob.species.ToString());
+            mob.attention=1;
+            props.hunt.Animate(mob);
+            Capture("Stalk"+mob.species);
+            yield return null;
         }
         Debug.Log("Rendered archive and field studies");
         Application.Quit();

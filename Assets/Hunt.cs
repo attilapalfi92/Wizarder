@@ -19,7 +19,7 @@ internal sealed class Hunt
         public string[] parts;
         public Transform[] joints;
         public Vector3[] bind;
-        public float incline,bank,gaze;
+        public float incline,bank,gaze,attention;
         public int hp;
         public float ice,stun,lastHit=-100,stride,angle;
         public bool Alive=>hp>0;
@@ -85,7 +85,7 @@ internal sealed class Hunt
         {
             var m=pack[i];
             m.drift=Vector3.zero;
-            m.incline=m.bank=m.gaze=0;
+            m.incline=m.bank=m.gaze=m.attention=0;
             for(int j=0;j<m.joints.Length;j++)
                 m.joints[j].SetLocalPositionAndRotation(m.bind[j],Quaternion.identity);
             m.hp=m.data.Health; m.ice=m.stun=0; m.lastHit=-100;m.angle=i*2.4f;m.stride=i;
@@ -123,6 +123,8 @@ internal sealed class Hunt
             if(d>62*62)continue;
             var v=player-p;v.y=0;
             bool stalk=d<15*15 && player.z< -11;
+            float notice=stalk?SmoothStep(0,1,InverseLerp(13,4,Sqrt(d))):0;
+            m.attention=MoveTowards(m.attention,notice,dt*(m.ice>0?.57f:2.6f));
             var goal=stalk?player:m.home+new Vector3(Sin(m.angle)*4,0,Cos(m.angle)*4);
             var delta=goal-p;delta.y=0;
             if(!stalk)m.angle+=dt*m.data.Pace*.22f;
@@ -191,7 +193,11 @@ internal sealed class Hunt
         }
         // Let the head arrest for a beat and then cant abruptly. The gait
         // and breath continue underneath it, even when the animal holds still.
+        float attention=m.attention;
         float phaseTime=m.stride*.31f;
+        // The passenger turns toward its quarry as the host closes the gap.
+        // Offset the motion from the foot cycle and keep the roots planted.
+        float reach=attention*(.87f+.13f*Sin(phaseTime*1.7f));
         float twitch=SmoothStep(0,1,(Sin(phaseTime*1.71f)-.72f)*5);
         for(int i=0;i<m.joints.Length;i++)
         {
@@ -217,7 +223,18 @@ internal sealed class Hunt
             {
                 float bob=moving?.022f*Abs(Cos(m.stride)):0;
                 joint.localPosition=rest+Vector3.up*(.014f*breath+bob);
-                joint.localRotation=Quaternion.Euler(breath,0,(moving?Sin(m.stride):0)*(heavy?3:1.5f));
+                float hunch=m.species switch {
+                    Species.Weaver=>5.1f*reach,
+                    Species.Tusk=>4*reach,
+                    Species.Mourner=>-3.5f*reach,
+                    _=>0
+                };
+                if(hunch!=0)
+                {
+                    var pivot=Vector3.up*(m.species==Species.Mourner?1.54f:crawl?.54f:.87f);
+                    joint.localPosition+=pivot-Quaternion.Euler(hunch,0,0)*pivot;
+                }
+                joint.localRotation=Quaternion.Euler(breath+hunch,0,(moving?Sin(m.stride):0)*(heavy?3:1.5f));
             }
             if(m.parts[i]=="Head")
             {
@@ -230,7 +247,17 @@ internal sealed class Hunt
                     _=>6*breath
                 };
                 joint.localPosition=rest+Vector3.up*(.022f*breath+(moving?.026f*Cos(m.stride*2):0));
-                joint.localRotation=Quaternion.Euler(m.gaze+3*Sin(m.stride*.5f)-22*Exp(-hit*7),5*Sin(m.stride*.32f),tilt);
+                float pitch=m.species switch {
+                    Species.Hart=>reach*(19-27*twitch),
+                    Species.Weaver=>-12*reach,
+                    Species.Tusk=>14*reach,
+                    Species.Drake=>-9*reach,
+                    Species.Colossus=>7*reach,
+                    Species.Mourner=>-15*reach,
+                    _=>0
+                };
+                float glance=5*Sin(m.stride*.32f)*(1-attention);
+                joint.localRotation=Quaternion.Euler(pitch+m.gaze+3*Sin(m.stride*.5f)-22*Exp(-hit*7),glance,tilt);
             }
             if(m.parts[i]=="Wing")
             {
@@ -238,15 +265,15 @@ internal sealed class Hunt
                 joint.localRotation=Quaternion.Euler(8*Cos(beat),sign*(7+8*Cos(beat)),sign*(11+39*Sin(beat)));
             }
             if(m.parts[i]=="Talon")joint.localRotation=Quaternion.Euler(9*Sin(m.stride*.53f),0,sign*8);
-            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(9*Sin(m.stride)+16*twitch,17*Sin(m.stride*.53f),7*breath);
+            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(9*Sin(m.stride)+16*twitch+14*reach,17*Sin(m.stride*.53f),7*breath);
             if(m.parts[i]=="Arm")
             {
                 float phase=m.stride*.5f;
                 joint.localRotation=m.species==Species.Mourner
-                    ?Quaternion.Euler(-7+11*Sin(phase+sign),-sign*14,sign*(7+6*Cos(phase)))
+                    ?Quaternion.Euler(-7+11*Sin(phase+sign)-reach*(46+13*sign),-sign*14,sign*(7+6*Cos(phase)+11*reach))
                     :Quaternion.Euler(wave*14,sign*4,sign*(3+3*Sin(phase)));
             }
-            if(m.parts[i]=="Claw")joint.localRotation=Quaternion.Euler(21*wave,0,sign*23);
+            if(m.parts[i]=="Claw")joint.localRotation=Quaternion.Euler(21*wave-12*reach,-sign*reach*8,sign*23);
         }
     }
 
