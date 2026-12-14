@@ -126,3 +126,19 @@ Standalone Windows, Direct3D 11, Intel Arc, 1920 × 1200 offscreen. One run per 
 | After | 79.4 | 99.2 | 117.0 | 69.4 |
 
 The separate `-batchmode -packBench` places all seven living species near the camera in the Marches. It checks that each is active, in view and using full detail. Each rig poses at a fixed location with a scripted stride. It measured 65.3 FPS, with a 95th percentile of 16.78 ms per frame across 80 three-frame groups. These figures exclude window presentation. The lineup measures animation and rendering without pursuit or attack decisions. Check the live hunt separately. A run writes `Logs/HuntLineup.png` after timing.
+
+## The night watch sandbox • 14 December 2026
+
+The [brief](NightWatch.md) separates requested direction from progression proposals. Keep F4's ridge free of obstructions along the southwest sightline. A second F4 on the ridge leads to the Witness. The west and south road should read under cold starlight while the aqueduct valley stays bright. The star chart is fixed at 18 hours local sidereal time at La Palma's latitude. Test the separate eclipse at F7. Verify the three settings after edits to the shared lighting include.
+
+Use `-nightCheck` for the sky, five pickups, journal, six spells at different stats and the gaze. Run `-beastCheck` for creature motion and the Scourge hit area. The latest straight three-metre trials measured at most 0.4 mm of movement between two consecutive supporting ankle positions. The maximum separation across 2,545 mouth vertices from the current sting transform was 0.1 mm. These are limited, flat-track tests.
+
+One offscreen 1920 × 1200 D3D11 run on Intel Arc with the portrait active, the new sky and all 73 creatures gave these results. The later change to the lifetime of shared Archive meshes is outside this measurement.
+
+| Render scale | Five scenes | Seven deaths |
+| --- | ---: | ---: |
+| Native | 84.1 FPS | 71.6 FPS |
+| 83% | 100.4 FPS | 78.9 FPS |
+| 67% | 117.5 FPS | 83.4 FPS |
+
+The full-detail seven-creature lineup averaged 68.8 FPS. Its 95th percentile was 16.11 ms per frame over three-frame groups. No sustained frame-rate claim follows from these short runs. The [local capture viewer](Tools/NightWatch.html) reads the repeatable checks without putting personal images in Git.

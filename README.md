@@ -6,6 +6,8 @@ Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading
 
 ## The night watch
 
+[Browse the Windows captures](Tools/NightWatch.html) or [play Aurel's six stride loops](Tools/Movement.html). These local viewers use the images in Logs. To populate a new checkout, run the player in batch mode with each of the following options in separate runs. Use `-nightCheck`, `-portraitCheck`, `-motionCheck`, `-beastCheck`, `-spellCheck` and `-packBench`. The earlier-fit button appears only if a corresponding earlier capture exists in Logs/FinalPortrait.
+
 All six spells are unlocked here. The [design brief and campaign proposals](NightWatch.md) describe the intended progression. Picking up a fragment gives you a little more of the story, with no required order.
 
 Press **E** by the two brass tokens near spawn. **Tab** opens the collection, **A / D** or **Left / Right** turns the page and **Tab / Esc** closes it. Reading pauses play and clears active spells just like the Archive. **R** in the field resets the five objects. They are local to the current run.

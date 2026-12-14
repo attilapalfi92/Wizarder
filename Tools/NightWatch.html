@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wizarder | The night watch</title>
+<style>
+:root{color-scheme:dark;background:#070d14;color:#efe6d9;font:16px system-ui;--brass:#deb87e;--rule:#30343a}
+*{box-sizing:border-box}body{margin:0;padding:3vh 4vw}main{max-width:1540px;margin:auto}
+header,nav,footer,.controls{display:flex;align-items:center;gap:1.15rem;flex-wrap:wrap}
+header{justify-content:space-between;margin:0 0 2.5vh}header strong{font:normal 15px Georgia;letter-spacing:.27em;color:var(--brass)}
+button,a{font:inherit;text-decoration:none;font-size:.91rem;color:#b4c1cd;background:none;border:0;padding:.34em .02em;cursor:pointer}
+button:hover,a:hover,button[aria-pressed=true]{color:var(--brass)}button[aria-pressed=true]{box-shadow:0 1px var(--brass)}
+#stage{height:clamp(260px,66vh,940px);display:grid;place-items:center;background:radial-gradient(ellipse,#202938,#0b111a 77%);border:1px solid var(--rule)}
+#stage a{display:block;padding:0;width:100%;height:100%;min-height:0}#frame{display:block;width:100%;height:100%;object-fit:contain}
+#stage p{color:#b1c3d2;padding:1.5em;line-height:1.6;text-align:center}
+footer{margin:2.1vh 0;justify-content:space-between}
+h1{font:normal clamp(1.55rem,2.5vw,2.1rem) Georgia;letter-spacing:.02em;margin:0 0 .2em}
+p{margin:0;font-size:.94rem;line-height:1.5;color:#adbdcd}.controls{font-variant-numeric:tabular-nums;color:var(--brass)}
+.controls button{border:1px solid var(--rule);padding:.45rem .9rem}
+#strip{display:flex;gap:9px;overflow:auto;padding-bottom:6px;scrollbar-width:thin}
+#strip button{padding:0;opacity:.57;flex:0 0 90px;border:1px solid transparent}
+#strip img{display:block;width:100%;height:50px;object-fit:cover}
+#strip button[aria-pressed=true],#strip button:hover{opacity:1;border-color:var(--brass);box-shadow:none}
+[hidden]{display:none!important}
+@media(max-width:730px){body{padding:20px}header,nav,footer{gap:.8rem}#stage{height:59vw;min-height:190px}footer{margin-bottom:1.3rem}}
+</style>
+<main>
+<header><strong>WIZARDER</strong><nav aria-label="Studies"></nav><a href="Movement.html">Play the stride loops ↗</a></header>
+<div id="stage">
+<a id="source" title="Open full resolution"><img id="frame" alt=""></a>
+<p hidden id="missing">This view needs a local capture from the Windows player. See README.md for the check commands.</p>
+</div>
+<footer>
+<div aria-live="polite"><h1></h1><p id="detail"></p></div>
+<div class="controls"><button id="compare" hidden>Show earlier fit</button><button id="prev" aria-label="Previous view">←</button><span id="count"></span><button id="next" aria-label="Next view">→</button></div>
+</footer>
+<div id="strip" aria-label="Views"></div>
+</main>
+<script>
+const sets={
+  Sky:[
+    ['Oculus','The dark pass','F4   ·   From the ridge, watch the star field bend over the disk.'],
+    ['Meridian','The southern meridian','F5   ·   Face south and lift the camera about 30 degrees.'],
+    ['NorthSky','Over the northern towers','The pole sits just under 29 degrees above the northern horizon.'],
+    ['MilkyWay','The western graves','F6   ·   The west stays dark as the valley brightens.'],
+    ['Valley','The eastern valley','Follow the cross trail into the amber grove.'],
+    ['Abyss','The twin towers','Press F4 again near the ridge to reach the road.'],
+    ['Corona','The sun court','F7   ·   Totality at the observatory.'],
+    ['NorthCourt','The first token','E   ·   Collect an object. Tab   ·   Reopen the journal.']
+  ],
+  Aurel:[
+    ['FullFigure','The court sorcerer','F8   ·   Turn the model with the mouse.'],
+    ['Sitting0','The fitted portrait','P   ·   Inspect the face in the Archive.'],
+    ['Sitting36','Three-quarter view','Check the eye line, chin and collar.'],
+    ['Sitting90','Profile','Follow the neck into the folds of the coat.'],
+    ['Gesture','Casting','Hold the left mouse button in the Archive.'],
+    ['FieldHair','Field detail','The field uses the lighter head and hair meshes.'],
+    ['ShoulderRun','Casting at speed','The staff tracks the cast while the stride follows travel.']
+  ],
+  Creatures:[
+    ['TheWitness','The Witness','F8 then A from Aurel   ·   Inspect the nineteen eyes.'],
+    ['WitnessRoad','The road to the sun court','Break the sightline or hit the central cluster.'],
+    ['HuntLineup','The silent choir','All seven species at full detail.']
+  ],
+  Spells:[
+    ['Starshot','Starshot','5   ·   Press for one cast or hold to repeat.'],
+    ['TideHeld','High Tide','6   ·   Hold to build a wider wave.'],
+    ['HighTide','The breaking wave','Release to strike nearby targets.'],
+    ['FireHeld','Cinder Halo','2   ·   Hold until the disc forms.'],
+    ['FireRolling','Cinder Halo in flight','Follow the left bank of the leading edge.'],
+    ['RimeTrail','Rime Swarm','3   ·   A narrow core sheds a wider trail of ice.'],
+    ['StormContact','Forked Sky','4   ·   A direct hit can jump to two more creatures.']
+  ]
+};
+for(const [id,title] of Object.entries({Hart:'Palehart',Weaver:'Crypt weaver',Drake:'Bell drake',Colossus:'Cairn keeper',Tusk:'Briar tusk',Scourge:'Iron scourge',Mourner:'Veiled mourner'})){
+  for(const [pose,label] of [['Walk','Approach'],['Brace','Windup'],['Strike','Attack']])
+    sets.Creatures.push([pose+id,title,label+'   ·   Use the arrows to step between poses.'])
+}
+const el=s=>document.querySelector(s), name=file=>'../Logs/'+file+'.png'
+let section, index=0, earlier=false
+function button(parent,label,action){
+  const b=document.createElement('button')
+  b.textContent=label;b.title=label;b.onclick=action
+  parent.append(b);return b
+}
+function display(i,old=false){
+  const views=sets[section]
+  index=(i+views.length)%views.length
+  earlier=old
+  const [file,title,line]=views[index]
+  const path=name((old?'FinalPortrait/':'')+file)
+  el('h1').textContent=title
+  el('#detail').textContent=old?'Earlier Windows capture   ·   Before the proportion pass.':line
+  el('#count').textContent=(index+1)+' / '+views.length
+  el('#source').href=path
+  el('#frame').alt=title
+  el('#frame').src=path
+  const compare=el('#compare')
+  compare.hidden=true
+  if(section==='Aurel' && file!=='ShoulderRun'){
+    const check=new Image()
+    check.onload=()=>{if(el('#source').getAttribute('href')===path)compare.hidden=false}
+    check.src=name('FinalPortrait/'+file)
+    compare.textContent=old?'Show current fit':'Show earlier fit'
+  }
+  const items=el('#strip').children
+  Array.from(items).forEach((b,j)=>b.setAttribute('aria-pressed',j===index))
+  items[index].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function select(key){
+  section=key
+  for(const b of el('nav').children)b.setAttribute('aria-pressed',b.textContent===key)
+  const strip=el('#strip')
+  strip.replaceChildren()
+  sets[key].forEach(([file,title,line],j)=>{
+    const b=button(strip,title+' · '+line,()=>display(j))
+    b.setAttribute('aria-label',b.title)
+    const thumb=new Image();thumb.src=name(file);thumb.alt=title
+    b.replaceChildren(thumb)
+  })
+  display(0)
+}
+el('#frame').onload=()=>{el('#missing').hidden=true;el('#source').hidden=false}
+el('#frame').onerror=()=>{el('#missing').hidden=false;el('#source').hidden=true}
+el('#prev').onclick=()=>display(index-1)
+el('#next').onclick=()=>display(index+1)
+el('#compare').onclick=()=>display(index,!earlier)
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();display(index+(e.key==='ArrowLeft'?-1:1))}
+})
+Object.keys(sets).forEach(key=>button(el('nav'),key,()=>select(key)))
+select('Sky')
+</script>
+</html>
