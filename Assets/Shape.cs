@@ -8,6 +8,7 @@ internal sealed class Shape
     internal readonly bool Reduced;
     internal Shape(bool reduced=false){Reduced=reduced;}
     readonly List<Vector3> v=new();
+    internal int VertexCount=>v.Count;
     readonly List<Color> c=new();
     readonly List<int> tri=new();
     // Sample a continuous surface. The first parameter runs along the contour,

@@ -35,7 +35,7 @@ internal sealed class BeastMotion
         for(int i=0;i<limbs.Length;i++)
         {
             bool leg=m.parts[i]=="Leg";
-            if(!leg && m.parts[i]!="Arm")continue;
+            if(!leg && m.parts[i]!="Arm" && m.parts[i]!="Tail")continue;
             ref var l=ref limbs[i];
             l.hinge=m.joints[i].GetChild(0);
             l.end=l.hinge.GetChild(0);
@@ -275,9 +275,17 @@ internal sealed class BeastMotion
                         nod+m.gaze+2*breath+22*push.z,glance+push.x*15,tilt-14*push.x));
                     break;
                 case "Tail":
+                    // Uncoil from the base outward. The flower carries its
+                    // own damage volume all the way past the pincers.
+                    float coil=6*Sin(clock*2.22f)+8*twitch+9*look;
+                    float sweep=15*Sin(clock*1.21f)-12*bank;
+                    float extend=SmoothStep(0,1,t/.29f)*(1-SmoothStep(0,1,InverseLerp(.43f,1,t)));
                     joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
-                        7*Sin(clock*2.22f)+13*twitch+12*look-26*warn+61*strike-8*shock+21*push.z,
-                        15*Sin(clock*1.21f)*(1-strike)-12*bank,7*breath-11*push.x));
+                        Lerp(coil-21*warn,99,extend)-6*shock+21*push.z,
+                        sweep*(1-strike),7*breath*(1-strike)-11*push.x));
+                    limbs[i].hinge.localRotation=Quaternion.Euler(
+                        4*breath*(1-strike)-9*warn-22*extend,0,0);
+                    limbs[i].end.localRotation=Quaternion.Euler(13*warn-47*strike+6*shock,-sweep*.4f*(1-strike),0);
                     break;
                 case "Claw":
                     joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
@@ -296,10 +304,22 @@ internal sealed class BeastMotion
                     }
                     else
                     {
-                        joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
-                            14*side*swing-109*warn-25*strike,side*4,side*(4+2*breath+22*warn)));
+                        var shoulder=body*Quaternion.Euler(
+                            14*side*swing*(1-strike)-109*warn-43*strike,side*4,side*(4+2*breath+22*warn));
                         l.hinge.localRotation=Quaternion.Euler(-5+3*trail-31*warn+9*strike,0,0);
                         l.end.localRotation=Quaternion.Euler(10*warn-19*strike+12*shock,0,side*4);
+                        // Compensate for the uneven shoulders and body slump
+                        // so the extended fingers meet the floor together.
+                        if(strike>0)
+                        {
+                            var claw=new Vector3(.139f*side,-1.35f,.39f)-l.upper-l.lower;
+                            var tip=shoulder*(l.upper+l.hinge.localRotation*(l.lower+l.end.localRotation*claw));
+                            float radius=Sqrt(tip.y*tip.y+tip.z*tip.z);
+                            float goal=Acos(Clamp((mount.y-.034f)/radius,0,1));
+                            float correction=Atan2(tip.z,-tip.y)-goal;
+                            shoulder=Quaternion.Euler(correction*Rad2Deg*strike,0,0)*shoulder;
+                        }
+                        joint.SetLocalPositionAndRotation(mount,shoulder);
                     }
                     break;
             }

@@ -118,7 +118,7 @@ internal sealed class Hunt
         var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
         if(type==Species.Drake)m.flight=new DrakeFlight();
-        if(type==Species.Scourge)m.mouth=m.root.Find("Tail").GetComponent<SphereCollider>();
+        if(type==Species.Scourge)m.mouth=m.root.Find("Tail").GetComponentInChildren<SphereCollider>(true);
         m.joints=new Transform[m.root.childCount];
         m.parts=new string[m.joints.Length];
         m.bind=new Vector3[m.joints.Length];

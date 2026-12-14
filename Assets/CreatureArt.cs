@@ -28,7 +28,7 @@ internal static partial class CreatureArt
         iron=new(.21f,.119f,.057f,.85f);
     // A long skull under shrunken skin. The hooked premaxilla overlaps
     // the lower jaw, leaving the soft black palate visible from below.
-    static void Dragon(Shape face,Shape body,Color hide)
+    static int Dragon(Shape face,Shape body,Color hide)
     {
         var scale=new Color(.061f,.052f,.047f,.51f);
         var bronze=new Color(.158f,.101f,.05f,.74f);
@@ -87,6 +87,7 @@ internal static partial class CreatureArt
             }
         }
         // Cast bronze, flared at the lip and blackened in the throat.
+        int bellStart=face.VertexCount;
         face.Surface(25,19,true,(u,t)=>{
             float r=.042f+.074f*t*t*t+.018f*Gauss(27*(t-.9f));
             return new(r*Cos(u*Tau),-.259f-.327f*t,.03f+r*Sin(u*Tau));
@@ -101,6 +102,7 @@ internal static partial class CreatureArt
             Lock(body,p,new(.103f*Sin(a),.109f*Cos(a)-.067f,-.17f-.12f*Grain(j+5)),
                 new(.032f*Sin(a),.047f*Cos(a),0),.018f,Dye(ash,.32f+.61f*Grain(j)),j+68);
         }
+        return bellStart;
     }
 
     internal static GameObject Build(Species kind,bool reduced=false)
@@ -116,6 +118,7 @@ internal static partial class CreatureArt
         var body=new Shape(reduced); var face=new Shape(reduced);
         var neck=Vector3.zero;
         bool flyer=kind==Species.Drake;
+        int bellStart=0,gillsStart=0;
         void Limb(Shape part,Vector3 at,string name)
         {
             if(name=="Leg" || name=="Arm")
@@ -136,7 +139,7 @@ internal static partial class CreatureArt
                 Carve(body,hide,.83f,new(-.91f,.012f,.03f,.895f),new(-.467f,.22f,.219f,.879f),
                     new(.046f,.39f,.358f,.884f),new(.339f,.327f,.378f,.963f),
                     new(.612f,.214f,.197f,1.12f),new(.895f,.139f,.166f,1.265f));
-                Dragon(face,body,hide);
+                bellStart=Dragon(face,body,hide);
             }
             else Carrion(face,body,boar,hide);
             for(int k=0;k<13;k++)
@@ -355,11 +358,12 @@ internal static partial class CreatureArt
                 Tendon(tail,claw,27,12,.46f,new(tip.x,tip.y,tip.z,.062f),new(-.126f,1.526f,.172f,.173f),
                     new(-.092f,1.531f,.397f,.112f),new(.004f,1.316f,.606f,.053f),new(0,1.013f,.597f,.002f));
                 Barb(tail,tip);
-                Limb(tail,new(0,.634f,-.751f),"Tail");
-                var flower=root.transform.Find("Tail").gameObject;
+                var hinge=Point(2.13f);
+                var flower=BeastRig.Mount(tail,root.transform,new(0,.634f,-.751f),mat,
+                    "Tail",kind,Point(1.05f),hinge).gameObject;
                 flower.layer=12;
                 var mouth=flower.AddComponent<SphereCollider>();
-                mouth.center=tip+new Vector3(-.031f,.003f,.15f);
+                mouth.center=tip+new Vector3(-.031f,.003f,.15f)-hinge;
                 mouth.radius=.235f;
             }
         }
@@ -370,11 +374,12 @@ internal static partial class CreatureArt
             case Species.Tusk: Briar(face,body); break;
             case Species.Colossus: Ossuary(face,body); break;
             case Species.Mourner: Lament(face,body); break;
-            case Species.Drake: Cantor(face); break;
+            case Species.Drake: gillsStart=face.VertexCount; Cantor(face); break;
             case Species.Weaver: Brood(body,face); break;
         }
         Limb(body,Vector3.zero,"Body");
-        Limb(face,neck,"Head");
+        if(flyer)DrakeFlight.MountFace(face,root.transform,neck,mat,bellStart,gillsStart);
+        else Limb(face,neck,"Head");
         root.transform.localScale=Vector3.one*spec.Size;
         var hurt=root.AddComponent<CapsuleCollider>();
         hurt.radius=spec.Radius;

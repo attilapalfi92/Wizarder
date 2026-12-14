@@ -4,22 +4,55 @@ using static UnityEngine.Mathf;
 internal sealed class DrakeFlight
 {
     float yaw,speed,climb,phase,clock,effort,turn,roll,pitch,heave,fold,flare,turnLoad;
+    float stepTime;
+    Vector2 bell,angularSpeed;
     internal Vector3 Impact;
     internal float Bank=>roll;
     internal float Stroke=>phase;
     internal float Effort=>effort;
 
+    static Transform Bone(string name,Transform joint,Vector3 local)
+    {
+        var bone=new GameObject(name).transform;
+        bone.SetParent(joint,false);
+        bone.localPosition=local;
+        return bone;
+    }
+
+    // The bronze bell and the two gill fans share the head's draw. Bind by
+    // emission order so facial hair and thin gill tissue can overlap freely.
+    internal static void MountFace(Shape face,Transform parent,Vector3 neck,Material material,int bellStart,int gillsStart)
+    {
+        var head=Bone("Head",parent,neck);
+        var bones=new[]{head,Bone("Bell",head,new(0,-.259f,.03f)),
+            Bone("Left gills",head,new(-.123f,-.04f,0)),Bone("Right gills",head,new(.123f,-.04f,0))};
+        var bind=new Matrix4x4[bones.Length];
+        for(int j=0;j<bind.Length;j++)bind[j]=bones[j].worldToLocalMatrix*head.localToWorldMatrix;
+        face.ShadeFolds();
+        var mesh=face.Bake("Cantor");
+        var points=mesh.vertices;
+        mesh.SetUVs(1,points);
+        var weights=new BoneWeight[points.Length];
+        for(int j=0;j<points.Length;j++)
+        {
+            var p=points[j];
+            bool gill=j>=gillsStart;
+            float t=gill?SmoothStep(0,1,InverseLerp(.134f,.51f,Abs(p.x)-p.z*.37f)):j>=bellStart?1:0;
+            weights[j]=new BoneWeight{boneIndex0=0,weight0=1-t,boneIndex1=gill?(p.x<0?2:3):1,weight1=t};
+        }
+        mesh.bindposes=bind;mesh.boneWeights=weights;
+        var skin=head.gameObject.AddComponent<SkinnedMeshRenderer>();
+        skin.sharedMesh=mesh;skin.sharedMaterial=material;skin.bones=bones;skin.rootBone=head;
+        skin.quality=SkinQuality.Bone2;
+        var bounds=mesh.bounds;
+        bounds.Expand(.61f);
+        skin.localBounds=bounds;
+    }
+
     // Skin veins, web and finger bones together. Keep the inner web attached
     // to the ribcage as the hand folds back against the slipstream.
     internal static void Mount(Shape wing,Transform parent,Material material,int side)
     {
-        Transform Bone(string name,Transform joint,Vector3 local)
-        {
-            var bone=new GameObject(name).transform;
-            bone.SetParent(joint,false);
-            bone.localPosition=local;
-            return bone;
-        }
         var shoulder=Bone("Wing",parent,new(.23f*side,1,0));
         var elbow=Bone("Elbow",shoulder,new(.46f*side,.22f,0));
         var wrist=Bone("Wrist",elbow,new(.509f*side,.497f,.13f));
@@ -51,11 +84,14 @@ internal sealed class DrakeFlight
     {
         yaw=climb=turn=roll=pitch=fold=heave=flare=turnLoad=0;
         Impact=Vector3.zero;
+        bell=angularSpeed=Vector2.zero;
+        stepTime=0;
         speed=3.2f;clock=seed;phase=seed*1.71f;effort=.75f;
     }
 
     void Beat(float dt,float power,float tuck)
     {
+        stepTime=Min(dt,.08f);
         clock+=dt;
         effort=MoveTowards(effort,power,dt*2.85f);
         fold=MoveTowards(fold,tuck,dt*3.1f);
@@ -63,12 +99,35 @@ internal sealed class DrakeFlight
         heave=effort*(-.085f*Sin(phase-.55f)-.012f*Sin(2*phase));
     }
 
+    void Throat(Transform head,float stroke,Vector3 impact)
+    {
+        // A 32 cm pendulum follows local apparent gravity. The change in
+        // airflow on entering and exiting a dive carries the lip past rest.
+        Vector3 down=head.InverseTransformDirection(Vector3.down);
+        var target=new Vector2(Atan2(-down.z,-down.y)*Rad2Deg+speed*.67f-14*flare+6*stroke,
+            Atan2(down.x,-down.y)*Rad2Deg-16*turnLoad);
+        target+=new Vector2(impact.z,-impact.x)*24;
+        angularSpeed+=((target-bell)*(9.81f/.32f)-angularSpeed*3.1f)*stepTime;
+        bell=Vector2.ClampMagnitude(bell+angularSpeed*stepTime,37);
+        head.GetChild(0).localRotation=Quaternion.Euler(bell.x,0,bell.y);
+        for(int i=0;i<2;i++)
+        {
+            float side=i==0?-1:1;
+            float spread=15*flare-19*fold+4*Sin(clock*3.13f+side*.48f)+4*stroke;
+            head.GetChild(i+1).localRotation=Quaternion.Euler(5*stroke-3*side*turnLoad,
+                -side*spread+5*turnLoad,side*spread*.29f);
+        }
+    }
+
     internal void Preview(Hunt.Mob m,float dt,bool action)
     {
-        Beat(dt,action?.94f:.46f,0);
+        flare=MoveTowards(flare,m.windup>0?SmoothStep(0,1,m.tell*1.37f):0,dt*4);
+        bool dive=m.attack>0;
+        Beat(dt,dive?.04f:action?.94f:.46f,dive?.85f:0);
         roll=Sin(clock*1.5f)*(action?17:3);
+        pitch=MoveTowards(pitch,dive?24:-17*flare,dt*104);
         m.root.position+=Vector3.up*(.059f*Sin(clock*2));
-        m.root.rotation*=Quaternion.Euler(3*Sin(phase-.6f),0,roll);
+        m.root.rotation*=Quaternion.Euler(pitch+3*Sin(phase-.6f),0,roll);
         m.stride=phase;
     }
 
@@ -110,6 +169,7 @@ internal sealed class DrakeFlight
             case "Head":
                 joint.localRotation=Quaternion.Euler(m.gaze-pitch*.72f-3*feather-14*flare+impact.z*24,
                     Clamp(turn*.17f,-19,19)+18*impact.x,-roll*.72f);
+                Throat(joint,Sin(a-.91f)*effort,impact);
                 break;
             case "Talon":
                 joint.localRotation=Quaternion.Euler(-18+6*feather+48*fold-109*strike+5*side*turnLoad,

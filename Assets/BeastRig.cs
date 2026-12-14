@@ -7,8 +7,8 @@ using static CreatureArt;
 // Keeper's heavy toes get a third bone so their sole can stay level.
 internal static class BeastRig
 {
-    internal static void Mount(Shape limb,Transform root,Vector3 socket,Material material,
-                               string part,Species species,Vector3 knee=default,Vector3 foot=default)
+    internal static Transform Mount(Shape limb,Transform root,Vector3 socket,Material material,
+                                    string part,Species species,Vector3 knee=default,Vector3 foot=default)
     {
         Transform Bone(Transform parent,string name,Vector3 offset)
         {
@@ -17,10 +17,10 @@ internal static class BeastRig
             bone.localPosition=offset;
             return bone;
         }
-        bool leg=part=="Leg";
-        bool point=species==Species.Weaver || species==Species.Scourge;
+        bool leg=part=="Leg",tail=part=="Tail";
+        bool point=leg && (species==Species.Weaver || species==Species.Scourge);
         float side=Sign(socket.x);
-        if(!leg)
+        if(!leg && !tail)
         {
             bool ghost=species==Species.Mourner;
             knee=ghost?new(.097f*side,-.416f,-.088f):new(.252f*side,-.452f,-.088f);
@@ -32,8 +32,8 @@ internal static class BeastRig
             foot=new(.108f*side,-.756f,.018f);
         }
         var upper=Bone(root,part,socket);
-        var hinge=Bone(upper,leg?"Knee":"Elbow",knee);
-        var end=Bone(hinge,leg?"Ankle":"Wrist",foot-knee);
+        var hinge=Bone(upper,tail?"Spine":leg?"Knee":"Elbow",knee);
+        var end=Bone(hinge,tail?"Flower":leg?"Ankle":"Wrist",foot-knee);
         var bones=point?new[]{upper,hinge}:new[]{upper,hinge,end};
         var bind=new Matrix4x4[bones.Length];
         for(int j=0;j<bones.Length;j++)
@@ -43,14 +43,21 @@ internal static class BeastRig
         var points=mesh.vertices;
         mesh.SetUVs(1,points);
         var weights=new BoneWeight[points.Length];
-        Vector3 axis=point?(knee.normalized+(foot-knee).normalized).normalized:Vector3.down;
-        float radius=point?.051f:species==Species.Colossus?.086f:.042f;
+        Vector3 axis=point?(knee.normalized+(foot-knee).normalized).normalized:tail?Vector3.up:Vector3.down;
+        float radius=point?.051f:tail?.118f:species==Species.Colossus?.086f:.042f;
         for(int j=0;j<points.Length;j++)
         {
             var v=points[j];
             int a=0;
             float offset=Vector3.Dot(v-knee,axis);
-            if(!point && v.y<(knee.y+foot.y)*.5f)
+            if(tail && v.y>(knee.y+foot.y)*.5f)
+            {
+                a=1;
+                // Cut across the spine where it curls up over the shell.
+                // Keep the flower and its hanging barbs rigidly together.
+                offset=v.y-foot.y+.61f*(v.z-foot.z);
+            }
+            else if(!tail && !point && v.y<(knee.y+foot.y)*.5f)
             {
                 a=1;
                 offset=foot.y-v.y;
@@ -67,7 +74,8 @@ internal static class BeastRig
         skin.bones=bones;
         skin.rootBone=upper;
         var bounds=mesh.bounds;
-        bounds.Expand(point?1.34f:leg?.84f:1.57f);
+        bounds.Expand(point?1.34f:tail?2.52f:leg?.84f:1.57f);
         skin.localBounds=bounds;
+        return end;
     }
 }

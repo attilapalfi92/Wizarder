@@ -76,9 +76,11 @@ public sealed partial class Courtyard
                 }
             }
             var head=m.root.Find("Head");
+            if(m.flight!=null)for(int j=0;j<36;j++)Pose();
             Pose();
             Capture("Walk"+m.species);
             m.windup=.001f;m.tell=1;
+            if(m.flight!=null)for(int j=0;j<32;j++)Pose();
             Pose();
             Capture("Brace"+m.species);
             var before=head.localRotation;
@@ -87,8 +89,15 @@ public sealed partial class Courtyard
             float jump=Quaternion.Angle(before,head.localRotation);
             ok &= jump<4;
             m.strikePhase=m.flight==null?.35f:.5f;
+            if(m.flight!=null)for(int j=0;j<36;j++)Pose();
             Pose();
             Capture("Strike"+m.species);
+            if(m.mouth)
+            {
+                var tip=m.root.InverseTransformPoint(m.mouth.transform.TransformPoint(m.mouth.center));
+                Debug.Log($"Sting contact at local {tip}");
+                ok &= tip.z>1 && tip.y>.4f;
+            }
             Debug.Log($"Release {m.species} head discontinuity={jump:F2} degrees");
             yield return null;
         }
