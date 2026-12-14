@@ -17,10 +17,11 @@ internal sealed partial class Wizard
         plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
         silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
         jewel=new(.076f,.16f,.32f,.86f);
-    float gesture;
+    float gesture,heldTide;
     public void ResetPose()
     {
-        gesture=0;
+        gesture=heldTide=0;
+        Evade=Flinch=0;
         gait=default;
         feet[0]=feet[1]=default;
     }
@@ -383,6 +384,7 @@ internal sealed partial class Wizard
         // Sweep in, turn the wrist up and brace. On release the shoulder leads
         // the wrist, then the head and the coat settle on separate beats.
         bool storm=spell==3, frost=spell==2, halo=spell==1;
+        bool star=spell==4, tide=spell==5;
         float t=elapsed/(storm?.83f:frost?.68f:1);
         // Hold the brace while the flames converge. The hands finish the
         // forward stroke as the disc begins to move.
@@ -394,26 +396,54 @@ internal sealed partial class Wizard
         float drive=SmoothStep(0,1,t/.105f)*(1-SmoothStep(0,1,(t-.118f)/.35f))*(1-charge);
         float flick=SmoothStep(0,1,t/.084f)*(1-SmoothStep(0,1,(t-.095f)/.25f))*(1-charge);
         float settle=Bell((t-.34f)*9)*(1-charge);
+        if(star)
+        {
+            // Starshot repeats every .32 casting seconds. Snap from the
+            // current carry without borrowing a wind-up from heavier spells.
+            draw=wind=0;
+            flick=Smooth(t/.044f)*Smooth((.24f-t)/.18f);
+            drive=.41f*Smooth(t/.065f)*Smooth((.31f-t)/.24f);
+            settle=.36f*Bell((t-.192f)*25);
+        }
+        else if(tide)
+        {
+            // Remember the height actually reached on a short hold.
+            // Open both arms, then drive the wave down into the ground.
+            if(charge>0)heldTide=charge;
+            else if(t>.22f)heldTide=0;
+            draw=Smooth(heldTide)*(charge>0?1:Smooth(1-t/.105f));
+            wind=.31f*Sin(PI*draw);
+            drive=charge>0?0:Smooth(t/.098f)*Smooth((.45f-t)/.32f);
+            flick=drive;
+            settle=.58f*Bell((t-.26f)*15)*(1-charge);
+        }
         float rest=(1-pace)*(1-draw)*(1-drive);
         float roll=Sin(Time.unscaledTime*4.2f)*draw;
         float gather=halo?Sin(PI*gesture):0;
         float sustain=halo?draw*(1-drive):0;
         float orbit=Time.unscaledTime*3.9f;
         float carry=pace*(1-draw)*(1-drive);
-        float pump=Cos(Tau*(gait.phase-.09f))*carry*(1-2*gait.reverse);
+        float pump=Cos(Tau*(gait.phase-.014f))*carry*(1-2*gait.reverse);
         float sway=Sin(Tau*gait.phase)*carry;
         float sprint=gait.run*carry;
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
         var hips=PlantFeet(draw,drive,eye!=null);
-        float twist=draw*23-wind*16-drive*29+rest*9+gait.heading*.38f*(1-draw)-step*(7+5*gait.run);
-        hips.y-=.23f*Evade+.064f*Flinch;
-        torso.localPosition=hips+new Vector3(.013f*rest-.029f*wind,.039f+.004f*breath,.055f*drive);
-        float lean=18*Evade-13*Flinch+gait.direction.z*(pace*(8+9*gait.run)+4*gait.braking);
-        float bank=-gait.direction.x*pace*(7+6*gait.run)-gait.turn*(2+4*pace);
-        torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+step*3);
+        // The supporting hip rises. The shoulder above it swings back a
+        // little later, while the neck compensates to keep the gaze steady.
+        float swing=Cos(Tau*(gait.phase-.012f))*pace*(1-2*gait.reverse);
+        float recoil=Cos(2*Tau*(gait.phase-.5f*gait.stance-.021f))*pace;
+        float twist=draw*23-wind*16-drive*29+rest*8+gait.heading*.4f*(1-draw)
+            -swing*(7+4*gait.run)*(1-.63f*draw)-gait.turn*4;
+        torso.localPosition=hips+new Vector3(.009f*rest-.022f*wind,
+            .039f+.004f*breath+.007f*recoil,.032f*drive);
+        float lean=17*Evade-11*Flinch+gait.direction.z*(pace*(7+7*gait.run)+5*gait.braking+1.2f*recoil);
+        float bank=-gait.direction.x*pace*(6+5*gait.run)-gait.turn*(2+4*pace);
+        float rock=Sin(Tau*(gait.phase+.065f))*pace*(2.6f-1.1f*gait.run);
+        torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+rock);
         waist.localPosition=hips+Vector3.up*.039f;
         waist.localRotation=Quaternion.Slerp(Quaternion.Euler(0,gait.heading+step*8,0),torso.localRotation,.23f);
-        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(4+breath*.51f)+draw*5-drive*10-.72f*lean,-twist*.78f+gait.turn*6,draw*4-rest*1.35f-bank*.73f-step*2);
+        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(3+breath*.51f)+draw*5-drive*10-.78f*lean,
+            -twist*.82f+gait.turn*7,draw*4-rest*1.35f-bank*.77f-rock*.81f);
         Drape(settle);
         if(hair)hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step-.034f*gait.turn-.012f*gait.direction.x*pace,-.043f*pace-.019f*gait.run*pace-.023f*draw+.022f*drive,0,0));
         for(int k=0;k<2;k++)
@@ -422,34 +452,38 @@ internal sealed partial class Wizard
             float aim=Clamp(pitch,-56,60);
             float lift=k==1?(storm?56:41)*draw+(102-.74f*aim)*drive+22*wind:
                 (75-.42f*aim)*draw+31*drive+54*wind;
+            if(tide)lift=(k==1?29:52)*draw+drive*14;
             // Free arm drives across the chest. The shorter staff-side arc
             // keeps the long shaft outside the path of the leading knee.
-            float swing=k==0?pump*(26+14*gait.run):-pump*(15+6*gait.run);
-            float elbowDrive=k==0?carry*(24+26*gait.run)-pump*9:0;
-            arms[k].localRotation=Quaternion.Euler(4+rest*(sign*7+breath*1.25f)+swing-lean*carry-lift,
-                -sign*12-twist*.68f+(k==0?8*carry-8*pump:0),
-                sign*(11+draw*(k==1?32:14)+wind*16+rest*breath+drive*(k==1?1:46)+4*carry));
+            float arc=k==0?pump*(23+14*gait.run)+carry*(10+11*gait.run):-pump*(11+5*gait.run)+carry*3;
+            float elbowDrive=k==0?carry*(29+24*gait.run)-pump*9+sway*6:0;
+            arms[k].localRotation=Quaternion.Euler(4+rest*(sign*6+breath*1.25f)+arc-lean*carry-lift,
+                -sign*11-twist*.6f+(k==0?6*carry-7*pump:0),
+                sign*(9+draw*(tide?43:k==1?32:14)+wind*16+rest*breath
+                    +drive*(tide?31:k==1?1:46)+3*carry+Evade*13));
             if(halo)
             {
                 float sweep=sign*(gather*23+Sin(orbit+sign)*5*sustain);
                 arms[k].localRotation*=Quaternion.Euler(12*gather+4*roll*sustain,sweep*.43f,sweep);
             }
-            elbows[k].localRotation=Quaternion.Euler(-21+rest*(sign*4-4)-draw*(k==1?72:19)+drive*15-wind*39-elbowDrive,0,-sign*9);
+            elbows[k].localRotation=Quaternion.Euler(-19+rest*4-draw*(k==1?72:19)+drive*12-wind*39-elbowDrive,0,-sign*7);
         }
         // Support the staff upright. Solve the relaxed forearm at its actual
         // length to keep the ferrule just above the feet through a stride.
         float free=Clamp01(draw+drive+wind);
         var elbow=elbows[1];
-        float targetHeight=WizardArt.Heel+.055f+.035f*carry+.046f*pump+.036f*sprint;
+        float targetHeight=WizardArt.Heel+.044f+.039f*carry+.046f*pump+.039f*sprint+.012f*sway;
         float drop=Clamp((at.y+targetHeight-elbow.position.y)/.345f,-.86f,.86f);
-        var support=root.rotation*Quaternion.Euler(-90-Asin(drop)*Rad2Deg,15+5*sway,0);
+        var support=root.rotation*Quaternion.Euler(-90-Asin(drop)*Rad2Deg,11+5*sway,0);
         elbow.rotation=Quaternion.Slerp(support,elbow.rotation,free);
-        var idle=Quaternion.Euler(-82+breath*1.4f+15*carry+18*sprint+6*sway,
-            22-22*carry+6*pump-7*gait.turn,8+11*sway+6*gait.turn);
-        var raised=Quaternion.Euler((storm?-55:frost?-20:-31)+roll*2+pitch*.38f,8+roll*3,spell==1?76:34);
+        var idle=Quaternion.Euler(-84+breath*1.4f+9*carry+11*sprint+5*sway,
+            17-18*carry+7*pump-7*gait.turn,8+11*sway+6*gait.turn);
+        var raised=tide?Quaternion.Euler(-79+roll*2,36,24):
+            Quaternion.Euler((storm?-55:frost?-20:-31)+roll*2+pitch*.38f,8+roll*3,spell==1?76:34);
         var poised=Quaternion.Slerp(idle,raised,draw)*Quaternion.Euler(19*wind,29*wind,67*wind);
         if(halo)poised*=Quaternion.Euler(29*gather+3*roll*sustain,26*gather+12*sustain,34*gather);
-        var thrust=Quaternion.Euler(pitch+8,storm?-14:-4,-58);
+        var thrust=tide?Quaternion.Euler(-25,39,4):star?Quaternion.Euler(-52+.38f*pitch,-12,2):
+            Quaternion.Euler(pitch+8,storm?-14:-4,-58);
         focus.rotation=root.rotation*Quaternion.Slerp(poised,thrust,flick)*Quaternion.Euler(settle*9,-settle*13,settle*23);
     }
 }
