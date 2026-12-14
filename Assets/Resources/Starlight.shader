@@ -82,41 +82,41 @@ Shader "Wizarder/Starlight"
    float4 gas(float u, float2 azimuth, float bX, float detail)
    {
        float edge = smoothstep(.055,.106,u) * (1-smoothstep(.29,.333,u));
-       [branch] if (edge <= 0) return 0;
-       float r = rcp(u);
-       float a = _Time.y*.32 - 1.4*r;
-       float2 t; sincos(a,t.x,t.y);
-       float2 orbit = float2(dot(azimuth,t),dot(azimuth,float2(t.y,-t.x)));
-       float2 p = float2(orbit.x*3 + 2*orbit.y, r*4);
-       float strand = grain(p);
-       float ripple = grain(float2(orbit.y*9, p.y*2.4 + .88*strand));
-       float smoke = grain(p*float2(2.3,5.5)+ripple);
-       float flow = .54*strand + .29*ripple + .17*smoke;
-       float clump = lerp(1,exp2(5.3*(flow-.52)),detail);
-       // Relativistic beaming favours the approaching side of the ring.
-       float g = sqrt(1-1.5*u) / max(.4,1+bX*u*sqrt(.5*u));
-       float heat = saturate(2.2*u + .58*(g-.8) + .27*(flow-.5));
-       float3 amber = lerp(float3(.72,.075,.026),float3(1,.51,.18),smoothstep(.11,.45,heat));
-       float3 tint = lerp(amber,float3(1.04,.92,.75),smoothstep(.38,.88,heat));
-       float strength = edge * (u*u*15) * (.34+g*g*g*.87) * clump;
-       return float4(strength*tint,edge*.92);
+       float4 result = 0;
+       [branch] if (edge > 0)
+       {
+           float r = rcp(u);
+           float a = _Time.y*.32 - 1.4*r;
+           float2 t; sincos(a,t.x,t.y);
+           float2 orbit = float2(dot(azimuth,t),dot(azimuth,float2(t.y,-t.x)));
+           float2 p = float2(orbit.x*3 + 2*orbit.y, r*4);
+           float strand = grain(p);
+           float ripple = grain(float2(orbit.y*9, p.y*2.4 + .88*strand));
+           float smoke = grain(p*float2(2.3,5.5)+ripple);
+           float flow = .54*strand + .29*ripple + .17*smoke;
+           float clump = lerp(1,exp2(5.3*(flow-.52)),detail);
+           // Relativistic beaming favours the approaching side of the ring.
+           float g = sqrt(1-1.5*u) / max(.4,1+bX*u*sqrt(.5*u));
+           float heat = saturate(2.2*u + .58*(g-.8) + .27*(flow-.5));
+           float3 amber = lerp(float3(.72,.075,.026),float3(1,.51,.18),smoothstep(.11,.45,heat));
+           float3 tint = lerp(amber,float3(1.04,.92,.75),smoothstep(.38,.88,heat));
+           float strength = edge * (u*u*15) * (.34+g*g*g*.87) * clump;
+           result = float4(strength*tint,edge*.92);
+       }
+       return result;
    }
 
    // The table stores orbit crossings in units of the Schwarzschild radius.
    // In the sky the apparent size and position are artistic choices. Taper
    // deflection far away to keep the rest of the constellations navigable.
-   float4 lens(inout float3 ray,float weight)
+   float4 lens(inout float3 ray,float3 centre,float radius)
    {
-       float3 centre = normalize(float3(-.36,.58,-1));
        float z = dot(centre,ray);
-       [branch] if (weight<=.001 || z<.55) return 0;
        float3 right = normalize(cross(float3(0,1,0),centre));
        float3 up = cross(centre,right);
        float2 plane = float2(dot(right,ray),dot(up,ray));
        float norm = max(length(plane),1e-6);
-       float radius = weight*.122;
        float b = norm / (z*radius);
-       [branch] if (b>=10) return 0;
 
        // Roll 13 degrees, inclination 82 degrees. The disk's back appears
        // above the shadow and its underside reappears below the shadow.
@@ -143,7 +143,7 @@ Shader "Wizarder/Starlight"
                      (1.5*exp(-rim/max(.005,aa)) + .074*exp(-rim*20));
        float3 scatter = float3(1,.27,.08)*.067*exp(-abs(t.y*b)*2.1 - .39*b)*smoothstep(.70,1.6,b);
        float3 glow = direct.rgb + (1-direct.a)*(folded.rgb+ring) + scatter;
-       return float4(glow,saturate(mask + direct.a + folded.a)) * smoothstep(.001,.15,weight);
+       return float4(glow,saturate(mask + direct.a + folded.a)) * (1-smoothstep(8,10,b));
    }
 
    float3 totality(float3 ray,float3 mist,float cloud)
@@ -173,12 +173,18 @@ Shader "Wizarder/Starlight"
        [branch] if (day<1 && eclipse<1)
        {
            float3 light = ray;
-           float4 disk = lens(light,AbyssLight(eye));
+           float4 disk = 0;
+           float weight = AbyssLight(eye);
+           float radius = .122*weight;
+           float3 centre = normalize(float3(-.36,.58,-1));
+           // Restrict all lens work to the cone within ten shadow radii.
+           [branch] if (weight>.001 && dot(ray,centre)>rsqrt(1+100*radius*radius))
+               disk = lens(light,centre,radius)*smoothstep(.001,.15,weight);
            float3 air = lerp(float3(.012,.033,.059),float3(.0016,.003,.009),sqrt(elevation));
            float3 space = air + stars(light)*smoothstep(.035,.32,elevation);
            sky = space*(1-disk.a) + disk.rgb + air*(.14*disk.a);
            float vapor = smoothstep(.59,.87,cloud)*(1-.7*elevation);
-           sky = lerp(sky,air+float3(.021,.028,.043)*cloud,vapor*.79);
+           sky = lerp(sky,air+float3(.021,.028,.043)*cloud,vapor*.79*(1-disk.a));
        }
        [branch] if (day>0 && eclipse<1)
        {
