@@ -94,13 +94,11 @@ public sealed partial class Courtyard : MonoBehaviour
         paving=new Paving(stone);
         monument=Stone.Create(stone);
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
-        sky.name="Moon and cloud";
+        sky.name="The night watch";
         Destroy(sky.GetComponent<Collider>());
         sky.transform.SetParent(transform,false);
         sky.transform.localScale=Vector3.one*500;
-        var skyMat=new Material(stone);
-        skyMat.SetFloat("_Sky",1);
-        skyMat.SetFloat("_Cull",1);
+        var skyMat=Starlight.Create();
         skyRenderer=sky.GetComponent<MeshRenderer>();
         skyRenderer.sharedMaterial=skyMat;
         sky.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -171,6 +169,13 @@ public sealed partial class Courtyard : MonoBehaviour
             camera.enabled=false;
             Application.targetFrameRate=24;
             StartCoroutine(CombatCheck());
+        }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-beastCheck" || s=="-nightCheck"))
+        {
+            testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
+            StartCoroutine(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-beastCheck")>=0?BeastCheck():NightCheck());
         }
         else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-flightCheck"))
         {
@@ -380,6 +385,11 @@ public sealed partial class Courtyard : MonoBehaviour
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
+        if(keys.f4Key.wasPressedThisFrame)
+        {
+            Travel(0,-184,200);
+            pitch=-20;
+        }
         if(keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
         if(keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
         if(keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);

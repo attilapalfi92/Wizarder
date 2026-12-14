@@ -38,13 +38,13 @@ Shader "Wizarder/Downs"
    {
        float3 eye=_WorldSpaceCameraPos;
        float d=distance(eye,i.p),day=Sunlight(eye);
-       float3 base;
+       float3 base;float road;
        float3 n=normalize(i.n);
        {
            float2 uv=i.p.xz*.31;
            float3 grass=_Sod_diff.Sample(sampler_TrilinearRepeat,uv).rgb;
            float3 path=_Dirt_diff.Sample(sampler_TrilinearRepeat,uv*.87).rgb;
-           float road=1-smoothstep(.14,.31,i.c.x+.058*i.c.y-grass.g*.32);
+           road=1-smoothstep(.14,.31,i.c.x+.058*i.c.y-grass.g*.32);
            base=lerp(grass*float3(.85,1.04,.62),path*1.48,road)*(.72+.61*i.c.y);
            float3 m=lerp(_Sod_nor_gl.Sample(sampler_TrilinearRepeat,uv).xyz,
                  _Dirt_nor_gl.Sample(sampler_TrilinearRepeat,uv*.87).xyz,road)*2-1;
@@ -68,6 +68,7 @@ Shader "Wizarder/Downs"
        float3 warm=float3(.24,.24,.25)+float3(1.08,.94,.71)*diffuse*shade;
        float3 cold=float3(.15,.19,.27)*(.4+.66*diffuse*shade);
        float3 col=lerp(dot(base,float3(.25,.64,.11)).xxx,base,.32+.68*day)*lerp(cold,warm,day);
+       col+=base*StarWash(i.p,eye,day)*(.22+.78*diffuse*shade)*(.63+road*.71);
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        col*=lerp(1,contact,.89);
        col+=base*FireLight(i.p);

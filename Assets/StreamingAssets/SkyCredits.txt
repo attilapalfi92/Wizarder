@@ -1,0 +1,13 @@
+Wizarder | Sky
+
+Deep Star Maps 2020, Ernie Wright
+NASA/Goddard Space Flight Center Scientific Visualization Studio
+Gaia DR2 data from ESA/Gaia/DPAC. Also based on Hipparcos-2 and Tycho-2.
+https://svs.gsfc.nasa.gov/4851/
+
+Public domain under the NASA SVS usage statement
+https://svs.gsfc.nasa.gov/help/
+
+The celestial map starmap_2020_4k.exr is used in its original J2000
+projection. The game adds local sky orientation, atmospheric scattering,
+artistic exposure, a fictional eclipse and a gravitational lens.

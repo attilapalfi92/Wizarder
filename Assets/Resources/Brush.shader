@@ -32,6 +32,7 @@ Shader "Wizarder/Brush"
        float day=Sunlight(_WorldSpaceCameraPos);
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float3 c=i.c*tex.rgb*(.35+.65*shade)*lerp(float3(.085,.118,.16),float3(1.14,.94,.71),day);
+       c+=i.c*tex.rgb*StarWash(i.p,_WorldSpaceCameraPos,day)*(.13+.57*shade);
        c+=i.c*FireLight(i.p);
        float fog=1-exp(-max(0,d-8)*lerp(.029,.0095,day));
        return float4(lerp(c,Horizon(_WorldSpaceCameraPos),fog)*(1-_Pressure.y),1);

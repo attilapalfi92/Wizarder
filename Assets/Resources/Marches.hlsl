@@ -1,9 +1,27 @@
 float Exterior(float3 eye) { return smoothstep(9,38,-eye.z); }
 float BasinLight(float3 p) {return smoothstep(229,271,-p.z);}
-float Sunlight(float3 eye) { return lerp(Exterior(eye)*smoothstep(-28,-3,eye.x),.74,BasinLight(eye)); }
+// A walk from the open northern sky, through the dark pass, to totality.
+// Keep the turntable's neutral studio illumination independent of the map.
+float AbyssLight(float3 p) { return smoothstep(141,175,-p.z)*(1-smoothstep(205,234,-p.z)); }
+float Sunlight(float3 eye)
+{
+    if(eye.y>800)return 1;
+    float valley=smoothstep(4,38,eye.x)*Exterior(eye)*(1-smoothstep(115,158,-eye.z));
+    return lerp(valley,.62,BasinLight(eye));
+}
 float3 Horizon(float3 eye)
 {
-    return lerp(lerp(float3(.074,.102,.119),float3(.52,.48,.39),Sunlight(eye)),float3(.68,.234,.099),BasinLight(eye));
+    float3 night=lerp(float3(.039,.067,.103),float3(.071,.044,.074),AbyssLight(eye));
+    return lerp(lerp(night,float3(.52,.48,.39),Sunlight(eye)),float3(.57,.177,.074),BasinLight(eye));
+}
+// Broken cloud shadows open onto colder pools of sky light. Keep the
+// pattern in world space across the joins in terrain, grass and masonry.
+float3 StarWash(float3 p,float3 eye,float day)
+{
+    float2 v=p.xz-float2(.49,.98)*p.y+float2(.024,-.041)*_Time.y;
+    float opening=.48+.33*cos(.24*v.x+.13*v.y)+.23*sin(.31*v.y-.071*v.x);
+    float3 light=lerp(float3(.22,.37,.53),float3(.73,.32,.16),AbyssLight(eye));
+    return light*smoothstep(.3,.85,opening)*(1-day)*(1-BasinLight(eye));
 }
 float4 _StellarCast,_StellarTint;
 float _Thunder;

@@ -2,9 +2,7 @@ Shader "Wizarder/Close"
 {
  Properties {
    _Bark ("Bark", Float) = 0
-   _Sky ("Sky dome", Float) = 0
    _Relic ("Relic albedo", 2D) = "white" {}
-   [HideInInspector] _Cull ("Cull", Float) = 2
  }
  SubShader
  {
@@ -12,7 +10,6 @@ Shader "Wizarder/Close"
   Pass
   {
    Tags { "LightMode"="UniversalForwardOnly" }
-   Cull [_Cull]
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
@@ -34,7 +31,7 @@ Shader "Wizarder/Close"
    float4 _Gas[4];
    float4 _Lanterns[3];
    CBUFFER_START(UnityPerMaterial)
-   float _Sky, _Bark;
+   float _Bark;
    CBUFFER_END
    V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 modelUV:TEXCOORD1,float4 c:COLOR)
    {
@@ -72,31 +69,7 @@ Shader "Wizarder/Close"
        float3 eye=_WorldSpaceCameraPos, ray=normalize(p-eye);
        float3 mist=Horizon(eye);
        float day=Sunlight(eye);
-       float3 moon=normalize(float3(.188,.496,1));
-       float r=length(ray-moon);
-       if(_Sky>.5)
-       {
-           float2 uv=ray.xz/(max(ray.y,0)+.18);
-           float f=cloud(uv*float2(3.2,6.8)+cloud(uv*6)*.72+_Time.y*.01);
-           f+=.25*(cloud(uv*25+f)-.5);
-           float3 sky=lerp(mist,float3(.005,.009,.014),saturate(ray.y*1.6))*(.08+2.1*f);
-           sky+=float3(.76,.86,.91)*(.014/(.014+r*r*4))*smoothstep(.25,.85,f);
-           float crater=_Rock_diff.Sample(sampler_TrilinearRepeat,(ray.xy-moon.xy)*4).r;
-           sky+=float3(1.21,1.13,.94)*(1-smoothstep(.042,.044,r))*(.22+crater*4)*smoothstep(.14,.68,f);
-           float sun=length(ray-normalize(float3(.42,.37,-1)));
-           float3 azure=lerp(mist,float3(.069,.245,.49),saturate(ray.y*1.65));
-           azure=lerp(azure,float3(1,.86,.63),smoothstep(.51,.84,f)*saturate(ray.y*4));
-           azure+=float3(1,.7,.35)*(.025/(sun*sun+.009)+4*(1-smoothstep(.038,.04,sun)));
-           float3 sunset=lerp(mist,float3(.076,.048,.109),saturate(ray.y*1.65))*(.52+f*.96);
-           float eclipse=length(ray-normalize(float3(.24,.32,-1)));
-           sunset+=float3(1,.37,.069)*(.016/(.017+abs(eclipse-.088)) + 3.8*exp(-abs(eclipse-.088)*210));
-           sunset*=.04+.96*smoothstep(.082,.086,eclipse);
-           float3 cloudDir=normalize(_StormAt.xyz+float3(0,9,0)-eye);
-           float thunder=_Thunder*(.19+f*f)*(.52+3.7*pow(saturate(dot(ray,cloudDir)),6));
-           float3 clouds=lerp(lerp(sky,azure,day),sunset,BasinLight(eye));
-           clouds=lerp(mist,clouds,smoothstep(-.005,.135,ray.y));
-           return float4(clouds+float3(.26,.32,.71)*thunder,1);
-       }
+       float3 pole=normalize(float3(0,.55,1));
        bool stone=i.tag > -1.5;
        bool road=i.tag < -3.5 && i.tag > -4.5;
        float3 localN=TransformWorldToObjectDir(n);
@@ -131,6 +104,7 @@ Shader "Wizarder/Close"
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(p));
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion*arm.r;
        float3 lighting=float3(.115,.154,.185)*(.58+.42*n.y)*ao+float3(.54,.69,.79)*saturate(dot(n,L))*shade;
+       lighting+=StarWash(p,eye,day)*(.11+.61*saturate(dot(n,L))*shade)*ao;
        float3 glow=0;
        float3 reflectDir=reflect(ray,n);
        [unroll] for(int j=0;j<3;j++)
@@ -172,7 +146,7 @@ Shader "Wizarder/Close"
                float2 d=(pool-_Gas[j].xz)*float2(1.9,.55);
                glow+=float3(1.33,.62,.21)*(1-_Pressure.x)*_Gas[j].w*wet/(1+dot(d,d)*3);
            }
-           glow+=float3(.58,.78,1.1)*pow(saturate(dot(reflectDir,moon)),155)*wet*shade;
+           glow+=float3(.58,.78,1.1)*pow(saturate(dot(reflectDir,pole)),155)*wet*shade;
            lighting*=.3+.7*smoothstep(.85,1.65,length(p.xz));
        }
        if(stone)
