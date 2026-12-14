@@ -29,7 +29,10 @@ internal sealed class Remains
             var p=pool[i]=new Piece{filter=go.AddComponent<MeshFilter>(),render=go.AddComponent<MeshRenderer>(),
                 box=go.AddComponent<BoxCollider>(),body=go.AddComponent<Rigidbody>()};
             p.body.excludeLayers=(1<<2)|(1<<12);
-            p.body.maxDepenetrationVelocity=2;
+            p.box.sharedMaterial=Debris.Soft;
+            p.body.maxDepenetrationVelocity=1.1f;
+            p.body.maxAngularVelocity=12;
+            p.body.angularDamping=1.15f;
             p.body.solverIterations=2;
             p.render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             p.render.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.Off;
@@ -75,7 +78,7 @@ internal sealed class Remains
         stains[0].gameObject.SetActive(false);
         for(int i=1;i<stains.Length;i++)stains[i]=Object.Instantiate(stains[0]);
     }
-    void Toss(Mesh mesh,Material mat,Vector3 at,Quaternion rotation,float scale,Vector3 force)
+    void Toss(Mesh mesh,Material mat,Vector3 at,Quaternion rotation,float scale,Vector3 velocity,Vector3 wave)
     {
         var p=pool[oldest];
         oldest=(oldest+1)%pool.Length;
@@ -86,7 +89,12 @@ internal sealed class Remains
         p.body.transform.SetPositionAndRotation(at,rotation);
         if(!p.body.gameObject.activeSelf)p.body.gameObject.SetActive(true);
         else {p.body.position=at;p.body.rotation=rotation;}
-        p.body.linearVelocity=force;p.body.angularVelocity=insideUnitSphere*13;
+        // Reuse the pool, never the previous occupant's mass or spin.
+        p.body.mass=Mathf.Max(.025f,Debris.Volume(p.box.size,p.body.transform)*520);
+        p.body.linearVelocity=velocity;
+        p.body.angularVelocity=Vector3.zero;
+        var arm=Vector3.Scale(p.box.size,insideUnitSphere)*(.5f*scale);
+        Debris.Strike(p.body,p.body.worldCenterOfMass+rotation*arm,wave,100);
         p.until=Time.time+7;
     }
     public void Scatter(Hunt.Mob mob,Vector3 dir)
@@ -96,13 +104,13 @@ internal sealed class Remains
         {
             if(r.gameObject.name=="Body")continue;
             Toss(r.GetComponent<MeshFilter>().sharedMesh,r.sharedMaterial,r.transform.position,r.transform.rotation,mob.data.Size,
-                dir*2.6f+insideUnitSphere*3.45f+Vector3.up*3);
+                mob.drift,dir*1.6f+insideUnitSphere*3.2f+Vector3.up*1.6f);
         }
         for(int k=0;k<19;k++)
         {
             var speed=insideUnitSphere;
             Toss(tissue[k<3?k:Range(3,5)],blood,center+speed*.34f,rotation,k<6?Range(.79f,1.3f):Range(.18f,.49f),
-                dir*2+speed*5.4f+Vector3.up*3.9f);
+                mob.drift,dir*1.4f+speed*4.2f+Vector3.up*2.3f);
         }
         var stain=stains[nextStain++%stains.Length];
         if(Physics.Raycast(center,Vector3.down,out var hit,12,1))

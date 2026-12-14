@@ -85,6 +85,7 @@ public sealed partial class Courtyard : MonoBehaviour
         sky.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         walker=new GameObject("Walker").AddComponent<CharacterController>();
         walker.gameObject.layer=2; // Ignore the caster in camera and spell queries.
+        walker.gameObject.AddComponent<WalkerContact>();
         walker.height=1.78f;
         walker.radius=.29f;
         walker.center=Vector3.up*.9f;

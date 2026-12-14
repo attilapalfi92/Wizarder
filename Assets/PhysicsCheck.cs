@@ -111,7 +111,6 @@ public sealed partial class Courtyard
             var woodPart=props.Targets().Find(p=>p.tree && p.body);
             var trunk=woodPart.body;
             float lift=trunk.linearVelocity.y;
-            Debug.Log($"Trunk relative centre={trunk.worldCenterOfMass-at} spin={trunk.angularVelocity} size={woodPart.shape.bounds.size}");
             transform.position=at+new Vector3(-2,5,-9);
             transform.LookAt(at+new Vector3(-2,1.3f,0));
             Step(32);
@@ -120,7 +119,7 @@ public sealed partial class Courtyard
             Step(568);
             float final=Vector3.Angle(trunk.rotation*Vector3.up,Vector3.up);
             Capture("Rest"+tree.obj.name);
-            Verify(!tree.obj.activeSelf && lift<.9f && tilt>3 && final>45,
+            Verify(!tree.obj.activeSelf && lift<.9f && tilt>3 && final>45 && trunk.linearVelocity.magnitude<.2f,
                 $"{tree.obj.name} kg={trunk.mass:F0} lift={lift:F2} tilt={tilt:F1} final={final:F1} speed={trunk.linearVelocity.magnitude:F2}");
             ResetCourt();
             Verify(tree.shape.Raycast(ray,out _,4) && !woodPart.obj.activeSelf,"restored standing tree");
@@ -145,11 +144,7 @@ public sealed partial class Courtyard
         float height=roof.worldCenterOfMass.y;
         Step(100);
         Capture("TowerFall");
-        for(int second=3;second<=14;second++)
-        {
-            Step(50);
-            Debug.Log($"Tower {second}s centre={roof.worldCenterOfMass} velocity={roof.linearVelocity}");
-        }
+        Step(600);
         float fall=height-roof.worldCenterOfMass.y;
         Capture("TowerRest");
         Verify(!tower.obj.activeSelf && !tower.above[0].obj.activeSelf && fall>1 && fall<height+.4f && roof.linearVelocity.magnitude<1,
@@ -158,6 +153,51 @@ public sealed partial class Courtyard
         Verify(tower.obj.activeSelf && tower.collider.sharedMesh==tower.original && !roof.gameObject.activeSelf &&
             Physics.Raycast(transform.position,transform.forward,out var target,9) && target.rigidbody==pieces[0].body,
             "restored tower and monument colliders");
+        var testBody=Sample(0,60,Debris.Wood);
+        var here=testBody.worldCenterOfMass;
+        Debris.Strike(testBody,here+Vector3.up*.25f,Vector3.right*3);
+        float edgeSpin=testBody.angularVelocity.z;
+        testBody.angularVelocity=Vector3.zero;
+        testBody.linearVelocity=Vector3.zero;
+        Debris.Strike(testBody,here-Vector3.up*.25f,Vector3.right*3);
+        Verify(edgeSpin<0 && testBody.angularVelocity.z>0,"opposite torque from opposite contact points");
+        testBody.gameObject.SetActive(false);
+        Destroy(testBody.gameObject);
+
+        // Walk the same distance into a light crate and a stone block.
+        float Nudge(float kg,PhysicsMaterial surface)
+        {
+            var obstacle=Sample(0,kg,surface);
+            obstacle.position=walker.transform.position+new Vector3(0,.24f,.68f);
+            Step(2);
+            float z=obstacle.position.z;
+            walker.Move(Vector3.forward*.32f);
+            Step(8);
+            float travel=obstacle.position.z-z;
+            obstacle.gameObject.SetActive(false);
+            Destroy(obstacle.gameObject);
+            ResetCourt();
+            return travel;
+        }
+        float crate=Nudge(12,Debris.Wood),slab=Nudge(294,Debris.Stone);
+        Verify(crate>.005f && slab<.005f,$"walking contact wood={crate:F3} stone={slab:F3}");
+
+        var hunt=props.hunt;
+        var small=hunt.At(1);
+        var large=hunt.At(3);
+        Travel(0,-22,180);
+        hunt.Hit(small.hitbox,30,Vector3.back);
+        hunt.Hit(large.hitbox,30,Vector3.back);
+        Verify(small.drift.z<large.drift.z && large.drift.z<0,$"recoil light={small.drift.z:F2} heavy={large.drift.z:F2}");
+        for(int index=0;index<CreatureArt.Catalog.Length;index++)
+        {
+            var mob=hunt.At(index);
+            hunt.Hit(mob.hitbox,mob.hp,Vector3.back);
+        }
+        Step(100);
+        Verify(hunt.Kills==7 && hunt.ActiveRemains==88,"bounded debris after seven simultaneous kills");
+        ResetCourt();
+        Verify(small.drift==Vector3.zero && large.drift==Vector3.zero && hunt.ActiveRemains==0,"actor reset");
         Debug.Log($"Physics check passed={ok}");
         return ok;
     }

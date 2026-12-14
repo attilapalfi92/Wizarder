@@ -11,7 +11,9 @@ internal sealed class Hunt
         public Transform root;
         public Definition data;
         public Species species;
-        public Vector3 home;
+        public Vector3 home,drift;
+        // Approximate occupied volume from the species' size in metres.
+        public float Mass=>data.Height*data.Radius*data.Radius*data.Size*data.Size*data.Size*245;
         public CapsuleCollider hitbox;
         public Renderer[] render;
         public string[] parts;
@@ -82,6 +84,7 @@ internal sealed class Hunt
         for(int i=0;i<pack.Count;i++)
         {
             var m=pack[i];
+            m.drift=Vector3.zero;
             m.incline=m.bank=m.gaze=0;
             for(int j=0;j<m.joints.Length;j++)
                 m.joints[j].SetLocalPositionAndRotation(m.bind[j],Quaternion.identity);
@@ -134,6 +137,19 @@ internal sealed class Hunt
                 if(!stalk)m.angle+=dt;
             }
             if(m.species==Species.Colossus)speed*=.65f+.67f*Abs(Cos(m.stride));
+            if(m.drift.sqrMagnitude>0)
+            {
+                var next=Vector3.MoveTowards(m.drift,Vector3.zero,dt*6.4f);
+                var slip=(m.drift+next)*(.5f*dt);
+                m.drift=next;
+                float radius=m.hitbox.radius*m.data.Size*.72f;
+                if(Physics.SphereCast(m.Center,radius,slip.normalized,out var hit,slip.magnitude+.025f,mask,QueryTriggerInteraction.Ignore))
+                {
+                    slip=slip.normalized*Max(0,hit.distance-.025f);
+                    m.drift=Vector3.zero;
+                }
+                p+=slip;
+            }
             p+=advance*speed*dt;
             m.stride+=speed*dt*(m.species==Species.Colossus?4.4f:6.1f);
             p.z=Clamp(p.z,-387,-12);p.x=Clamp(p.x,-116,116);
@@ -227,6 +243,8 @@ internal sealed class Hunt
     {
         if(!lookup.TryGetValue(collider,out var m)||!m.Alive)return false;
         Last=m;m.lastHit=Time.time;m.ice=Max(ice,m.ice);m.stun=.134f;
+        var push=Vector3.ProjectOnPlane(dir,Vector3.up)*(amount*3.8f/(m.Mass+38));
+        m.drift=Vector3.ClampMagnitude(m.drift+push,3.6f);
         m.hp=Max(0,m.hp-amount);
         if(!m.Alive)
         {
