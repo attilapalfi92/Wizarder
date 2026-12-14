@@ -7,7 +7,6 @@ using static CreatureArt;
 // arc, twelve on the outer arc and a single lens over the brow.
 internal sealed class Observer
 {
-    const float Tau=2*PI;
     static readonly Definition profile=new("The Witness",164,.82f,1,2.11f,.41f,"quatrefoil_jacquard_fabric");
     static readonly Color ivory=new(.49f,.31f,.184f,.43f),sinew=new(.19f,.061f,.036f,.71f),
         brass=new(.29f,.137f,.04f,.91f),clot=new(.053f,.013f,.012f,.78f);
@@ -17,7 +16,7 @@ internal sealed class Observer
     readonly MaterialPropertyBlock state=new();
     readonly Transform crown;
     readonly Hunt.Mob host;
-    float closed;
+    float closed,lastAperture=-1,lastExposure=-1;
     internal Vector3 Focus=>crown.TransformPoint(0,.134f,.265f);
     internal float Exposure {get;private set;}
     internal bool Seen {get;private set;}
@@ -56,6 +55,8 @@ internal sealed class Observer
 
     void SetEyes(float aperture)
     {
+        if(lastAperture==aperture && lastExposure==Exposure)return;
+        lastAperture=aperture;lastExposure=Exposure;
         state.SetFloat("_Open",aperture);
         state.SetFloat("_Watch",Exposure);
         lids.SetPropertyBlock(state);
@@ -66,7 +67,7 @@ internal sealed class Observer
     {
         if(!host.Alive || combat.Sandbox || combat.Dead || !host.root.gameObject.activeSelf)
         {
-            if(Exposure>0 || closed>0 || Seen)Reset();
+            if(Exposure>0 || closed>0 || Seen || lastAperture!=.52f)Reset();
             return;
         }
         closed=Max(0,closed-dt);
@@ -94,6 +95,7 @@ internal sealed class Observer
         static Vector3 Arc(float angle,float radius)
         {
             float x=Sin(angle), y=Cos(angle);
+            radius*=1+.037f*Cos(5*angle)+.017f*Sin(17*angle);
             return new Vector3(x*radius,.038f+y*radius*.97f,
                 .147f+.054f*Sin(angle*3)+.095f*y-.085f*radius);
         }
@@ -113,6 +115,7 @@ internal sealed class Observer
                 Vector3 Lid(float t,float expand)
                 {
                     float a=t*PI,x=Cos(a),y=s*Sin(a);
+                    y*=1+.052f*Sin(5*a+index);
                     return Point((1+expand)*x,y*(.76f+expand),.61f+.31f*Abs(y)-expand);
                 }
                 frame.Seam(t=>Lid(t,0),21,r*.114f,sinew,7);
@@ -144,6 +147,21 @@ internal sealed class Observer
                 var joint=Arc(a+.15f,radius*.78f)-Vector3.forward*.079f;
                 frame.Curve(basePoint,joint,socket,.034f,.028f,sinew,13,8);
                 frame.Curve(basePoint,joint+Vector3.up*.041f,socket,.012f,.008f,ivory,13);
+                // The original brass instrument can still be seen under the
+                // nerve bundles. Several threads have torn loose below it.
+                for(int k=0;k<5;k++)
+                {
+                    float phase=13.7f*k+a*7.8f;
+                    var end=socket+new Vector3(.048f*Sin(phase),.041f*Cos(phase),.017f);
+                    var bend=joint+new Vector3(.075f*Sin(phase),.113f*Cos(phase),.05f*Sin(phase*2));
+                    frame.Curve(basePoint,bend,end,.009f,.004f,k%2==0?clot:sinew,9,5);
+                    if(k>1 && Abs(a)>.65f)
+                    {
+                        var drop=new Vector3(.068f*Sin(phase),-.15f-.31f*Abs(Cos(phase)),.06f);
+                        frame.Curve(end,end+.48f*drop+Vector3.forward*.067f,end+drop,
+                            .004f,.0004f,k==2?sinew:clot,10,4,.024f);
+                    }
+                }
                 float bias=.09f+.19f*(.5f+.5f*Cos(17*j+row));
                 var spur=Arc(a+.071f,radius+bias);
                 frame.Curve(socket,Arc(a-.035f,radius+.084f),spur,.025f,.0008f,ivory,13);

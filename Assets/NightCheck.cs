@@ -115,6 +115,11 @@ public sealed partial class Courtyard
         witness.Tick(observer,combat,1);
         Check(!witness.Seen && witness.Exposure==0,"cover breaks the gaze");
         pillar.SetActive(false);Destroy(pillar);
+        witness.Tick(observer,combat,.85f);
+        hunt.Hit(host.mouth,17,Vector3.back);
+        witness.Tick(observer,combat,.48f);
+        Check(!witness.Seen && witness.Exposure==0 && host.stun>.8f,"direct eye hit interrupts gaze");
+        host.stun=0;
         witness.Tick(observer,combat,4.3f);
         Check(combat.Health==69 && witness.Exposure==0,"complete exposure deals one hit");
         combat.Toggle();
