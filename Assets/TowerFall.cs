@@ -99,6 +99,8 @@ internal sealed partial class Structures
     }
     readonly Block[] blocks=new Block[144];
     int cursor;
+    float lastRelease=-10;
+    internal bool CollapseActive=>falls.Count>0 || Time.time-lastRelease<4;
     MasonryImpact effects;
     internal float ResidualKg {get;private set;}
     internal bool EffectsReady=>effects.Ready;
@@ -127,6 +129,8 @@ internal sealed partial class Structures
         block.box.size=Vector3.Max(Vector3.one*.055f,bounds.size*.86f);
         var body=block.body;
         body.mass=s.mass[index];
+        // Only larger stones need to enter the shadow cascades.
+        block.renderer.shadowCastingMode=body.mass<2300?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On;
         block.obj.SetActive(true);
         body.position=t.position;
         body.rotation=t.rotation;
@@ -135,6 +139,7 @@ internal sealed partial class Structures
         Debris.Inherit(body,parent);
         Debris.Strike(body,block.box.ClosestPoint(point),wave);
         body.WakeUp();
+        lastRelease=Time.time;
         ReleasedBlocks++;
         return body.mass;
     }
@@ -215,6 +220,12 @@ internal sealed partial class Structures
     }
     readonly List<Fall> falls=new();
     internal int FallingCount=>falls.Count;
+    internal int AwakeBlocks()
+    {
+        int count=0;
+        foreach(var b in blocks)if(b.obj.activeSelf && !b.body.IsSleeping())count++;
+        return count;
+    }
     internal float Tip=>falls.Count==0?0:Vector3.Angle(Vector3.up,falls[0].body.rotation*Vector3.up);
 
     void Topple(Section foot,Vector3 point,Vector3 wave)
@@ -389,6 +400,7 @@ internal sealed partial class Structures
         }
         falls.Clear();
         effects?.Reset();
+        lastRelease=-10;
         ResidualKg=0;
         impacts.Clear();
         foreach(var block in blocks)block?.obj.SetActive(false);

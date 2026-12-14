@@ -118,12 +118,24 @@ internal sealed partial class Structures
         obj.transform.localScale=t.lossyScale;
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         obj.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
-        var hull=Debris.Hull(obj,mesh,large);
+        Collider hull;
+        if(s.obj.name=="Buttress")
+        {
+            // Rectangular buttress fragments slide alongside the full-height
+            // relief on neighbouring supports. Keep these contacts primitive.
+            var box=obj.AddComponent<BoxCollider>();
+            box.center=mesh.bounds.center;
+            box.size=Vector3.Max(Vector3.one*.05f,mesh.bounds.size*.86f);
+            obj.layer=MasonryLayer;
+            hull=box;
+        }
+        else hull=Debris.Hull(obj,mesh,large);
         hull.sharedMaterial=Debris.Stone;
         // A whole storey encloses empty rooms. A local breakout is
         // mostly solid. Only the struck section receives a direct impulse.
         float fill=large?.21f:.62f;
         var body=Debris.Body(hull,Debris.Volume(mesh.bounds.size,obj.transform)*Debris.StoneDensity*fill);
+        if(hull is BoxCollider)body.collisionDetectionMode=CollisionDetectionMode.Discrete;
         Debris.Strike(body,hull.ClosestPoint(point),wave);
         fallen.Enqueue(obj);
     }

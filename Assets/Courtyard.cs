@@ -33,7 +33,7 @@ public sealed partial class Courtyard : MonoBehaviour
     readonly List<Pyre> discs=new();
     readonly List<Cleave> waves=new();
     readonly List<Veil> veils=new();
-    float fixedStep,gesture=-10;
+    float fixedStep,maxStep,gesture=-10;
     int releasedSpell;
     float recoil;
     bool Charging=>elements.Charging || pyre.Charging || spell.Charging;
@@ -104,6 +104,7 @@ public sealed partial class Courtyard : MonoBehaviour
         walker.center=Vector3.up*.9f;
         walker.stepOffset=.22f;
         fixedStep=Time.fixedDeltaTime;
+        maxStep=Time.maximumDeltaTime;
         mage=new Wizard();
         elements=new Elements(transform,props);
         for(int i=0;i<2;i++)
@@ -369,7 +370,7 @@ public sealed partial class Courtyard : MonoBehaviour
         Shader.SetGlobalVector("_Ember",Vector4.zero);
         recoil=0; gesture=-10; heldMove=Vector3.zero;
         Time.timeScale=1;
-        if(fixedStep>0) Time.fixedDeltaTime=fixedStep;
+        if(fixedStep>0){Time.fixedDeltaTime=fixedStep;Time.maximumDeltaTime=maxStep;}
     }
 
     void LateUpdate()
@@ -388,6 +389,9 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         Time.timeScale=speed;
         Time.fixedDeltaTime=fixedStep*speed;
+        // Bound catch-up after a slow frame while a tower is breaking apart.
+        // Fracture also scales the fixed step during its brief time dilation.
+        Time.maximumDeltaTime=props.buildings.CollapseActive?3*Time.fixedDeltaTime:maxStep;
         Vector4 light=Vector4.zero,ring=Vector4.zero;
         foreach(var disc in discs)
         {

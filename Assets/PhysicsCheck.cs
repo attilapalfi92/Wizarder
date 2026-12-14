@@ -23,6 +23,7 @@ public sealed partial class Courtyard
         var work=new System.Diagnostics.Stopwatch();
         var timings=new List<double>(1024);
         var total=new System.Diagnostics.Stopwatch();
+        bool profiling=false;
         void Step(int count)
         {
             Physics.SyncTransforms();
@@ -35,6 +36,12 @@ public sealed partial class Courtyard
                 work.Stop();
                 total.Stop();
                 timings.Add(total.Elapsed.TotalMilliseconds);
+                if(profiling && timings.Count%25==0)
+                {
+                    double ms=0;
+                    for(int n=timings.Count-25;n<timings.Count;n++)ms+=timings[n];
+                    Debug.Log($"Collapse frame {timings.Count} avg={ms/25:F3} awake={props.buildings.AwakeBlocks()} released={props.buildings.ReleasedBlocks}");
+                }
                 peakWork=System.Math.Max(peakWork,work.Elapsed.TotalMilliseconds);
             }
         }
@@ -188,6 +195,7 @@ public sealed partial class Courtyard
         Verify(DamageAbove(east)==0,"neighbour intact before contact");
         peakWork=0;
         timings.Clear();
+        profiling=true;
         for(int j=0;j<6;j++)
         {
             Step(11);
@@ -205,6 +213,7 @@ public sealed partial class Courtyard
         buildings.SimulateDust(72*dt);
         Capture("TowerBreak");
         Step(528);
+        profiling=false;
         timings.Sort();
         Debug.Log($"Tower pair physics + destruction {timings.Count} steps p50={timings[timings.Count/2]:F3} p95={timings[timings.Count*95/100]:F3} p99={timings[timings.Count*99/100]:F3} max={timings[^1]:F3} ms");
         buildings.SimulateDust(3);
