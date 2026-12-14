@@ -169,6 +169,31 @@ internal static partial class CreatureArt
             float h=.269f+.282f*Grain(++seed);
             Slab(body,new(r*Cos(a),1.688f+.121f*Sin(a),-.1f+r*Sin(a)),new(.115f,h*(1+.29f*Cos(a)),.114f),-27*Cos(a),shale);
         }
+        // The shroud is trapped between the shoulder stones. Use a drape
+        // down the back and through the hips, with one side torn away.
+        for(int i=0;i<38;i+=body.Reduced?2:1)
+        {
+            float a=i*Tau/38, n=Grain(i*18+93), h=Grain(i+83);
+            float high=1.66f+.24f*Sin(a)-.1f*Cos(a);
+            float length=.72f+.71f*n+.146f*Sin(a);
+            Vector3 Fold(float u,float t)
+            {
+                float f=a+.37f*u+.14f*Sin(5*t+a);
+                float r=.32f+.123f*Sin(PI*t*2.18f)+.116f*t+.04f*Sin(9*u+9*t+a);
+                float z=.131f*(1-t)+(.39f+.079f*Sin(11*u+6*t)+.081f*t)*Cos(f)-.24f*t*t;
+                float hem=.13f*Sin(9*u+i)+.08f*Sin(23*u+i*3);
+                return new Vector3(r*Sin(f),high-length*t+hem*t*t*t,z);
+            }
+            body.Surface(8,14,false,Fold,Dye(i%6==0?vein:soot,.44f+.76f*h),
+                (u,t)=>.37f+.43f*t+.23f*Sin(9*u+t*9+a));
+            body.Seam(t=>Fold(.06f,t),13,.005f,i%6==0?iron:claw,4);
+            for(int j=0;j<4;j++)
+            {
+                var at=Fold(.16f+.21f*j,.977f);
+                body.Curve(at,at+Vector3.down*.071f,at+new Vector3(.031f,-.096f*Grain(91*i+j),-.049f),
+                    .005f,.0004f,soot,5,3,.033f);
+            }
+        }
         Slab(face,new(0,-.04f,0),new(.216f,.196f,.17f),10,soot);
         Slab(face,new(0,.134f,.078f),new(.279f,.136f,.191f),-14,shale);
         Slab(face,new(0,-.198f,.103f),new(.122f,.134f,.115f),14,shale);
@@ -187,24 +212,43 @@ internal static partial class CreatureArt
             for(int i=0;i<7;i++)
             {
                 float t=i/6f;
-                float r=.102f+.126f*Cos(PI*t*1.79f)*Cos(PI*t*1.79f);
+                float r=(.094f+.099f*Cos(PI*t*1.79f)*Cos(PI*t*1.79f))*(1+s*.14f);
                 var p=new Vector3(s*(.116f+.136f*t),.069f-.965f*t,.419f*t*t-.131f*t);
                 Slab(arm,p,new(r,.179f,r*1.23f),s*31*(t-.3f),shale);
                 Slab(arm,p+new Vector3(s*r*.66f,.072f,r*.52f),new(.091f,.202f,.143f),-s*41,Grain(++seed)>.48f?ore:shale);
-                if(i<3)Slab(arm,p+new Vector3(.16f*s,.18f,-.047f),new(.167f,.283f,.213f),-s*37,shale);
+                if(i<3)Slab(arm,p+new Vector3(.16f*s,.18f,-.047f),new(.137f,.25f+.09f*s,.213f),-s*37,shale);
             }
             for(int i=0;i<4;i++)
             {
                 float a=(i-1.5f)*.108f;
                 Tendon(arm,ore,13,6,1.55f,new(.284f*s,-.856f,.248f+a,.086f),
-                    new(.316f*s,-1.068f,.267f+a,.073f),new(.253f*s,-1.234f,.273f+a,.044f),
-                    new(.139f*s,-1.319f+.083f*Grain(++seed),.312f+a,.002f));
+                    new(.316f*s,-1.068f,.267f+a,.059f),new(.253f*s,-1.234f,.273f+a,.044f),
+                    new(.139f*s,-1.369f+.129f*Grain(++seed),.312f+a,.002f));
             }
             limb(arm,new(.451f*s,1.514f+.069f*s,-.04f),"Arm");
             var leg=new Shape(body.Reduced);
-            for(int j=0;j<4;j++)
-                Slab(leg,new(.042f*s*j,-j*.219f,j==2?.126f:.048f),new(.166f,.218f,.18f),s*(17-j*6),shale);
-            Slab(leg,new(.147f*s,-.812f,.148f),new(.231f,.139f,.326f),3,shale);
+            // A fractured heel and three long, separate load-bearing toes.
+            Tendon(leg,soot,22,11,1,new(0,.061f,0,.152f),new(.114f*s,-.354f,.091f,.117f),
+                new(.078f*s,-.594f,-.018f,.084f),new(.104f*s,-.787f,.041f,.12f));
+            Slab(leg,new(.038f*s,-.107f,0),new(.185f,.228f,.205f),-11*s,shale);
+            Slab(leg,new(.116f*s,-.369f,.116f),new(.152f,.137f,.142f),-23*s,shale);
+            Slab(leg,new(.106f*s,-.651f,-.038f),new(.123f,.219f,.131f),s*11,shale);
+            Slab(leg,new(.108f*s,-.786f,.018f),new(.168f,.139f,.211f),s*7,shale);
+            for(int j=-1;j<=1;j++)
+            {
+                float x=.109f*s+.106f*j;
+                float z=.411f-.073f*Abs(j)+.032f*Grain(j+s);
+                Tendon(leg,Dye(shale,.74f),14,9,1,new(x,-.721f,.054f,.092f),
+                    new(x,-.797f,.217f,.076f),new(x+.049f*j,-.824f,z-.128f,.068f),
+                    new(x+.057f*j,-.89f,z-.041f,.04f),new(x+.057f*j,-.912f,z,.003f));
+            }
+            for(int k=0;k<7;k++)
+            {
+                float a=k*Tau/7;
+                var p=new Vector3(.04f*s+.109f*Sin(a),-.29f,.073f+.151f*Cos(a));
+                leg.Curve(p,p+new Vector3(.092f*Sin(a),-.39f,.114f*Cos(a)),
+                    new(.096f*s+.106f*Sin(a),-.827f,.073f+.141f*Cos(a)),.017f,.007f,k%3==0?vein:ore,11,5);
+            }
             limb(leg,new(.213f*s,.931f,0),"Leg");
             for(int j=0;j<6;j++)
             {
