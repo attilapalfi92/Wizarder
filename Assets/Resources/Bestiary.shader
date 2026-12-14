@@ -37,65 +37,75 @@ Shader "Wizarder/Bestiary"
        o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=p;
        return o;
    }
+   // Use the same two projections for pigment, ridged relief and specular breakup.
+   // The packed slopes are rotated back into the joint frame, then projected onto
+   // the surface. A folded sheet receives the same detail from either side.
+   float2 Husk(float3 uv,float3 w,out float3 slope)
+   {
+       float4 x=_Detail.Sample(sampler_TrilinearRepeat,uv.zy);
+       float4 y=_Detail.Sample(sampler_TrilinearRepeat,uv.xz);
+       float4 z=_Detail.Sample(sampler_TrilinearRepeat,uv.xy);
+       slope=(w.x*float3(0,x.g-.5,x.r-.5)+w.y*float3(y.r-.5,0,y.g-.5)+w.z*float3(z.r-.5,z.g-.5,0))*2;
+       return x.ba*w.x+y.ba*w.y+z.ba*w.z;
+   }
    float4 frag(V i):SV_Target
    {
-       float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.p);
-       n*=dot(n,v)<0?-1:1;
-       float3 w=abs(TransformWorldToObjectDir(n));
-       w=w*w*w;w/=max(.001,w.x+w.y+w.z);
-       float3 uv=i.q*.84;
-       float pat=dot(w,float3(_Skin.Sample(sampler_TrilinearRepeat,uv.zy).r,
-           _Skin.Sample(sampler_TrilinearRepeat,uv.xz).r,_Skin.Sample(sampler_TrilinearRepeat,uv.xy).r));
-       float3 detailUV=uv*.52;
-       float m=dot(w,float3(_Detail.Sample(sampler_TrilinearRepeat,detailUV.zy).r,
-           _Detail.Sample(sampler_TrilinearRepeat,detailUV.xz).r,_Detail.Sample(sampler_TrilinearRepeat,detailUV.xy).r));
-       float pores=dot(w,float3(_Detail.Sample(sampler_TrilinearRepeat,uv.zy*2.64).r,
-           _Detail.Sample(sampler_TrilinearRepeat,uv.xz*2.64).r,_Detail.Sample(sampler_TrilinearRepeat,uv.xy*2.64).r));
-       // Keep the contrast of bark, leather and cracked earth on the hide.
-       float stain=saturate(pat*1.28);
-       pat=pat*.63+m*1.18+pores*.72;
-       float3 dx=ddx(i.p),dy=ddy(i.p);
-       float3 a=cross(dy,n),b=cross(n,dx);
-       float det=dot(dx,a);
-       n=normalize(n-.007*sign(det)*(ddx(pat)*a+ddy(pat)*b)/max(abs(det),.000001));
-       float3 l=normalize(lerp(float3(.38,.77,1),float3(.85,.96,.61),step(800,i.p.y)));
-       float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
-       float day=Sunlight(_WorldSpaceCameraPos);
-       float3 lit=lerp(float3(.29,.36,.51),float3(1.06,.884,.658),day);
-       float3 pigment=i.tint.rgb*(.54+1.08*saturate(.91*stain+.52*m))*clamp(.54+3.7*m+1.67*pores,.56,1.67);
-       pigment*=lerp(float3(.62,.43,.37),float3(1.08,1.03,.97),smoothstep(.018,.18,pores+m));
-       if(_Mineral>.5 && i.tint.a<.4)
-       {
-           float3 lichen=_Skin.Sample(sampler_TrilinearRepeat,i.p.xz*.24+i.p.y*float2(.135,.273)).rgb;
-           pigment=i.tint.rgb*(.53+16*m+6*pores)*lerp(float3(.32,.401,.45),lichen*3.6,.46);
-           pigment*=.61+.47*smoothstep(.017,.095,m);
-       }
-       // Broken capillaries under horn and wax, with a soft mask on
-       // distant pixels so the network fades before it can shimmer.
-       float marble=dot(i.q,float3(37,19,23))+sin(dot(i.q,float3(-48,43,27)))+pat*7;
-       float pale=smoothstep(.28,.61,i.tint.g);
-       float fissure=(1-smoothstep(.021,.153,abs(sin(marble))))*saturate(1-fwidth(marble)*.63);
-       pigment*=1-pale*fissure*float3(.22,.48,.43);
-       float3 fill=lerp(float3(.139,.183,.24),float3(.26,.244,.206),day);
-       float3 c=pigment*(lit*(1.16*saturate(dot(l,n))*shade)+FireLight(i.p)+fill*(.68+.43*n.y));
-       // A cool opposing light picks out the far contour of wax,
-       // wet tissue and the facets of the shell in deep shadow.
-       float3 back=normalize(float3(-.81,.47,-.36));
-       float wrap=saturate(.29+.71*dot(n,back));
-       c+=pigment*(float3(.19,.28,.44)*wrap*wrap+.076);
-       float rim=pow(1-saturate(abs(dot(n,v))),3);
-       float gloss=pow(saturate(dot(normalize(l+v),n)),lerp(22,87,saturate(pat)));
-       c+=i.tint.a*(rim*float3(.22,.245,.294)+gloss*lit*.63*shade)*(.16+saturate(.57*pat));
-       float wet=smoothstep(.46,.91,i.tint.a);
-       float fresnel=rim*(.16+.84*wrap);
-       c+=fresnel*float3(.135,.21,.306)*(.46+wet);
-       c+=wet*pow(saturate(dot(n,normalize(back+v))),42)*float3(.22,.35,.46);
+       float3 view=_WorldSpaceCameraPos-i.p;
+       float range=length(view);
+       float3 v=view/max(.001,range);
+       float3 base=SafeNormalize(i.n);
+       float3 w=abs(TransformWorldToObjectDir(base));
+       w*=w; w*=w; w/=max(.001,w.x+w.y+w.z);
+       float3 uv=i.q*.78;
+       float3 ground=_Skin.Sample(sampler_TrilinearRepeat,uv.zy).rgb*w.x+
+                     _Skin.Sample(sampler_TrilinearRepeat,uv.xz).rgb*w.y+
+                     _Skin.Sample(sampler_TrilinearRepeat,uv.xy).rgb*w.z;
+       float3 broad,fine;
+       float2 scab=Husk(i.q*1.48,w,broad);
+       float2 grain=Husk(i.q*4.28+.31,w,fine);
+       float resin=saturate(i.tint.a);
+       float stone=_Mineral*(1-step(.39,resin));
+       float wet=smoothstep(.49,.84,resin);
+       float ivory=smoothstep(.18,.48,i.tint.g);
+       float3 relief=TransformObjectToWorldDir(broad*.77+fine*.54,false);
+       relief-=base*dot(base,relief);
+       float3 n=normalize(base+relief*(.78+.46*stone-.25*wet));
+       n*=dot(base,v)<0?-1:1;
+       float pat=saturate(scab.x*.78+grain.x*.39+grain.y*.33-.25);
+       float stain=smoothstep(.06,.81,pat);
+       float3 albedo=i.tint.rgb;
+       float grey=dot(albedo,float3(.32,.54,.14));
+       albedo=lerp(albedo,grey.xxx,.33+.13*ivory);
+       albedo*=lerp(float3(.22,.128,.102),float3(1.33,1.34,1.29),stain);
+       albedo*=.64+.59*grain.y+.27*scab.y;
+       albedo*=clamp(.8+ground.r*1.65,.8,1.36);
+       albedo=lerp(albedo,albedo*lerp(float3(.46,.51,.49),ground*4.4,.65),stone);
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
-       c*=lerp(1,contact,.83);
-       if(i.tint.r>1.5)c=i.tint.rgb*(.53+.7*pat);
+       float stage=step(800,i.p.y);
+       float day=Sunlight(_WorldSpaceCameraPos);
+       float3 l=normalize(lerp(float3(.38,.77,1),float3(.89,.72,.52),stage));
+       float shade=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p)),1,stage);
+       float3 lit=lerp(float3(.54,.63,.78),float3(1.23,1.04,.86),day);
+       float3 sky=lerp(float3(.154,.183,.248),float3(.297,.303,.316),day);
+       float3 back=normalize(float3(-.79,.55,-.48));
+       float3 edge=float3(.37,.49,.61)*(.73+.48*stage);
+       float key=saturate(dot(n,l)*.89+.11);
+       float wrap=saturate(.16+.84*dot(n,back));
+       float3 c=albedo*(lit*key*shade+FireLight(i.p)+sky*(.71+.43*n.y)+edge*wrap);
+       // Dry bone has broad, broken reflections. Saliva and corneas keep sharp highlights.
+       float rim=1-saturate(abs(dot(n,v)));
+       float polish=saturate(.08+.67*wet+resin*.22+(scab.y-.5)*.53);
+       float sharp=lerp(13,135,polish*polish);
+       float glint=pow(saturate(dot(normalize(l+v),n)),sharp);
+       float second=pow(saturate(dot(normalize(back+v),n)),sharp*.68);
+       float spec=(.017+.39*polish*polish)*(.31+grain.y*1.16)*(.39+.87*stain);
+       c+=spec*(lit*glint*shade+edge*second*1.57);
+       c+=edge*rim*rim*(.022+.19*polish)*wrap*(.23+scab.y);
+       c*=lerp(.08,1,contact);
+       if(i.tint.r>1.5)c=i.tint.rgb*(.14+.33*pat);
        c=lerp(c,float3(.44,.74,.89)*(.41+pat+rim),_Frost*.75);
        c+=float3(.92,.105,.025)*_Wound;
-       float fog=1-exp(-max(0,distance(i.p,_WorldSpaceCameraPos)-9)*lerp(.029,.0095,day));
+       float fog=1-exp(-max(0,range-9)*lerp(.029,.0095,day));
        return float4(lerp(c,Horizon(_WorldSpaceCameraPos),fog),1);
    }
    ENDHLSL

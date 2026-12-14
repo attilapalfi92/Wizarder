@@ -82,7 +82,7 @@ internal static partial class CreatureArt
         root.SetActive(false);
         root.layer=12;
         var mat=new Material(Resources.Load<Shader>("Bestiary"));
-        mat.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
+        mat.SetTexture("_Detail",Resources.Load<Texture2D>("Library/Husk"));
         if(kind==Species.Colossus)mat.SetFloat("_Mineral",1);
         mat.SetTexture("_Skin",Resources.Load<Texture2D>("Library/"+spec.Surface));
         var body=new Shape(reduced); var face=new Shape(reduced);

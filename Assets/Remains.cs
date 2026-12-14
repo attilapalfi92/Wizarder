@@ -39,7 +39,7 @@ internal sealed class Remains
             p.render.reflectionProbeUsage=UnityEngine.Rendering.ReflectionProbeUsage.Off;
             p.render.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
         }
-        blood.SetTexture("_Detail",Resources.Load<Texture2D>("Stonework/dark_rock_diff_2k"));
+        blood.SetTexture("_Detail",Resources.Load<Texture2D>("Library/Husk"));
         blood.SetTexture("_Skin",Resources.Load<Texture2D>("Library/brown_leather"));
         var flesh=new Color(.31f,.011f,.014f,.87f);
         var red=new Color(.115f,.0012f,.003f,.63f);
