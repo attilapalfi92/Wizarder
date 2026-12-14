@@ -72,10 +72,10 @@ function grain(){
 function throat(y,a){
     const n=Math.abs(a)
     const rim=step(1.28,2.1,n)
-    const line=1642+35*cos(n*2)+6*cos(n*13)+5*cos(y*.18)
-    const cut=step(line+94,line-86,y)*rim
-    const short=.95+.15*grain()+.06*sin(a*389+.068*y+.91*sin(a*45+y*.01))
-    const shadow=1-.46*step(1910,1760,y)*step(1.79,.6,n)
+    const line=1665+23*cos(n*4)+8*cos(n*13)+5*cos(y*.18)
+    const cut=step(line+107,line-109,y)*rim
+    const short=.92+.43*grain()+.12*sin(a*389+.068*y+.91*sin(a*45+y*.01))
+    const shadow=1-.46*step(1910,1760,y)*step(1.79,.6,n)-.10*step(2150,1860,y)*step(1.25,2.4,n)
     const tendon=1+.047*bell(n-1.12+(y-1935)*.001,.16)-.068*bell(n-1.35+(y-1935)*.001,.18)
     const flesh=gain(skin,(.95+.056*grain())*shadow*tendon)
     return mix(flesh,gain([61,45,39],short),cut)
@@ -107,6 +107,13 @@ function complexion([x,y,z],a,axis){
     c=mix(c,gain(dark,.98+.32*grain()),step(1.9,2.65,u)*step(1430,1100,y))
     if(y>1520)c=mix(c,throat(y,a),step(123,-75,z)*step(1570,1710,y))
     c=mix(c,chestnut,jaw*(.1+.8*step(105,156,value(c))))
+    const fade=step(1.18,1.69,u)*step(1770,1500,y)*step(991,1170,y)
+    const flicker=sin(a*391+y*.19+sin(a*32+.021*y))*.15+grain()*.56
+    c=gain(c,1+fade*flicker)
+    const cap=step(1250,1080,y)*step(.53,1.47,u)+step(985,914,y)
+    c=mix(c,gain(dark,.78+.19*grain()),min(1,cap)*step(41,85,value(c)))
+    const beard=step(1770,1900,y)*step(-30,120,z)
+    c=gain(c,1-.14*beard+.035*grain())
     return c
 }
 const size=2048,out=Buffer.alloc(18+size*size*3)
@@ -131,7 +138,11 @@ function bake(folder){
     for(let j=1672;j<size;j++)for(let i=0;i<size;i++){
         const s=i<512?-1:1,h=(i+.5-(s===1?772:260))/220,v=(j+.5-1856)/177
         const p=ear(s,min(1,sqrt(sq(h)+sq(v))),Math.atan2(v,h))
-        const c=i<1024?temple(...p,true):throat(1620+(j-1680)*900/356,PI*((i-1040)/494-1))
+        let c=i<1024?temple(...p,true):throat(1620+(j-1680)*900/356,PI*((i-1040)/494-1))
+        if(i<1024){
+            const back=step(.94,1.021,sqrt(h*h+v*v))
+            c=mix(c,gain([184,119,95],.93+.11*grain()+.08*v),back)
+        }
         write(i,j,c)
     }
     fs.writeFileSync(folder+'Pigment.tga',out)

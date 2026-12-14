@@ -43,9 +43,9 @@ function groom(folder,world,close){
         const part=rand(),bend=signed(),drift=signed()
         const start=.225+side*(part*.87)+.06*bend
         const span=(.98+rand()*.89)*(side===1?.77:1)
-        const line=1051+37*part*part+9*bend
+        const line=1049+36*part*part+13*bend
         const height=(74+115*rand())*(1-.32*part)
-        const fall=rand()*82+34
+        const fall=rand()*59+12
         for(let j=0;j<(close?10:2);j++){
             const k=rand(),tip=span*(.84+.34*rand()),lift=5+k*19+23*(j===0?.74:0)
             const phase=signed(),shift=signed(),extra=signed()
@@ -62,29 +62,37 @@ function groom(folder,world,close){
     for(let i=0;i<(close?740:90);i++){
         const k=rand(),m=rand(),r=signed(),phase=signed()
         const tilt=1.44+.64*rand(),drift=signed()*.09
-        const y=1055-105*k+6*r
+        const y=1042-99*k+11*r
         fibre(close?21:10,(close?1.95:4.4)*(.62+rand()),rand()>.971?.85:.69*rand(),t=>{
             const a=.04+m*.56+drift+.202*sin(4.68*t+phase*.1)-tilt*t*t
             const height=89+46*phase
-            const line=y-height*sin(2.94*t)+116*t*t+13*sin(11*t+2*m)
+            const line=y-height*sin(2.94*t)+91*t*t+16*sin(11*t+2*m+phase)
             return root(a,line,-7+(28+r*9)*sin(2.73*t))
         })
     }
     // Overlapping, shorter comb lines at the back of the skull.
     for(let i=0;i<(close?1450:155);i++){
         const side=rand()>.5?1:-1,a=side*(.63+rand()*2.52),depth=rand()
-        const y=848+depth*346,offset=signed(),tilt=rand()
-        const fall=(115+rand()*185)*(1-depth*.45)
+        const y=848+depth*304,offset=signed(),tilt=rand()
+        const fall=(95+rand()*158)*(1-depth*.45)
         fibre(close?10:7,(close?2.2:4.7)*(.56+rand()),rand()*.62,t=>
             root(a+side*(.16+.56*tilt)*t+.032*sin(8*t+offset),
                 y+fall*t+15*sin(7*t+3*a),-6+(13+7*offset)*sin(2.8*t)))
     }
+    // Small comb lines in the close-cropped fade.
+    if(close)for(let i=0;i<1600;i++){
+        const side=rand()>.5?1:-1,angle=1.21+rand()*1.93
+        const y=1178+rand()*(angle>2.17?483:219),length=14+rand()*36
+        const lean=side*(.036+.058*rand())
+        fibre(3,.84+rand()*.56,rand()*.72,t=>
+            root(side*angle+lean*t,y+length*t,-2+7*sin(t*2.6)))
+    }
     // Individual wiry ends break up the outline below the cheeks and chin.
     for(let i=0;i<(close?2780:340);i++){
         const side=rand()>.5?1:-1,a=side*rand()*1.87,angle=abs(a)
-        const start=angle<.22?1832:angle<.5?1872:1855-197*step(.5,1.56,angle)+58*step(1.68,1.97,angle)
-        const end=2070-149*step(.25,1.98,angle)
-        const y=start+(end-start)*rand(),length=28+rand()*73
+        const start=angle<.22?1836:angle<.5?1872:1855-210*step(.5,1.56,angle)+58*step(1.68,1.97,angle)
+        const end=2062-137*step(.25,1.98,angle)
+        const y=start+(end-start)*rand(),length=24+rand()*70
         const lean=signed()*.09-.11*side*step(.3,1.45,angle)
         const phase=rand()*6.28,curl=1+rand()*3,fly=rand()
         const dye=1+(rand()>.957?.82+rand()*.156:rand()*.68)

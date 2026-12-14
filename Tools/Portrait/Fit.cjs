@@ -46,7 +46,7 @@ function surface(close){
     })
     for(const side of [-1,1])grid(close?56:32,close?29:14,(u,v)=>{
         const a=2*PI*u,r=1.32*v
-        return [ear(side,r,a),earUV(side,Math.min(1,r)*Math.cos(a),Math.min(1,r)*Math.sin(a))]
+        return [ear(side,r,a),earUV(side,Math.min(1.04,r)*Math.cos(a),Math.min(1.04,r)*Math.sin(a))]
     },side<0)
     grid(52,10,(u,v)=>[neck(v,(2*u-1)*PI),[(1040+u*988)/2048,1-(1680+356*v)/2048]])
     const data=Buffer.alloc(8+36*vertices.length+4*indices.length)

@@ -27,18 +27,29 @@ Shader "Wizarder/Likeness"
    float4 frag(V i):SV_Target
    {
        float3 base=_Pigment.Sample(sampler_LinearClamp,i.uv).rgb;
+       if(i.uv.y<.185 && i.uv.x<.5)
+       {
+           float2 k=(i.uv-float2(i.uv.x>.25?.377:.127,.09375))*float2(9.31,11.57);
+           base*=1-.22*smoothstep(.94,1.04,length(k));
+       }
        float3 v=normalize(_WorldSpaceCameraPos-i.p),n=normalize(i.n);
        // Blend the nape into the continuous neck beneath the hairline.
-       float lower=(1-smoothstep(.059,.089,i.local.y))*(1-smoothstep(-.039,.022,i.local.z));
+       float lower=(1-smoothstep(.064,.1,i.local.y))*(1-smoothstep(-.019,.033,i.local.z));
        float3 neck=normalize(float3(i.local.x,.011,i.local.z+.044));
        n=normalize(lerp(n,TransformObjectToWorldNormal(neck),lower));
+       // Use a single pigment field on the two overlapping loops. Their
+       // UV angles do not agree where the narrower neck meets the jaw.
+       float join=(1-smoothstep(.057,.079,i.local.y))*(1-smoothstep(-.031,.001,i.local.z));
+       float tendon=abs(i.local.x)+i.local.y*.31;
+       float muscle=1-.13*exp(-abs(tendon-.06)*170)-.065*smoothstep(.038,.082,i.local.y);
+       base=lerp(base,float3(.486,.228,.158)*muscle,join);
        float day=Sunlight(_WorldSpaceCameraPos);
        float studio=step(800,_WorldSpaceCameraPos.y);
        float3 l=normalize(lerp(float3(.38,.77,1),float3(.76,.92,.88),studio));
        float3 h=normalize(v+l);
        float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float3 key=lerp(float3(.48,.56,.71),float3(1.19,1.02,.84),day);
-       float3 fill=lerp(float3(.16,.19,.25),float3(.33,.34,.37),day);
+       float3 fill=lerp(float3(.16,.19,.25),float3(.34,.35,.38),day);
        float nl=saturate(dot(n,l)*.64+.36);
        float edge=pow(1-saturate(dot(n,v)),3);
        float3 light=key*nl*shadow+fill*(.92+.29*n.y)+FireLight(i.p);

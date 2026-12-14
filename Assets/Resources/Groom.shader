@@ -56,7 +56,7 @@ Shader "Wizarder/Groom"
        base=lerp(base,float3(.26,.209,.158),smoothstep(.77,.97,bias));
        float tangent=dot(normalize(i.axis),h);
        float sheen=pow(saturate(1-tangent*tangent),38)*pow(saturate(dot(n,h)),3);
-       float3 gloss=lerp(float3(.101,.11,.124),float3(.069,.048,.039),beard);
+       float3 gloss=lerp(float3(.075,.081,.094),float3(.069,.048,.039),beard);
        float3 c=base*(.32+nl*(.56+.51*day)+FireLight(i.p));
        c+=gloss*sheen*(.26+bias)*shade;
        c+=float3(.041,.048,.062)*pow(1-saturate(dot(n,v)),3)*(.3+bias);

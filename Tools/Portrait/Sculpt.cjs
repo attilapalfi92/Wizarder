@@ -33,7 +33,7 @@ const skull=spline([
     [1454,334,78,497,-389,0],[1502,337,82,503,-377,0],
     [1550,336,81,501,-363,0],[1610,331,80,497,-336,0],
     [1665,327,80,499,-314,0],[1720,323,83,522,-289,0],
-    [1770,320,96,511,-266,0],[1830,319,110,501,-214,0],
+    [1770,320,96,511,-266,0],[1830,319,110,508,-214,0],
     [1880,312,129,510,-139,0],[1920,301,147,531,-69,0],
     [1970,268,164,546,1,0],[2015,227,204,545,66,0],
     [2055,174,266,532,127,0],[2080,139,324,508,201,0],
@@ -45,7 +45,7 @@ const nose=spline([
     [1300,0,65,0,0],[1360,12,58,0,0],[1395,31,51,0,0],
     [1430,49,48,0,0],[1490,70,49,0,0],[1540,90,51,12,0],
     [1580,107,54,40,10],[1609,109,59,64,35],[1626,99,58,64,39],
-    [1640,91,54,56,42],[1654,82,44,30,29],[1666,59,32,11,10],
+    [1640,91,54,56,42],[1654,82,44,30,29],[1666,63,32,14,10],
     [1681,22,21,0,0],[1694,0,22,0,0]
 ])
 function relief(x,y,bridge){
@@ -60,12 +60,12 @@ function relief(x,y,bridge){
     z+=13*bell(u-206,86)*bell(y-1493,69)-16*bell(u-232,85)*bell(y-1668,104)
     const [,height,width,wing,tip]=bridge
     z+=height*bell(mid,width)+tip*bell(mid,45)
-    z+=wing*bell(a-69,31)-30*bell(a-61,23)*bell(y-1654+(a-61)*.25,10)
+    z+=wing*bell(a-69,31)-26*bell(a-61,23)*bell(y-1654+(a-61)*.25,10)
     z-=6*bell(a-102,14)*bell(y-1621,43)
     z-=9*bell(a-111-(y-1650)*.49,19)*bell(y-1705,82)
-    z+=24*bell(x,136)*bell(y-1727,52)+8*bell(a-19,12)*bell(y-1705,31)
-    const mouth=y-1777+9*step(0,129,u)-3*bell(x,21)
-    z+=bell(x,109)*(19*bell(mouth+27,19)-11*bell(mouth,6)+30*bell(mouth-26,21))
+    z+=30*bell(x,136)*bell(y-1727,52)+8*bell(a-19,12)*bell(y-1705,31)
+    const mouth=y-1776+9*step(0,129,u)-3*bell(x,21)
+    z+=bell(x,109)*(19*bell(mouth+27,19)-11*bell(mouth,6)+37*bell(mouth-26,21))
     z-=13*bell(u-126,24)*bell(mouth-1,21)+16*bell(x,85)*bell(y-1846,22)
     z+=20*bell(u-164,40)*bell(y-1762,68)-11*bell(x,31)*bell(y-1743,18)
     return z
@@ -76,7 +76,7 @@ function section(y){
         const s=sin(a),c=cos(a),u=abs(s)
         const wave=step(1260,1060,y)*step(841,980,y)
         const lock=wave*(8*sin(y*.034+5*a)+5*sin(y*.061+9*a))
-        const x=drift+s*(w+lock+25*step(1050,1270,y)*step(2050,1650,y))
+        const x=drift+s*(w+lock+28*step(1050,1270,y)*step(2050,1650,y))
         let z=temple+(c>0?(front-temple)*pow(c,.86):(temple-rear)*c)
         if(c>0){
             z+=step(0,.48,c)*relief(x,y,bridge)
@@ -84,7 +84,10 @@ function section(y){
                 (lock+18*sin(a*3+.67+(y-915)*.014)+11*sin(a*7+.016*y))
             z-=step(1955,1820,y)*step(1520,1640,y)*26*bell(u-.7,.17)
         }
-        return [x,y,z]
+        // Break the lower silhouette into small clumps rather than a hard rim.
+        const tuft=step(1820,2050,y)*step(2105,2082,y)*step(0,220,z)
+        const chin=3.1*sin(15*a+.027*y)+2.2*sin(41*a-.039*y)
+        return [x+s*tuft*chin,y+tuft*chin,z+c*tuft*chin]
     }
 }
 
@@ -93,12 +96,12 @@ function ear(side,r,a){
     const ca=cos(a),sa=sin(a),radius=r-.48*step(.94,1.31,r),h=radius*ca,v=radius*sa
     const y=1498+v*164, z=-49+109*h+v*27+v*v*17
     const rim=bell(r-.83,.115)
-    const x=383-26*h-17*v-15*v*v+18*rim-15*bell(h-.06,.46)*bell(v+.01,.42)
-        +13*bell(h-.33,.15)*bell(v-.09,.19)+13*bell(h+.31,.16)*bell(v+.18,.46)-126*step(.87,1.33,r)
+    const x=389-18*h-18*v-21*v*v+15*rim-15*bell(h-.06,.46)*bell(v+.01,.42)
+        +13*bell(h-.33,.15)*bell(v-.09,.19)+13*bell(h+.31,.16)*bell(v+.18,.46)-120*step(.87,1.33,r)
     return [side*x,y,z]
 }
 function neck(t,a){
-    const width=264+61*t+12*cos(2*a+1.7*t)+12*bell(abs(a)-1.56+.88*t,.26)
-    return [width*sin(a),1620+t*900,-26-72*t+cos(a)*(291+45*t)+14*bell(a,.27)*bell(t-.55,.1)]
+    const width=255+74*t+12*cos(2*a+1.7*t)+12*bell(abs(a)-1.56+.88*t,.26)
+    return [width*sin(a),1620+t*900,-12-75*t+cos(a)*(279+53*t)+14*bell(a,.27)*bell(t-.55,.1)]
 }
 module.exports={PI,step,sq,sat,bell,spline,section,ear,neck}
