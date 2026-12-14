@@ -35,6 +35,7 @@ internal sealed class Hunt
     readonly MaterialPropertyBlock props=new();
     readonly Remains gore=new();
     readonly GameObject[] originals=new GameObject[Catalog.Length];
+    internal Mob GraveKeeper{get;private set;}
     internal Mob Last;
     internal int Kills;
     internal int ActiveRemains=>gore.Active;
@@ -62,6 +63,10 @@ internal sealed class Hunt
             Spawn((Species)((i*3+2)%Catalog.Length),x,-259-i*5.12f);
         }
         Random.state=saved;
+        // Keep the original pack budget and random layout elsewhere.
+        GraveKeeper=pack[10];
+        GraveKeeper.home=new Vector3(-60,0,-72);
+        pack[7].home=new Vector3(-43,0,-57);
         Reset();
     }
     void Spawn(Species type,float x,float z)

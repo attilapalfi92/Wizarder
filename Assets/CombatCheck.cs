@@ -89,6 +89,27 @@ public sealed partial class Courtyard
         Check(combat.Health==100 && !prey.connected,"sandbox");
         combat.Toggle();
         ResetCourt();
+        Travel(-38,-48,222);PositionCamera();Capture("WesternGraves");
+        var gate=graves.Door+Vector3.up*1.16f;
+        bool Blocked()=>Physics.Raycast(gate+Vector3.forward,Vector3.back,2);
+        Check(Blocked() && !graves.Open,"grille blocks approach");
+        var guardian=hunt.GraveKeeper;
+        Check(guardian.species==CreatureArt.Species.Colossus,"keeper on duty");
+        hunt.Hit(guardian.hitbox,guardian.hp,Vector3.left);
+        graves.Tick(gate,combat,2);
+        Physics.SyncTransforms();
+        Check(!Blocked() && graves.Open,"guardian unlock");
+        Travel(-60,-79,180);LookAtTarget(graves.Shrine+Vector3.up*1.9f);Capture("Reliquary");
+        graves.Tick(graves.Shrine,combat,.02f);
+        Check(graves.Complete,"shrine reached");
+        ResetCourt();
+        Check(Blocked() && !graves.Unlocked && !graves.Complete,"graves reset");
+        var west=props.buildings.Find("Tower",new Vector3(-67,Marches.Height(-67,-72)-.55f,-72));
+        props.buildings.Damage(west,west.obj.transform.position+Vector3.up,Vector3.right,Vector3.back,west.capacity);
+        graves.Tick(gate,combat,2);
+        Physics.SyncTransforms();
+        Check(graves.Open && !Blocked() && guardian.Alive,"tower unlock");
+        ResetCourt();
         Debug.Log($"Combat check passed={ok}");
         Application.Quit(ok?0:1);
     }

@@ -202,7 +202,11 @@ internal sealed partial class Marches
             grave.Block(new(0,h*.64f,.122f),new(.063f,.44f,.04f),grey);
             grave.Block(new(0,h*.7f,.122f),new(.32f,.07f,.04f),grey);
             var go=grave.Build("Gravestone",stone);
-            go.transform.SetPositionAndRotation(At(-27-j%8*2,-54-j/8*3,-.08f),Quaternion.Euler(0,Range(-14,14),Range(-7,7)));
+            float lean=j%11==2?63:j%6==0?-18:0;
+            float depth=j%7==0?-.41f:-.08f;
+            float row=j/8;
+            go.transform.SetPositionAndRotation(At(-27-j%8*2-.84f*row,-54-row*3+.37f*Sin(j*5),depth),
+                Quaternion.Euler(lean,Range(-14,14),Range(-7,7)));
             props.Add(go);
         }
     }

@@ -31,6 +31,7 @@ public sealed partial class Courtyard : MonoBehaviour
     Vector3 Palm=>mage.Hand;
     Wizard mage;
     Combat combat;
+    GraveBell graves;
     Archive archive;
     Renderer skyRenderer;
     readonly List<Pyre> discs=new();
@@ -111,6 +112,7 @@ public sealed partial class Courtyard : MonoBehaviour
         maxStep=Time.maximumDeltaTime;
         mage=new Wizard();
         combat=new Combat();
+        graves=new GraveBell(props,stone);
         elements=new Elements(transform,props);
         for(int i=0;i<2;i++)
         {
@@ -219,7 +221,7 @@ public sealed partial class Courtyard : MonoBehaviour
     void RestoreCourt()
     {
         props.Restore();
-        combat.Reset();mage.Evade=mage.Flinch=0;
+        graves.Reset();combat.Reset();mage.Evade=mage.Flinch=0;
         paving.Restore();
         if(!monument.obj.activeSelf)monument.obj.SetActive(true);
         pieces.Add(monument);
@@ -359,7 +361,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
         if(keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
-        if(keys.f6Key.wasPressedThisFrame) Travel(-33,-49,180);
+        if(keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
         if(keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);
         var delta=mouse.delta.ReadValue();
         yaw+=delta.x*.105f;
@@ -372,6 +374,7 @@ public sealed partial class Courtyard : MonoBehaviour
            Quaternion.Euler(0,yaw,0)*Vector3.back:course))CancelHold();
         walker.SimpleMove(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
         props.hunt.Tick(walker.transform.position,combat);
+        graves.Tick(walker.transform.position,combat,Time.deltaTime);
         mage.Evade=combat.Dodge;
         mage.Flinch=combat.Wince;
         AdvanceWizard(previous,Time.deltaTime,Time.unscaledDeltaTime);
@@ -535,6 +538,16 @@ public sealed partial class Courtyard : MonoBehaviour
         Line(39,56,1.92f*combat.Health,6);
         GUI.color=new Color(.47f,.83f,.88f);
         Line(39,71,192*combat.DodgeReady,3);
+        var objective=graves.Objective(walker.transform.position);
+        if(objective!=null)
+        {
+            GUI.color=new Color(.01f,.02f,.04f,.74f);
+            Line(w-365,24,341,63);
+            GUI.color=new Color(.95f,.78f,.52f);
+            GUI.Label(new Rect(w-365,29,341,24),"T H E    W E S T E R N    G R A V E S",label);
+            GUI.color=new Color(.95f,.9f,.81f);
+            GUI.Label(new Rect(w-365,53,341,27),objective,label);
+        }
         if(combat.Threat is {Alive:true} enemy && enemy.windup>0)
         {
             GUI.color=new Color(.06f,.02f,.014f,.85f);

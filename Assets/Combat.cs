@@ -42,6 +42,7 @@ internal sealed class Combat
         protection=1.2f;
         audio.Reset();
     }
+    internal void Bless(){Health=100;protection=5;hurt=0;}
     internal void Toggle(){Sandbox=!Sandbox;Reset();}
     internal void Step(float dt)
     {
