@@ -6,7 +6,7 @@ using static UnityEngine.Mathf;
 internal static partial class CreatureArt
 {
     const float Tau=2*PI;
-    static readonly Color skull=new(.374f,.283f,.178f,.28f), gum=new(.142f,.011f,.009f,.52f),
+    static readonly Color skull=new(.594f,.536f,.408f,.37f), gum=new(.142f,.011f,.009f,.52f),
         hollow=new(.0031f,.0018f,.002f,.107f), blood=new(.236f,.014f,.009f,.64f),
         gristle=new(.17f,.059f,.037f,.54f), soot=new(.036f,.028f,.022f,.23f);
     static float Grain(int k)=>Repeat(Sin(k*34.115f+17.4f)*4567.196f,1);
@@ -67,7 +67,7 @@ internal static partial class CreatureArt
             Carve(face,hide,1.11f,new(-.279f,.127f,.179f,.055f),new(-.092f,.331f,.331f,.079f),
                 new(.049f,.305f,.354f,.013f),new(.167f,.216f,.204f,-.009f),new(.366f,.143f,.126f,-.086f),
                 new(.492f,.157f,.118f,-.074f),new(.539f,.016f,.032f,-.074f));
-            face.Ball(new(0,-.071f,.495f),new(.155f,.107f,.057f),gristle,18);
+
         }
         foreach(int s in new[]{-1,1})
         {
@@ -115,6 +115,7 @@ internal static partial class CreatureArt
                 var rack=new Vector4[]{new(.113f*s,.119f,.008f,.075f),new(.221f*s,.307f,-.076f,.066f),
                     new(.46f*s,.504f,-.141f,.045f),new(.68f*s,.651f,-.328f,.035f),new(.753f*s,.891f,-.497f,.022f),
                     new((s==1?.702f:.82f)*s,s==1?1.21f:1.034f,-.567f,.002f)};
+                HartRack(face,rack,s);
                 Tendon(face,Dye(skull,.74f),49,14,1.6f,rack);
                 for(int j=0;j<5;j++)
                 {

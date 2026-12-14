@@ -105,12 +105,12 @@ internal sealed class Archive
             hunt.Animate(m,action);
             center=m.data.Size*m.data.Height*.5f+offset;
             span=Max(2.86f,center*2.75f);
-            if(species==CreatureArt.Species.Colossus)center=1.69f;
+            if(species==CreatureArt.Species.Colossus){center=1.99f;span=5.42f;}
             if(species==CreatureArt.Species.Hart){center=1.18f;span=3.35f;}
-            if(species==CreatureArt.Species.Weaver){center=.69f;span=3.83f;}
-            if(species==CreatureArt.Species.Mourner){center=1.39f;span=3.82f;}
+            if(species==CreatureArt.Species.Weaver){center=.86f;span=3.83f;}
+            if(species==CreatureArt.Species.Mourner){center=1.44f;span=3.66f;}
             if(species==CreatureArt.Species.Tusk){center=.9f;span=3.28f;}
-            if(species==CreatureArt.Species.Scourge){center=1.32f;span=4.54f;}
+            if(species==CreatureArt.Species.Scourge){center=1.51f;span=4.66f;}
             if(fly){center=2.22f;span=4.82f;}
             span*=Max(1,1.51f/camera.aspect);
         }

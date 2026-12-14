@@ -34,6 +34,7 @@ Shader "Wizarder/Bestiary"
    float4 frag(V i):SV_Target
    {
        float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.p);
+       n*=dot(n,v)<0?-1:1;
        float3 w=abs(TransformWorldToObjectDir(n));
        w=w*w*w;w/=max(.001,w.x+w.y+w.z);
        float3 uv=i.q*.84;
@@ -50,7 +51,7 @@ Shader "Wizarder/Bestiary"
        float3 dx=ddx(i.p),dy=ddy(i.p);
        float3 a=cross(dy,n),b=cross(n,dx);
        float det=dot(dx,a);
-       n=normalize(n-.016*sign(det)*(ddx(pat)*a+ddy(pat)*b)/max(abs(det),.000001));
+       n=normalize(n-.007*sign(det)*(ddx(pat)*a+ddy(pat)*b)/max(abs(det),.000001));
        float3 l=normalize(lerp(float3(.38,.77,1),float3(.85,.96,.61),step(800,i.p.y)));
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float day=Sunlight(_WorldSpaceCameraPos);
@@ -65,9 +66,18 @@ Shader "Wizarder/Bestiary"
        }
        float3 fill=lerp(float3(.139,.183,.24),float3(.26,.244,.206),day);
        float3 c=pigment*(lit*(1.16*saturate(dot(l,n))*shade)+FireLight(i.p)+fill*(.68+.43*n.y));
+       // A cool opposing light picks out the far contour of wax,
+       // wet tissue and the facets of the shell in deep shadow.
+       float3 back=normalize(float3(-.81,.47,-.36));
+       float wrap=saturate(.29+.71*dot(n,back));
+       c+=pigment*(float3(.19,.28,.44)*wrap*wrap+.076);
        float rim=pow(1-saturate(abs(dot(n,v))),3);
        float gloss=pow(saturate(dot(normalize(l+v),n)),lerp(22,87,saturate(pat)));
        c+=i.tint.a*(rim*float3(.22,.245,.294)+gloss*lit*.63*shade)*(.16+saturate(.57*pat));
+       float wet=smoothstep(.46,.91,i.tint.a);
+       float fresnel=rim*(.16+.84*wrap);
+       c+=fresnel*float3(.135,.21,.306)*(.46+wet);
+       c+=wet*pow(saturate(dot(n,normalize(back+v))),42)*float3(.22,.35,.46);
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        c*=lerp(1,contact,.83);
        if(i.tint.r>1.5)c=i.tint.rgb*(.53+.7*pat);

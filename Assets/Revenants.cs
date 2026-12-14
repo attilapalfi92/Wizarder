@@ -145,10 +145,8 @@ internal static partial class CreatureArt
         {
             Slab(face,new(.147f*s,-.119f,.157f),new(.073f,.139f,.092f),-18*s,shale);
             Slab(face,new(.117f*s,.061f,.174f),new(.151f,.064f,.12f),17*s,shale);
-            face.Curve(new(.026f*s,-.021f,.263f),new(.088f*s,.001f,.28f),new(.167f*s,.028f,.26f),.015f,.001f,fire);
             for(int i=0;i<5;i++)
             {
-                face.Spindle(new(.022f*i*s,-.225f,.228f),new(.025f*i*s,-.123f+.041f*Grain(++seed),.266f),.015f,.003f,ore,5);
                 Slab(body,new((.187f+i*.035f)*s,.817f+.194f*i,.028f),new(.221f,.146f,.321f),s*(i*9-11),i%3==0?ore:shale);
                 Slab(body,new((.132f+i*.027f)*s,.902f+.154f*i,.29f),new(.153f,.108f,.163f),s*29,shale);
             }

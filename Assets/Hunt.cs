@@ -189,6 +189,10 @@ internal sealed class Hunt
             props.SetFloat("_Frost",Clamp01(m.ice*2));
             foreach(var r in m.render)r.SetPropertyBlock(props);
         }
+        // Let the head arrest for a beat and then cant abruptly. The gait
+        // and breath continue underneath it, even when the animal holds still.
+        float phaseTime=m.stride*.31f;
+        float twitch=SmoothStep(0,1,(Sin(phaseTime*1.71f)-.72f)*5);
         for(int i=0;i<m.joints.Length;i++)
         {
             var joint=m.joints[i];
@@ -217,7 +221,14 @@ internal sealed class Hunt
             }
             if(m.parts[i]=="Head")
             {
-                float tilt=m.species==Species.Mourner?14*Sin(m.stride*.22f)+9:0;
+                float tilt=m.species switch {
+                    Species.Mourner=>10*Sin(m.stride*.22f)+7-34*twitch,
+                    Species.Hart=>-7+32*twitch,
+                    Species.Weaver=>18*Sin(phaseTime)-14*twitch,
+                    Species.Colossus=>5-9*twitch,
+                    Species.Tusk=>-5+12*twitch,
+                    _=>6*breath
+                };
                 joint.localPosition=rest+Vector3.up*(.022f*breath+(moving?.026f*Cos(m.stride*2):0));
                 joint.localRotation=Quaternion.Euler(m.gaze+3*Sin(m.stride*.5f)-22*Exp(-hit*7),5*Sin(m.stride*.32f),tilt);
             }
@@ -227,7 +238,7 @@ internal sealed class Hunt
                 joint.localRotation=Quaternion.Euler(8*Cos(beat),sign*(7+8*Cos(beat)),sign*(11+39*Sin(beat)));
             }
             if(m.parts[i]=="Talon")joint.localRotation=Quaternion.Euler(9*Sin(m.stride*.53f),0,sign*8);
-            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(10*Sin(m.stride),12*Sin(m.stride*.53f),0);
+            if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(9*Sin(m.stride)+16*twitch,17*Sin(m.stride*.53f),7*breath);
             if(m.parts[i]=="Arm")
             {
                 float phase=m.stride*.5f;

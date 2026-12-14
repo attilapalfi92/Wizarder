@@ -102,7 +102,7 @@ internal static partial class CreatureArt
         if(kind==Species.Hart || kind==Species.Tusk || flyer)
         {
             bool boar=kind==Species.Tusk;
-            Color hide=boar?new(.11f,.103f,.091f,.16f):flyer?new(.174f,.032f,.014f,.38f):fur;
+            Color hide=boar?new(.091f,.073f,.081f,.24f):flyer?new(.129f,.03f,.042f,.47f):fur;
             neck=flyer?new(0,1.26f,.876f):new(0,boar?.846f:1.08f,.746f);
             if(flyer)
             {
@@ -161,7 +161,7 @@ internal static partial class CreatureArt
                     for(int j=0;j<7;j++)
                     {
                         float t=j*PI/12;
-                        var tip=new Vector3(s*(.024f+2.51f*Cos(t)),.549f-.521f*t,-.11f-1.458f*Sin(t));
+                        var tip=new Vector3(s*(.024f+2.51f*Cos(t)),.585f-.81f*t,-.11f-1.458f*Sin(t));
                         wing.Curve(wrist,Vector3.Lerp(wrist,tip,.51f)+Vector3.up*.053f,tip,.039f,.004f,claw);
                         // The finger bones support a curved membrane with veins and irregular trailing edges.
                         Vector3 Skin(float u,float v)
@@ -172,7 +172,7 @@ internal static partial class CreatureArt
                             p.z+=.057f*wave*v;
                             return p;
                         }
-                        wing.Surface(24,14,false,Skin,new(.169f,.041f,.023f,.26f),
+                        wing.Surface(24,14,false,Skin,new(.308f,.064f,.067f,.33f),
                             (u,v)=>.45f+.6f*Sin(PI*u)+.101f*Sin(24*u+4*v),s>0);
                         for(int k=0;k<7;k++)
                         {
@@ -189,7 +189,7 @@ internal static partial class CreatureArt
         else if(kind==Species.Weaver || kind==Species.Scourge)
         {
             bool scorpion=kind==Species.Scourge;
-            var hide=scorpion?new Color(.088f,.046f,.028f,.69f):new Color(.026f,.019f,.023f,.47f);
+            var hide=scorpion?new Color(.041f,.064f,.081f,.73f):new Color(.026f,.019f,.023f,.47f);
             Carve(body,hide,1.3f,new(-1.181f,.011f,.006f,.666f),new(-1.049f,.275f,.292f,.633f),
                 new(-.711f,.491f,scorpion?.263f:.475f,scorpion?.56f:.735f),
                 new(-.375f,.42f,.311f,.639f),new(-.154f,.238f,.182f,.546f),
@@ -216,13 +216,13 @@ internal static partial class CreatureArt
             else
             {
                 // Pale, thin-walled sacs cluster along the abdomen.
-                for(int j=0;j<69;j++)
+                for(int j=0;j<37;j++)
                 {
                     float a=Grain(j+312)*PI,z=Grain(j*5+3)*.64f-.31f;
                     float r=.428f*Sqrt(1-z*z*2.6f);
                     Vector3 p=new(Cos(a)*r,.747f+Sin(a)*r,z-.737f);
                     float size=.042f+.062f*Grain(j*3);
-                    body.Ball(p,new(size,size*1.27f,size),j%4==0?gum:Dye(skull,.29f+.71f*Grain(j)),10);
+                    body.Ball(p,new(size,size*1.27f,size),j%4==0?vein:Dye(nacre,.53f+.61f*Grain(j)),10);
                     body.Curve(p+Vector3.up*.043f,p+Vector3.up*.12f,p+new Vector3(.026f,.136f,-.17f),.012f,.001f,soot,6,4);
                 }
             }
@@ -285,6 +285,12 @@ internal static partial class CreatureArt
                         pincer.Spindle(p,p+new Vector3(-j*.121f,0,-.045f),.038f,.001f,skull);
                     }
                 }
+                for(int i=0;i<5;i++)
+                {
+                    float t=i*.14f;
+                    var a=knuckle+new Vector3(.07f*s,.07f,t);
+                    pincer.Curve(a,a+new Vector3(.201f*s,.103f,.122f),a+new Vector3(.27f*s,.07f,.303f),.044f,.001f,wax,11);
+                }
                 Limb(pincer,new(s*.22f,.506f,.338f),"Claw");
             }
             if(scorpion)
@@ -303,10 +309,20 @@ internal static partial class CreatureArt
                 var tip=Point(3.2f);
                 Tendon(tail,claw,27,12,.46f,new(tip.x,tip.y,tip.z,.062f),new(-.126f,1.526f,.172f,.173f),
                     new(-.092f,1.531f,.397f,.112f),new(.004f,1.316f,.606f,.053f),new(0,1.013f,.597f,.002f));
+                Barb(tail,tip);
                 Limb(tail,new(0,.634f,-.751f),"Tail");
             }
         }
         else neck=kind==Species.Mourner?Mourner(body,face,Limb):Keeper(body,face,Limb);
+        switch(kind)
+        {
+            case Species.Hart: HollowHart(face,body); break;
+            case Species.Tusk: Briar(face,body); break;
+            case Species.Colossus: Ossuary(face,body); break;
+            case Species.Mourner: Lament(face,body); break;
+            case Species.Drake: Cantor(face); break;
+            case Species.Weaver: Brood(body,face); break;
+        }
         Limb(body,Vector3.zero,"Body");
         Limb(face,neck,"Head");
         root.transform.localScale=Vector3.one*spec.Size;

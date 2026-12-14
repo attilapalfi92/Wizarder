@@ -1,0 +1,352 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+// The contagion grows like a second skeleton. Each animal carries a
+// different stage. Everything is baked into the existing animated parts.
+internal static partial class CreatureArt
+{
+    static readonly Color pearl=new(.77f,.709f,.563f,.45f),
+        sinew=new(.278f,.056f,.063f,.79f), vein=new(.089f,.016f,.035f,.72f),
+        nacre=new(.176f,.253f,.287f,.86f), pitch=new(.009f,.006f,.017f,.92f),
+        verdigris=new(.056f,.17f,.143f,.74f), wax=new(.464f,.396f,.343f,.49f);
+
+    // Rings fold back around a black well. Each arc has a separate gum
+    // line, with long teeth at the poles and needles along the sides.
+    static void Throat(Shape m,Vector3 p,Quaternion q,float x,float y,float depth,int teeth)
+    {
+        Vector3 At(float a,float r,float z)=>p+q*new Vector3(x*r*Cos(a),y*r*Sin(a),depth*z);
+        m.Ball(p,new(x,y,depth*.37f),hollow,24,q);
+        for(int j=0;j<3;j++)
+        {
+            float r=1.04f-j*.137f;
+            m.Seam(t=>At(Tau*t,r+.036f*Sin(t*43),.21f+j*.124f+.12f*Sin(7*Tau*t)),
+                64,x*(j==0?.132f:.084f),j==0?vein:j==1?sinew:gum,7);
+        }
+        for(int i=0;i<teeth;i++)
+        {
+            float a=i*Tau/teeth, n=Grain(i+42);
+            var start=At(a,.84f,.43f);
+            m.Curve(start,At(a+.044f,.75f,.92f),At(a+.16f,.64f-.36f*n,.29f+.35f*n),
+                x*(.037f+.039f*n),.0004f,Dye(pearl,.48f+.52f*n),6,5);
+        }
+    }
+
+    // A cast of a sleeping face with sealed eyelids, sunken cheeks,
+    // a bowed upper lip and dark lacrimal tracks. No separate renderers.
+    static void Effigy(Shape m,Vector3 p,float scale,Quaternion q,Color clay)
+    {
+        Vector3 P(float x,float y,float z)=>p+q*(new Vector3(x,y,z)*scale);
+        Vector4[] rows={new(-1.16f,.06f,.09f,.07f),new(-1.02f,.338f,.33f,.14f),
+            new(-.64f,.521f,.433f,.057f),new(-.34f,.619f,.524f,0),
+            new(-.036f,.71f,.562f,0),new(.197f,.725f,.522f,0),
+            new(.411f,.743f,.628f,0),new(.75f,.655f,.598f,0),
+            new(1.043f,.402f,.403f,0),new(1.166f,.01f,.01f,0)};
+        m.Surface(30,31,true,(u,t)=>{
+            var v=Shape.Profile(rows,t);
+            float x=v.y*Sin(Tau*u),a=Abs(x);
+            float detail=.218f*Gauss(x*8)*Gauss((v.x+.136f)*2.5f)
+                +.097f*Gauss(x*3)*Gauss((v.x+.56f)*5)
+                +.074f*Gauss((a-.385f)*5)*Gauss((v.x+.145f)*6);
+            return P(x,v.x,v.w+(v.z+detail)*Cos(Tau*u));
+        },clay,(u,t)=>.68f+.32f*Cos(Tau*u)+.095f*Sin(t*37+Cos(u*24)),true);
+        m.Ball(P(0,-.192f,.699f),new Vector3(.116f,.138f,.114f)*scale,clay,11,q);
+        foreach(int s in new[]{-1,1})
+        {
+            m.Ball(P(s*.314f,.13f,.469f),new Vector3(.232f,.107f,.096f)*scale,
+                Dye(clay,.68f),14,q*Quaternion.Euler(0,18*s,7*s));
+            m.Curve(P(s*.096f,.112f,.58f),P(s*.31f,-.044f,.641f),P(s*.573f,.177f,.381f),
+                .027f*scale,.014f*scale,hollow,11);
+            m.Curve(P(s*.088f,.322f,.645f),P(s*.315f,.432f,.672f),P(s*.666f,.317f,.294f),
+                .055f*scale,.019f*scale,clay,13);
+            m.Curve(P(s*.234f,.031f,.586f),P(s*.364f,-.267f,.647f),P(s*.36f,-.931f,.36f),
+                .028f*scale,.009f*scale,pitch,12);
+            m.Curve(P(0,-.55f,.646f),P(s*.098f,-.521f,.641f),P(s*.244f,-.594f,.496f),
+                .045f*scale,.006f*scale,vein,8);
+            m.Ball(P(.095f*s,-.28f,.706f),new Vector3(.04f,.022f,.034f)*scale,vein,8,q);
+        }
+        m.Curve(P(-.194f,-.602f,.533f),P(0,-.686f,.764f),P(.194f,-.602f,.533f),
+            .038f*scale,.026f*scale,Dye(clay,.62f),9);
+    }
+
+    static void HartRack(Shape m,Vector4[] beam,int side)
+    {
+        // The antlers carry a torn, capillary veil under uneven tension.
+        Vector3 Strand(float u,float t)
+        {
+            Vector3 top=Shape.Profile(beam,.207f+u*.487f);
+            float sag=.49f*Pow(Sin(PI*u),.65f)+.104f*u;
+            return top+new Vector3(side*.056f*Sin(PI*u)*t,-sag*t,
+                t*(.066f*Sin(u*71)+.114f*Sin(u*5))-.13f*t*t);
+        }
+        for(int j=0;j<17;j++)
+        {
+            float u=(j+.36f)/17, length=.62f+.65f*Grain(78+j*side);
+            var root=Strand(u,0);
+            var tip=Strand(u,length);
+            if(j%4!=0)
+                m.Surface(5,9,false,(x,t)=>Strand(u+x*.059f,t*length*(1-.49f*Sin(PI*x))),
+                    j%3==0?sinew:vein,(x,t)=>.59f+.25f*Sin(x*22)+.32f*t);
+            m.Curve(root,Strand(u,.41f),tip,.014f,.002f,j%5==0?pearl:vein,9,5);
+            if(j%3==1)
+                m.Ball(tip,new(.008f,.022f,.008f),blood,8);
+        }
+        for(int i=0;i<7;i++)
+        {
+            var p=Shape.Profile(beam,.225f+i*.071f);
+            m.Curve(p,new(p.x-side*.089f,p.y+.091f,p.z+.041f),
+                new(p.x-side*(.09f+Grain(i)*.073f),p.y+.148f,p.z+.193f),
+                .024f,.0005f,Dye(pearl,.7f),8,6);
+        }
+    }
+
+    static void HollowHart(Shape face,Shape body)
+    {
+        // The split starts at the poll and narrows down the nasal ridge.
+        face.Seam(t=>new(.009f*Sin(t*47),.216f-.249f*t,.038f+.4f*t),29,.011f,vein);
+        Throat(face,new(0,.141f,.187f),Quaternion.Euler(-42,0,0),.051f,.101f,.042f,23);
+        foreach(int s in new[]{-1,1})
+        {
+            for(int j=0;j<6;j++)
+            {
+                float z=.56f-j*.12f;
+                Tendon(body,Dye(pearl,.48f+.063f*j),18,7,.84f,
+                    new(.061f*s,1.329f,z,.044f),new(.295f*s,1.315f,z-.074f,.031f),
+                    new(.42f*s,1.061f,z-.052f,.032f),new(.368f*s,.806f,z+.048f,.018f),
+                    new(.286f*s,.69f,z+.184f,.002f));
+            }
+            // Corded ruff, thinning to a few long strands at the brisket.
+            for(int i=0;i<46;i++)
+            {
+                float b=Grain(i*5+s),h=.95f+.4f*Grain(i+53);
+                var a=new Vector3(s*(.123f+.185f*b),h,.384f+.22f*(1-b));
+                face.Curve(a-new Vector3(0,1.08f,.746f),new(s*(.37f+.09f*b),-.19f,.035f),
+                    new(s*(.252f+.219f*b),-.391f-.37f*Grain(i*73),-.17f+.267f*b),
+                    .031f,.001f,i%7==0?vein:Dye(ash,.31f+.59f*b),6,4);
+            }
+        }
+    }
+
+    static void Briar(Shape face,Shape body)
+    {
+        // Two halves of the snout have pulled back around a vertical maw.
+        Throat(face,new(0,-.086f,.548f),Quaternion.Euler(11,0,0),.104f,.215f,.081f,37);
+        foreach(int s in new[]{-1,1})
+        {
+            var cut=new Vector3(s*.12f,-.074f,.493f);
+            face.Ball(cut,new(.065f,.137f,.069f),sinew,15,Quaternion.Euler(9,0,-11*s));
+            face.Ball(cut+new Vector3(.003f*s,.021f,.06f),new(.029f,.047f,.012f),hollow,13);
+            for(int j=0;j<11;j++)
+            {
+                float u=j/10f;
+                var start=new Vector3((.162f+.143f*Sin(u*PI))*s,.12f+.14f*u,.191f-.321f*u);
+                var tip=new Vector3(s*(.344f+.17f*u),.264f+.313f*Grain(j+s),.26f-.57f*u);
+                face.Curve(start,Vector3.Lerp(start,tip,.55f)+Vector3.back*.118f,tip,
+                    .037f,.001f,j%3==0?pearl:claw,10);
+                float h=Grain(j*8+s);
+                var root=new Vector3(s*(.27f+h*.1f),1.168f,.439f-.081f*j);
+                Tendon(body,j%3==0?nacre:Dye(bone,.39f+.34f*h),17,7,.94f,
+                    new(root.x,root.y,root.z,.059f),new(s*.483f,1.32f,root.z-.021f,.041f),
+                    new(s*(.441f+h*.136f),1.45f+h*.215f,root.z-.095f,.023f),
+                    new(s*(.284f+h*.218f),1.53f+h*.251f,root.z-.27f,.001f));
+            }
+            // Bristles and weeping scar tissue at the tusk roots.
+            for(int j=0;j<32;j++)
+            {
+                float a=j*2.4f;
+                Vector3 r=new(s*(.211f+.043f*Sin(a)),-.184f+.085f*Cos(a),.338f+.062f*Sin(a));
+                face.Curve(r,r+new Vector3(s*.131f,-.066f,.132f),
+                    r+new Vector3(s*.141f,-.092f-.168f*Grain(j+s),.147f),
+                    .012f,.0006f,j%7==0?blood:vein,6,4);
+            }
+        }
+    }
+
+    static void Brood(Shape body,Shape face)
+    {
+        // The false head is suspended above the real one on the brood sac.
+        // Porcelain cheeks grow out of a ring of split, recurved shell.
+        var cranium=new Vector3(0,1.163f,-.421f);
+        body.Ball(cranium,new(.31f,.382f,.25f),vein,22);
+        Effigy(body,cranium+new Vector3(.021f,.012f,.146f),.293f,Quaternion.Euler(11,14,18),pearl);
+        for(int j=0;j<17;j++)
+        {
+            float a=Tau*j/17;
+            float h=Grain(3*j+91);
+            var d=new Vector3(Cos(a),Sin(a),0);
+            Vector3 Shell(float u,float t)
+            {
+                float b=a+(u-.5f)*.56f*(1-t*t);
+                float r=.244f+.119f*Sin(t*PI)+.147f*t+.044f*Sin(u*PI);
+                return cranium+new Vector3(r*Cos(b),r*1.21f*Sin(b),-.22f+.51f*t+.204f*h*t*t);
+            }
+            body.Surface(7,12,false,Shell,j%3==0?nacre:claw,
+                (u,t)=>.42f+.59f*t+.14f*Sin(u*21+t),true);
+            body.Seam(t=>Shell(.51f,t),13,.009f,j%2==0?wax:vein);
+            if(j%2==0)
+            {
+                var top=Shell(.51f,1);
+                body.Curve(top,top+d*.17f+Vector3.down*.21f,top+Vector3.down*(.29f+.31f*h),
+                    .012f,.001f,sinew,10);
+            }
+        }
+        Throat(face,new(0,-.081f,.241f),Quaternion.Euler(22,0,0),.086f,.097f,.052f,19);
+        foreach(int s in new[]{-1,1})
+        {
+            // Fine ivory pedipalps independently probe below the chelicerae.
+            for(int j=0;j<4;j++)
+            {
+                float x=.274f+.065f*j;
+                Tendon(face,j==0?pearl:wax,21,7,.63f,
+                    new(s*.179f,-.029f,.072f,.034f),new(x*s,-.002f,.193f,.029f),
+                    new((x+.067f)*s,-.078f,.317f,.022f),
+                    new((x-.119f)*s,-.287f-.047f*j,.553f-.042f*j,.008f),
+                    new((x-.16f)*s,-.391f-.033f*j,.539f-.042f*j,.001f));
+            }
+        }
+    }
+
+    static void Barb(Shape tail,Vector3 tip)
+    {
+        // A spine terminating in a blind, feeding flower above the sting.
+        var crown=tip+new Vector3(-.031f,.003f,.098f);
+        tail.Ball(crown,new(.198f,.207f,.152f),vein,19);
+        Throat(tail,crown+Vector3.forward*.148f,Quaternion.Euler(6,0,0),.144f,.154f,.08f,32);
+        for(int j=0;j<16;j++)
+        {
+            float a=j*Tau/16;
+            var d=new Vector3(Cos(a),Sin(a),0);
+            var e=new Vector3(-d.y,d.x,0);
+            var r=crown+d*.147f;
+            tail.Curve(r,r+d*(.174f+.105f*Grain(j+22))+e*.109f,
+                r+d*.155f+e*.083f+Vector3.forward*(.184f+.16f*Grain(j+76)),
+                .042f,.002f,j%3==1?sinew:pearl,14,7);
+        }
+        for(int i=0;i<11;i++)
+        {
+            float t=i*.221f;
+            var a=new Vector3(.159f*Sin(t*1.29f),.528f*(1-Cos(t))+.115f*t,-.704f*Sin(t)+.177f*t);
+            for(int s=-1;s<=1;s+=2)
+                tail.Curve(a,a+new Vector3(.259f*s,-.103f,-.227f),
+                    a+new Vector3(.233f*s,.211f,-.161f),.057f,.002f,wax,10);
+        }
+    }
+
+    static void Cantor(Shape face)
+    {
+        // The bell resonates between two exposed fans of branchial arches.
+        for(int s=-1;s<=1;s+=2)
+        {
+            Vector3 Gill(float u,float v)
+            {
+                float a=1.31f-2.54f*u;
+                float r=v*(.61f+.096f*Sin(PI*u)-.046f*Abs(Sin(PI*u*11)));
+                return new(s*(.11f+r*Cos(a)),.021f+r*Sin(a),.018f-.241f*v+.074f*Sin(v*PI));
+            }
+            face.Surface(66,10,false,Gill,sinew,
+                (u,t)=>.52f+.46f*t+.15f*Sin(69*u+t*.51f),s>0);
+            for(int j=0;j<=11;j++)
+            {
+                float u=j/11f;
+                var end=Gill(u,1);
+                var tip=end+(end-new Vector3(s*.116f,.15f,.029f))*(.15f+.23f*Grain(j));
+                face.Curve(Gill(u,0),Gill(u,.71f)+Vector3.forward*.045f,tip,
+                    .042f,.002f,j%3==0?pearl:iron,14,6);
+                face.Curve(end,end+Vector3.down*.119f,
+                    end+new Vector3(s*.14f,-.421f*Grain(j+8),-.437f),
+                    .016f,.0007f,vein,9,5);
+            }
+            for(int j=0;j<7;j++)
+            {
+                Vector3 p=new((.058f+.012f*j)*s,-.211f,.124f-.051f*j);
+                face.Curve(p,p+new Vector3(.273f*s,-.265f,-.031f),
+                    p+new Vector3(.112f*s,-.553f-.213f*Grain(j+s),-.386f),
+                    .024f,.001f,j%2==0?bone:vein,12,5);
+            }
+        }
+    }
+
+    static void Ossuary(Shape face,Shape body)
+    {
+        // The keeper is a walking ossuary. Niches in the broken slate
+        // contain wax funerary impressions, still trailing votive cloth.
+        face.Ball(new(0,.02f,.199f),new(.249f,.348f,.16f),pitch,21);
+        Effigy(face,new(-.019f,-.018f,.309f),.23f,Quaternion.Euler(7,-8,-12),wax);
+        for(int s=-1;s<=1;s+=2)
+        {
+            for(int j=0;j<5;j++)
+            {
+                float x=s*(.203f+.068f*j);
+                float h=.34f+.35f*Grain(77+s*j)+.41f*(1-j*.25f);
+                Vector3 basePoint=new(x,1.582f,.049f-j*.04f);
+                var end=basePoint+new Vector3(s*(.066f+.078f*j),h,-.199f);
+                body.Spindle(basePoint,end,.143f,.009f,j%2==0?ash:soot,5);
+                body.Curve(basePoint,end+new Vector3(s*.031f,-.23f,.156f),end,.042f,.003f,verdigris,10,5);
+                var a=Vector3.Lerp(basePoint,end,.408f)+Vector3.forward*.17f;
+                Effigy(body,a,.102f,Quaternion.Euler(6,12*s,21*s),j%2==0?wax:Dye(bone,.55f));
+            }
+            for(int i=0;i<16;i++)
+            {
+                float n=Grain(71+i*s);
+                var at=new Vector3((.172f+.036f*i)*s,1.67f+.141f*n,.276f-.007f*i);
+                body.Curve(at,at+new Vector3(.12f*s,-.217f,.349f),
+                    at+new Vector3(.073f*s,-.326f-.719f*n,.284f),.022f,.001f,
+                    i%4==0?verdigris:vein,9,5);
+            }
+        }
+        for(int j=0;j<10;j++)
+        {
+            var p=new Vector3(.27f*Sin(j*2.4f),1.048f+j*.061f,.433f);
+            body.Curve(p,p+new Vector3(-.031f,-.146f,.114f),p+new Vector3(.019f,-.231f-.149f*Grain(j),.067f),
+                .015f,.003f,Dye(wax,.68f),8,5);
+        }
+    }
+
+    static void Lament(Shape face,Shape body)
+    {
+        // Two closed faces turn away from the one still singing.
+        for(int s=-1;s<=1;s+=2)
+        {
+            Effigy(face,new(s*.156f,.064f,.063f),.116f,Quaternion.Euler(-16,51*s,-24*s),pearl);
+            for(int j=0;j<9;j++)
+            {
+                float r=.176f+j*.024f;
+                var a=new Vector3(s*.142f,.103f,.018f);
+                face.Curve(a,new(s*(r+.079f),.126f,.19f),new(s*r,-.234f-.367f*Grain(s*j),.088f),
+                    .019f,.0007f,j%4==0?wax:pitch,12,5);
+            }
+            // A second pair of arms is folded over the breast.
+            var elbow=new Vector3(s*.342f,1.083f,.139f);
+            Vector3 wrist=new(.062f*s,1.358f,.364f);
+            body.Curve(new(.197f*s,1.447f,.087f),new(.331f*s,1.213f,.063f),elbow,.081f,.043f,vein,16);
+            body.Curve(elbow,new(.266f*s,1.202f,.327f),wrist,.054f,.024f,wax,18,8);
+            body.Curve(elbow,new(.223f*s,1.161f,.36f),wrist,.026f,.012f,sinew,14);
+            body.Ball(wrist+new Vector3(-.029f*s,.044f,0),new(.037f,.073f,.054f),wax,14);
+            for(int i=0;i<5;i++)
+            {
+                var a=wrist+new Vector3(-.029f*s,.072f,(i-2)*.023f);
+                body.Curve(a,a+new Vector3(-.031f*s,.068f,.012f),a+new Vector3(-.026f*s,.146f-.013f*Abs(i-2),-.022f),
+                    .012f,.003f,pearl,9);
+            }
+            for(int j=0;j<9;j++)
+            {
+                float width=.51f+.031f*j;
+                var a=new Vector3(.168f*s,1.608f,.011f);
+                var end=new Vector3(s*width,.134f+.39f*Grain(j+11),-.454f);
+                body.Curve(a,new(width*s,1.448f+.133f*Sin(j),.044f),end,.038f,.002f,j%4==0?verdigris:pitch,17);
+            }
+        }
+        // A broken corona of tarnished filigree sockets into the spine.
+        Vector3 Circle(float a,float r)=>new(Sin(a)*r,1.792f+Cos(a)*r,-.059f-.143f*Cos(a));
+        for(int j=0;j<3;j++)
+            body.Seam(t=>Circle((t-.5f)*Tau,.456f+.019f*j),69,.009f,j==0?pearl:iron);
+        for(int j=0;j<27;j++)
+        {
+            float a=(j-13)*.172f;
+            float len=.079f+.161f*Grain(618+j)+(j%3==1?.121f:0);
+            var tip=Circle(a+.056f,.497f+len);
+            body.Curve(Circle(a,.417f),Circle(a-.034f,.551f),tip,.022f,.001f,pearl,9);
+            body.Seam(t=>Circle(a+.172f*t,.476f-.103f*Sin(t*PI)),10,.006f,iron);
+            body.Ball(Circle(a,.471f),new(.014f,.022f,.012f),blood,7);
+        }
+    }
+}
