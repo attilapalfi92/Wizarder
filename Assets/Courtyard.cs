@@ -22,6 +22,8 @@ public sealed partial class Courtyard : MonoBehaviour
     Pyre pyre;
     bool fire;
     Elements elements;
+    FirstLight apprentice;
+    float releaseRate=1;
     int quick=-1;
     void Select(int index)
     {
@@ -41,9 +43,9 @@ public sealed partial class Courtyard : MonoBehaviour
     float fixedStep,maxStep,gesture=-10;
     int releasedSpell;
     float recoil,flashNotice=-10;
-    bool Charging=>elements.Charging || pyre.Charging || spell.Charging;
+    bool Charging=>apprentice.Charging || elements.Charging || pyre.Charging || spell.Charging;
     bool Ready=>!Charging;
-    float Charge=>quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
+    float Charge=>quick>=2?apprentice.Charge:quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
     bool testing;
     GUIStyle label;
 
@@ -115,6 +117,7 @@ public sealed partial class Courtyard : MonoBehaviour
         combat=new Combat();
         graves=new GraveBell(props,stone);
         elements=new Elements(transform,props);
+        apprentice=new FirstLight(transform,props.hunt,combat.audio);
         for(int i=0;i<3;i++)
         {
             var fx=new Veil(transform,props,i==0);
@@ -265,7 +268,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
             offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
         transform.position=pivot+offset;
-        mage.Pose(walker.transform.position,bodyYaw,Charge,Time.unscaledTime-gesture,
+        mage.Pose(walker.transform.position,bodyYaw,Charge,(Time.unscaledTime-gesture)*releaseRate,
                   offset.sqrMagnitude>.78f*.78f,Charging?Selected:releasedSpell,bodyPitch,transform);
     }
 
@@ -312,12 +315,12 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void AdvanceWizard(Vector3 previous,float dt,float turnTime)
     {
-        if(Charging)
+        if(Charging || releasedSpell==4 && (Time.unscaledTime-gesture)*releaseRate<.27f)
         {
             bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,yaw,turnTime*1350);
             bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,pitch,turnTime*630);
         }
-        else if(Time.unscaledTime-gesture>.32f)
+        else if((Time.unscaledTime-gesture)*releaseRate>.32f)
         {
             if(heldMove!=Vector3.zero)bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,travelYaw,turnTime*660);
             bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,0,turnTime*340);
@@ -405,9 +408,11 @@ public sealed partial class Courtyard : MonoBehaviour
             if(keys.digit2Key.wasPressedThisFrame) Select(1);
             if(keys.digit3Key.wasPressedThisFrame) Select(2);
             if(keys.digit4Key.wasPressedThisFrame) Select(3);
+            if(keys.digit5Key.wasPressedThisFrame) Select(4);
+            if(keys.digit6Key.wasPressedThisFrame) Select(5);
             float scroll=mouse.scroll.y.ReadValue();
-            if(scroll!=0) Select((Selected+(scroll>0?1:3))%4);
-            if(mouse.leftButton.wasPressedThisFrame)
+            if(scroll!=0) Select((Selected+(scroll>0?1:5))%6);
+            if(mouse.leftButton.wasPressedThisFrame || Selected==4 && mouse.leftButton.isPressed)
             {
                 BeginCast();
             }
@@ -428,6 +433,12 @@ public sealed partial class Courtyard : MonoBehaviour
     void BeginCast()
     {
         if(!Ready) return;
+        if(Selected==4)
+        {
+            if(apprentice.Shoot(Aim(),Palm,craft))Gesture();
+            return;
+        }
+        if(Selected==5){apprentice.Gather(craft);return;}
         if(quick>=0) {elements.Begin(quick,craft.Strength,craft.Rate);return;}
         if(fire)
         {
@@ -453,10 +464,18 @@ public sealed partial class Courtyard : MonoBehaviour
         return new Ray(from,direction.sqrMagnitude>.0001f?direction.normalized:transform.forward);
     }
 
+    void Gesture()
+    {
+        gesture=Time.unscaledTime;
+        releasedSpell=Selected;
+        releaseRate=craft.Rate;
+    }
+
     void ReleaseCast()
     {
         if(!Charging) return;
-        if(Charge>=1) {gesture=Time.unscaledTime;releasedSpell=Selected;}
+        if(Charge>=1 || apprentice.Charging)Gesture();
+        if(apprentice.Charging){apprentice.Release(walker.transform.position);return;}
         if(quick>=0)elements.Release(Aim(),Palm);
         else if(fire) pyre.Release(Aim());
         else spell.Release(Aim());
@@ -466,6 +485,7 @@ public sealed partial class Courtyard : MonoBehaviour
     {
         mage?.ResetPose();
         elements?.Clear();
+        apprentice?.Clear();
         foreach(var wave in waves) wave.Clear(discarding);
         foreach(var disc in discs) disc.Clear();
         Shader.SetGlobalVector("_Bonfire",Vector4.zero);
@@ -481,6 +501,7 @@ public sealed partial class Courtyard : MonoBehaviour
         props.buildings.Tick();
         props.TrackLanterns();
         elements.Tick(Palm);
+        apprentice.Tick(walker.transform.position,Palm);
         float speed=1;
         recoil=elements.Kick;
         for(int i=0;i<waves.Count;i++)
@@ -513,6 +534,7 @@ public sealed partial class Courtyard : MonoBehaviour
     }
     void CancelHold()
     {
+        apprentice.Cancel();
         if(elements.Charging)elements.Cancel();
         if(spell.Charging)spell.CancelHold();
         if(pyre.Charging)pyre.Clear();
@@ -588,13 +610,14 @@ public sealed partial class Courtyard : MonoBehaviour
         Line(w/2-361,h-82,722,64);
         GUI.color=new Color(.94f,.82f,.62f);
         if(Charging) Line(w/2-Charge*120,h-52,Charge*240,2);
+        if(quick>=2 && apprentice.Recovery>0)Line(w/2-120,h-52,(1-apprentice.Recovery)*240,2);
         if(transform.position.z>-8 && Time.time<15)
             GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),(quick>=0?Elements.Book[quick].name:fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
+        GUI.Label(new Rect(0,h-80,w,30),(Selected==4?"Starshot   /   Fire or hold to repeat":Selected==5?"High Tide   /   Tap or hold to widen":quick>=0?Elements.Book[quick].name:fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-4  Spell   |   Hold LMB   |   WASD   |   Shift  Run   |   Space  Dodge   |   R  Reset   |   F8  Archive   |   Esc  Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-6  Spell   |   LMB  Cast   |   WASD   |   Shift  Run   |   Space  Dodge   |   R  Reset   |   F8  Archive   |   Esc  Exit",label);
     }
 }
