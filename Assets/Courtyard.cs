@@ -12,7 +12,9 @@ public sealed class Courtyard : MonoBehaviour
     Material stone;
     CharacterController walker;
     Veil veil;
-    float yaw, pitch;
+    float yaw,pitch; // View angles, independent of the wizard in third person.
+    float bodyYaw,bodyPitch,travelYaw;
+    Vector3 heldMove;
     Cleave spell;
     Pyre pyre;
     bool fire,third;
@@ -138,7 +140,7 @@ public sealed class Courtyard : MonoBehaviour
         walker.enabled=false;
         walker.transform.position=new Vector3(0,.02f,-6.35f);
         walker.enabled=true;
-        yaw=0; pitch=-3.6f;
+        yaw=travelYaw=bodyYaw=bodyPitch=0; pitch=-3.6f;
         PositionCamera();
         Physics.SyncTransforms();
     }
@@ -149,7 +151,7 @@ public sealed class Courtyard : MonoBehaviour
         walker.enabled=false;
         walker.transform.position=new(x,Marches.Height(x,z)+.15f,z);
         walker.enabled=true;
-        yaw=facing; pitch=0;
+        yaw=travelYaw=bodyYaw=facing; pitch=bodyPitch=0;
         props.hunt.Tick(walker.transform.position);
         Physics.SyncTransforms();
         PositionCamera();
@@ -167,8 +169,9 @@ public sealed class Courtyard : MonoBehaviour
                 offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
             transform.position+=offset;
         }
-        mage.Pose(walker.transform.position,yaw,Charge,Time.unscaledTime-gesture,
-                  third && Vector3.Distance(transform.position,pivot)>.78f,Charging?Selected:releasedSpell,pitch,transform);
+        mage.Pose(walker.transform.position,third?bodyYaw:yaw,Charge,Time.unscaledTime-gesture,
+                  third && Vector3.Distance(transform.position,pivot)>.78f,Charging?Selected:releasedSpell,
+                  third?bodyPitch:pitch,transform);
     }
 
     void ToggleCamera()
@@ -176,6 +179,11 @@ public sealed class Courtyard : MonoBehaviour
         // Preserve the world point under the reticle across a change of viewpoint.
         Vector3 target=Physics.Raycast(transform.position,transform.forward,out var hit,150)
             ?hit.point:transform.position+transform.forward*150;
+        if(!third)
+        {
+            bodyYaw=yaw;
+            bodyPitch=Charging?pitch:0;
+        }
         third=!third;
         for(int i=0;i<4;i++)
         {
@@ -202,6 +210,35 @@ public sealed class Courtyard : MonoBehaviour
             ClearEffects();
             archive.Enter();
         }
+    }
+
+    // In third person, sample camera yaw when the movement keys change.
+    // Orbiting and switching speed leave a held direction alone.
+    Vector3 TravelDirection(Vector3 keys)
+    {
+        if(!third || keys!=heldMove)travelYaw=yaw;
+        heldMove=keys;
+        return Quaternion.Euler(0,travelYaw,0)*keys.normalized;
+    }
+
+    void AdvanceWizard(Vector3 previous,float dt,float turnTime)
+    {
+        if(!third)
+        {
+            bodyYaw=yaw;
+            bodyPitch=pitch;
+        }
+        else if(Charging)
+        {
+            bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,yaw,turnTime*1350);
+            bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,pitch,turnTime*630);
+        }
+        else if(Time.unscaledTime-gesture>.32f)
+        {
+            if(heldMove!=Vector3.zero)bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,travelYaw,turnTime*660);
+            bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,0,turnTime*340);
+        }
+        mage.Advance(walker.transform.position-previous,bodyYaw,dt,walker.isGrounded);
     }
 
     void Update()
@@ -245,8 +282,8 @@ public sealed class Courtyard : MonoBehaviour
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
             (keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
         var previous=walker.transform.position;
-        walker.SimpleMove(Quaternion.Euler(0,yaw,0)*move.normalized*(keys.leftShiftKey.isPressed?9f:3.9f));
-        mage.Advance(walker.transform.position-previous,yaw,Time.deltaTime,walker.isGrounded);
+        walker.SimpleMove(TravelDirection(move)*(keys.leftShiftKey.isPressed?9f:3.9f));
+        AdvanceWizard(previous,Time.deltaTime,Time.unscaledDeltaTime);
         PositionCamera();
         if(Ready)
         {
@@ -319,7 +356,7 @@ public sealed class Courtyard : MonoBehaviour
         foreach(var disc in discs) disc.Clear();
         Shader.SetGlobalVector("_Bonfire",Vector4.zero);
         Shader.SetGlobalVector("_Ember",Vector4.zero);
-        recoil=0; gesture=-10;
+        recoil=0; gesture=-10; heldMove=Vector3.zero;
         Time.timeScale=1;
         if(fixedStep>0) Time.fixedDeltaTime=fixedStep;
     }
@@ -594,14 +631,69 @@ public sealed class Courtyard : MonoBehaviour
         bool left=false,right=false;
         for(int i=1;i<=54;i++)
         {
-            yaw=Mathf.Min(90,i*4);
-            mage.Advance(Vector3.zero,yaw,1f/60,true);
+            bodyYaw=Mathf.Min(90,i*4);
+            mage.Advance(Vector3.zero,bodyYaw,1f/60,true);
             PositionCamera();
             left |= mage.PivotLift(0)>.04f;
             right |= mage.PivotLift(1)>.04f;
             ok &= Mathf.Min(mage.PivotLift(0),mage.PivotLift(1))<.002f;
         }
         ok &= left && right;
+        // Turn the camera from behind to in front without rotating a
+        // stationary wizard. Then orbit halfway around a held forward run.
+        ResetCourt();
+        const float step=1f/60;
+        yaw=180;pitch=6;
+        TravelDirection(Vector3.zero);
+        AdvanceWizard(walker.transform.position,step,step);
+        PositionCamera();
+        bool orbit=mage.Visible && Vector3.Dot(mage.Forward,Vector3.forward)>.9999f &&
+            Vector3.Dot(transform.forward,Vector3.back)>.98f;
+        Capture("OrbitIdle");
+        var start=walker.transform.position;
+        for(int i=0;i<=36;i++)
+        {
+            yaw=i*4;
+            pitch=5;
+            var before=walker.transform.position;
+            float speed=i<24?3.9f:9;
+            walker.Move((TravelDirection(Vector3.forward)*speed+Vector3.down*3)*step);
+            AdvanceWizard(before,step,step);
+            PositionCamera();
+            orbit &= Vector3.Dot(mage.Forward,Vector3.forward)>.9999f;
+            if(i==25)Capture("OrbitRun");
+        }
+        var moved=walker.transform.position-start;
+        orbit &= Mathf.Abs(moved.x)<.005f && moved.z>3.4f;
+        // Turning into a cast should leave travel alone. The reticle is
+        // authoritative even when firing at right angles to a run.
+        yaw=90;pitch=-24;
+        Select(1);
+        BeginCast();
+        for(int i=0;i<12;i++)
+        {
+            var before=walker.transform.position;
+            var travel=TravelDirection(Vector3.forward);
+            orbit &= Vector3.Dot(travel,Vector3.forward)>.9999f;
+            walker.Move((travel*3.9f+Vector3.down*3)*step);
+            AdvanceWizard(before,step,step);
+            PositionCamera();
+        }
+        yield return new WaitForSecondsRealtime(.7f);
+        PositionCamera();
+        var ray=Aim();
+        var aimPoint=Physics.Raycast(ray,out var contact,150)?contact.point:ray.GetPoint(150);
+        ReleaseCast();
+        bool aim=pyre.Flying && Vector3.Dot(mage.Forward,Vector3.right)>.9999f &&
+            Vector3.Dot(pyre.Direction,(aimPoint-pyre.LaunchPoint).normalized)>.9999f;
+        TravelDirection(Vector3.zero);
+        orbit &= Vector3.Dot(TravelDirection(Vector3.forward),Vector3.right)>.9999f;
+        ToggleCamera();
+        yaw=180;
+        bool first=!third && Vector3.Dot(TravelDirection(Vector3.forward),Vector3.back)>.9999f;
+        Debug.Log($"Free orbit={orbit}, run displacement={moved}, sideways cast={aim}, first person={first}");
+        ok &= orbit && aim && first;
+        third=true;
         // Switch from diagonal sprint to reverse travel while sustaining
         // a cast. Test both views and a stopped controller against the monument.
         ResetCourt();

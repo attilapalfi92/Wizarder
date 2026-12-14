@@ -19,6 +19,7 @@ internal sealed partial class Wizard
         feet[0]=feet[1]=default;
     }
     public bool Visible=>root.gameObject.activeSelf;
+    internal Vector3 Forward=>root.forward;
     public float StaffClearance=>focus.TransformPoint(Vector3.back*WizardArt.Heel).y-root.position.y;
     public Vector3 Hand=>(Visible?focus:viewStaff).TransformPoint(Vector3.forward*WizardArt.Core);
 

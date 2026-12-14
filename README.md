@@ -2,7 +2,7 @@
 
 First- and third-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
 
-Use **V** for the shoulder view. Aurel plants his feet for small turns and steps around for larger ones. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
+Use **V** for the shoulder view. Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading while you look around. Change the movement keys or release and press again to steer relative to the new view. Aurel turns to aim while charging, and the cast follows the reticle. First-person movement always follows the view. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
 
 ## Explore the Marches
 

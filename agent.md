@@ -84,7 +84,7 @@ Use the [library guide](LIBRARY.md) to locate editable models, materials, sounds
 
 ## Camera and casting
 
-Keep both camera modes available for comparison with V. Test that fire and fracture aim from the caster to the camera reticle, respect nearby cover and allow immediate recharging after release. A flying spell must retain its own trajectory, timing and effects while another spell charges. Keep character designs, equipment and animation original.
+Keep both camera modes available for comparison with V. In third person keep the orbit independent of the wizard's facing and travel. Sample the camera heading when the movement keys change. Let the wizard turn toward a cast without steering a held run. In first person update movement from the current view every frame. Test that fire and fracture aim from the caster to the camera reticle, respect nearby cover and allow immediate recharging after release. A flying spell must retain its own trajectory, timing and effects while another spell charges. Keep character designs, equipment and animation original.
 
 ## Wizard movement
 
