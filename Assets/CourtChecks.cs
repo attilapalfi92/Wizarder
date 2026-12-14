@@ -555,6 +555,45 @@ public sealed partial class Courtyard : MonoBehaviour
         Application.Quit(ok?0:1);
     }
 
+    IEnumerator FlightCheck()
+    {
+        Travel(0,-17,180);
+        var hunt=props.hunt;
+        var m=hunt.At(2);
+        var start=m.root.position;
+        mage.Pose(walker.transform.position,0,0,10,false,0,0);
+        float high=0,low=100,bank=0,glide=1,stroke=0,distance=0,worst=0;
+        for(int i=0;i<500;i++)
+        {
+            var from=m.root.position;
+            m.flight.Fly(m,walker.transform.position,.02f,false);
+            hunt.Animate(m);
+            float d=Vector3.Distance(from,m.root.position);
+            distance+=d;worst=Mathf.Max(worst,d);
+            bank=Mathf.Max(bank,Mathf.Abs(m.flight.Bank));
+            glide=Mathf.Min(glide,m.flight.Effort);
+            stroke=Mathf.Max(stroke,m.flight.Effort);
+            var p=m.root.position;
+            float above=p.y-Marches.Height(p.x,p.z);
+            low=Mathf.Min(low,above);high=Mathf.Max(high,above);
+            if(i%50==0 || (i>=50 && i<=90 && i%5==0))
+            {
+                transform.position=m.Center+Quaternion.Euler(0,24,0)*new Vector3(0,.65f,5.7f);
+                transform.LookAt(m.Center);
+                Capture("DrakeFlight"+i);
+                yield return null;
+            }
+        }
+        bool ok=distance>24 && worst<.15f && low>.2f && high-low>.5f && bank>14 && glide<.3f && stroke>.8f;
+        Debug.Log($"Flight path={distance:F2} m, peak step={worst:F3}, bank={bank:F1}, height={low:F2}..{high:F2}, stroke={glide:F2}..{stroke:F2}");
+        hunt.Hit(m.hitbox,m.hp,Vector3.back);
+        ok &= !m.Alive && hunt.ActiveRemains>0;
+        ResetCourt();
+        ok &= m.Alive && (start-m.root.position).sqrMagnitude<.0001f;
+        Debug.Log($"Flight check passed={ok}");
+        Application.Quit(ok?0:1);
+    }
+
     IEnumerator ArtCheck()
     {
         yield return null;

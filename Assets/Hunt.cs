@@ -11,7 +11,9 @@ internal sealed class Hunt
         public Transform root;
         public Definition data;
         public Species species;
-        public Vector3 home,drift;
+        public Vector3 home,drift,course;
+        public float attack,windup;
+        public DrakeFlight flight;
         // Approximate occupied volume from the species' size in metres.
         public float Mass=>data.Height*data.Radius*data.Radius*data.Size*data.Size*data.Size*245;
         public CapsuleCollider hitbox;
@@ -71,6 +73,7 @@ internal sealed class Hunt
         var obj=Object.Instantiate(originals[(int)type]);
         var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
+        if(type==Species.Drake)m.flight=new DrakeFlight();
         m.joints=new Transform[m.root.childCount];
         m.parts=new string[m.joints.Length];
         m.bind=new Vector3[m.joints.Length];
@@ -84,7 +87,9 @@ internal sealed class Hunt
         for(int i=0;i<pack.Count;i++)
         {
             var m=pack[i];
-            m.drift=Vector3.zero;
+            m.drift=m.course=Vector3.zero;
+            m.attack=m.windup=0;
+            m.flight?.Reset(i*1.3f);
             m.incline=m.bank=m.gaze=m.attention=0;
             for(int j=0;j<m.joints.Length;j++)
                 m.joints[j].SetLocalPositionAndRotation(m.bind[j],Quaternion.identity);
@@ -125,6 +130,12 @@ internal sealed class Hunt
             bool stalk=d<15*15 && player.z< -11;
             float notice=stalk?SmoothStep(0,1,InverseLerp(13,4,Sqrt(d))):0;
             m.attention=MoveTowards(m.attention,notice,dt*(m.ice>0?.57f:2.6f));
+            if(m.flight!=null)
+            {
+                m.flight.Fly(m,player,dt,stalk);
+                Animate(m);
+                continue;
+            }
             var goal=stalk?player:m.home+new Vector3(Sin(m.angle)*4,0,Cos(m.angle)*4);
             var delta=goal-p;delta.y=0;
             if(!stalk)m.angle+=dt*m.data.Pace*.22f;
@@ -201,6 +212,7 @@ internal sealed class Hunt
         float twitch=SmoothStep(0,1,(Sin(phaseTime*1.71f)-.72f)*5);
         for(int i=0;i<m.joints.Length;i++)
         {
+            if(m.flight!=null){m.flight.Pose(m,i);continue;}
             var joint=m.joints[i];
             var rest=m.bind[i];
             float sign=Sign(rest.x);
@@ -259,12 +271,6 @@ internal sealed class Hunt
                 float glance=5*Sin(m.stride*.32f)*(1-attention);
                 joint.localRotation=Quaternion.Euler(pitch+m.gaze+3*Sin(m.stride*.5f)-22*Exp(-hit*7),glance,tilt);
             }
-            if(m.parts[i]=="Wing")
-            {
-                float beat=m.stride*.53f;
-                joint.localRotation=Quaternion.Euler(8*Cos(beat),sign*(7+8*Cos(beat)),sign*(11+39*Sin(beat)));
-            }
-            if(m.parts[i]=="Talon")joint.localRotation=Quaternion.Euler(9*Sin(m.stride*.53f),0,sign*8);
             if(m.parts[i]=="Tail")joint.localRotation=Quaternion.Euler(9*Sin(m.stride)+16*twitch+14*reach,17*Sin(m.stride*.53f),7*breath);
             if(m.parts[i]=="Arm")
             {

@@ -103,7 +103,8 @@ internal sealed class Remains
         foreach(var r in mob.render)
         {
             if(r.gameObject.name=="Body")continue;
-            Toss(r.GetComponent<MeshFilter>().sharedMesh,r.sharedMaterial,r.transform.position,r.transform.rotation,mob.data.Size,
+            var mesh=r is SkinnedMeshRenderer skinned?skinned.sharedMesh:r.GetComponent<MeshFilter>().sharedMesh;
+            Toss(mesh,r.sharedMaterial,r.transform.position,r.transform.rotation,mob.data.Size,
                 mob.drift,dir*1.6f+insideUnitSphere*3.2f+Vector3.up*1.6f);
         }
         for(int k=0;k<19;k++)

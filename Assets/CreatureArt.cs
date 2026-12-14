@@ -181,10 +181,16 @@ internal static partial class CreatureArt
                         }
                         last=tip;
                     }
-                    Limb(wing,new(.23f*s,1,0),"Wing");
+                    DrakeFlight.Mount(wing,root.transform,mat,s);
                 }
             }
-            body.Curve(new(0,.951f,-.598f),new(.079f,.524f,-1.23f),new(0,flyer?1.05f:.24f,flyer?-2.1f:-1.11f),.121f,.013f,hide,13);
+            if(flyer)
+            {
+                var rudder=new Shape();
+                rudder.Curve(Vector3.zero,new(.079f,-.427f,-.632f),new(0,.099f,-1.502f),.121f,.013f,hide,18);
+                Limb(rudder,new(0,.951f,-.598f),"Rudder");
+            }
+            else body.Curve(new(0,.951f,-.598f),new(.079f,.524f,-1.23f),new(0,.24f,-1.11f),.121f,.013f,hide,13);
         }
         else if(kind==Species.Weaver || kind==Species.Scourge)
         {
