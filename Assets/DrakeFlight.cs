@@ -28,6 +28,8 @@ internal sealed class DrakeFlight
         for(int i=0;i<bind.Length;i++)bind[i]=bones[i].worldToLocalMatrix*shoulder.localToWorldMatrix;
         var mesh=wing.Bake("Patagium");
         var vertices=mesh.vertices;
+        // Use bind coordinates for pigment so veins stay on the web as it folds.
+        mesh.SetUVs(1,vertices);
         var weights=new BoneWeight[vertices.Length];
         for(int j=0;j<vertices.Length;j++)
         {

@@ -251,34 +251,47 @@ internal static partial class CreatureArt
 
     static void Cantor(Shape face)
     {
-        // The bell resonates between two exposed fans of branchial arches.
+        // The gill roots hug the jaw. Each sheet hangs off its own
+        // bent spine, with exposed filaments where the fringe is torn.
         for(int s=-1;s<=1;s+=2)
         {
-            Vector3 Gill(float u,float v)
+            for(int j=0;j<12;j++)
             {
-                float a=1.31f-2.54f*u;
-                float r=v*(.61f+.096f*Sin(PI*u)-.046f*Abs(Sin(PI*u*11)));
-                return new(s*(.11f+r*Cos(a)),.021f+r*Sin(a),.018f-.241f*v+.074f*Sin(v*PI));
+                float f=j/11f, phase=Grain(89*j+s), tear=Grain(41*j+s);
+                float angle=1.18f-2.41f*f+.096f*phase-.119f*s;
+                float length=.22f+.26f*phase+.155f*Sin(PI*f);
+                var start=new Vector3(.123f*s,.091f-.26f*f,.04f-.166f*phase);
+                Vector3 Web(float u,float v)
+                {
+                    float a=angle+(u-.5f)*(.52f-.19f*v);
+                    float r=length*(v-.113f*Pow(v,6)*(1+Sin(23*u+j)*.57f+Cos(51*u)*.26f));
+                    float arc=r*(1.47f-.59f*r);
+                    return start+new Vector3(s*arc*Cos(a),arc*Sin(a)-r*r*(.34f+f),
+                        -.56f*r-.217f*v*v+.046f*Sin(7*u+phase+2*v)+.022f*Cos(23*u-5*v));
+                }
+                face.Surface(16,11,false,Web,Dye(j%4==0?vein:sinew,.32f+.33f*tear),
+                    (u,v)=>.31f+.57f*v+.29f*Sin(17*u+v*4),s>0);
+                face.Seam(t=>Web(.54f,t),13,.008f,vein,5);
+                var tip=Web(.5f,1);
+                var hook=tip+new Vector3((.041f+.081f*tear)*s,.088f-.242f*f,-.19f*phase);
+                var mid=Web(.5f,.58f);
+                Tendon(face,Dye(j%3==0?bone:gristle,.43f+.42f*tear),16,7,1,
+                    new(start.x,start.y,start.z,.035f),new(mid.x,mid.y,mid.z,.024f),
+                    new(tip.x,tip.y,tip.z,.012f),new(hook.x,hook.y,hook.z,.001f));
+                for(int k=0;k<6;k++)
+                {
+                    float a=Grain(13*k+17*j+s);
+                    var p=Web(k*.158f,.89f);
+                    face.Curve(p,p+new Vector3(.07f*s,-.09f*a,-.19f),p+new Vector3(.054f*s,-.094f-.28f*a*f,-.216f*phase-.079f),
+                        .003f+.006f*tear,.0004f,k%3==0?gum:vein,7,4,.032f);
+                }
             }
-            face.Surface(66,10,false,Gill,sinew,
-                (u,t)=>.52f+.46f*t+.15f*Sin(69*u+t*.51f),s>0);
-            for(int j=0;j<=11;j++)
+            for(int j=0;j<11;j++)
             {
-                float u=j/11f;
-                var end=Gill(u,1);
-                var tip=end+(end-new Vector3(s*.116f,.15f,.029f))*(.15f+.23f*Grain(j));
-                face.Curve(Gill(u,0),Gill(u,.71f)+Vector3.forward*.045f,tip,
-                    .042f,.002f,j%3==0?pearl:iron,14,6);
-                face.Curve(end,end+Vector3.down*.119f,
-                    end+new Vector3(s*.14f,-.421f*Grain(j+8),-.437f),
-                    .016f,.0007f,vein,9,5,.055f);
-            }
-            for(int j=0;j<7;j++)
-            {
-                Vector3 p=new((.058f+.012f*j)*s,-.211f,.124f-.051f*j);
-                face.Curve(p,p+new Vector3(.273f*s,-.265f,-.031f),
-                    p+new Vector3(.112f*s,-.553f-.213f*Grain(j+s),-.386f),
-                    .024f,.001f,j%2==0?bone:vein,12,5);
+                var p=new Vector3((.067f+.008f*j)*s,-.147f,.081f-.028f*j);
+                face.Curve(p,p+new Vector3(.13f*s,-.2f,-.034f),
+                    p+new Vector3(.091f*s,-.277f-.35f*Grain(j+s),-.339f),
+                    .019f,.0005f,j%4==0?gristle:vein,10,5,.039f);
             }
         }
     }

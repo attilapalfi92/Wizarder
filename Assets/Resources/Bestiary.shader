@@ -24,7 +24,7 @@ Shader "Wizarder/Bestiary"
    Texture2D _Skin,_Detail;
    float _Wound,_Frost,_Mineral;
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float4 tint:COLOR;float3 q:TEXCOORD2;};
-   V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
+   V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR,float3 web:TEXCOORD1)
    {
        V o;
        if(c.a<0)
@@ -34,7 +34,7 @@ Shader "Wizarder/Bestiary"
            c.a=.47;
        }
        o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);
-       o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=p;
+       o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=dot(abs(web),float3(1,1,1))>.0001?web:p;
        return o;
    }
    // Use the same two projections for pigment, ridged relief and specular breakup.
@@ -69,10 +69,10 @@ Shader "Wizarder/Bestiary"
        float ivory=smoothstep(.18,.48,i.tint.g);
        float3 relief=TransformObjectToWorldDir(broad*.77+fine*.54,false);
        relief-=base*dot(base,relief);
-       float3 n=normalize(base+relief*(.78+.46*stone-.25*wet));
+       float3 n=SafeNormalize(base+relief*(.92+.38*stone-.48*wet));
        n*=dot(base,v)<0?-1:1;
        float pat=saturate(scab.x*.78+grain.x*.39+grain.y*.33-.25);
-       float stain=smoothstep(.06,.81,pat);
+       float stain=lerp(smoothstep(.06,.81,pat),.55,.46*wet);
        float3 albedo=i.tint.rgb;
        float grey=dot(albedo,float3(.32,.54,.14));
        albedo=lerp(albedo,grey.xxx,.33+.13*ivory);
@@ -98,7 +98,7 @@ Shader "Wizarder/Bestiary"
        float sharp=lerp(13,135,polish*polish);
        float glint=pow(saturate(dot(normalize(l+v),n)),sharp);
        float second=pow(saturate(dot(normalize(back+v),n)),sharp*.68);
-       float spec=(.017+.39*polish*polish)*(.31+grain.y*1.16)*(.39+.87*stain);
+       float spec=(.014+.63*polish*polish)*(.31+grain.y*1.16)*(.39+.87*stain);
        c+=spec*(lit*glint*shade+edge*second*1.57);
        c+=edge*rim*rim*(.022+.19*polish)*wrap*(.23+scab.y);
        c*=lerp(.08,1,contact);
