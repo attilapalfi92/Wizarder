@@ -13,7 +13,7 @@ internal sealed class Cleave
     internal float Dilation {get;private set;}=1;
     readonly Veil veil;
     readonly Transform eye;
-    float began, fired=-10, impact=-10;
+    float rate,power,began, fired=-10, impact=-10;
     bool active,ground;
     Vector3 origin,forward,right,point,impulse,normal;
     readonly HashSet<Collider> walls=new();
@@ -21,7 +21,7 @@ internal sealed class Cleave
     public Vector3 Direction=>forward;
     public bool Charging {get;private set;}
     const float Windup=.65f, Recovery=1.05f;
-    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/Windup):0;
+    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)*rate/Windup):0;
     public float Age=>Time.unscaledTime-fired;
     public bool Ready=>!Charging && Age>=Recovery;
     public float Kick=>(2.6f*Mathf.Exp(-7*Age)*Mathf.Sin(16*Age)
@@ -33,11 +33,12 @@ internal sealed class Cleave
         this.veil=veil; this.eye=eye;
     }
 
-    internal void Begin()
+    internal void Begin(float strength=1,float speed=1)
     {
         // A second hold can overlap the tail of this slot's previous wave.
         // Even the earliest valid release is past recovery and suspension.
-        if(Charging || Age+Windup<Recovery) return;
+        if(Charging || Age+Windup/speed<Recovery) return;
+        power=strength;rate=speed;
         Charging=true;
         began=Time.unscaledTime;
         veil.Prime();
@@ -96,7 +97,7 @@ internal sealed class Cleave
             if(hits==0) at=wall;
             hits++;
         }
-        if(props.hunt.Sweep(origin,forward,right,previous,distance,walls,out var creature))
+        if(props.hunt.Sweep(origin,forward,right,previous,distance,walls,out var creature,power))
         {
             if(hits==0) at=creature;
             hits++;

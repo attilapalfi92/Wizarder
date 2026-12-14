@@ -17,10 +17,10 @@ internal sealed class Pyre
     internal Vector3 PlumeCenter=>plume.position;
     internal bool Burning=>plume.gameObject.activeSelf;
     Vector3 position,direction,right;
-    float carry,began,launchTime=-10,impact=-10,travel,last;
+    float rate,power,carry,began,launchTime=-10,impact=-10,travel,last;
     bool flying;
     public bool Charging {get;private set;}
-    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/.65f):0;
+    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)*rate/.65f):0;
     public bool Flying=>flying;
     public Vector3 Position=>position;
     public Vector3 Direction=>direction;
@@ -116,9 +116,10 @@ internal sealed class Pyre
         sparks.Play();
     }
 
-    public void Begin()
+    public void Begin(float strength=1,float speed=1)
     {
         if(!Ready) return;
+        power=strength; rate=speed;
         Charging=true;
         began=Time.unscaledTime;
         kindle.volume=0;
@@ -250,7 +251,7 @@ internal sealed class Pyre
         if(!solid)return;
         const float radius=4.5f;
         var loose=Physics.OverlapSphere(position,radius);
-        props.hunt.Blast(position,direction);
+        props.hunt.Blast(position,direction,power);
         props.buildings.Blast(position,direction);
         props.Blast(position,direction);
         paving.Break(position,direction);

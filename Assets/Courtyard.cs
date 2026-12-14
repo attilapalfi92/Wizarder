@@ -17,6 +17,7 @@ public sealed partial class Courtyard : MonoBehaviour
     float yaw,pitch; // View angles, independent of the wizard in third person.
     float bodyYaw,bodyPitch,travelYaw;
     Vector3 heldMove;
+    readonly Spellcraft craft=new();
     Cleave spell;
     Pyre pyre;
     bool fire;
@@ -114,7 +115,7 @@ public sealed partial class Courtyard : MonoBehaviour
         combat=new Combat();
         graves=new GraveBell(props,stone);
         elements=new Elements(transform,props);
-        for(int i=0;i<2;i++)
+        for(int i=0;i<3;i++)
         {
             var fx=new Veil(transform,props,i==0);
             veils.Add(fx);
@@ -399,6 +400,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(combat.Dead){CancelHold();return;}
         if(Ready)
         {
+            craft.Read(keys);
             if(keys.digit1Key.wasPressedThisFrame) Select(0);
             if(keys.digit2Key.wasPressedThisFrame) Select(1);
             if(keys.digit3Key.wasPressedThisFrame) Select(2);
@@ -426,17 +428,18 @@ public sealed partial class Courtyard : MonoBehaviour
     void BeginCast()
     {
         if(!Ready) return;
-        if(quick>=0) {elements.Begin(quick);return;}
+        if(quick>=0) {elements.Begin(quick,craft.Strength,craft.Rate);return;}
         if(fire)
         {
             pyre=discs.Find(d=>d.Ready && d.SinceImpact>1.8f)??NewDisc();
-            pyre.Begin();
+            pyre.Begin(craft.Strength,craft.Rate);
         }
         else
         {
-            int index=waves[0].Age>=waves[1].Age?0:1;
+            int index=0;
+            for(int i=1;i<waves.Count;i++)if(waves[i].Age>waves[index].Age)index=i;
             spell=waves[index]; veil=veils[index];
-            spell.Begin();
+            spell.Begin(craft.Strength,craft.Rate);
         }
     }
 
@@ -544,7 +547,7 @@ public sealed partial class Courtyard : MonoBehaviour
             Line(0,0,w,h);
         }
         GUI.color=new Color(.01f,.02f,.04f,.72f);
-        Line(24,24,222,66);
+        Line(24,24,222,86);
         GUI.color=new Color(.96f,.86f,.69f);
         label.fontSize=15;
         GUI.Label(new Rect(24,26,222,25),combat.Sandbox?"Free casting    /    F9 Combat":"Aurel     /     "+combat.Health+" HP     /     F9 Free",label);
@@ -554,6 +557,10 @@ public sealed partial class Courtyard : MonoBehaviour
         Line(39,56,1.92f*combat.Health,6);
         GUI.color=new Color(.47f,.83f,.88f);
         Line(39,71,192*combat.DodgeReady,3);
+        GUI.color=new Color(.8f,.86f,.94f);
+        label.fontSize=13;
+        GUI.Label(new Rect(24,78,222,24),$"Power {craft.Power}%  - +     Cast {craft.Speed}%  [ ]",label);
+        label.fontSize=15;
         var objective=graves.Objective(walker.transform.position);
         if(objective!=null)
         {
@@ -567,7 +574,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(Time.unscaledTime-flashNotice<2.4f)
         {
             GUI.color=new Color(.95f,.88f,.73f);
-            GUI.Label(new Rect(24,97,222,26),elements.Dim?"Reduced lightning flashes":"Full lightning flashes",label);
+            GUI.Label(new Rect(24,115,222,26),elements.Dim?"Reduced lightning flashes":"Full lightning flashes",label);
         }
         if(combat.Threat is {Alive:true} enemy && enemy.windup>0)
         {

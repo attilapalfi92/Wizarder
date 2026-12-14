@@ -26,7 +26,7 @@ internal sealed class Elements
         public Vector3 ground;
         public bool grounded;
         public readonly Vector3[] jumps=new Vector3[2];
-        public float born,impact,distance;
+        public float power,born,impact,distance;
         public AudioSource source;
         public bool struck,contact;
     }
@@ -40,10 +40,10 @@ internal sealed class Elements
     readonly AudioClip[] voices=new AudioClip[Book.Length];
     readonly AudioClip shatter=Resources.Load<AudioClip>("Audio/RimeBreak");
     readonly Collider[] nearby=new Collider[32];
-    float began;
+    float began,rate,power;
     int kind,sequence;
     public bool Charging{get;private set;}
-    public float Charge=>Charging?Clamp01((Time.unscaledTime-began)/Book[kind].time):0;
+    public float Charge=>Charging?Clamp01((Time.unscaledTime-began)*rate/Book[kind].time):0;
     internal bool Dim;
     public float Kick{get;private set;}
     public Elements(Transform eye,Breakables props)
@@ -62,8 +62,9 @@ internal sealed class Elements
         slots.Add(slot);
         return slot;
     }
-    public void Begin(int slot)
+    public void Begin(int slot,float strength=1,float speed=1)
     {
+        rate=speed;power=strength;
         kind=slot;began=Time.unscaledTime;Charging=true;
     }
     public void Cancel()=>Charging=false;
@@ -74,7 +75,7 @@ internal sealed class Elements
         Cancel();
         if(!launch)return;
         var s=Acquire();
-        s.kind=kind;s.dir=ray.direction;s.start=s.at=ray.origin;s.staff=hand;
+        s.power=power;s.kind=kind;s.dir=ray.direction;s.start=s.at=ray.origin;s.staff=hand;
         s.born=Time.unscaledTime;s.struck=false;s.distance=0;s.count=0;
         s.seed=++sequence*701;
         s.source.clip=voices[kind];
@@ -109,12 +110,12 @@ internal sealed class Elements
         var spec=Book[s.kind];
         if(s.kind==0)
         {
-            hunt.Hit(target,spec.damage,s.dir,1.85f);
+            hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir,1.85f);
             s.source.PlayOneShot(shatter,.86f);
             return;
         }
         var primary=hunt.Owner(target);
-        if(!hunt.Hit(target,spec.damage,s.dir))return;
+        if(!hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir))return;
         Hunt.Mob previous=null;
         int n=Physics.OverlapSphereNonAlloc(s.at,8,nearby,1<<12);
         for(int i=0;i<n && s.count<s.jumps.Length;i++)
@@ -124,7 +125,7 @@ internal sealed class Elements
             if(owner==null || owner==primary || owner==previous)continue;
             var center=mob.bounds.center;
             if(Physics.Linecast(s.at,center,Physics.DefaultRaycastLayers & ~(1<<12)))continue;
-            if(hunt.Hit(mob,24,(center-s.at).normalized))
+            if(hunt.Hit(mob,RoundToInt(s.power*24),(center-s.at).normalized))
             {
                 previous=owner;
                 s.jumps[s.count++]=center;
