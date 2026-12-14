@@ -72,7 +72,7 @@ Shader "Wizarder/Likeness"
        n=normalize(lerp(n,TransformObjectToWorldNormal(neck),lower));
        // Use a single pigment field on the two overlapping loops. Their
        // UV angles do not agree where the narrower neck meets the jaw.
-       float join=(1-smoothstep(.057,.079,i.local.y))*(1-smoothstep(-.031,.001,i.local.z));
+       float join=(1-smoothstep(.062,.079,i.local.y))*(1-smoothstep(-.018,.007,i.local.z));
        float tendon=abs(i.local.x)+i.local.y*.31;
        float muscle=1-.13*exp(-abs(tendon-.06)*170)-.065*smoothstep(.038,.082,i.local.y);
        base=lerp(base,float3(.486,.228,.158)*muscle,join);
@@ -94,10 +94,13 @@ Shader "Wizarder/Likeness"
            base=Blink(base,Orbit(q),_Blink);
        float skin=smoothstep(.065,.41,base.r);
        light=lerp(light,fill+.78*key,.55*socket);
+       // Cool shadows still carry a little red from scattering under the skin.
+       base*=lerp(1,float3(1.047,.982,1.01),skin);
        float3 c=base*(light+float3(.12,.054,.036)*(1-nl)*skin);
-       c+=.035*pow(saturate(dot(n,h)),39)*shadow*skin;
+       c+=float3(.032,.026,.025)*pow(saturate(dot(n,h)),39)*shadow*skin;
        float2 cornea=eye-float2(sign(q.x)*.094,.176);
-       c+=socket*(1-_Blink)*(.19*exp(-dot(cornea,cornea)*169)+.034*pow(saturate(dot(n,h)),21));
+       float catchlight=exp(-dot(cornea,cornea)*248);
+       c+=socket*(1-_Blink)*(.32*catchlight+.027*pow(saturate(dot(n,h)),21));
        c+=float3(.046,.058,.072)*edge*(.42+.58*day)*smoothstep(.0,.53,dot(n,l)+.28);
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(1,ao,.4),1);

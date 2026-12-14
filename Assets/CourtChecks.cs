@@ -690,6 +690,7 @@ public sealed partial class Courtyard : MonoBehaviour
             archive.Inspect(angle);
             Capture("Sitting"+angle);
         }
+        bool ok=!mage.StaffVisible;
         archive.Inspect(0);
         Capture("Likeness",native:true);
         mage.InspectLids(.58f);Capture("LidsPartial");
@@ -698,8 +699,9 @@ public sealed partial class Courtyard : MonoBehaviour
         archive.Inspect(39,true);
         Capture("Gesture");
         ToggleArchive();
-        Debug.Log("Portrait check complete");
-        Application.Quit(0);
+        ok &= mage.StaffVisible;
+        Debug.Log($"Portrait check staff restoration={ok}");
+        Application.Quit(ok?0:1);
     }
 
     IEnumerator ArtCheck()

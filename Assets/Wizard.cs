@@ -5,6 +5,7 @@ internal sealed partial class Wizard
 {
     readonly Transform root,torso,head,focus;
     internal void InspectLids(float amount)=>likeness?.Blink(amount);
+    internal bool StaffVisible { get=>focus.gameObject.activeSelf; set=>focus.gameObject.SetActive(value); }
     internal Vector3 PortraitCenter=>head.TransformPoint(0,.12f,0);
     readonly MeshFilter locks;
     readonly Mesh fieldHair,portraitHair;

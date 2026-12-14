@@ -24,6 +24,11 @@ internal sealed class Archive
         "Two hands pray for you. The other two are already measuring your shroud."
     };
     bool closeUp;
+    void FramePortrait(bool enabled)
+    {
+        closeUp=enabled;
+        mage.StaffVisible=!enabled;
+    }
     int index;
     float zoom,turn,height,fov;
     GUIStyle type;
@@ -56,6 +61,7 @@ internal sealed class Archive
     public void Leave()
     {
         Hide();
+        FramePortrait(false);
         dais.position=stage;
         camera.fieldOfView=fov;
         vault.sharedMaterial=sky;
@@ -72,7 +78,7 @@ internal sealed class Archive
     {
         Hide();
         index=(page+studies.Length+1)%(studies.Length+1);
-        closeUp=false;
+        FramePortrait(false);
         zoom=1;turn=index==0?15:27;height=0;
         if(index>0)
         {
@@ -90,7 +96,7 @@ internal sealed class Archive
         if(keys.rKey.wasPressedThisFrame)Show(index);
         if(index==0 && keys.pKey.wasPressedThisFrame)
         {
-            closeUp=!closeUp;
+            FramePortrait(!closeUp);
             zoom=1;turn=0;height=0;
         }
         var delta=mouse.delta.ReadValue();
@@ -101,7 +107,7 @@ internal sealed class Archive
     }
     internal void Inspect(float degrees,bool casting=false)
     {
-        closeUp=true;
+        FramePortrait(true);
         turn=degrees;
         Pose(casting);
     }
