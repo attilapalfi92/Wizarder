@@ -41,6 +41,88 @@ public sealed partial class Courtyard : MonoBehaviour
 
     // Batch players have no swap chain. Limit queued work to three frames and
     // drain at each boundary so a later scene never pays for earlier renders.
+    // Independent of the standard benchmark so older results stay comparable.
+    // Keep the seven subjects at fixed ranges and animate their actual rigs.
+    IEnumerator PackBenchmark(Camera cam)
+    {
+        cam.enabled=false;
+        QualitySettings.vSyncCount=0;
+        UniversalRenderPipeline.asset.renderScale=1;
+        Travel(0,-17,180);
+        var hunt=props.hunt;
+        cam.fieldOfView+=9;
+        var at=walker.transform.position;
+        float[] offsets={-5.9f,-3.82f,-1.21f,.35f,2.24f,4.59f,6.78f};
+        for(int i=0;i<offsets.Length;i++)
+        {
+            var mob=hunt.At(i);
+            float x=offsets[i],z=-25-(i%2)*1.61f;
+            mob.root.position=new(x,Marches.Height(x,z)+(i==2?3.21f:i==6?.21f:0),z);
+        }
+        hunt.Tick(at);
+        bool valid=true;
+        for(int i=0;i<offsets.Length;i++)
+        {
+            var mob=hunt.At(i);
+            mob.root.rotation=Quaternion.Euler(0,-offsets[i]*3,0);
+            mob.attention=.74f;
+            valid&=mob.Alive&&!mob.distant&&mob.root.gameObject.activeSelf;
+        }
+        transform.position=at+new Vector3(.4f,2.26f,-.55f);
+        transform.LookAt(at+new Vector3(.4f,1.78f,-8));
+        Physics.SyncTransforms();
+        var drake=hunt.At((int)CreatureArt.Species.Drake).root;
+        var perch=drake.position;
+        var heading=drake.rotation;
+        var planes=GeometryUtility.CalculateFrustumPlanes(cam);
+        for(int i=0;i<offsets.Length;i++)
+            valid&=GeometryUtility.TestPlanesAABB(planes,hunt.At(i).hitbox.bounds);
+        var rt=RenderTexture.GetTemporary(1920,1200,24);
+        var sync=new Texture2D(1,1);
+        cam.targetTexture=rt;
+        void Drain()
+        {
+            var prev=RenderTexture.active;
+            RenderTexture.active=rt;
+            sync.ReadPixels(new Rect(0,0,1,1),0,0,false);
+            RenderTexture.active=prev;
+        }
+        const int batches=80;
+        var samples=new double[batches];
+        var timer=new System.Diagnostics.Stopwatch();
+        for(int j=-8;j<batches;j++)
+        {
+            timer.Restart();
+            for(int k=0;k<3;k++)
+            {
+                for(int i=0;i<offsets.Length;i++)
+                {
+                    var mob=hunt.At(i);
+                    mob.stride+=.108f;
+                    if(mob.flight!=null)
+                    {
+                        drake.SetPositionAndRotation(perch,heading);
+                        mob.flight.Preview(mob,1f/60,true);
+                    }
+                    hunt.Animate(mob);
+                }
+                cam.Render();
+                yield return null;
+            }
+            Drain();
+            if(j>=0)samples[j]=timer.Elapsed.TotalMilliseconds/3;
+        }
+        double total=0;
+        foreach(double t in samples)total+=t;
+        System.Array.Sort(samples);
+        Debug.Log($"Seven live creatures at 1920x1200, full detail={valid}, {1000*batches/total:F1} fps, three-frame mean p95={samples[75]:F2} ms/frame");
+        cam.targetTexture=null;
+        RenderTexture.ReleaseTemporary(rt);
+        Destroy(sync);
+        Capture("HuntLineup");
+        Application.Quit(valid?0:1);
+    }
+
     IEnumerator Benchmark(Camera cam)
     {
         var rt=RenderTexture.GetTemporary(1920,1200,24);
