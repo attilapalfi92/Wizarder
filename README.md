@@ -1,8 +1,8 @@
 # Wizarder
 
-First- and third-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
+Third-person Gothic fantasy prototype for Windows. The Courtyard scene generates a moonlit spell-testing arena at runtime. See [vision.md](vision.md) for the design and [agent.md](agent.md) for the larger destruction milestone.
 
-Use **V** for the shoulder view. Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading while you look around. Change the movement keys or release and press again to steer relative to the new view. Aurel turns to aim while charging, and the cast follows the reticle. First-person movement always follows the view. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
+Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading while you look around. Change the movement keys or release and press again to steer relative to the new view. Aurel turns to aim while charging, and the cast follows the reticle. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
 
 ## Explore the Marches
 
@@ -14,7 +14,7 @@ Use **F5** for the first hunting ground, **F6** for the western graves, and **F7
 
 ## Camera and targeting
 
-Press **V** to switch between first person and a right-shoulder view. Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. Aurel wears his black hair long, with a pointed beard. His heartwood staff frames a pale stone in twisting roots. Watch the wrist turn as he gathers a spell, then snap forward on release.
+Move with **WASD** and aim with the mouse. The camera retracts near walls. The center reticle selects the target, and the spell travels from the wizard toward that point. Nearby cover can intercept your cast. Aurel wears his black hair long, with a pointed beard. His heartwood staff frames a pale stone in twisting roots. Watch the wrist turn as he gathers a spell, then snap forward on release.
 
 ## Structural damage
 
@@ -51,7 +51,7 @@ Try walking into the barrel beneath the courtyard lantern or the pails at the fi
 
 After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and topple one of the paired towers into its neighbor. The check runs with fixed physics steps and saves snapshots under `Logs`.
 
-Use `-batchmode -spellCheck` for a short check of both cameras, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` to `-veilTest` to cap the player at 30 FPS and render only the saved 960 × 600 snapshots. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
+Use `-batchmode -spellCheck` for a short check of shoulder targeting, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` to `-veilTest` to cap the player at 30 FPS and render only the saved 960 × 600 snapshots. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Bestiary
 
@@ -61,7 +61,7 @@ There are 73 creatures across the two regions. Follow the south road to meet the
 
 The PC profile starts at native resolution with SMAA. **F1** selects 67% render scale, **F2** selects 83% and **F3** restores native resolution. At 1920 × 1200 these correspond to approximately 1280 × 800, 1600 × 1000 and 1920 × 1200.
 
-Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and four casts per sample covering both cameras, fracture, fire, lightning, the courtyard, the valley and the basin. A fifth scene stresses the debris pool with seven simultaneous deaths and reports its own frame rate. The overall average includes that scene. The test synchronizes with the GPU every three rendered frames and at each scene boundary, so the final scene is timed independently. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
+Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and four casts per sample covering shoulder targeting, fracture, fire, lightning, the courtyard, the valley and the basin. A fifth scene stresses the debris pool with seven simultaneous deaths and reports its own frame rate. The overall average includes that scene. The test synchronizes with the GPU every three rendered frames and at each scene boundary, so the final scene is timed independently. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
 The courtyard uses 2K diffuse, OpenGL normal and packed occlusion, roughness and metalness maps from Poly Haven, released under CC0. Source assets are [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement), [Medieval Blocks 02](https://polyhaven.com/a/medieval_blocks_02) and [Dark Rock](https://polyhaven.com/a/dark_rock).
 

@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 internal sealed partial class Wizard
 {
-    readonly Transform root,torso,head,focus,viewGlove,viewStaff,viewPalm;
+    readonly Transform root,torso,head,focus;
     readonly Material hair=new Material(Resources.Load<Shader>("Raven"));
     readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2],shoes=new Transform[2];
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
@@ -21,7 +21,7 @@ internal sealed partial class Wizard
     public bool Visible=>root.gameObject.activeSelf;
     internal Vector3 Forward=>root.forward;
     public float StaffClearance=>focus.TransformPoint(Vector3.back*WizardArt.Heel).y-root.position.y;
-    public Vector3 Hand=>(Visible?focus:viewStaff).TransformPoint(Vector3.forward*WizardArt.Core);
+    public Vector3 Hand=>focus.TransformPoint(Vector3.forward*WizardArt.Core);
 
     const float Tau=2*PI;
     static float Bell(float t)=>Exp(-t*t);
@@ -314,24 +314,13 @@ internal sealed partial class Wizard
         }
         BindCoat();
         focus=WizardArt.Staff(elbows[1],material);
-        viewGlove=Object.Instantiate(elbows[1]);
-        viewStaff=viewGlove.GetChild(0);
-        viewPalm=Object.Instantiate(elbows[0]);
-        foreach(var arm in new[]{viewGlove,viewPalm})
-        {
-            foreach(var renderer in arm.GetComponentsInChildren<MeshRenderer>())
-                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            arm.gameObject.SetActive(false);
-        }
+
     }
 
     public void Pose(Vector3 at,float yaw,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null)
     {
         root.gameObject.SetActive(visible);
-        bool first=eye!=null && !visible;
-        viewGlove.gameObject.SetActive(first);
-        if(!first)viewPalm.gameObject.SetActive(false);
-        if(!visible && !first)return;
+        if(!visible && eye==null)return;
         float pace=gait.pace,step=gait.Swing,breath=Sin(Time.time*2.57f);
         // Sweep in, turn the wrist up and brace. On release the shoulder leads
         // the wrist, then the head and the coat settle on separate beats.
@@ -356,42 +345,6 @@ internal sealed partial class Wizard
         float pump=Cos(Tau*(gait.phase-.09f))*carry*(1-2*gait.reverse);
         float sway=Sin(Tau*gait.phase)*carry;
         float sprint=gait.run*carry;
-        if(first)
-        {
-            gait.heightKnown=false;
-            if(viewGlove.parent!=eye)viewGlove.SetParent(eye,false);
-            float brace=Clamp01(draw+.53f*wind+.47f*drive);
-            viewPalm.gameObject.SetActive(brace>.01f);
-            if(brace>.01f)
-            {
-                if(viewPalm.parent!=eye)viewPalm.SetParent(eye,false);
-                var palm=new Vector3(-.34f+.114f*brace+.063f*wind-.104f*drive,
-                    -.52f+.363f*brace+.011f*roll+.046f*wind,.45f+.083f*draw+.081f*wind);
-                palm+=new Vector3(-.074f*gather+.045f*Cos(orbit)*sustain,
-                    .103f*gather+.032f*Sin(orbit)*sustain,.066f*sustain);
-                // Reach from below the left edge of the view. Keep the elbow
-                // offscreen as the palm scoops up and rolls towards the disc.
-                viewPalm.localRotation=Quaternion.Euler(-109-25*brace+6*wind+6*sustain,
-                    25+16*wind-9*gather,4+roll*6+drive*12+9*gather);
-                viewPalm.localPosition=palm-viewPalm.localRotation*(Vector3.down*.318f);
-            }
-            var grip=new Vector3(.282f+.012f*step-.075f*wind+.033f*draw-.077f*drive,
-                -.265f+.01f*Abs(step)+.003f*breath+.059f*draw+.046f*drive-.028f*wind,
-                .432f-.043f*draw+.18f*drive);
-            grip+=new Vector3(.121f*gather+.034f*sustain,.066f*gather-.023f*roll*sustain,.051f*sustain);
-            // The hand absorbs the step while the camera and reticle stay steady.
-            grip+=new Vector3(.015f*sway-.026f*sprint-.014f*gait.turn,
-                -.013f*carry*Cos(2*Tau*gait.phase)+.015f*pump-.013f*sprint,
-                .038f*pump-.046f*sprint+.025f*gait.braking);
-            viewGlove.localRotation=Quaternion.Euler(-70-10*draw-21*drive,-19,8+wind*27);
-            viewGlove.localPosition=grip-viewGlove.localRotation*viewStaff.localPosition;
-            var angle=Quaternion.Euler(-38-(storm?1:-7)*draw+wind*10+flick*26+4*settle+roll,
-                -5+2*draw-9*wind-3*drive+step*2,14+draw*60-95*flick);
-            angle*=Quaternion.Euler(5*pump+13*sprint+4*gait.braking,3*sway+2*sprint-4*gait.turn,6*pump);
-            if(halo)angle*=Quaternion.Euler(15*gather+4*sustain,21*gather+6*sustain,-44*gather);
-            viewStaff.localRotation=Quaternion.Inverse(viewGlove.localRotation)*angle;
-            return;
-        }
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
         var hips=PlantFeet(draw,drive,eye!=null);
         float twist=draw*23-wind*16-drive*29+rest*9+gait.heading*.38f*(1-draw)-step*(7+5*gait.run);

@@ -1,6 +1,6 @@
 # Wizarder
 
-*A first-person wizard game where every spell can change the shape of the city.*
+*A third-person wizard game where every spell can change the shape of the city.*
 
 You stand in a moonlit courtyard, looking up at a stone house. A fireball tears through the ground floor. For a moment the upstairs windows hang in the air. Then the timber gives way, the roof pitches forward and a wave of dust rolls across the cobbles. When it clears, you can walk through the house. You raise a hand and the fallen stones rise with it.
 
@@ -78,7 +78,7 @@ The target PC has an Intel Core Ultra 7 155H, integrated Intel Arc graphics, 32 
 
 ## Roadmap
 
-1. **Playable foundation.** Build a compact Gothic courtyard with first-person movement, a two-storey house, a simple test projectile, a reset control and performance monitoring. Walk through a new opening and bring down a floor or roof by removing its support.
+1. **Playable foundation.** Build a compact Gothic courtyard with third-person movement, a two-storey house, a simple test projectile, a reset control and performance monitoring. Walk through a new opening and bring down a floor or roof by removing its support.
 2. **Destruction sandbox.** Expand the courtyard with a stone tower, wooden house, bridge, trees and barrels. Test material reactions, persistent rubble, terrain deformation and structural collapse under repeated impacts.
 3. **Spellcraft.** Add visible hands, charging and a polished fireball. Develop Area Slice and the other spells, then explore combinations, magical shields, sound and lighting.
 4. **Combat and progression.** Introduce enemies, combat AI, mana, spell customization, objectives and larger environments. Build encounters that reward changing the terrain.

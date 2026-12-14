@@ -129,6 +129,9 @@ internal sealed class Pyre
         float reach=Mathf.Clamp01(.72f*focus/Projection);
         float shoulder=Mathf.Clamp01(Vector3.Dot(eye.position-pivot,eye.right));
         var offset=(eye.forward*Projection-eye.up*.515f+eye.right*(shoulder*.57f))*reach;
+        // At arm's length the shoulder ray and the caster ray diverge sharply.
+        // Form inside the line of sight so the rim exits straight into the contact.
+        offset=Vector3.Lerp(ray.direction*(.58f*focus),offset,Mathf.SmoothStep(0,1,(focus-1.65f)/2.3f));
         // Never form the projectile on the far side of nearby cover.
         if(Physics.SphereCast(pivot,.19f,offset.normalized,out var cover,offset.magnitude,
             Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))

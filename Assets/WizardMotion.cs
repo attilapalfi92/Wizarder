@@ -146,7 +146,7 @@ internal sealed partial class Wizard
         if(gait.turnPhase>=1)gait.stepping=false;
     }
 
-    // Advance once per controller move, even in first person. Changing camera
+    // Advance once per controller move. Orbiting the camera
     // or recomputing a shot can pose the same instant several times.
     public void Advance(Vector3 delta,float yaw,float dt,bool grounded)
     {

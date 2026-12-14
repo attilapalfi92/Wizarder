@@ -1,6 +1,6 @@
 # Wizarder
 
-Wizarder is a wizard game with first-person and over-the-shoulder camera options set in an original Gothic horror world. The player should feel powerful enough to reshape the streets they walk through. Spectacular magic and a fully destructible environment are the core of the game.
+Wizarder is a wizard game with a third-person shoulder camera set in an original Gothic horror world. The player should feel powerful enough to reshape the streets they walk through. Spectacular magic and a fully destructible environment are the core of the game.
 
 ## Current priority
 
@@ -66,7 +66,7 @@ The long-term goal is to let players cut, breach or collapse buildings, props an
 
 **Reality Fracture** uses cuts aligned with the full 3D aim direction, brief suspension and delayed separation. Preserve its full-screen charge lens and the link between wave travel and damage. Test previously separated fragments and rows of supported props.
 
-**Cinder Halo** uses the same full-charge input. Keep the forming disc below the aiming point. Tilt the vortex toward the caster at 47° while charging. Turn it edge-first during the stationary merge. During flight the velocity must stay in the plane of the disc, with a continuous left roll of 9° per metre around the travel axis and a thin volumetric rim. Preserve the deep ember reds around the hotter filaments. Draw the surrounding 1.5 m ring of volumetric fire into the held disc over 0.25 s. Lock the disc center to the collision path from the held position to the target chosen on release. Check both cameras while turning after launch. On impact, carry debris forward and deflect the expanding fire and embers along the hit surface. Let the smoke rise as the flames die. Check direct and grazing impacts in the Windows player. Protect color and texture in the brightest areas and keep the impact audio distinct from the launch.
+**Cinder Halo** uses the same full-charge input. Keep the forming disc below the aiming point. Tilt the vortex toward the caster at 47° while charging. Turn it edge-first during the stationary merge. During flight the velocity must stay in the plane of the disc, with a continuous left roll of 9° per metre around the travel axis and a thin volumetric rim. Preserve the deep ember reds around the hotter filaments. Draw the surrounding 1.5 m ring of volumetric fire into the held disc over 0.25 s. Lock the disc center to the collision path from the held position to the target chosen on release. Check the shoulder camera while turning after launch. On impact, carry debris forward and deflect the expanding fire and embers along the hit surface. Let the smoke rise as the flames die. Check direct and grazing impacts in the Windows player. Protect color and texture in the brightest areas and keep the impact audio distinct from the launch.
 
 **The Marches** extend south through the open gate behind spawn. The west has fog, graves and bare trees. The brighter eastern valley has grass, amber canopies and a raised aqueduct. Farther south, the sandstone observatory and fossil galleries sit beneath an eclipse. Check new art in the graveyard, valley and basin. All standing trees respond to cuts, blasts and direct elemental hits. Check that the foliage stays with the falling trunk and reset restores the original collision. Keep the open route clear and test it with the actual character controller.
 
@@ -84,11 +84,11 @@ Use the [library guide](LIBRARY.md) to locate editable models, materials, sounds
 
 ## Camera and casting
 
-Keep both camera modes available for comparison with V. In third person keep the orbit independent of the wizard's facing and travel. Sample the camera heading when the movement keys change. Let the wizard turn toward a cast without steering a held run. In first person update movement from the current view every frame. Test that fire and fracture aim from the caster to the camera reticle, respect nearby cover and allow immediate recharging after release. A flying spell must retain its own trajectory, timing and effects while another spell charges. Keep character designs, equipment and animation original.
+Use third person only. Keep the orbit independent of the wizard's facing and travel. Sample the camera heading when the movement keys change. Let the wizard turn toward a cast without steering a held run. Test that fire and fracture aim from the caster to the camera reticle, respect nearby cover and allow immediate recharging after release. A flying spell must retain its own trajectory, timing and effects while another spell charges. Keep character designs, equipment and animation original.
 
 ## Wizard movement
 
-Preserve the current movement speeds and the reticle position. Advance the gait from the controller displacement once per move. Keep the feet grounded during the support phase and let the knees lift the front of the coat. The free hand, staff and hair should follow through without moving the first-person camera. Run the Windows player with `-batchmode -motionCheck` and inspect [the stride loops](Tools/Movement.html) when tuning the animation.
+Preserve the current movement speeds and the reticle position. Advance the gait from the controller displacement once per move. Keep the feet grounded during the support phase and let the knees lift the front of the coat. The free hand, staff and hair should follow through without moving the shoulder camera. Run the Windows player with `-batchmode -motionCheck` and inspect [the stride loops](Tools/Movement.html) when tuning the animation.
 
 ## Physical destruction
 

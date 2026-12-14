@@ -17,7 +17,7 @@ public sealed partial class Courtyard : MonoBehaviour
     Vector3 heldMove;
     Cleave spell;
     Pyre pyre;
-    bool fire,third;
+    bool fire;
     Elements elements;
     int quick=-1;
     void Select(int index)
@@ -144,6 +144,8 @@ public sealed partial class Courtyard : MonoBehaviour
         else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-artCheck"))
         {
             testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
             StartCoroutine(ArtCheck());
         }
         else if(testing)
@@ -170,8 +172,8 @@ public sealed partial class Courtyard : MonoBehaviour
         walker.transform.position=new Vector3(0,.02f,-6.35f);
         walker.enabled=true;
         yaw=travelYaw=bodyYaw=bodyPitch=0; pitch=-3.6f;
-        PositionCamera();
         Physics.SyncTransforms();
+        LookAtTarget(new Vector3(0,2,0));
     }
 
     void Travel(float x,float z,float facing)
@@ -190,30 +192,17 @@ public sealed partial class Courtyard : MonoBehaviour
     {
         var pivot=walker.transform.position+Vector3.up*1.6f;
         transform.rotation=Quaternion.Euler(pitch-recoil,yaw,0);
-        transform.position=pivot;
-        if(third)
-        {
-            Vector3 offset=transform.rotation*new Vector3(1.04f,.12f,-3.24f);
-            if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
-                offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
-            transform.position+=offset;
-        }
-        mage.Pose(walker.transform.position,third?bodyYaw:yaw,Charge,Time.unscaledTime-gesture,
-                  third && Vector3.Distance(transform.position,pivot)>.78f,Charging?Selected:releasedSpell,
-                  third?bodyPitch:pitch,transform);
+        Vector3 offset=transform.rotation*new Vector3(1.04f,.12f,-3.24f);
+        if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
+            offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
+        transform.position=pivot+offset;
+        mage.Pose(walker.transform.position,bodyYaw,Charge,Time.unscaledTime-gesture,
+                  offset.sqrMagnitude>.78f*.78f,Charging?Selected:releasedSpell,bodyPitch,transform);
     }
 
-    void ToggleCamera()
+    // Converge the offset shoulder camera on a world point at spawn and in scene checks.
+    void LookAtTarget(Vector3 target)
     {
-        // Preserve the world point under the reticle across a change of viewpoint.
-        Vector3 target=Physics.Raycast(transform.position,transform.forward,out var hit,150)
-            ?hit.point:transform.position+transform.forward*150;
-        if(!third)
-        {
-            bodyYaw=yaw;
-            bodyPitch=Charging?pitch:0;
-        }
-        third=!third;
         for(int i=0;i<4;i++)
         {
             PositionCamera();
@@ -245,19 +234,14 @@ public sealed partial class Courtyard : MonoBehaviour
     // Orbiting and switching speed leave a held direction alone.
     Vector3 TravelDirection(Vector3 keys)
     {
-        if(!third || keys!=heldMove)travelYaw=yaw;
+        if(keys!=heldMove)travelYaw=yaw;
         heldMove=keys;
         return Quaternion.Euler(0,travelYaw,0)*keys.normalized;
     }
 
     void AdvanceWizard(Vector3 previous,float dt,float turnTime)
     {
-        if(!third)
-        {
-            bodyYaw=yaw;
-            bodyPitch=pitch;
-        }
-        else if(Charging)
+        if(Charging)
         {
             bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,yaw,turnTime*1350);
             bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,pitch,turnTime*630);
@@ -297,7 +281,6 @@ public sealed partial class Courtyard : MonoBehaviour
             return;
         }
         if(keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
-        if(keys.vKey.wasPressedThisFrame) ToggleCamera();
         if(keys.rKey.wasPressedThisFrame) ResetCourt();
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
@@ -360,7 +343,6 @@ public sealed partial class Courtyard : MonoBehaviour
     Ray Aim()
     {
         var ray=new Ray(transform.position,transform.forward);
-        if(!third) return ray;
         Vector3 from=walker.transform.position+Vector3.up*1.6f;
         Vector3 target=Physics.Raycast(ray,out var hit,150)?hit.point:ray.GetPoint(150);
         // Cover between the shoulder and the reticle still blocks the shot.
@@ -446,7 +428,7 @@ public sealed partial class Courtyard : MonoBehaviour
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-4   Spell   |   Hold LMB   |   V   View   |   WASD   Move   |   Shift   Run   |   R   Reset   |   F8   Archive   |   Esc   Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"1-4   Spell   |   Hold LMB   |   WASD   Move   |   Shift   Run   |   R   Reset   |   F8   Archive   |   Esc   Exit",label);
     }
 
     // Delay PNG compression until after impact to avoid skipping the passing wave.
@@ -500,7 +482,7 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         foreach(float scale in new[]{1f,.8333f,.667f})
         {
-            third=false; Select(0);
+            Select(0);
             UniversalRenderPipeline.asset.renderScale=scale;
             ResetCourt();
             for(int i=0;i<16;i++){ cam.Render(); yield return null; }
@@ -524,7 +506,6 @@ public sealed partial class Courtyard : MonoBehaviour
                 {
                     fire=true;
                     ResetCourt();
-                    ToggleCamera();
                     BeginCast();
                 }
                 else if(cycle==3)
@@ -534,7 +515,6 @@ public sealed partial class Courtyard : MonoBehaviour
                 }
                 else if(cycle==4)
                 {
-                    third=false;
                     ResetCourt();
                     Travel(0,-17,180);
                     pitch=7;
@@ -582,7 +562,6 @@ public sealed partial class Courtyard : MonoBehaviour
     IEnumerator MotionCheck(Camera cam)
     {
         yield return null;
-        third=true;
         ResetCourt();
         ToggleArchive();
         const int w=288,h=336;
@@ -719,14 +698,12 @@ public sealed partial class Courtyard : MonoBehaviour
             Vector3.Dot(pyre.Direction,(aimPoint-pyre.LaunchPoint).normalized)>.9999f;
         TravelDirection(Vector3.zero);
         orbit &= Vector3.Dot(TravelDirection(Vector3.forward),Vector3.right)>.9999f;
-        ToggleCamera();
         yaw=180;
-        bool first=!third && Vector3.Dot(TravelDirection(Vector3.forward),Vector3.back)>.9999f;
-        Debug.Log($"Free orbit={orbit}, run displacement={moved}, sideways cast={aim}, first person={first}");
-        ok &= orbit && aim && first;
-        third=true;
+        orbit &= Vector3.Dot(TravelDirection(Vector3.forward),Vector3.right)>.9999f;
+        Debug.Log($"Free orbit={orbit}, run displacement={moved}, sideways cast={aim}");
+        ok &= orbit && aim;
         // Switch from diagonal sprint to reverse travel while sustaining
-        // a cast. Test both views and a stopped controller against the monument.
+        // a cast. Test a stopped controller against the monument.
         ResetCourt();
         for(int i=0;i<156;i++)
         {
@@ -756,8 +733,8 @@ public sealed partial class Courtyard : MonoBehaviour
             hips=next;
             if(i==28)
             {
-                mage.Pose(at,yaw,0,10,false,0,0,transform);
-                Capture("FirstRun");
+                PositionCamera();
+                Capture("ShoulderRun");
             }
         }
         ok &= jump<.04f && mage.AtRest;
@@ -770,7 +747,7 @@ public sealed partial class Courtyard : MonoBehaviour
     {
         yield return null;
         Capture("Staff");
-        third=true; PositionCamera();Capture("Raven");
+        PositionCamera();Capture("Raven");
         ToggleArchive();
         Capture("Aurel");
         transform.SetPositionAndRotation(new Vector3(.22f,901.65f,-90.32f),Quaternion.Euler(1,198,0));
@@ -778,7 +755,6 @@ public sealed partial class Courtyard : MonoBehaviour
         ToggleArchive();
         bool ok=mage.StaffClearance>.01f && mage.StaffClearance<.13f;
         Debug.Log($"Staff clearance {mage.StaffClearance} m");
-        third=false;
         ResetCourt();
         Select(1);
         yield return null; // Account for the archive captures before timing cancellation.
@@ -792,7 +768,8 @@ public sealed partial class Courtyard : MonoBehaviour
         PositionCamera();LateUpdate();Capture("FireGather");
         yield return new WaitForSecondsRealtime(.38f);
         PositionCamera();LateUpdate();Capture("FireHeld");
-        ToggleCamera();LateUpdate();Capture("FireCircle");
+        yaw+=42;PositionCamera();LateUpdate();Capture("FireCircle");
+        LookAtTarget(new Vector3(0,2,0));LateUpdate();
         ok &= pyre.RingVisible && pyre.Charge==1;
         Debug.Log($"Fire ready: ring={pyre.RingVisible}, charge={pyre.Charge}");
         yield return null;
@@ -827,7 +804,6 @@ public sealed partial class Courtyard : MonoBehaviour
         ok &= !pyre.RingVisible && !pyre.Flying && !pyre.Burning;
         // View a grazing hit from the side. Smoke and sparks should sweep
         // along the road even when the camera leaves the launch position.
-        third=false;
         Travel(0,-17,180);
         // Isolate the ground response from the creature normally on the trail.
         props.hunt.At(0).root.gameObject.SetActive(false);
@@ -853,19 +829,20 @@ public sealed partial class Courtyard : MonoBehaviour
         ResetCourt();
         ok &= !pyre.Burning;
         // Aim at the near face of the monument from inside the normal projection distance.
-        third=false;
         PositionCamera();
         bool near=Physics.Raycast(Aim(),out var face,10) && face.rigidbody==pieces[0].body;
         walker.enabled=false;
-        walker.transform.position+=transform.forward*(face.distance-1.12f);
+        walker.transform.position+=Aim().direction*(face.distance-1.12f);
         walker.enabled=true;
-        PositionCamera();
+        LookAtTarget(face.point);
+        var closeRay=Aim();
+        near &= Physics.Raycast(closeRay,out var close,2) && close.rigidbody==pieces[0].body;
         BeginCast();
         yield return new WaitForSecondsRealtime(.71f);
         LateUpdate();
         var held=pyre.DiscCenter;
         ReleaseCast();
-        near &= Vector3.Dot(pyre.Direction,transform.forward)>.7f && Vector3.Distance(pyre.LaunchPoint,held)<.001f;
+        near &= Vector3.Dot(pyre.Direction,closeRay.direction)>.99f && Vector3.Distance(pyre.LaunchPoint,held)<.001f;
         yield return new WaitForSecondsRealtime(.5f);
         near &= !pyre.Flying && pieces.Count==2;
         Debug.Log($"Halo close shot passed={near}");
@@ -874,9 +851,8 @@ public sealed partial class Courtyard : MonoBehaviour
         // Track actual rendered and physical centres while looking away after release.
         for(int mode=0;mode<2;mode++)
         {
-            third=mode==1;
             Travel(0,-17,180);
-            pitch=-23;PositionCamera();
+            pitch=mode==0?-23:-38;PositionCamera();
             yield return null;
             BeginCast();
             yield return new WaitForSecondsRealtime(.7f);
@@ -894,7 +870,7 @@ public sealed partial class Courtyard : MonoBehaviour
             while(pyre.Flying && last<22)
             {
                 yield return null;
-                yaw+=.12f;
+                yaw+=mode==0?.12f:-.31f;
                 PositionCamera();LateUpdate();
                 var delta=pyre.DiscCenter-start;
                 float distance=Vector3.Dot(delta,line);
@@ -923,16 +899,14 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         for(int k=0;k<Elements.Book.Length;k++)
         {
-            third=false;
             ResetCourt();
             Travel(0,-17,180);
             var prey=props.hunt.At(0);
             var other=props.hunt.At(1);
             other.root.position=prey.root.position+Vector3.right*2.3f;
             Physics.SyncTransforms();
-            transform.LookAt(prey.Center);
-            pitch=Mathf.DeltaAngle(0,transform.eulerAngles.x);
-            yaw=transform.eulerAngles.y;
+            LookAtTarget(prey.Center);
+            bodyYaw=yaw;bodyPitch=pitch;
             Select(2+k);
             BeginCast();ReleaseCast();
             ok &= !Charging && prey.hp==prey.data.Health;
@@ -943,8 +917,8 @@ public sealed partial class Courtyard : MonoBehaviour
             Capture(name+"Ready");
             if(k==0)
             {
-                ToggleCamera();
-                Capture(name+"Raised");
+                yaw+=30;PositionCamera();Capture(name+"Raised");
+                LookAtTarget(prey.Center);
             }
             // Exclude the cost of compressing the charge frame from flight time.
             yield return null;
@@ -1009,7 +983,7 @@ public sealed partial class Courtyard : MonoBehaviour
     IEnumerator ArtCheck()
     {
         yield return null;
-        third=true; PositionCamera(); Capture("Shoulder");
+        PositionCamera(); Capture("Shoulder");
         ToggleArchive();
         Capture("CourtSorcerer");
         var front=transform.position;
@@ -1022,7 +996,6 @@ public sealed partial class Courtyard : MonoBehaviour
             Capture("Study"+(CreatureArt.Species)i);
         }
         ToggleArchive();
-        third=false;
         Travel(0,-17,180);
         for(int i=0;i<CreatureArt.Catalog.Length;i++)
         {
@@ -1168,9 +1141,8 @@ public sealed partial class Courtyard : MonoBehaviour
         fireOk &= pyre.Flying;
         ResetCourt();
         fireOk &= !pyre.Flying && pyre.Ready;
-        third=false; fire=true;
+        fire=true;
         ResetCourt();
-        ToggleCamera();
         Capture("Shoulder");
         transform.position=walker.transform.position+new Vector3(0,1.11f,2.65f);
         transform.LookAt(walker.transform.position+Vector3.up*.94f);
@@ -1190,10 +1162,6 @@ public sealed partial class Courtyard : MonoBehaviour
         yield return new WaitForSecondsRealtime(.63f);
         shoulder &= pieces.Count==2;
         ResetCourt();
-        ToggleCamera();
-        shoulder &= !third;
-        ResetCourt();
-        third=false;
         pitch=-65;
         PositionCamera();
         BeginCast();
@@ -1232,8 +1200,8 @@ public sealed partial class Courtyard : MonoBehaviour
         collapse &= floor.obj.activeSelf && floor.above[0].obj.activeSelf && floor.collider.sharedMesh==floor.original;
         var pier=structures.Find("Aqueduct pier");
         var targetPoint=pier.collider.bounds.center+Vector3.up*1.1f;
-        transform.position=new Vector3(targetPoint.x,Marches.Height(targetPoint.x,targetPoint.z+12)+2.3f,targetPoint.z+12);
-        transform.LookAt(targetPoint);
+        Travel(targetPoint.x,targetPoint.z+12,180);
+        LookAtTarget(targetPoint);
         Capture("PierBefore");
         BeginCast();
         yield return new WaitForSecondsRealtime(.7f);
@@ -1256,8 +1224,8 @@ public sealed partial class Courtyard : MonoBehaviour
             transform.LookAt(mob.Center+Vector3.up*.15f);
             Capture(mob.species.ToString());
         }
-        transform.position=prey.Center+new Vector3(.53f,1,5);
-        transform.LookAt(prey.Center);
+        Travel(prey.Center.x,prey.Center.z+5,180);
+        LookAtTarget(prey.Center);
         fire=false;
         BeginCast();
         yield return new WaitForSecondsRealtime(.72f);
@@ -1276,8 +1244,8 @@ public sealed partial class Courtyard : MonoBehaviour
             var other=hunt.At(1);
             other.root.position=prey.root.position+Vector3.right*1.62f;
             Physics.SyncTransforms();
-            transform.position=prey.Center+new Vector3(.2f,1.1f,5);
-            transform.LookAt(prey.Center);
+            Travel(prey.Center.x,prey.Center.z+5,180);
+            LookAtTarget(prey.Center);
             Select(k+2); BeginCast();ReleaseCast();
             magic &= !Charging && prey.hp==prey.data.Health;
             BeginCast();
