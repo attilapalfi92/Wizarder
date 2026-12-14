@@ -7,11 +7,10 @@ using static CreatureArt;
 // arc, twelve on the outer arc and a single lens over the brow.
 internal sealed class Observer
 {
-    static readonly Definition profile=new("The Witness",164,.82f,1,2.11f,.41f,"quatrefoil_jacquard_fabric");
     static readonly Color ivory=new(.49f,.31f,.184f,.43f),sinew=new(.19f,.061f,.036f,.71f),
         brass=new(.29f,.137f,.04f,.91f),clot=new(.053f,.013f,.012f,.78f);
-    static Mesh bones,eyes;
-    static Material cornea;
+    Mesh bones,eyes;
+    Material cornea;
     readonly Renderer lids;
     readonly MaterialPropertyBlock state=new();
     readonly Transform crown;
@@ -22,11 +21,22 @@ internal sealed class Observer
     internal bool Seen {get;private set;}
     internal Hunt.Mob Host=>host;
 
-    internal Observer(Hunt.Mob m,bool study=false)
+    internal Observer(Hunt.Mob m,Observer original=null)
     {
-        host=m;m.data=profile;
+        host=m;
+        // Let the Archive borrow the field model. End their lifetime with
+        // this court, even when entering Play Mode without a domain reload.
+        if(original==null)
+        {
+            m.data=new Definition("The Witness",164,.82f,1,2.11f,.41f,"quatrefoil_jacquard_fabric");
+            Carve();
+        }
+        else
+        {
+            m.data=original.host.data;
+            eyes=original.eyes;bones=original.bones;cornea=original.cornea;
+        }
         var head=m.root.Find("Head");
-        if(!bones)Carve();
         crown=new GameObject("Sighting ribs").transform;
         crown.SetParent(head,false);
         crown.gameObject.layer=m.root.gameObject.layer;
@@ -38,7 +48,7 @@ internal sealed class Observer
         lids=lens.AddComponent<MeshRenderer>();
         lids.sharedMaterial=cornea;
         lids.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        if(!study)
+        if(original==null)
         {
             m.mouth=crown.gameObject.AddComponent<SphereCollider>();
             m.mouth.center=new(0,.225f,.11f);
@@ -88,7 +98,7 @@ internal sealed class Observer
         SetEyes(host.stun>0 || closed>0?0:sees?1:.42f);
     }
 
-    static void Carve()
+    void Carve()
     {
         var frame=new Shape();
         var lenses=new Shape();

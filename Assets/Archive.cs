@@ -86,7 +86,7 @@ internal sealed class Archive
         {
             bool last=index==studies.Length;
             var sample=studies[index-1]??=hunt.Instance(last?CreatureArt.Species.Mourner:(CreatureArt.Species)(index-1));
-            if(last)witness??=new Observer(sample,true);
+            if(last)witness??=new Observer(sample,hunt.Witness);
             sample.hitbox.enabled=false;
             if(sample.mouth)sample.mouth.enabled=false;
             sample.root.gameObject.SetActive(true);
