@@ -2,7 +2,7 @@
 
 The Windows player assembles the world from shared meshes, local textures and C# builders at startup. Open the [Courtyard scene](Assets/Scenes/Courtyard.unity) to play. The builders produce runtime objects. They are available for reuse in code and do not depend on a network connection.
 
-Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the wizard and creates display instances of creatures as needed. These instances have disabled colliders and stay outside the combat registry. The player reuses each one on subsequent visits. See [the controls](README.md#character-archive).
+Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the wizard and creates display instances of creatures as needed. These instances have disabled colliders and stay outside the combat registry. The player reuses each one on subsequent visits. In the field, creatures share a second set of lighter meshes beyond 22 m and return to full detail inside 18 m. The close portrait uses the full hair mesh. The older short hair exports live under Tools/HeadSources. See [the controls](README.md#character-archive).
 
 ## Find an asset
 
@@ -12,6 +12,9 @@ Press **F8** to browse live models. [Archive.cs](Assets/Archive.cs) reuses the w
 | Sculpted parts | [Shape.cs](Assets/Shape.cs) | Build smooth surfaces from cross sections and parametric grids. Use `Seam` for piping or veins and `Curve` for tapered organic forms. Mount one mesh per animated joint. |
 | Creatures | [CreatureArt.cs](Assets/CreatureArt.cs), [Anatomy.cs](Assets/Anatomy.cs), [Revenants.cs](Assets/Revenants.cs), [corrupted anatomy](Assets/Nightmare.cs), [Bestiary shader](Assets/Resources/Bestiary.shader) | Each species has one shared template with a capsule, material, named limbs and head. The skin is projected in local space. |
 | Encounters | [Hunt.cs](Assets/Hunt.cs), [Remains.cs](Assets/Remains.cs) | Spawn, move, freeze, damage, dismember and reset. Creature hitboxes use layer 12. Debris uses the Ignore Raycast layer. |
+| Flight | [DrakeFlight.cs](Assets/DrakeFlight.cs) | Each wing has shoulder, elbow, wrist and finger weights. The body banks with speed and turn rate. Flapping, gliding, tuck and recovery respond to the flight state. |
+| Combat | [Combat.cs](Assets/Combat.cs), [impact contacts](Assets/MobContact.cs), [western shrine](Assets/GraveBell.cs) | The warning and attack phases share a committed direction. A creature owns all its hit volumes. Damage from physics is resolved outside contact callbacks. |
+| Positional sound | [WorldAudio.cs](Assets/WorldAudio.cs), [cue generator](Tools/Score.cjs) | Twelve reusable voices for footsteps, taps, wings, warnings, impacts and the shrine. |
 | Quick casts | [Elements.cs](Assets/Elements.cs), [ElementArt.cs](Assets/ElementArt.cs), [SpellMesh.cs](Assets/SpellMesh.cs), [Arc shader](Assets/Resources/Arc.shader), [Rime shader](Assets/Resources/Rime.shader) | The book sets charge time, range, damage, color and audio key. Each shot owns its release point, impact time and visual state. |
 | Heavy spells | [Cleave.cs](Assets/Cleave.cs), [Veil.cs](Assets/Veil.cs), [Pyre.cs](Assets/Pyre.cs), [fire circle](Assets/Resources/FireCircle.shader), [impact](Assets/Resources/Pyre.shader), [shared volume code](Assets/Resources/Cinder.hlsl) | The wave cuts along the aimed plane. Cinder Halo shares a 3D noise field across the ring, disc and impact plume. The disc travels in a straight line until collision or range expiry. |
 | Spell recordings | [Audio](Assets/Resources/Audio), [renderer](Tools/Render-Veilcleave.cjs) | Run `node Tools/Render-Veilcleave.cjs` to rebuild the stereo clips. |

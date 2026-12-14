@@ -100,6 +100,12 @@ Use the Windows player with `-batchmode -physicsCheck` for fixed-step drop, fric
 
 When changing reset behavior, run `-batchmode -resetCheck`. In play, R cancels casts and retires debris with the walker disabled. The next Update restores the saved court and resumes simulation. Keep cached, intact paving and monument geometry separate from disposable fragments. The synchronous startup and fixed-step helpers bypass the frame boundary, so the physics check alone does not cover the interactive path.
 
+## Combat and flight checks
+
+Use the F9 free-casting toggle when isolating movement or a spell. In combat, keep telegraphs, committed directions, sweeps and damage synchronized. The Archive uses unscaled time while world simulation pauses. Preserve the 73-creature budget, the full-detail Archive and the shared far meshes. Check Bell Drake wrist lag, folding membranes, bank and recovery in motion. The five-second shrine blessing and both gate unlock paths must reset with the towers.
+
+Run `-batchmode -flightCheck` for a fixed-step flight path and wing captures. Run `-batchmode -combatCheck` for damage, cover, dodge and shrine checks. The wider `-veilTest -lowImpact` now exercises four rapid Fractures and mixed cast cancellation. Most older player checks are in Assets/CourtChecks.cs. Test a live dodge during a windup separately from the fixture.
+
 ## Working practices
 
 The user wants each completed change committed and pushed to the configured remote. Check the branch and working tree before staging.

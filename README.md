@@ -4,6 +4,12 @@ Third-person Gothic fantasy prototype for Windows. The Courtyard scene generates
 
 Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading while you look around. Change the movement keys or release and press again to steer relative to the new view. Aurel turns to aim while charging, and the cast follows the reticle. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
 
+## Surviving a hunt
+
+Combat starts enabled. Follow the amber warning as an enemy winds up. **Space** dodges along your movement direction or steps back from a standstill. A dodge cancels your current hold. Already released spells continue. The blue bar refills in 0.94 seconds. Injuries heal gradually after eight seconds without taking a hit. **R** restores the world after defeat.
+
+Use **F9** to switch between combat and free casting. Free casting restores Aurel's health and lets you practise without enemy attacks. **F10** reduces lightning flash intensity. **F8** pauses the world and opens the Archive.
+
 ## Explore the Marches
 
 Turn around at spawn and walk south through the open fence. Hold **Left Shift** to run. The path opens onto 240 × 384 m of open country. Follow the cross trails west to the misty graves and paired spires or east to the amber groves and raised aqueduct. Supply caches, statues, headstones and trees provide outdoor targets. Look for shrines and extra supplies along both cross trails. The land and scattered outcrops are fixed scenery.
@@ -11,6 +17,10 @@ Turn around at spawn and walk south through the open fence. Hold **Left Shift** 
 Keep going south into the Sunstone Basin. The twelve censers mark the road to the ruined observatory. Break its central support to bring down three bronze rings. East of the observatory, curved fossils rise above the dust. Basalt pillars mark the western ridge.
 
 Use **F5** for the first hunting ground, **F6** for the western graves, and **F7** for the observatory. Travel cancels active spells and preserves damage. **R** returns to the courtyard and resets the world.
+
+### The western reliquary
+
+Press **F6** or follow the western trail toward the paired towers. The Palehart charges between the headstones. Follow the path between the spires and defeat the Cairn Keeper or bring down the west tower by striking its base. Heavy falling masonry can stagger or kill creatures. Once the grille sinks, approach the glowing basin beyond it to restore your health and gain five seconds of protection. **R** restores the gate, the shrine, the guardian and the spires.
 
 ## Camera and targeting
 
@@ -33,19 +43,21 @@ Use **1–4** or scroll between spells while ready. Hold left mouse until the re
 | 3 | Rime Swarm | 0.16 s | 26 | 64 ice fragments, 1.85 s slow |
 | 4 | Forked Sky | 0.29 s | 38 + 24 per jump | Lightning arcs to two nearby targets |
 
-Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
+Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across against creatures. Its narrower core checks terrain and cover. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
 
-Cinder Halo raises a 1.5 m ring of fire around the caster as a steeply tilted, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It tips edge-first before launch and flies straight toward the target at 23 m/s. It rolls continuously left at 9° per metre around its line of flight, keeping the rim forward. A direct hit drives debris forward. A glancing hit sends flame and embers along the surface before the smoke rises. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
+Cinder Halo raises a 1.5 m ring of fire around the caster as a steeply tilted, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It tips edge-first before launch and flies straight toward the target at 23 m/s. It rolls continuously left at 9° per metre around its line of flight, keeping the rim forward. Solid cover shields creatures from the blast. Partial exposure reduces damage. A direct hit drives debris forward. A glancing hit sends flame and embers along the surface before the smoke rises. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
 
 ## Play Reality Fracture
 
 Run `Builds/Windows/Wizarder.exe` or press Play in Courtyard. The Windows player opens in borderless fullscreen at your monitor’s resolution. Use `-screen-fullscreen 0` to request a window. Move with **WASD**, look with the **mouse** and **hold the left mouse button for at least 0.65 seconds**. Releasing early cancels the charge. Once charged, the lensing stays active as long as you hold the button. Release to send a cutting plane along the aim direction. Pitch up or down to tilt the plane through your target. Aim directly at a fallen piece to cut it again. **R** restores the court and starting view. **Esc** exits the player or releases the cursor in the editor.
 
-Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild all nine stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
+Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild the original nine stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
+
+Render the nine original mono movement, creature and shrine cues with `node Tools/Score.cjs`.
 
 Every standing tree can fall, including the amber trees in the eastern valley. Aim at a trunk with any spell. The crown falls with the upper trunk and **R** restores both.
 
-Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble collides with the world. Most cut pieces use simplified convex surfaces. Very thin cuts are skipped. Further cuts stop at five generations or a budget of 100 additional prop fragments. The central stone has a separate 32-piece limit.
+Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble collides with the world. Most cut pieces use simplified convex surfaces. Very thin cuts are skipped. Cuts have a five-generation limit. At 100 additional prop fragments the game recycles distant loose debris first. If every candidate is close or still moving nearby, cuts wait until there is room. The central stone has a separate 32-piece limit.
 
 Try walking into the barrel beneath the courtyard lantern or the pails at the first camp. Freestanding barrels, casks, coffers, lanterns, ladders, logs and pails can move before breaking. Heavy objects resist the wizard's push. A hit near an edge turns an object, and a second cut carries its motion into the new pieces. **R** puts everything back.
 
@@ -59,7 +71,9 @@ Use `-batchmode -spellCheck` for a short check of shoulder targeting, disc fligh
 
 See [The silent choir](Bestiary.md) for the design research and what to look for on each creature.
 
-There are 73 creatures across the two regions. Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. They roam and circle the player. This is a combat test with no player damage. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
+There are 73 creatures across the two regions. Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. Each species has its own attack, audio cue and recovery. A bell warns of a diving drake. Moving across its approach line can evade it. Watch for a lowered antler rack, a gathering leap or a raised arm. Hitting the mouth above the Iron Scourge’s tail interrupts its sting. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
+
+Run `-batchmode -combatCheck` to test the seven attacks, dodging, damage, cover, heavy contacts and both shrine routes. Use `-batchmode -flightCheck` to sample ten simulated seconds of flight, capture the stroke sequence and check dismemberment and reset.
 
 ## Graphics
 
