@@ -99,6 +99,48 @@ public sealed partial class Courtyard
         PositionCamera();Capture("HighTide");
         ResetCourt();
         Check(!Charging && apprentice.Recovery==0 && Shader.GetGlobalVector("_StellarCast")==Vector4.zero,"reset clears lights, cooldowns and casts");
+        // Elevated targets isolate direct damage and chains from scenery.
+        var guard=hunt.At(3);
+        void Place(Hunt.Mob target,Vector3 p)
+        {
+            target.root.position=p;
+            target.root.gameObject.SetActive(true);
+            Physics.SyncTransforms();
+        }
+        Place(guard,stage);
+        Place(m,stage+Vector3.right*4);
+        var strike=new Ray(guard.Center-Vector3.forward*7,Vector3.forward);
+        elements.Begin(1,1.5f,1.6f);
+        yield return new WaitForSecondsRealtime(.21f);
+        elements.Release(strike,strike.origin);
+        Check(guard.hp==guard.data.Health-57 && m.hp==m.data.Health-36,"scaled lightning and jump");
+        elements.Begin(0,1.5f,1.6f);
+        yield return new WaitForSecondsRealtime(.13f);
+        elements.Release(strike,strike.origin);
+        yield return new WaitForSecondsRealtime(.28f);
+        elements.Tick(strike.origin);
+        Check(guard.hp==guard.data.Health-96 && guard.ice>0,"scaled ice reaches its target");
+        ResetCourt();
+        Place(guard,stage);
+        hunt.Blast(guard.Center,Vector3.forward,.5f);
+        Check(guard.hp==guard.data.Health-Mathf.RoundToInt(143*.5f),"scaled fire blast");
+        var seen=new System.Collections.Generic.HashSet<Collider>();
+        hunt.Sweep(guard.Center-Vector3.forward*4,Vector3.forward,Vector3.right,0,5,seen,out _,.5f);
+        Check(guard.hp==guard.data.Health-Mathf.RoundToInt(143*.5f)-59,"scaled piercing wave");
+        ResetCourt();
+        craft.Adjust(0,60);
+        Select(0);
+        bool rapid=true;
+        for(int k=0;k<4;k++)
+        {
+            BeginCast();
+            yield return new WaitForSecondsRealtime(.42f);
+            rapid &= Charging && Charge>=1;
+            spell.Release(new Ray(stage,Vector3.up));
+        }
+        Check(rapid,"successive fast fracture holds");
+        craft.Adjust(0,-60);
+        ResetCourt();
         var witness=hunt.Witness;
         var host=witness.Host;
         var observer=stage+Vector3.forward*7;

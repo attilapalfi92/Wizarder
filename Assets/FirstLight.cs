@@ -8,7 +8,8 @@ internal sealed class FirstLight
     readonly Hunt hunt;
     readonly WorldAudio audio;
     readonly SpellMesh trails;
-    static readonly Color gold=new(2.4f,1.17f,.36f),blue=new(.22f,1.17f,1.68f);
+    static readonly Color gold=new(2.4f,1.17f,.36f),blue=new(.22f,1.17f,1.68f),
+        silver=new(.96f,1.31f,1.64f),deep=new(.11f,.26f,1.2f);
     const int scenery=Physics.DefaultRaycastLayers & ~(1<<12);
     const float spread=.32f;
     internal const float Focus=.85f;
@@ -135,7 +136,7 @@ internal sealed class FirstLight
     {
         const int count=84;
         float floor=Marches.Height(center.x,center.z);
-        Vector3 last=default;
+        Vector3 last=default,lastCrest=default,lastRidge=default;
         for(int j=0;j<=count;j++)
         {
             float a=2*PI*j/count;
@@ -145,16 +146,34 @@ internal sealed class FirstLight
             float foam=Cos(a*7+t*13);
             p.y+=.09f*curl;
             if(!drawing)p.y+=.75f*Clamp(Marches.Height(p.x,p.z)-floor,-1.4f,1.4f);
+            // A trailing ridge breaks up into streaks behind the damaging
+            // front. The two currents slide past each other as the wave opens.
+            float wake=drawing?.18f:r*.135f;
+            float rise=.11f*curl+foam*.14f;
+            var crest=p-radial*(wake*(.73f+.24f*curl))+Vector3.up*rise;
+            var ridge=p-radial*(wake*(1.36f+.23f*foam))+Vector3.up*(.27f*foam-.18f);
             if(j>0)
             {
-                var crest=p+Vector3.up*(.18f*foam+.08f);
-                trails.Line(last,p,.114f,blue*strength);
-                trails.Line(last,crest,.051f,blue*(.4f*strength),.23f);
+                trails.Line(last,p,.089f,blue*(.87f*strength));
+                trails.Line(lastCrest,crest,.139f,deep*strength*(.51f+.46f*foam));
+                trails.Line(lastRidge,ridge,.042f,silver*strength*(.24f+.16f*curl));
+                trails.Line(last,crest,.033f,blue*(.26f*strength),.17f);
                 var debris=p+radial*((drawing?.15f:t)*.5f*foam)+Vector3.up*((drawing?.1f:t)*(1+Sin(j*13))*1.47f);
-                trails.Glow(debris,j%7==0?.19f:.068f,blue*(1.25f*strength));
-                if(j%3==0)trails.Glow(p,.66f,blue*(.4f*strength),1.21f,true);
+                var tangent=new Vector3(-radial.z,0,radial.x);
+                float phase=Repeat(j*.618f-t*1.46f,1);
+                float arc=Sin(phase*PI);
+                var spray=Vector3.Lerp(crest,debris,phase)+arc*(tangent*.17f+Vector3.up*(.23f+.22f*foam));
+                trails.Line(spray,spray-(radial*.097f+tangent*.062f+Vector3.up*(.075f+.07f*foam)),
+                    .019f,silver*strength*arc,.06f);
+                trails.Glow(debris,j%7==0?.117f:.056f,blue*strength*arc);
+                if(j%3==0)trails.Glow(p,drawing?.48f:.83f,deep*((drawing?.13f:.32f)*strength),1.29f,true);
+                if(!drawing)
+                {
+                    var mist=Vector3.Lerp(crest,ridge,.53f+.34f*foam);
+                    trails.Glow(mist,.65f,blue*(.23f*strength),.89f,true);
+                }
             }
-            last=p;
+            last=p;lastCrest=crest;lastRidge=ridge;
         }
     }
 

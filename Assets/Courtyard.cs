@@ -31,6 +31,14 @@ public sealed partial class Courtyard : MonoBehaviour
         fire=index==1;
     }
     int Selected=>quick>=0?quick+2:fire?1:0;
+    string SpellLabel=>Selected switch
+    {
+        0=>"Reality Fracture",
+        1=>"Cinder Halo",
+        2 or 3=>Elements.Book[quick].name,
+        4=>"Starshot   /   Fire or hold to repeat",
+        _=>"High Tide   /   Tap or hold to widen"
+    };
     Vector3 Palm=>mage.Hand;
     Wizard mage;
     Combat combat;
@@ -585,7 +593,7 @@ public sealed partial class Courtyard : MonoBehaviour
         float w=Screen.width/s, h=Screen.height/s;
         if(journal.Open){journal.Draw(w,h);return;}
         if(archive?.Open==true) {archive.Draw(w,h);return;}
-        GUI.color=Ready || Charging ? new Color(1,.94f,.83f) : new Color(.47f,.4f,.35f);
+        GUI.color=quick>=2 && apprentice.Recovery>0 ? new Color(.47f,.4f,.35f) : new Color(1,.94f,.83f);
         void Line(float x,float y,float width,float height) =>
             GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
         Line(w/2-12,h/2-1,8,2); Line(w/2+4,h/2-1,8,2);
@@ -664,7 +672,7 @@ public sealed partial class Courtyard : MonoBehaviour
         else if(transform.position.z>-8 && Time.time<15)
             GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),(Selected==4?"Starshot   /   Fire or hold to repeat":Selected==5?"High Tide   /   Tap or hold to widen":quick>=0?Elements.Book[quick].name:fire?"Cinder Halo":"Reality Fracture")+(Charge>=1?"   /   Release to cast":""),label);
+        GUI.Label(new Rect(0,h-80,w,30),SpellLabel+(Charge>=1?"   /   Release to cast":""),label);
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
