@@ -192,7 +192,7 @@ internal sealed class Elements
             else
             {
                 if(t<.13f && s.seed==sequence*701 && !Charging)s.staff=hand;
-                art.Storm(s.staff,s.at,s.sky,s.normal,s.jumps,s.count,t,s.seed,s.contact,s.ground,s.grounded);
+                art.Storm(s.staff,s.at,s.sky,s.normal,s.jumps,s.count,t,s.seed,s.contact,s.ground,s.grounded,Dim);
                 float pulse=ElementArt.Flash(t)*(Dim?.23f:1);
                 if(pulse>flash)Shader.SetGlobalVector("_StormAt",s.at);
                 flash=Max(flash,pulse);

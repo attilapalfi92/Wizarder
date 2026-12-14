@@ -53,7 +53,13 @@ internal sealed class Pyre
         this.eye=eye; this.props=props; this.paving=paving; this.pieces=pieces;
         AudioSource Voice(string id,bool loop=false)
         {
-            var voice=eye.gameObject.AddComponent<AudioSource>();
+            var host=id=="Burst"?new GameObject("Cinder impact"):eye.gameObject;
+            var voice=host.AddComponent<AudioSource>();
+            if(id=="Burst")
+            {
+                voice.spatialBlend=.82f;voice.minDistance=10;voice.maxDistance=105;
+                voice.rolloffMode=AudioRolloffMode.Linear;voice.dopplerLevel=0;
+            }
             voice.playOnAwake=false;
             voice.clip=Resources.Load<AudioClip>("Audio/Pyre"+id);
             if(!voice.clip) throw new System.InvalidOperationException("Missing Pyre"+id);
@@ -201,6 +207,7 @@ internal sealed class Pyre
         flying=false;
         launch.volume=.13f;
         burst.volume=solid?.87f:.51f;
+        burst.transform.position=position;
         burst.Play();
         surface=normal;
         contact=solid?position-normal*.24f:position;
@@ -287,6 +294,8 @@ internal sealed class Pyre
         circle.position=Vector3.Lerp(root,at,pull)+Vector3.up*(.26f*lift);
         circle.localScale=new Vector3(2*orbit+1.3f+Mathf.Abs(lean.x),height,2*orbit+1.3f+Mathf.Abs(lean.z));
         flames.SetVector("_Span",circle.localScale);
+        var toward=circle.InverseTransformDirection(eye.position-origin);
+        flames.SetVector("_NearArc",new Vector4(toward.x,0,toward.z,0).normalized);
         flames.SetVector("_Lean",new Vector4(lean.x,0,lean.z,height));
         flames.SetVector("_Field",new Vector4(t,strength,merge,orbit));
         var east=tilt*Vector3.right*(radius*.83f);

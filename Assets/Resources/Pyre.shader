@@ -44,7 +44,7 @@ Shader "Wizarder/Pyre"
        float ridges=noise(radial*4.8+float3(_Burn.y,t*2,0)+swell);
        float jets=smoothstep(.44,.91,ridges)*exp(-t*3.25);
        float lobes=dist-turbulence+.106-.49*jets;
-       float burn=1-smoothstep(.39,.94,t);
+       float burn=1-smoothstep(.18,.81,t);
        float fuel=.84-lobes+.11*rise;
        float surge=exp(-t*13);
        // A thin hot skirt splays out from the point of contact.
@@ -54,12 +54,12 @@ Shader "Wizarder/Pyre"
        float heat=.17+fuel*1.04+(n-.46)*1.76+(detail-.52)*.61+surge*.79+skirt*.54;
        heat+=.47*jets+.18*exp(-abs(lobes-.42)*16)-.13*smoothstep(.57,.85,dist);
        heat+=.14*exp(-abs(lobes-.64)*17);
-       heat-=t*.92+.12*rise;
+       heat-=t*1.24+.12*rise;
        float shadow=saturate(.48+.33*rise+.76*(n-.52)+.46*(swell-.5));
        float3 soot=lerp(float3(.008,.006,.006),float3(.112,.097,.085),shadow*shadow);
        float3 light=blackbody(heat)*burn*smoothstep(-.07,.27,heat);
        light+=float3(.29,.032,.002)*exp(-t*3.7)*saturate(fuel+.31);
-       return float4(soot+light, density*(3.7+burn*2.3)/_Burn.w);
+       return float4(soot+light, density*(2.75+burn*2.3)/_Burn.w);
    }
    float4 frag(V i):SV_Target
    {

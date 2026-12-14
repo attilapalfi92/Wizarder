@@ -165,7 +165,7 @@ internal sealed class ElementArt
         float size=Min(1,Vector3.Distance(eye.position,p)*.36f)*(contact?1:.49f);
         var x=Right(normal);var y=Vector3.Cross(normal,x);
         var center=p+normal*.055f;
-        Glint(center,size*(.44f+1.16f*grow),Snow*(1.55f*Exp(-age*9)));
+        Glint(center,size*(.28f+.62f*grow),Snow*(1.04f*Exp(-age*13)));
         // A fan of split hexagonal crystals rooted on the actual contact plane.
         if(contact)
         for(int j=0;j<18;j++)
@@ -195,7 +195,7 @@ internal sealed class ElementArt
                     }
                 }
             }
-            light.Glow(b,.62f*length,Blue*(.18f*fade));
+            light.Glow(b,.42f*length,Blue*(.12f*fade));
         }
         // Splintering outer rim outruns the crystal growth and evaporates.
         if(age<.39f)
@@ -347,11 +347,12 @@ internal sealed class ElementArt
         }
         light.Glow(ground+Vector3.up*.16f,1.25f*size,Violet*(fade*.82f),3.6f);
     }
-    public void Storm(Vector3 staff,Vector3 p,Vector3 sky,Vector3 normal,Vector3[] jumps,int count,float t,int seed,bool contact,Vector3 ground,bool grounded)
+    public void Storm(Vector3 staff,Vector3 p,Vector3 sky,Vector3 normal,Vector3[] jumps,int count,float t,int seed,bool contact,Vector3 ground,bool grounded,bool dim)
     {
         if(t>.76f)return;
-        float flash=Flash(t);
-        float power=(.53f+flash)*(1-SmoothStep(0,1,(t-.18f)/.27f));
+        float flash=Flash(t)*(dim?.28f:1);
+        float power=(dim?.26f:.53f)+flash;
+        power=power*(1-SmoothStep(0,1,(t-.18f)/.27f));
         int frame=FloorToInt(t*24)*67;
         float size=Min(1,Vector3.Distance(p,eye.position)*.31f);
         if(power>0)
@@ -369,10 +370,10 @@ internal sealed class ElementArt
             }
         }
         var center=p+normal*.053f;
-        Glint(center,(.8f+1.3f*flash)*size,Bolt*(power*.93f));
-        light.Glow(center,size*3.56f,Violet*(flash*.74f));
+        Glint(center,(.57f+.86f*flash)*size,Bolt*(power*.81f));
+        light.Glow(center,size*2.78f,Violet*(flash*.51f));
         if(!contact)return;
-        Thunderhead(p,sky,ground,grounded,t,seed,size);
+        Thunderhead(p,sky,ground,grounded,t,seed,size*(dim?.52f:1));
         Scatter(center,normal,t,seed,true,size);
         for(int j=0;j<9;j++)
         {

@@ -39,7 +39,7 @@ public sealed partial class Courtyard : MonoBehaviour
     readonly List<Veil> veils=new();
     float fixedStep,maxStep,gesture=-10;
     int releasedSpell;
-    float recoil;
+    float recoil,flashNotice=-10;
     bool Charging=>elements.Charging || pyre.Charging || spell.Charging;
     bool Ready=>!Charging;
     float Charge=>quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
@@ -354,7 +354,11 @@ public sealed partial class Courtyard : MonoBehaviour
         if(keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
         if(keys.rKey.wasPressedThisFrame){BeginReset();return;}
         if(keys.f9Key.wasPressedThisFrame)combat.Toggle();
-        if(keys.f10Key.wasPressedThisFrame)elements.Dim=!elements.Dim;
+        if(keys.f10Key.wasPressedThisFrame)
+        {
+            elements.Dim=!elements.Dim;
+            flashNotice=Time.unscaledTime;
+        }
         if(combat.Dead)return;
         combat.Step(Time.deltaTime);
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
@@ -547,6 +551,11 @@ public sealed partial class Courtyard : MonoBehaviour
             GUI.Label(new Rect(w-365,29,341,24),"T H E    W E S T E R N    G R A V E S",label);
             GUI.color=new Color(.95f,.9f,.81f);
             GUI.Label(new Rect(w-365,53,341,27),objective,label);
+        }
+        if(Time.unscaledTime-flashNotice<2.4f)
+        {
+            GUI.color=new Color(.95f,.88f,.73f);
+            GUI.Label(new Rect(24,97,222,26),elements.Dim?"Reduced lightning flashes":"Full lightning flashes",label);
         }
         if(combat.Threat is {Alive:true} enemy && enemy.windup>0)
         {

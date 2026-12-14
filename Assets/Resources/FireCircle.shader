@@ -17,7 +17,7 @@ Shader "Wizarder/CinderVolume"
    #pragma multi_compile_local _ DISC
    #include "Cinder.hlsl"
    float4 _Field; // clock, strength, release progress, major radius
-   float4 _Lean;
+   float4 _Lean, _NearArc;
    float2 sampleFire(float3 p)
    {
        float t=_Field.x, charge=_Field.y, merge=_Field.z;
@@ -72,6 +72,10 @@ Shader "Wizarder/CinderVolume"
            // Stretch eddies up into tapered, wind-swept tongues. The rolling
            // curls share a flow from front to back but vary across the fuel bed.
            float2 radial=xz/max(radius,.56);
+           // Retain tall fire at the sides and back. Shorten the arc between the eye and Aurel.
+           float nearSide=smoothstep(.24,.97,dot(radial,_NearArc.xz));
+           h*=1+.67*nearSide*(1-merge);
+           if(h>=1)return 0;
            float2 tangent=float2(-radial.y,radial.x);
            float3 uv=float3(radial*4.4,h*2.84-t*3.65);
            float drift=noise(uv*.61+float3(0,0,t*.46));
@@ -84,7 +88,7 @@ Shader "Wizarder/CinderVolume"
            float curl=abs(2*fine-1);
            float plume=1.09-h*1.31-wall*(2.97+1.08*h)+(n-.48)*2.54+(fine-.5)*.53;
            plume+=.22*(curl-.33);
-           float heat=plume*.81+.14*(1-h)+.54*(fine-.33)-.115*h;
+           float heat=plume*.73+.14*(1-h)+.54*(fine-.33)-.115*h;
            float density=smoothstep(-.1,.24,plume)*(1-smoothstep(.87,1,h));
            density*=smoothstep(0,.19,charge)*(1-smoothstep(.61,1,merge));
            return float2(density*5.74,heat);
