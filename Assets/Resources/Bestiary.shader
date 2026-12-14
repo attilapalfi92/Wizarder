@@ -27,6 +27,7 @@ Shader "Wizarder/Bestiary"
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR,float3 web:TEXCOORD1)
    {
        V o;
+       float3 bind=p;
        if(c.a<0)
        {
            float phase=_Time.y*2.31+p.y*4.7+p.z*2.8+GetObjectToWorldMatrix()._m03*.41;
@@ -34,7 +35,7 @@ Shader "Wizarder/Bestiary"
            c.a=.47;
        }
        o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);
-       o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=dot(abs(web),float3(1,1,1))>.0001?web:p;
+       o.n=TransformObjectToWorldNormal(n);o.tint=c;o.q=dot(abs(web),float3(1,1,1))>.0001?web:bind;
        return o;
    }
    // Use the same two projections for pigment, ridged relief and specular breakup.
@@ -54,7 +55,7 @@ Shader "Wizarder/Bestiary"
        float range=length(view);
        float3 v=view/max(.001,range);
        float3 base=SafeNormalize(i.n);
-       float3 w=abs(TransformWorldToObjectDir(base));
+       float3 w=abs(TransformWorldToObjectDir(base,false));
        w*=w; w*=w; w/=max(.001,w.x+w.y+w.z);
        float3 uv=i.q*.78;
        float3 ground=_Skin.Sample(sampler_TrilinearRepeat,uv.zy).rgb*w.x+
@@ -69,7 +70,7 @@ Shader "Wizarder/Bestiary"
        float ivory=smoothstep(.18,.48,i.tint.g);
        float3 relief=TransformObjectToWorldDir(broad*.77+fine*.54,false);
        relief-=base*dot(base,relief);
-       float3 n=SafeNormalize(base+relief*(.92+.38*stone-.48*wet));
+       float3 n=SafeNormalize(base+relief*(1.08+.42*stone-.58*wet));
        n*=dot(base,v)<0?-1:1;
        float pat=saturate(scab.x*.78+grain.x*.39+grain.y*.33-.25);
        float stain=lerp(smoothstep(.06,.81,pat),.55,.46*wet);
@@ -77,18 +78,21 @@ Shader "Wizarder/Bestiary"
        float grey=dot(albedo,float3(.32,.54,.14));
        albedo=lerp(albedo,grey.xxx,.33+.13*ivory);
        albedo*=lerp(float3(.22,.128,.102),float3(1.33,1.34,1.29),stain);
-       albedo*=.64+.59*grain.y+.27*scab.y;
+       albedo*=.56+.74*grain.y+.31*scab.y;
+       // Pool dried pigment in sheltered channels and bleach the raised shell.
+       float bruise=saturate((.55-scab.y)*2.7+(.41-grain.x)*1.3);
+       albedo*=lerp(float3(1.02,1.03,.99),float3(.84,.54,.42),bruise*(.49+.45*ivory));
        albedo*=clamp(.8+ground.r*1.65,.8,1.36);
        albedo=lerp(albedo,albedo*lerp(float3(.46,.51,.49),ground*4.4,.65),stone);
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        float stage=step(800,i.p.y);
        float day=Sunlight(_WorldSpaceCameraPos);
-       float3 l=normalize(lerp(float3(.38,.77,1),float3(.89,.72,.52),stage));
+       float3 l=normalize(lerp(float3(.38,.77,1),float3(.91,.82,.49),stage));
        float shade=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p)),1,stage);
        float3 lit=lerp(float3(.54,.63,.78),float3(1.23,1.04,.86),day);
        float3 sky=lerp(float3(.154,.183,.248),float3(.297,.303,.316),day);
        float3 back=normalize(float3(-.79,.55,-.48));
-       float3 edge=float3(.37,.49,.61)*(.73+.48*stage);
+       float3 edge=float3(.37,.49,.61)*(.79+.52*stage);
        float key=saturate(dot(n,l)*.89+.11);
        float wrap=saturate(.16+.84*dot(n,back));
        float3 c=albedo*(lit*key*shade+FireLight(i.p)+sky*(.71+.43*n.y)+edge*wrap);
@@ -100,7 +104,7 @@ Shader "Wizarder/Bestiary"
        float second=pow(saturate(dot(normalize(back+v),n)),sharp*.68);
        float spec=(.014+.63*polish*polish)*(.31+grain.y*1.16)*(.39+.87*stain);
        c+=spec*(lit*glint*shade+edge*second*1.57);
-       c+=edge*rim*rim*(.022+.19*polish)*wrap*(.23+scab.y);
+       c+=edge*rim*rim*(.034+.18*polish)*wrap*(.23+scab.y);
        c*=lerp(.08,1,contact);
        if(i.tint.r>1.5)c=i.tint.rgb*(.14+.33*pat);
        c=lerp(c,float3(.44,.74,.89)*(.41+pat+rim),_Frost*.75);

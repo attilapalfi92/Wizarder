@@ -23,25 +23,28 @@ internal static partial class CreatureArt
         }
         m.Surface(65,15,true,(u,t)=>At(Tau*u,1.49f*t,.15f+.39f*Gauss((t-.62f)*7)-.64f*Pow(t,7)),
             gum,null,true,(u,t)=>Dye(Color.Lerp(hollow,vein,SmoothStep(0,1,(t-.43f)*5)),.44f+.68f*t+.19f*Sin(93*u)));
-        for(int j=0;j<4;j++)
+        for(int j=0;j<(m.Reduced?2:4);j++)
         {
             float r=.82f+j*.116f;
             m.Seam(t=>At(Tau*t,r+.053f*Sin(t*41+j),.46f-j*.111f+.088f*Sin(11*Tau*t+j)),
                 64,x*(j==0?.101f:.077f),j==1?sinew:j==2?gristle:vein,6);
         }
+        if(m.Reduced)teeth/=2;
         for(int i=0;i<teeth;i++)
         {
             float a=(i+.47f*Grain(i+11))*Tau/teeth, n=Grain(i+42);
             float h=.88f-.15f*Grain(i+98);
             m.Curve(At(a,h,.39f),At(a+.067f,.74f,.97f),At(a+.25f*(n-.35f),.71f-.42f*n,.32f+.45f*n),
                 x*(.038f+.048f*n),.00045f,Dye(bone,.28f+.64f*n),6,5);
-            if(i%3!=0)
+            if(!m.Reduced && i%3!=0)
                 m.Curve(At(a,.69f,.26f),At(a-.076f,.54f,.59f),At(a-.09f,.23f+.29f*n,.29f),
                     x*.047f,.0004f,Dye(skull,.27f),5,4);
+            if(m.Reduced)continue;
             float l=1.2f+Grain(18*i)*.39f;
             m.Curve(At(a,1.01f,.36f),At(a+.071f,l,.28f),At(a+.17f,l+.17f,-.99f),
                 x*.061f,.001f,i%3==0?gristle:vein,7,4);
         }
+        if(m.Reduced)return;
         for(int k=0;k<6;k++)
         {
             float a=.27f+.241f*k;
@@ -98,6 +101,7 @@ internal static partial class CreatureArt
                 float a=.135f+.318f*u;
                 return P(new Vector3(s*a,.091f+.04f*u-.046f*Sin(PI*u)+d,.618f-.092f*u+.04f*Sin(PI*u)));
             }
+            if(m.Reduced)continue;
             m.Seam(t=>Lid(t,0),14,.013f*scale,hollow);
             m.Seam(t=>Lid(t,-.041f),14,.018f*scale,Dye(clay,.27f));
             m.Ball(P(new(.294f*s,.091f,.513f)),new Vector3(.153f,.073f,.078f)*scale,pitch,13,q);
@@ -311,7 +315,7 @@ internal static partial class CreatureArt
                 Tendon(face,Dye(j%3==0?bone:gristle,.43f+.42f*tear),16,7,1,
                     new(start.x,start.y,start.z,.035f),new(mid.x,mid.y,mid.z,.024f),
                     new(tip.x,tip.y,tip.z,.012f),new(hook.x,hook.y,hook.z,.001f));
-                for(int k=0;k<6;k++)
+                for(int k=0;k<6;k+=face.Reduced?3:1)
                 {
                     float a=Grain(13*k+17*j+s);
                     var p=Web(k*.158f,.89f);
@@ -340,7 +344,7 @@ internal static partial class CreatureArt
         face.Ball(heart,new(.082f,.131f,.066f),new(.029f,.016f,.009f,.89f),23);
         face.Ball(heart+Vector3.forward*.041f,new(.023f,.111f,.031f),new(1.73f,.756f,.226f,.05f),16);
         face.Ball(heart+Vector3.forward*.068f,new(.009f,.077f,.011f),hollow,12);
-        for(int j=0;j<61;j++)
+        for(int j=0;j<61;j+=face.Reduced?5:1)
         {
             float a=j*2.4f,h=Grain(63*j);
             face.Curve(heart+new Vector3(.026f*Cos(a),.082f*Sin(a),.056f),

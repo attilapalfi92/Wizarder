@@ -116,7 +116,11 @@ internal static partial class CreatureArt
         var body=new Shape(reduced); var face=new Shape(reduced);
         var neck=Vector3.zero;
         bool flyer=kind==Species.Drake;
-        void Limb(Shape part,Vector3 at,string name)=>part.Mount(root.transform,at,mat,name);
+        void Limb(Shape part,Vector3 at,string name)
+        {
+            part.ShadeFolds();
+            part.Mount(root.transform,at,mat,name);
+        }
         if(kind==Species.Hart || kind==Species.Tusk || flyer)
         {
             bool boar=kind==Species.Tusk;
@@ -194,12 +198,11 @@ internal static partial class CreatureArt
                         }
                         wing.Surface(24,14,false,Skin,new(.162f,.054f,.047f,.42f),
                             (u,v)=>.19f+.82f*Sin(PI*u)*(.54f+.57f*v)+.126f*Sin(24*u+4*v),s>0);
-                        for(int k=0;k<7;k++)
+                        for(int k=0;k<7 && !reduced;k++)
                         {
                             float a=.071f+k*.14f;
                             float Vein(float v)=>Clamp01(a+.042f*Sin(v*5+k)+.017f*Cos(23*v+j));
                             wing.Seam(v=>Skin(Vein(v),v*.94f),18,.0041f,k%3==0?gristle:vein,4);
-                            if(!reduced)
                             for(int h=0;h<3;h++)
                             {
                                 float fork=.29f+.167f*h;
@@ -269,7 +272,7 @@ internal static partial class CreatureArt
                 // Striated pedipalps and fine sensory hairs follow the fangs.
                 face.Curve(new(.041f*s,.098f,.174f),new(.119f*s,.166f,.187f),new(.241f*s,.087f,.091f),.021f,.002f,claw);
                 face.Curve(new(.197f*s,-.009f,.153f),new(.361f*s,-.092f,.26f),new(.216f*s,-.204f,.339f),.063f,.01f,claw,12);
-                for(int j=0;j<51;j++)
+                for(int j=0;j<51;j+=reduced?5:1)
                 {
                     float a=j*2.4f;
                     var p=new Vector3(s*(.149f+.041f*Cos(a)),-.078f-.028f*Sin(a),.163f+.0013f*j);
@@ -331,7 +334,7 @@ internal static partial class CreatureArt
                     var a=Point(t);var b=Point(t+.14f);var d=Point(t+.33f);
                     float r=(.153f-.0071f*k)*(.9f+.15f*Grain(8*k));
                     Tendon(tail,hide,11,11,1.2f,new(a.x,a.y,a.z,r*.68f),new(b.x,b.y,b.z,r),new(d.x,d.y,d.z,r*.72f));
-                    for(int h=0;h<12;h++)
+                    for(int h=0;h<12;h+=reduced?4:1)
                     {
                         float angle=Tau*h/12;
                         Vector3 edge=Vector3.Cross((d-a).normalized,Vector3.right);

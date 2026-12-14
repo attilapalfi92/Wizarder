@@ -18,6 +18,7 @@ internal static partial class CreatureArt
             var a=Vector3.Cross(Vector3.forward,axis).normalized;
             if(a.x*side<0)a=-a;
             var b=Vector3.Cross(axis,a);
+            if(leg.Reduced)return;
             for(int i=0;i<plates;i++)
             {
                 float n=Grain(seed+i);
@@ -33,7 +34,7 @@ internal static partial class CreatureArt
                 leg.Curve(p,p+a*.028f+axis*.083f,p+a*(.031f+.047f*n)+axis*(.084f+.053f*n),
                     .017f,.001f,Dye(chaff,.47f+n*.53f),5,5);
             }
-            for(int k=0;k<(leg.Reduced?5:41);k++)
+            for(int k=0;k<41;k++)
             {
                 float t=.11f+.85f*Grain(k*5+seed);
                 float n=Grain(11*k+seed);
@@ -41,7 +42,7 @@ internal static partial class CreatureArt
                 Vector3 dir=a*Cos(angle)+b*Sin(angle);
                 Vector3 at=Vector3.Lerp(from,to,t)+dir*Lerp(r,tip,t)*.86f;
                 var d=dir*(.023f+.076f*n)+axis*(.025f+.072f*n);
-                leg.Strand(at,d,dir*.016f,axis*.005f,Vector3.Cross(axis,dir)*(.0017f+.0029f*n),k%5==0?chaff:soot,leg.Reduced?1:3);
+                leg.Strand(at,d,dir*.016f,axis*.005f,Vector3.Cross(axis,dir)*(.0017f+.0029f*n),k%5==0?chaff:soot,3);
             }
         }
         Segment(Vector3.zero,knee,.101f,.065f,2);

@@ -175,7 +175,7 @@ internal sealed class Shape
         var indices=mesh.triangles;
         int[] remap=new int[points.Length];
         var cells=new Dictionary<Vector3Int,int>();
-        float scale=small?88:9000;
+        float scale=Reduced?47:small?88:9000;
         int Index(int i)
         {
             if(remap[i]!=0)return remap[i]-1;
@@ -197,6 +197,57 @@ internal sealed class Shape
             a=Index(a);b=Index(b);d=Index(d);
             if(a==b||a==d||b==d)continue;
             tri.Add(a);tri.Add(b);tri.Add(d);
+        }
+    }
+
+    // Estimate how much surface crowds the space around each vertex.
+    // Splat triangle areas onto a 5 cm grid then integrate a 3x3x3 box.
+    // A single flat sheet contributes about one. Only the excess darkens
+    // joints, tangled hair and crevices. Bake into the shared vertex colour.
+    public void ShadeFolds()
+    {
+        if(v.Count<80)return;
+        const float frequency=20;
+        Bounds bounds=new(v[0],Vector3.zero);
+        for(int k=1;k<v.Count;k++)bounds.Encapsulate(v[k]);
+        Vector3 corner=bounds.min*frequency-Vector3.one*3;
+        var n=Vector3Int.CeilToInt(bounds.size*frequency)+Vector3Int.one*7;
+        int row=n.x,plane=row*n.y;
+        var sums=new float[plane*n.z];
+        for(int k=0;k<tri.Count;k+=3)
+        {
+            Vector3 a=v[tri[k]],b=v[tri[k+1]],d=v[tri[k+2]];
+            Vector3 p=(a+b+d)*(frequency/3)-corner;
+            int center=RoundToInt(p.x)+RoundToInt(p.y)*row+RoundToInt(p.z)*plane;
+            sums[center]+=Min(.43f,Vector3.Cross(b-a,d-a).magnitude*(frequency*frequency/18));
+        }
+        // Separable three-tap sum. A three-cell border isolates neighbouring rows.
+        void Spread(int step)
+        {
+            for(int h=0;h<step;h++)
+            {
+                float left=0;
+                for(int i=h;i<sums.Length-step;i+=step)
+                {
+                    float here=sums[i];
+                    sums[i]=left+here+sums[i+step];
+                    left=here;
+                }
+            }
+        }
+        Spread(1);Spread(row);Spread(plane);
+        for(int k=0;k<v.Count;k++)
+        {
+            Vector3 p=v[k]*frequency-corner;
+            int x=(int)p.x,y=(int)p.y,z=(int)p.z;
+            float u=p.x-x,t=p.y-y;
+            float Layer(int i)=>LerpUnclamped(LerpUnclamped(sums[i],sums[i+1],u),
+                LerpUnclamped(sums[i+row],sums[i+row+1],u),t);
+            int at=x+row*y+plane*z;
+            float area=LerpUnclamped(Layer(at),Layer(at+plane),p.z-z);
+            float f=.43f+.57f/(1+.54f*Max(0,area-1.22f));
+            var tint=c[k];
+            if(tint.r<1.5f)c[k]=new(tint.r*f,tint.g*f,tint.b*f,tint.a);
         }
     }
 
