@@ -20,9 +20,10 @@ internal sealed class Cleave
     float previous;
     public Vector3 Direction=>forward;
     public bool Charging {get;private set;}
-    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/.65f):0;
+    const float Windup=.65f, Recovery=1.05f;
+    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)/Windup):0;
     public float Age=>Time.unscaledTime-fired;
-    public bool Ready=>!Charging && Age>=1.05f;
+    public bool Ready=>!Charging && Age>=Recovery;
     public float Kick=>(2.6f*Mathf.Exp(-7*Age)*Mathf.Sin(16*Age)
         +.64f*Mathf.Exp(-9*(Time.unscaledTime-impact))*Mathf.Sin((Time.unscaledTime-impact)*75));
 
@@ -34,10 +35,18 @@ internal sealed class Cleave
 
     internal void Begin()
     {
-        if(!Ready) return;
+        // A second hold can overlap the tail of this slot's previous wave.
+        // Even the earliest valid release is past recovery and suspension.
+        if(Charging || Age+Windup<Recovery) return;
         Charging=true;
         began=Time.unscaledTime;
         veil.Prime();
+    }
+
+    internal void CancelHold()
+    {
+        Charging=false;
+        veil.CancelCharge();
     }
 
     internal void Release(Ray? aim=null)
@@ -45,8 +54,7 @@ internal sealed class Cleave
         if(!Charging) return;
         if(Charge<1)
         {
-            Charging=false;
-            veil.CancelCharge();
+            CancelHold();
             return;
         }
         Charging=false;
