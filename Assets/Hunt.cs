@@ -124,6 +124,7 @@ internal sealed class Hunt
         for(int k=0;k<m.joints.Length;k++) {m.joints[k]=m.root.GetChild(k);m.parts[k]=m.joints[k].name;m.bind[k]=m.joints[k].localPosition;}
         return m;
     }
+    internal int Count=>pack.Count;
     public Mob At(int i)=>pack[i];
     public void Reset()
     {
@@ -384,7 +385,7 @@ internal sealed class Hunt
         }
         return true;
     }
-    public bool Sweep(Vector3 from,Vector3 dir,Vector3 right,float near,float far,HashSet<Collider> seen,out Vector3 contact)
+    public bool Sweep(Vector3 from,Vector3 dir,Vector3 right,float near,float far,HashSet<Collider> seen,out Vector3 contact,float power=1)
     {
         contact=default;bool any=false;
         var up=Vector3.Cross(dir,right).normalized;
@@ -396,11 +397,11 @@ internal sealed class Hunt
             if(d<near-.3f||d>far+.2f||Abs(Vector3.Dot(right,v))>2.23f||
                Abs(Vector3.Dot(up,v))>m.data.Height*m.data.Size*.55f||!seen.Add(m.hitbox))continue;
             if(!any)contact=m.Center;
-            any|=Hit(m.hitbox,118,dir);
+            any|=Hit(m.hitbox,RoundToInt(118*power),dir);
         }
         return any;
     }
-    public void Blast(Vector3 p,Vector3 direction)
+    public void Blast(Vector3 p,Vector3 direction,float power=1)
     {
         const int scenery=Physics.DefaultRaycastLayers & ~(1<<12);
         foreach(var mob in pack)
@@ -416,7 +417,7 @@ internal sealed class Hunt
             if(!Physics.Linecast(p,low,scenery,QueryTriggerInteraction.Ignore))exposed++;
             if(exposed==0)continue;
             var path=(direction+.71f*(center-p).normalized).normalized;
-            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)*(.5f*exposed)),path);
+            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)*(.5f*exposed)*power),path);
         }
     }
     public void Readout(float w,float h,GUIStyle label)
