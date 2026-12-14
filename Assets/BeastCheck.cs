@@ -78,10 +78,14 @@ public sealed partial class Courtyard
             var head=m.root.Find("Head");
             if(m.flight!=null)for(int j=0;j<36;j++)Pose();
             Pose();
+            // Let the player evaluate skinned meshes between poses. Multiple
+            // Camera.Render calls in a frame reuse the first deformation.
+            yield return null;
             Capture("Walk"+m.species);
             m.windup=.001f;m.tell=1;
             if(m.flight!=null)for(int j=0;j<32;j++)Pose();
             Pose();
+            yield return null;
             Capture("Brace"+m.species);
             var before=head.localRotation;
             m.windup=m.tell=0;m.attack=.5f;m.strikePhase=0;
@@ -91,12 +95,30 @@ public sealed partial class Courtyard
             m.strikePhase=m.flight==null?.35f:.5f;
             if(m.flight!=null)for(int j=0;j<36;j++)Pose();
             Pose();
+            yield return null;
             Capture("Strike"+m.species);
             if(m.mouth)
             {
-                var tip=m.root.InverseTransformPoint(m.mouth.transform.TransformPoint(m.mouth.center));
-                Debug.Log($"Sting contact at local {tip}");
-                ok &= tip.z>1 && tip.y>.4f;
+                var flower=m.mouth.transform;
+                var tip=m.root.InverseTransformPoint(flower.TransformPoint(m.mouth.center));
+                var skin=m.root.Find("Tail").GetComponent<SkinnedMeshRenderer>();
+                var original=skin.sharedMesh.vertices;
+                var pose=new Mesh();
+                skin.BakeMesh(pose);
+                var deformed=pose.vertices;
+                Destroy(pose);
+                var offset=flower.parent.localPosition+flower.localPosition;
+                float error=0;
+                int samples=0;
+                for(int k=0;k<original.Length;k++)
+                {
+                    var local=original[k]-offset;
+                    if((local-m.mouth.center).sqrMagnitude>.17f*.17f)continue;
+                    error=Max(error,Vector3.Distance(skin.transform.TransformPoint(deformed[k]),flower.TransformPoint(local)));
+                    samples++;
+                }
+                Debug.Log($"Sting contact at local {tip}, {samples} mouth vertices, peak offset={error:F4} m");
+                ok &= tip.z>1 && tip.y>.4f && samples>0 && error<.002f;
             }
             Debug.Log($"Release {m.species} head discontinuity={jump:F2} degrees");
             yield return null;
