@@ -17,6 +17,8 @@ internal sealed class Hunt
         // Approximate occupied volume from the species' size in metres.
         public float Mass=>data.Height*data.Radius*data.Radius*data.Size*data.Size*data.Size*245;
         public CapsuleCollider hitbox;
+        public SphereCollider mouth;
+        public MobContact contact;
         public Renderer[] render;
         public string[] parts;
         public Transform[] joints;
@@ -65,7 +67,10 @@ internal sealed class Hunt
     {
         var m=Instance(type);
         m.home=new(x,0,z);
-        lookup.Add(m.hitbox,m); pack.Add(m);
+        lookup.Add(m.hitbox,m);
+        if(m.mouth)lookup.Add(m.mouth,m);
+        m.contact=m.root.gameObject.AddComponent<MobContact>();
+        pack.Add(m);
     }
     // The archive reuses these meshes without registering a combatant.
     internal Mob Instance(Species type)
@@ -74,6 +79,7 @@ internal sealed class Hunt
         var m=new Mob{root=obj.transform,species=type,data=Catalog[(int)type],
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
         if(type==Species.Drake)m.flight=new DrakeFlight();
+        if(type==Species.Scourge)m.mouth=m.root.Find("Tail").GetComponent<SphereCollider>();
         m.joints=new Transform[m.root.childCount];
         m.parts=new string[m.joints.Length];
         m.bind=new Vector3[m.joints.Length];
@@ -89,6 +95,7 @@ internal sealed class Hunt
             var m=pack[i];
             m.drift=m.course=Vector3.zero;
             m.attack=m.windup=0;
+            m.contact.Clear();
             m.flight?.Reset(i*1.3f);
             m.incline=m.bank=m.gaze=m.attention=0;
             for(int j=0;j<m.joints.Length;j++)
@@ -112,6 +119,13 @@ internal sealed class Hunt
         foreach(var m in pack)
         {
             if(!m.Alive)continue;
+            int damage=m.contact.Consume();
+            if(damage>0)
+            {
+                Hit(m.hitbox,damage,m.contact.direction);
+                if(!m.Alive)continue;
+                m.stun=Max(m.stun,.45f);
+            }
             var p=m.root.position;
             float d=(player-p).sqrMagnitude;
             // Only movement and posing pause in the distance. Status timers still expire.
@@ -283,10 +297,17 @@ internal sealed class Hunt
         }
     }
 
+    internal Mob Owner(Collider col)=>lookup.TryGetValue(col,out var m)?m:null;
+
     public bool Hit(Collider collider,int amount,Vector3 dir,float ice=0)
     {
         if(!lookup.TryGetValue(collider,out var m)||!m.Alive)return false;
         Last=m;m.lastHit=Time.time;m.ice=Max(ice,m.ice);m.stun=.134f;
+        if(collider==m.mouth || amount>=45 || ice>0)
+        {
+            m.windup=m.attack=0;
+            m.stun=collider==m.mouth?.85f:.35f;
+        }
         var push=Vector3.ProjectOnPlane(dir,Vector3.up)*(amount*3.8f/(m.Mass+38));
         m.drift=Vector3.ClampMagnitude(m.drift+push,3.6f);
         m.hp=Max(0,m.hp-amount);
@@ -316,11 +337,21 @@ internal sealed class Hunt
     }
     public void Blast(Vector3 p,Vector3 direction)
     {
-        foreach(var col in Physics.OverlapSphere(p,3.75f,1<<12))
+        const int scenery=Physics.DefaultRaycastLayers & ~(1<<12);
+        foreach(var mob in pack)
         {
+            if(!mob.Alive || !mob.root.gameObject.activeSelf)continue;
+            var col=mob.hitbox;
+            if(col.bounds.SqrDistance(p)>3.75f*3.75f)continue;
             float d=Vector3.Distance(p,col.ClosestPoint(p));
-            var path=(direction+.71f*(col.bounds.center-p).normalized).normalized;
-            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)),path);
+            if(d>3.75f)continue;
+            var center=mob.Center;
+            int exposed=Physics.Linecast(p,center,scenery,QueryTriggerInteraction.Ignore)?0:1;
+            var low=center-Vector3.up*(col.bounds.extents.y*.72f);
+            if(!Physics.Linecast(p,low,scenery,QueryTriggerInteraction.Ignore))exposed++;
+            if(exposed==0)continue;
+            var path=(direction+.71f*(center-p).normalized).normalized;
+            Hit(col,RoundToInt(Lerp(143,38,d/3.75f)*(.5f*exposed)),path);
         }
     }
     public void Readout(float w,float h,GUIStyle label)

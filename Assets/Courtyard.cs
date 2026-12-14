@@ -152,6 +152,13 @@ public sealed partial class Courtyard : MonoBehaviour
             testing=true;
             StartCoroutine(Benchmark(camera));
         }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-combatCheck"))
+        {
+            testing=true;
+            camera.enabled=false;
+            Application.targetFrameRate=24;
+            StartCoroutine(CombatCheck());
+        }
         else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-flightCheck"))
         {
             testing=true;

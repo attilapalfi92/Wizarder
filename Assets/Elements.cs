@@ -112,15 +112,22 @@ internal sealed class Elements
             s.source.PlayOneShot(shatter,.86f);
             return;
         }
+        var primary=hunt.Owner(target);
         if(!hunt.Hit(target,spec.damage,s.dir))return;
+        Hunt.Mob previous=null;
         int n=Physics.OverlapSphereNonAlloc(s.at,8,nearby,1<<12);
         for(int i=0;i<n && s.count<s.jumps.Length;i++)
         {
             var mob=nearby[i];
-            if(mob==target)continue;
+            var owner=hunt.Owner(mob);
+            if(owner==null || owner==primary || owner==previous)continue;
             var center=mob.bounds.center;
             if(Physics.Linecast(s.at,center,Physics.DefaultRaycastLayers & ~(1<<12)))continue;
-            if(hunt.Hit(mob,24,(center-s.at).normalized))s.jumps[s.count++]=center;
+            if(hunt.Hit(mob,24,(center-s.at).normalized))
+            {
+                previous=owner;
+                s.jumps[s.count++]=center;
+            }
         }
     }
 
@@ -128,7 +135,22 @@ internal sealed class Elements
     {
         float distance=Min(Book[0].range,age*ElementArt.Speed);
         float step=distance-s.distance;
-        if(step>0 && Physics.SphereCast(s.at,.1f*ElementArt.SwarmScale,s.dir,out var hit,step))
+        if(step<=0)return;
+        // The ice reaches its full span outside the caster's hands. A small
+        // scenery sweep lets the outer crystals skim the ground. Never let
+        // the wider creature sweep reach around a corner or through cover.
+        bool found=Physics.SphereCast(s.at,.2f,s.dir,out var hit,step);
+        float span=ElementArt.SwarmScale*.52f*SmoothStep(.22f,1,distance*.42f);
+        if(Physics.SphereCast(s.at,span,s.dir,out var graze,found?hit.distance:step,1<<12))
+        {
+            float contact=Vector3.Dot(graze.point-s.at,s.dir);
+            if((!found || hit.collider==graze.collider || contact<=hit.distance+.2f) &&
+                !Physics.Linecast(s.at,graze.point,Physics.DefaultRaycastLayers & ~(1<<12),QueryTriggerInteraction.Ignore))
+            {
+                hit=graze;found=true;
+            }
+        }
+        if(found)
         {
             s.distance+=hit.distance;
             s.at=hit.point;

@@ -243,8 +243,8 @@ internal sealed class Pyre
         if(!solid)return;
         const float radius=4.5f;
         var loose=Physics.OverlapSphere(position,radius);
-        props.buildings.Blast(position,direction);
         props.hunt.Blast(position,direction);
+        props.buildings.Blast(position,direction);
         props.Blast(position,direction);
         paving.Break(position,direction);
         for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)

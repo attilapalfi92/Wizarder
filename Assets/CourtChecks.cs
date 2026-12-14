@@ -557,10 +557,11 @@ public sealed partial class Courtyard : MonoBehaviour
 
     IEnumerator FlightCheck()
     {
-        Travel(0,-17,180);
         var hunt=props.hunt;
         var m=hunt.At(2);
+        // Travel immediately advances the whole pack by one live frame.
         var start=m.root.position;
+        Travel(0,-17,180);
         mage.Pose(walker.transform.position,0,0,10,false,0,0);
         float high=0,low=100,bank=0,glide=1,stroke=0,distance=0,worst=0;
         for(int i=0;i<500;i++)

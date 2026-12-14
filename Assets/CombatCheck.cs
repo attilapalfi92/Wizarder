@@ -1,0 +1,69 @@
+using System.Collections;
+using UnityEngine;
+
+public sealed partial class Courtyard
+{
+    IEnumerator CombatCheck()
+    {
+        yield return null;
+        var hunt=props.hunt;
+        bool ok=true;
+        void Check(bool result,string name)
+        {
+            Debug.Log($"Combat {result} {name}");
+            ok &= result;
+        }
+        Hunt.Mob Place(int index,Vector3 at)
+        {
+            var m=hunt.At(index);
+            m.root.SetPositionAndRotation(at,Quaternion.identity);
+            m.root.gameObject.SetActive(true);
+            Physics.SyncTransforms();
+            return m;
+        }
+        // Separate these targets from the landscape and other creatures.
+        var stage=new Vector3(0,80,8);
+        var scorpion=Place(5,stage);
+        var center=scorpion.mouth.bounds.center;
+        var ray=new Ray(center+Vector3.forward*8,Vector3.back);
+        elements.Begin(1);
+        yield return new WaitForSecondsRealtime(.34f);
+        elements.Release(ray,ray.origin);
+        Check(scorpion.hp==scorpion.data.Health-38 && scorpion.stun>.7f,"raised mouth hit once");
+        ResetCourt();
+        var prey=Place(0,stage);
+        var from=prey.Center+Vector3.forward*12+Vector3.right*(prey.hitbox.bounds.extents.x+.55f);
+        elements.Begin(0);
+        yield return new WaitForSecondsRealtime(.19f);
+        elements.Release(new Ray(from,Vector3.back),from);
+        yield return new WaitForSecondsRealtime(.55f);
+        Check(prey.hp==69 && prey.ice>0,"outer ice hits once");
+        ResetCourt();
+        var keeper=Place(3,stage);
+        var wall=new GameObject("Solid cover");
+        wall.AddComponent<BoxCollider>().size=new Vector3(8,9,.5f);
+        wall.transform.position=keeper.Center-Vector3.forward*2.15f;
+        var blast=wall.transform.position-Vector3.forward*.49f;
+        Physics.SyncTransforms();
+        hunt.Blast(blast,Vector3.forward);
+        Check(keeper.hp==keeper.data.Health,"intact cover stops fire");
+        wall.SetActive(false);Destroy(wall);
+        hunt.Blast(blast,Vector3.forward);
+        Check(keeper.hp<keeper.data.Health,"fire through breach");
+        ResetCourt();
+        prey=Place(0,new Vector3(0,Marches.Height(0,-25),-25));
+        var drop=new GameObject("Falling stone");
+        drop.transform.position=prey.Center+Vector3.up*6;
+        drop.AddComponent<BoxCollider>().size=new(1.7f,.8f,1.7f);
+        drop.AddComponent<Rigidbody>().mass=600;
+        float deadline=Time.unscaledTime+3;
+        while(prey.contact.energy<=0 && Time.unscaledTime<deadline)yield return null;
+        hunt.Tick(walker.transform.position);
+        Check(!prey.Alive,"600 kg slab kills Palehart");
+        drop.SetActive(false);Destroy(drop);
+        ResetCourt();
+        Check(prey.Alive && prey.contact.energy==0 && hunt.Kills==0,"reset clears queued contacts");
+        Debug.Log($"Combat check passed={ok}");
+        Application.Quit(ok?0:1);
+    }
+}

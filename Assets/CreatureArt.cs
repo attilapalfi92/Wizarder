@@ -317,6 +317,11 @@ internal static partial class CreatureArt
                     new(-.092f,1.531f,.397f,.112f),new(.004f,1.316f,.606f,.053f),new(0,1.013f,.597f,.002f));
                 Barb(tail,tip);
                 Limb(tail,new(0,.634f,-.751f),"Tail");
+                var flower=root.transform.Find("Tail").gameObject;
+                flower.layer=12;
+                var mouth=flower.AddComponent<SphereCollider>();
+                mouth.center=tip+new Vector3(-.031f,.003f,.15f);
+                mouth.radius=.235f;
             }
         }
         else neck=kind==Species.Mourner?Mourner(body,face,Limb):Keeper(body,face,Limb);

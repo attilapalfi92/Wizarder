@@ -75,6 +75,7 @@ internal sealed class Archive
         {
             var sample=studies[index-1]??=hunt.Instance((CreatureArt.Species)(index-1));
             sample.hitbox.enabled=false;
+            if(sample.mouth)sample.mouth.enabled=false;
             sample.root.gameObject.SetActive(true);
         }
         Pose(false);
