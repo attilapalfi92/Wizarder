@@ -120,7 +120,30 @@ function combustion(phase,ch){
     }
     return data.slice(0,count)
 }
+// Stone contact, a slower shear, then progressively smaller falling blocks.
+// Offset the stereo reflections while keeping the first hit centred.
+function collapse(_,ch) {
+    const data=new Float64Array(rate*2.8)
+    const dc=filter(30), bass=filter(115), grit=filter(5800)
+    const drops=[[0,.65,1.13],[.034,.38,.86],[.17,.84,.62],[.39,.48,.55],
+        [.56,1.22,.33],[.67,.88,.44],[.92,.58,.4],[1.21,.92,.28],[1.62,1.36,.23],[1.79,.68,.18]]
+    for(let i=0;i<data.length;i++){
+        const t=i/rate
+        let chips=0
+        for(let j=0;j<drops.length;j++){
+            const [delay,speed,gain]=drops[j]
+            chips+=gain*rock((t-delay-(j%3)*.005*ch)*speed,(j+ch)%2)
+        }
+        const slide=.64*scrape(t*.49,ch)+.32*scrape((t-.34)*.71,1-ch)
+        const weight=bass(storm(3.348+t*.57,ch)+.44*rock(t*.31,1-ch))
+        const mixed=grit(chips+slide)+weight*.73
+        data[i]=.83*tanh((mixed-dc(mixed))*1.28)*min(1,t*700,(data.length-1-i)/19200)
+    }
+    return data
+}
 if(!process.argv.includes('--elements')){
+    write('TowerCollapse',true,collapse)
+    if(process.argv.includes('--collapse'))process.exit(0)
     write('VeilcleaveHit',true);
     write('VeilcleaveCast',false);
     for(const [i,id] of ['Kindle','Launch','Burst'].entries())write('Pyre'+id,i,combustion)

@@ -78,17 +78,22 @@ internal sealed partial class Structures
     }
     readonly Block[] blocks=new Block[144];
     int cursor;
+    MasonryImpact effects;
+    internal float ResidualKg {get;private set;}
+    internal bool EffectsReady=>effects.Ready;
+    internal void SimulateDust(float elapsed)=>effects.Simulate(elapsed);
 
     internal void Warmup()
     {
-        for(int i=0;i<64;i++)blocks[i]=new Block();
+        effects=new MasonryImpact();
+        for(int i=0;i<blocks.Length;i++)blocks[i]=new Block();
     }
 
-    void Release(Section s,int index,Transform pose,Rigidbody parent,Vector3 point,Vector3 wave)
+    float Release(Section s,int index,Transform pose,Rigidbody parent,Vector3 point,Vector3 wave)
     {
         var cell=s.cells[index];
         s.missing|=1UL<<index;
-        var block=blocks[cursor]??=new Block();
+        var block=blocks[cursor];
         cursor=(cursor+1)%blocks.Length;
         block.obj.SetActive(false);
         var t=block.obj.transform;
@@ -100,7 +105,7 @@ internal sealed partial class Structures
         block.box.center=bounds.center;
         block.box.size=Vector3.Max(Vector3.one*.055f,bounds.size*.86f);
         var body=block.body;
-        body.mass=Mathf.Max(5,Debris.Volume(bounds.size,t)*Density(s));
+        body.mass=s.mass[index];
         block.obj.SetActive(true);
         body.position=t.position;
         body.rotation=t.rotation;
@@ -110,12 +115,29 @@ internal sealed partial class Structures
         Debris.Strike(body,block.box.ClosestPoint(point),wave);
         body.WakeUp();
         ReleasedBlocks++;
+        return body.mass;
     }
 
     static float Density(Section s)=>s.obj.name switch
     {
         "Spire"=>195, "Belfry"=>380, "Watchtower"=>520, _=>710
     };
+
+    static void Weigh(Section s)
+    {
+        // The collision core is narrower than the facade. Weigh the
+        // actual storey once and distribute that load over its cells.
+        var t=s.obj.transform;
+        float total=Debris.Volume(s.original.bounds.size,t)*Density(s);
+        s.mass=new float[s.cells.Length];
+        float sum=0;
+        for(int k=0;k<s.cells.Length;k++)
+        {
+            s.mass[k]=Mathf.Max(.01f,Debris.Volume(s.cells[k].bounds.size,t));
+            sum+=s.mass[k];
+        }
+        for(int k=0;k<s.mass.Length;k++)s.mass[k]*=total/sum;
+    }
 
     internal void Impact(Section s,Vector3 point,Vector3 direction,int damage)
     {
@@ -168,6 +190,7 @@ internal sealed partial class Structures
         internal HingeJoint hinge;
         internal Vector3 direction;
         internal float slowTime;
+        internal bool sounded;
     }
     readonly List<Fall> falls=new();
     internal int FallingCount=>falls.Count;
@@ -206,7 +229,8 @@ internal sealed partial class Structures
             // base trim intersects the flanking buttresses in the level kit.
             float width=s.obj.name switch {"Tower"=>.53f,"Spire"=>.45f,_=>.84f};
             box.size=Vector3.Scale(b.size,new Vector3(width,.97f,width));
-            mass+=Debris.Volume(box.size,pose)*Density(s);
+            for(int k=0;k<s.mass.Length;k++)
+                if((s.missing&(1UL<<k))==0)mass+=s.mass[k];
             if(s==foot)
             {
                 // The embedded foundation is the fulcrum, not a moving
@@ -220,7 +244,7 @@ internal sealed partial class Structures
         }
         Add(foot);
         var body=fall.body=root.AddComponent<Rigidbody>();
-        body.mass=mass;
+        body.mass=Mathf.Max(1,mass);
         body.interpolation=RigidbodyInterpolation.Interpolate;
         body.maxDepenetrationVelocity=1.4f;
         body.angularDamping=.055f;
@@ -292,26 +316,39 @@ internal sealed partial class Structures
             int closest=0;
             float best=float.MaxValue;
             var point=fall.contact.point;
+            if(!fall.sounded)
+            {
+                effects.Burst(point,body.GetPointVelocity(point),body.mass);
+                fall.sounded=true;
+            }
             for(int k=0;k<fall.floors.Count;k++)
             {
                 float d=fall.floors[k].pose.GetComponent<BoxCollider>().bounds.SqrDistance(point);
                 if(d<best){closest=k;best=d;}
             }
             var (section,pose)=fall.floors[closest];
+            var previousCenter=body.worldCenterOfMass;
+            float remaining=body.mass;
             for(int k=0;k<section.cells.Length;k++)
             {
                 if((section.missing&(1UL<<k))!=0)continue;
                 var offset=pose.TransformPoint(section.cells[k].bounds.center)-point;
                 var scatter=offset.normalized*(1.6f/(1+.28f*offset.magnitude));
-                Release(section,k,pose,body,point,fall.direction*.68f+scatter);
+                remaining-=Release(section,k,pose,body,point,fall.direction*.68f+scatter);
             }
             pose.gameObject.SetActive(false);
             fall.floors.RemoveAt(closest);
             if(fall.floors.Count==0)
             {
+                ResidualKg=Mathf.Max(ResidualKg,Mathf.Abs(remaining));
                 body.gameObject.SetActive(false);
                 Object.Destroy(body.gameObject);
                 falls.RemoveAt(i);
+            }
+            else
+            {
+                body.mass=Mathf.Max(1,remaining);
+                body.linearVelocity+=Vector3.Cross(body.angularVelocity,body.worldCenterOfMass-previousCenter);
             }
             break;
         }
@@ -325,6 +362,8 @@ internal sealed partial class Structures
             Object.Destroy(f.body.gameObject);
         }
         falls.Clear();
+        effects?.Reset();
+        ResidualKg=0;
         impacts.Clear();
         foreach(var block in blocks)block?.obj.SetActive(false);
         cursor=ReleasedBlocks=SecondaryHits=0;

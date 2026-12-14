@@ -15,6 +15,7 @@ internal sealed partial class Structures
         internal MeshCollider collider;
         internal int capacity,damage;
         internal Mesh[] cells;
+        internal float[] mass;
         internal ulong missing;
         internal bool struckByTower;
         internal int queuedDamage,cooldown;
@@ -35,7 +36,10 @@ internal sealed partial class Structures
         sections.Add(collider,part);
         obj.AddComponent<StructureContact>().Bind(this,part);
         if(obj.name is "Tower" or "Belfry" or "Spire" or "Watchtower")
+        {
             part.cells=Prepare(part.original);
+            Weigh(part);
+        }
         support?.above.Add(part);
         return part;
     }

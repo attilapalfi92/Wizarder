@@ -1,4 +1,4 @@
-Wizarder | Reality Fracture, Cinder Halo, Rime Needle, Forked Sky and Shale Uprising audio
+Wizarder | Reality Fracture, Cinder Halo, Rime Swarm, Forked Sky and structural collapse audio
 
 Thunder recording by Richard Humphries (RHumphries), 2005.
 Nosferatu thunderclap, originally Freesound recording 2525.
@@ -14,4 +14,4 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 Wizarder adapted these sources for charge, cast and hit effects by editing,
 changing playback speed, filtering, layering, adding stereo reflections
-and adjusting dynamics. Cinder Halo adds original combustion noise, crackle and bass synthesis. The quick spells use edited stone transients, synthesized ice harmonics and electrical noise. The mixed effects are available under CC BY 4.0.
+and adjusting dynamics. Cinder Halo adds original combustion noise, crackle and bass synthesis. The quick spells use edited stone transients, synthesized ice harmonics and electrical noise. Tower collapses layer boulder drops, rock movement and filtered thunder. The mixed effects are available under CC BY 4.0.

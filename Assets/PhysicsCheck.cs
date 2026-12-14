@@ -175,6 +175,7 @@ public sealed partial class Courtyard
             return count;
         }
         bool DirectHit(Structures.Section floor)=>floor.struckByTower || floor.above.Exists(DirectHit);
+        mage.Pose(walker.transform.position,yaw,0,10,false,0,0);
         transform.position=Base(-60)+new Vector3(1,16,-34);
         transform.LookAt(Base(-60)+Vector3.up*16);
         Capture("TowerPair");
@@ -194,10 +195,15 @@ public sealed partial class Courtyard
             if(DamageAbove(east)>0)break;
         }
         Capture("TowerContact");
-        Step(600);
+        Step(72);
+        buildings.SimulateDust(72*dt);
+        Capture("TowerBreak");
+        Step(528);
+        buildings.SimulateDust(3);
         Capture("TowerRest");
         Verify(DirectHit(east) && buildings.SecondaryHits>0 && DamageAbove(east)>0 && buildings.FallingCount==0 && buildings.ReleasedBlocks>30,
             $"impact chain direct={DirectHit(east)} east={DamageAbove(east)} secondary={buildings.SecondaryHits} blocks={buildings.ReleasedBlocks} moving={buildings.FallingCount} peak work={peakWork:F2} ms");
+        Verify(buildings.ResidualKg<.5f && buildings.EffectsReady,$"mass balance error={buildings.ResidualKg:F3} kg and impact effects loaded");
         ResetCourt();
         Verify(DamageAbove(east)+DamageAbove(west)==0 && buildings.ReleasedBlocks==0 && buildings.SecondaryHits==0,"restored tower pair");
         var testBody=Sample(0,60,Debris.Wood);
