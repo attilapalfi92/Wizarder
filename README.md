@@ -33,7 +33,7 @@ Use **1–4** or scroll between spells while ready. Hold left mouse until the re
 | 3 | Rime Swarm | 0.16 s | 26 | 64 ice fragments, 1.85 s slow |
 | 4 | Forked Sky | 0.29 s | 38 + 24 per jump | Lightning arcs to two nearby targets |
 
-Rime Swarm sends 64 circling fragments in a spiral up to 2.08 m across along a single path at 36 m/s for up to 62 m. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
+Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
 
 Cinder Halo raises a 1.5 m ring of fire around the caster as a steeply tilted, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It tips edge-first before launch and flies straight toward the target at 23 m/s. It rolls continuously left at 9° per metre around its line of flight, keeping the rim forward. A direct hit drives debris forward. A glancing hit sends flame and embers along the surface before the smoke rises. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
 
@@ -49,11 +49,13 @@ Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barre
 
 Try walking into the barrel beneath the courtyard lantern or the pails at the first camp. Freestanding barrels, casks, coffers, lanterns, ladders, logs and pails can move before breaking. Heavy objects resist the wizard's push. A hit near an edge turns an object, and a second cut carries its motion into the new pieces. **R** puts everything back.
 
-After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and topple one of the paired towers into its neighbor. The check runs with fixed physics steps and saves snapshots under `Logs`.
+After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and topple one of the paired towers into its neighbor. The check runs with fixed physics steps and saves snapshots under `Logs`. Look for `Tower pair physics + destruction` to compare the median, 95th percentile, 99th percentile and peak cost of a step across a full collapse. These timings cover simulation and structural updates. Rendering and saving the snapshots are excluded.
 
 Use `-batchmode -spellCheck` for a short check of shoulder targeting, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` to `-veilTest` to cap the player at 30 FPS and render only the saved 960 × 600 snapshots. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
 
 ## Bestiary
+
+See [The silent choir](Bestiary.md) for the design research and what to look for on each creature.
 
 There are 73 creatures across the two regions. Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. They roam and circle the player. This is a combat test with no player damage. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
 

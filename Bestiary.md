@@ -1,0 +1,29 @@
+# The silent choir
+
+An affliction in the Marches grows *memories of people* inside animals, clothing and masonry. The older the host, the closer it comes to completing a human gesture. Keep this ambiguous. The player should be able to wonder whether the creature is hunting, grieving or trying to speak.
+
+## Research behind the direction
+
+In [Miyazaki’s interviews on Bloodborne](https://www.bloodborne-wiki.com/2017/01/interviews.html), the familiar logic of Gothic horror makes the eventual shift into cosmic horror more disturbing. In [his discussion of beauty and tragedy with PC Gamer](https://www.pcgamer.com/games/rpg/i-asked-dark-souls-director-hidetaka-miyazaki-about-his-now-legendary-undead-dragon-quote-and-he-had-a-great-response-something-beautiful-needs-something-depraved-or-tragic-to-embolden-that-beauty/), even a decaying creature should retain dignity.
+
+Two production lessons shaped this pass. The [V&A exhibition material on the Cleric Beast](https://www.bloodborne-wiki.com/2018/12/bloodborne-exhibition-in-victoria-and.html) shows how secondary movement carries the silhouette through an animation. The [Winter Lantern’s singing and torn clothing](https://bloodborne.fandom.com/wiki/Winter_Lantern) give an impossible anatomy a recognizably human behavior. In Wizarder, the shared motifs are closed eyes, devotional metalwork and a struggle between the host’s gait and the passenger’s stillness.
+
+## Read the silhouette first
+
+| Host | From across the field | Up close |
+| --- | --- | --- |
+| Palehart | A stag trails a veil from its antlers | The crown of its skull has begun to feed. Its head snaps sideways while the body keeps walking. |
+| Crypt weaver | A sleeper rides above a spider | A ring of shell has grown around the tear tracks. The small feeding mouth is on the actual animal below. |
+| Bell drake | A pair of fans opens inside the wings | Branchial arches and long filaments flank the suspended throat bell. |
+| Cairn keeper | A walking shrine carries a row of faces | The reliquary is split down the middle around a single narrow pupil. |
+| Briar tusk | A thicket grows through a charging boar | The halves of the snout have drawn apart around a second set of teeth. |
+| Iron scourge | A segmented spine carries an open flower | The flower is a mouth. The sting curls beneath it. |
+| Veiled mourner | A broken sun rises over a bowed figure | The outer hands reach down while an inner pair prays. Only the middle face has its mouth open. |
+
+Aurel wears the courtyard’s compass as a sign of his order. Its intact geometry and clear blue stones are a reminder of what the creatures’ broken crowns might once have meant.
+
+## Review in motion
+
+Open **F8** and rotate each study. Look under the brood sac, behind the keeper’s split mask and between the mourner’s arms. Hold the left mouse button to see the gait and the posture each creature takes as it closes in. The loose cords should lag behind their anchors. In the field check the outline against both grass and sky. Keep the eyes, jaw, claws and weight-bearing joints readable as the articulation changes.
+
+The extra forms share their host’s moving meshes and materials. Build them once per species. Check the archive, outdoor lighting and the close approach frames (`Logs/Stalk*.png`) with `-batchmode -artCheck`, then test casts, kills and reset with `-batchmode -veilTest -lowImpact`.
