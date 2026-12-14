@@ -31,10 +31,10 @@ Shader "Wizarder/Raven"
        float3 n=normalize(i.n),v=normalize(_WorldSpaceCameraPos-i.p);
        float3 l=normalize(float3(.46,.77,1)),h=normalize(l+v);
        float3 along=normalize(i.axis);
-       float u=i.strand*6.283185+.19*sin(42*i.p.y+.9*i.strand);
+       float u=i.strand*6.283185+.12*sin(8*along.y+.9*i.strand);
        float band=sin(u*7+sin(u*12)*.62)*.15+sin(u*3)*.18;
        float fine=(sin(18*u)+sin(31*u)*.64)*(1-smoothstep(.006,.037,fwidth(i.strand)));
-       float fiber=.79+band+.27*fine;
+       float fiber=.76+.93*band+.23*fine;
        float edge=pow(1-saturate(dot(n,v)),3);
        float sun=Sunlight(_WorldSpaceCameraPos);
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));

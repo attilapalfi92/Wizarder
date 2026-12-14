@@ -60,7 +60,7 @@ Shader "Wizarder/Portrait"
            float forehead=smoothstep(.147,.163,xy.y)*(1-smoothstep(.172,.193,xy.y));
            float lid=xy.y-.119-3.8*(xy.x-.031)*(xy.x-.031);
            float fold=exp(-abs(lid)*850)*(1-smoothstep(.012,.026,abs(xy.x-.031)));
-           skin*=1-(.22*(1-smoothstep(.02,.53,crease))*forehead+.24*fold)*smoothstep(.02,.061,p.z);
+           skin*=1-(.085*(1-smoothstep(.02,.53,crease))*forehead+.24*fold)*smoothstep(.02,.061,p.z);
            c=skin*(light+float3(.125,.049,.033)*(1-nl));
            c+=.097*pow(saturate(dot(n,h)),34)*shadow;
            c+=float3(.38,.173,.098)*edge*(.43+.57*day);
@@ -75,7 +75,7 @@ Shader "Wizarder/Portrait"
            float d=length(pupil);
            float ring=smoothstep(.0018,.003,d)*(1-smoothstep(.0044,.0058,d));
            float fibers=.78+.22*sin(37*atan2(pupil.y,pupil.x)+d*691);
-           c=lerp(c,float3(.071,.281,.299)*fibers*(.84+light),ring*.86);
+           c=lerp(c,float3(.047,.163,.18)*fibers*(.84+light),ring*.79);
            c+=pow(saturate(dot(h,n)),230)*1.35;
            c+=.74*exp(-length(pupil-float2(.0014,.0016))*1620);
        }

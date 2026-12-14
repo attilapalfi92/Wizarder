@@ -95,15 +95,31 @@ internal sealed partial class Wizard
         coat.Ball(clasp,new(.041f,.046f,.016f),gold,17);
         coat.Ball(clasp+Vector3.forward*.011f,new(.032f,.038f,.014f),plate,15);
         coat.Ball(clasp+Vector3.forward*.017f,new(.017f,.021f,.015f),opal,11);
+    }
+
+    static void Diadem(Transform head,Material finish)
+    {
+        // A narrow chased band disappears under the waves at the temples.
+        var m=new Shape();
         for(int s=-1;s<=1;s+=2)
         {
-            float u=s*.25f;
-            for(int i=0;i<4;i++)
+            Vector3 Band(float t,float h=0)=>new(s*.083f*Sin(1.52f*t),
+                .163f+.028f*Sin(t*2.67f)+h,.086f*Cos(1.52f*t)+.003f);
+            m.Seam(t=>Band(t),32,.0034f,trim,8);
+            m.Seam(t=>Band(t,.008f*Sin(t*PI)),32,.0016f,sun);
+            for(int j=0;j<6;j++)
             {
-                var q=Wrap(u+i*.012f,.849f,.004f);
-                coat.Curve(q,q+new Vector3(s*.078f,.036f,-.025f),
-                    q+new Vector3(s*.093f,.102f+.018f*i,-.097f),.017f,.0005f,i==0?sun:plate,10);
+                float t=.089f*j;
+                m.Seam(u=>Band(t+.089f*u,.005f*Sin(PI*u)),10,.0011f,sun);
             }
+            m.Curve(Band(.021f),new(.023f*s,.174f,.089f),new(.026f*s,.2f,.089f),
+                .0035f,.0002f,gold,11);
+            m.Curve(Band(.011f),new(.019f*s,.16f,.09f),new(.024f*s,.172f,.087f),
+                .0021f,.0001f,sun,9);
         }
+        m.Ball(new(0,.165f,.09f),new(.009f,.012f,.003f),gold,16);
+        m.Ball(new(0,.165f,.092f),new(.0062f,.009f,.004f),jewel,12);
+        m.Ball(new(0,.166f,.095f),new(.0028f,.0046f,.002f),opal,11);
+        m.Mount(head,Vector3.zero,finish,"Meridian diadem");
     }
 }

@@ -325,6 +325,7 @@ internal sealed partial class Wizard
         Surface("Eyes","BrownEyes",1);
         Surface("Brows","BrowHair",3);
         WizardArt.Hair(head,hair);
+        Diadem(head,material);
         for(int i=0;i<2;i++)
         {
             Arms(i,i*2-1);

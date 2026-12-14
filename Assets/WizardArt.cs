@@ -28,7 +28,7 @@ internal static class WizardArt
                 if(j==0 && Abs(axis.x)>.84f)side=Vector3.forward;
                 var up=Vector3.Cross(axis,side).normalized;
                 side=Vector3.Cross(up,axis);
-                float tail=1-Pow(t,3);
+                float tail=1-Pow(t,2.51f);
                 float r=(.006f+tail)*(.67f+.33f*SmoothStep(0,1,t*6));
                 var twist=Quaternion.AngleAxis(22*Sin(seed+t*6)+24*t,axis);
                 rings[j]=(p,twist*side*(width*r),twist*up*(depth*r),axis);
@@ -55,6 +55,19 @@ internal static class WizardArt
                         (r.x*Cos(Tau*u)+r.y*Sin(Tau*u))*.048f;
                 },Color.white,flip:true,attributes:Fiber);
             }
+        }
+        // Three laced locks meet at the nape. Every strand follows the
+        // same motion field as the loose hair beneath it.
+        for(int j=0;j<3;j++)
+        {
+            var knots=new Vector3[25];
+            for(int i=0;i<knots.Length;i++)
+            {
+                float t=i/24f, phase=t*Tau*4+j*Tau/3;
+                float back=.133f+.071f*SmoothStep(0,1,t*1.95f)-.009f*t;
+                knots[i]=new(.018f*Sin(phase)*(1-.44f*t),.097f-.423f*t,-back-.008f*Cos(2*phase));
+            }
+            Lock(.011f,.009f,knots);
         }
         // Fine, uneven locks break up the hairline and the edge of the beard.
         for(int s=-1;s<=1;s+=2)
