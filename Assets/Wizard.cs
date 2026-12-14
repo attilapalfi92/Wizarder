@@ -12,6 +12,8 @@ internal sealed partial class Wizard
     readonly Material hair;
     readonly Likeness likeness;
     readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2],shoes=new Transform[2];
+    readonly Transform[] wrists=new Transform[2];
+    Transform knuckles,fingertips;
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
     static readonly Color silk=new(.014f,.013f,.019f,.045f), velvet=new(.024f,.023f,.028f,.105f),
         plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
@@ -234,7 +236,7 @@ internal sealed partial class Wizard
         if(i==0)
             glove.Curve(new(.02f,-.295f,.026f),new(.052f,-.324f,.072f),new(.055f,-.353f,.06f),.016f,.009f,leather);
         else glove.Curve(new(-.02f*s,-.295f,.026f),new(-.044f*s,-.339f,.048f),new(-.013f*s,-.354f,.015f),.016f,.01f,leather);
-        elbows[i]=glove.Mount(arms[i],Vector3.down*.304f,material,"Glove");
+        BindGlove(glove.Bake("Glove"),i);
     }
     void Legs(int i,int s)
     {
@@ -482,5 +484,14 @@ internal sealed partial class Wizard
         var thrust=tide?Quaternion.Euler(-25,39,4):star?Quaternion.Euler(-52+.38f*pitch,-12,2):
             Quaternion.Euler(pitch+8,storm?-14:-4,-58);
         focus.rotation=root.rotation*Quaternion.Slerp(poised,thrust,flick)*Quaternion.Euler(settle*9,-settle*13,settle*23);
+        // The grip follows the shaft through the wrist's range of motion.
+        // Fade the correction if a casting flourish reverses the shaft.
+        float range=36*Smooth((1+Vector3.Dot(elbow.forward,focus.forward))/.39f);
+        var grip=Quaternion.FromToRotation(elbow.forward,focus.forward);
+        wrists[1].rotation=Quaternion.RotateTowards(Quaternion.identity,grip,range)*elbow.rotation;
+        float close=Clamp01(.31f*rest+.57f*carry+.37f*sprint+.076f*pump+.21f*Evade);
+        wrists[0].localRotation=Quaternion.Euler(5*sway-21*draw,7*pump+28*wind,-17*drive+7*rest);
+        knuckles.localRotation=Quaternion.Euler(0,0,37*close);
+        fingertips.localRotation=Quaternion.Euler(0,0,22*close);
     }
 }

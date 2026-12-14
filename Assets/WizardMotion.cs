@@ -8,6 +8,65 @@ internal sealed partial class Wizard
     // the fabric. The belt and ribs can rotate independently, and each
     // tail has a free end beyond the portion displaced by the thigh.
     readonly Transform[] panels=new Transform[6];
+
+    void BindSkin(Mesh mesh,Transform garment,Transform origin,Transform[] bones,BoneWeight[] weights,Bounds bounds)
+    {
+        var bind=new Matrix4x4[bones.Length];
+        for(int j=0;j<bind.Length;j++)bind[j]=bones[j].worldToLocalMatrix*garment.localToWorldMatrix;
+        mesh.bindposes=bind;
+        mesh.boneWeights=weights;
+        var skin=garment.gameObject.AddComponent<SkinnedMeshRenderer>();
+        skin.sharedMesh=mesh;
+        skin.sharedMaterial=material;
+        skin.bones=bones;
+        skin.rootBone=origin;
+        // The Archive can pose and render several times before the next
+        // Update. Keep clothing on the current pose each time.
+        skin.forceMatrixRecalculationPerRender=true;
+        skin.localBounds=bounds;
+    }
+
+    void BindGlove(Mesh mesh,int i)
+    {
+        static Transform Joint(Transform parent,Vector3 at,string name)
+        {
+            var bone=new GameObject(name).transform;
+            bone.SetParent(parent,false);
+            bone.localPosition=at;
+            return bone;
+        }
+        var elbow=elbows[i]=Joint(arms[i],Vector3.down*.304f,"Forearm");
+        // The right hand pivots at the grip to maintain contact with the
+        // staff. The left hand flexes at the wrist and both finger joints.
+        var wrist=wrists[i]=Joint(elbow,Vector3.down*(i==0?.271f:.345f),"Wrist");
+        Transform[] bones;
+        if(i==0)
+        {
+            knuckles=Joint(wrist,new(-.018f,-.055f,0),"Knuckles");
+            fingertips=Joint(knuckles,new(.005f,-.04f,0),"Finger joints");
+            bones=new[]{elbow,wrist,knuckles,fingertips};
+        }
+        else bones=new[]{elbow,wrist};
+        var points=mesh.vertices;
+        var weights=new BoneWeight[points.Length];
+        for(int n=0;n<points.Length;n++)
+        {
+            var p=points[n];
+            float hand=Smooth(InverseLerp(-.278f,-.312f,p.y));
+            var w=new BoneWeight{boneIndex0=0,weight0=1-hand,boneIndex1=1,weight1=hand};
+            if(i==0 && p.y<-.322f && !(p.z>.04f && p.x>.023f))
+            {
+                float bend=Smooth(InverseLerp(-.322f,-.346f,p.y));
+                float tip=Smooth(InverseLerp(-.355f,-.376f,p.y));
+                w.weight1=1-bend;
+                w.boneIndex2=2;w.weight2=bend-tip;
+                w.boneIndex3=3;w.weight3=tip;
+            }
+            weights[n]=w;
+        }
+        BindSkin(mesh,elbow,elbow,bones,weights,new Bounds(Vector3.down*.21f,Vector3.one*.54f));
+    }
+
     void BindCoat()
     {
         var cloth=new Shape();
@@ -28,8 +87,6 @@ internal sealed partial class Wizard
             panel.localPosition=legs[j%2].localPosition;
             panels[j]=bones[1+j]=panel;
         }
-        var bind=new Matrix4x4[bones.Length];
-        for(int j=0;j<bind.Length;j++)bind[j]=bones[j].worldToLocalMatrix*skirt.localToWorldMatrix;
         var points=mesh.vertices;
         var weights=new BoneWeight[points.Length];
         for(int i=0;i<weights.Length;i++)
@@ -51,17 +108,7 @@ internal sealed partial class Wizard
                 boneIndex2=3+side,weight2=drape*(1-front)*(1-tail),
                 boneIndex3=5+side,weight3=drape*(1-front)*tail};
         }
-        mesh.bindposes=bind;
-        mesh.boneWeights=weights;
-        var skin=skirt.gameObject.AddComponent<SkinnedMeshRenderer>();
-        skin.sharedMesh=mesh;
-        skin.sharedMaterial=material;
-        skin.bones=bones;
-        skin.rootBone=root;
-        // The Archive can pose and render several times before the next
-        // Update. Keep the neck and shoulders on the current pose each time.
-        skin.forceMatrixRecalculationPerRender=true;
-        skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(2.08f,1.88f,2.08f));
+        BindSkin(mesh,skirt,root,bones,weights,new Bounds(Vector3.up*.9f,new Vector3(2.08f,1.88f,2.08f)));
     }
 
     void Drape(float settle)
