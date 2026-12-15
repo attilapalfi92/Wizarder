@@ -284,7 +284,7 @@ public sealed partial class Courtyard
             hunt.Hit(mob.hitbox,mob.hp,Vector3.back);
         }
         Step(100);
-        Verify(hunt.Kills==7 && hunt.ActiveRemains==88,"bounded debris after seven simultaneous kills");
+        Verify(hunt.Kills==CreatureArt.Catalog.Length && hunt.ActiveRemains==88,"bounded debris after simultaneous kills across the bestiary");
         ResetCourt();
         Verify(small.drift==Vector3.zero && large.drift==Vector3.zero && hunt.ActiveRemains==0,"actor reset");
         Debug.Log($"Physics check passed={ok}");

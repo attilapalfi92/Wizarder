@@ -9,11 +9,12 @@ public sealed partial class Courtyard : MonoBehaviour
     // Delay PNG compression until after impact to avoid skipping the passing wave.
     Texture2D delayedFrame;
     string delayedPath;
-    void Capture(string name,bool delay=false,bool native=false)
+    static readonly bool SmallCaptures=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-lowImpact")>=0;
+    void Capture(string name,bool delay=false,bool native=false,bool tick=true)
     {
-        LateUpdate();
+        if(tick)LateUpdate();
         var cam=GetComponent<Camera>();
-        var rt=(cam.enabled||native)?RenderTexture.GetTemporary(1920,1200,24):RenderTexture.GetTemporary(960,600,24);
+        var rt=SmallCaptures?RenderTexture.GetTemporary(672,420,24):(cam.enabled||native)?RenderTexture.GetTemporary(1920,1200,24):RenderTexture.GetTemporary(960,600,24);
         var old=RenderTexture.active;
         cam.targetTexture=rt;
         cam.Render();
@@ -22,6 +23,7 @@ public sealed partial class Courtyard : MonoBehaviour
         frame.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
         frame.Apply();
         var folder=System.IO.Path.GetFullPath(Application.dataPath+"/../../../Logs");
+        if(SmallCaptures)folder=System.IO.Path.Combine(folder,"Preview");
         System.IO.Directory.CreateDirectory(folder);
         string path=System.IO.Path.Combine(folder,name+".png");
         if(delay)
@@ -177,7 +179,7 @@ public sealed partial class Courtyard : MonoBehaviour
                     pitch=7;
                     stressFrame=frames;
                     stressStart=timer.Elapsed.TotalSeconds;
-                    for(int j=0;j<CreatureArt.Catalog.Length;j++)
+                    for(int j=0;j<CreatureArt.CommonSpecies;j++)
                     {
                         var mob=props.hunt.At(j);
                         float x=(j-3)*1.06f;
@@ -743,6 +745,7 @@ public sealed partial class Courtyard : MonoBehaviour
         for(int i=0;i<CreatureArt.Catalog.Length;i++)
         {
             var mob=props.hunt.At(i);
+            if(i>=CreatureArt.CommonSpecies)Travel(mob.home.x,mob.home.z+5,180);
             transform.position=mob.Center+mob.root.rotation*new Vector3(1.76f,1.02f,3.8f)*mob.data.Size;
             transform.LookAt(mob.Center+Vector3.up*.15f);
             Capture(mob.species.ToString());
@@ -983,6 +986,7 @@ public sealed partial class Courtyard : MonoBehaviour
         for(int i=0;i<CreatureArt.Catalog.Length;i++)
         {
             var mob=hunt.At(i);
+            if(i>=CreatureArt.CommonSpecies)Travel(mob.home.x,mob.home.z+5,180);
             transform.position=mob.Center+mob.root.rotation*new Vector3(1.76f,1.02f,3.8f)*mob.data.Size;
             transform.LookAt(mob.Center+Vector3.up*.15f);
             Capture(mob.species.ToString());
@@ -1058,7 +1062,7 @@ public sealed partial class Courtyard : MonoBehaviour
         bool gallery=GetComponent<Camera>().fieldOfView==oldFov && Vector3.Distance(transform.position,oldView)<.01f && !archive.Open && hunt.Kills==CreatureArt.Catalog.Length && !prey.Alive;
         ResetCourt();
         gallery &= prey.Alive && hunt.ActiveRemains==0 && hunt.Kills==0;
-        Debug.Log($"Bestiary: seven deaths, remains budget and reset={wildlife}");
+        Debug.Log($"Bestiary: {CreatureArt.Catalog.Length} deaths, remains budget and reset={wildlife}");
         Debug.Log($"Veil test: archive={gallery}, basin={basin}, elements={magic}, pyre={fireOk}, fields={fields}, gate={gate}, split={split}, recut={recut}, reset={restored}, objects={objects}, paving={pavingOk}, corridor={corridor}");
         Application.Quit(gallery && basin && magic && wildlife && shoulder && overlap && collapse && fireOk && fields && gate && split && recut && restored && objects && pavingOk && corridor ? 0 : 1);
     }

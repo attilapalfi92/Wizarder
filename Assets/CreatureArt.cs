@@ -4,7 +4,8 @@ using static UnityEngine.Mathf;
 // Prefabs are assembled once per species. Instances share all meshes and materials.
 internal static partial class CreatureArt
 {
-    internal enum Species { Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner }
+    internal enum Species { Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Maw, Augur, Witness }
+    internal const int CommonSpecies=(int)Species.Maw;
     internal sealed class Definition
     {
         public readonly string Title,Surface;
@@ -20,7 +21,10 @@ internal static partial class CreatureArt
         new("Cairn keeper",215,.66f,1.51f,2.36f,.72f,"lichen_rock"),
         new("Briar tusk",132,1.32f,1.24f,1.24f,.64f,"mud_cracked_dry_03"),
         new("Iron scourge",108,1.49f,1.19f,.93f,.58f,"rusty_painted_metal"),
-        new("Veiled mourner",88,1.17f,1,1.95f,.41f,"quatrefoil_jacquard_fabric")
+        new("Veiled mourner",88,1.17f,1,1.95f,.41f,"quatrefoil_jacquard_fabric"),
+        new("Sluice Maw",149,1.23f,1,1.32f,.69f,"brown_leather"),
+        new("Salt Augur",113,1.41f,1,1.85f,.78f,"mossy_sandstone"),
+        new("The Witness",164,.82f,1,2.79f,.34f,"mud_cracked_dry_03")
     };
     static readonly Color bone=new(.55f,.426f,.273f,.28f),claw=new(.069f,.04f,.028f,.61f),
         fur=new(.119f,.059f,.038f,.21f),ash=new(.12f,.139f,.156f,.54f),
@@ -105,16 +109,20 @@ internal static partial class CreatureArt
         return bellStart;
     }
 
-    internal static GameObject Build(Species kind,bool reduced=false)
+    internal static GameObject Build(Species kind,bool reduced=false,GameObject original=null)
     {
         var spec=Catalog[(int)kind];
         var root=new GameObject(spec.Title);
         root.SetActive(false);
         root.layer=12;
-        var mat=new Material(Resources.Load<Shader>("Bestiary"));
-        mat.SetTexture("_Detail",Resources.Load<Texture2D>("Library/Husk"));
-        if(kind==Species.Colossus)mat.SetFloat("_Mineral",1);
-        mat.SetTexture("_Skin",Resources.Load<Texture2D>("Library/"+spec.Surface));
+        var mat=original?original.transform.Find("Body").GetComponent<Renderer>().sharedMaterial:
+            new Material(Resources.Load<Shader>("Bestiary"));
+        if(!original)
+        {
+            mat.SetTexture("_Detail",Resources.Load<Texture2D>("Library/Husk"));
+            if(kind==Species.Colossus)mat.SetFloat("_Mineral",1);
+            mat.SetTexture("_Skin",Resources.Load<Texture2D>("Library/"+spec.Surface));
+        }
         var body=new Shape(reduced); var face=new Shape(reduced);
         var neck=Vector3.zero;
         bool flyer=kind==Species.Drake;
@@ -129,7 +137,10 @@ internal static partial class CreatureArt
             part.ShadeFolds();
             part.Mount(root.transform,at,mat,name);
         }
-        if(kind==Species.Hart || kind==Species.Tusk || flyer)
+        if(kind==Species.Witness)neck=Watchman(root.transform,mat,body,face);
+        else if(kind==Species.Maw)neck=Sluice(root.transform,mat,body,face,Limb);
+        else if(kind==Species.Augur)neck=Augur(body,face,Limb);
+        else if(kind==Species.Hart || kind==Species.Tusk || flyer)
         {
             bool boar=kind==Species.Tusk;
             Color hide=boar?new(.053f,.041f,.032f,.24f):flyer?new(.081f,.049f,.049f,.42f):fur;
@@ -380,11 +391,30 @@ internal static partial class CreatureArt
         Limb(body,Vector3.zero,"Body");
         if(flyer)DrakeFlight.MountFace(face,root.transform,neck,mat,bellStart,gillsStart);
         else Limb(face,neck,"Head");
+        if(kind==Species.Witness)
+        {
+            var head=root.transform.Find("Head");
+            head.gameObject.layer=12;
+            var target=head.gameObject.AddComponent<SphereCollider>();
+            target.radius=.761f;
+            target.center=new(0,.01f,.066f);
+            var cornea=original?original.transform.Find("Head/Corneas").GetComponent<Renderer>().sharedMaterial:
+                new Material(Resources.Load<Shader>("Cornea"));
+            Eyes(head,cornea,reduced);
+        }
         root.transform.localScale=Vector3.one*spec.Size;
         var hurt=root.AddComponent<CapsuleCollider>();
         hurt.radius=spec.Radius;
         hurt.center=Vector3.up*spec.Height*.54f;
         hurt.height=spec.Height;
+        if(kind==Species.Maw)
+        {
+            hurt.direction=2;hurt.height=2.41f;hurt.center=new(0,.705f,.034f);
+        }
+        if(kind==Species.Witness)
+        {
+            hurt.height=2.23f;hurt.center=new(0,1.25f,0);
+        }
         if(kind==Species.Weaver)
         {
             // Keep one damage volume per animal, including the raised brood sac.

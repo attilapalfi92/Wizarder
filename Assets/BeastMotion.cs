@@ -17,13 +17,14 @@ internal sealed class BeastMotion
     }
     readonly Limb[] limbs;
     readonly bool heavy,crawl,ghost;
+    readonly Renderer tide;
     float clock,gait,run,bank;
     Vector3 travel;
     internal Vector3 Impact;
     internal bool Planted(int i)=>limbs[i].planted;
     internal static float Cadence(Species species)=>Tau/(species switch {
         Species.Colossus=>1.36f, Species.Hart=>1.15f, Species.Tusk=>1.03f,
-        Species.Weaver=>1.29f, Species.Scourge=>1.17f, _=>1.62f
+        Species.Weaver=>1.29f, Species.Scourge=>1.17f, Species.Witness=>1.19f, Species.Maw=>1.03f, _=>1.62f
     });
 
     internal BeastMotion(Hunt.Mob m)
@@ -32,6 +33,12 @@ internal sealed class BeastMotion
         heavy=m.species==Species.Colossus;
         crawl=m.species==Species.Scourge || m.species==Species.Weaver;
         ghost=m.species==Species.Mourner;
+        if(m.species==Species.Augur)
+        {
+            tide=m.root.Find("Brine").GetComponent<Renderer>();
+            tide.enabled=false;
+            tide.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         for(int i=0;i<limbs.Length;i++)
         {
             bool leg=m.parts[i]=="Leg";
@@ -62,6 +69,7 @@ internal sealed class BeastMotion
         gait=run=bank=0;
         travel=Vector3.forward;
         Impact=Vector3.zero;
+        if(tide)tide.enabled=false;
         for(int i=0;i<limbs.Length;i++)
         {
             ref var l=ref limbs[i];
@@ -207,6 +215,7 @@ internal sealed class BeastMotion
         float pitch=breath*.89f;
         float nod=0;
         float shift=-.077f*warn+.042f*strike;
+        float pivotHeight=ghost?1.54f:crawl?.54f:.87f;
         switch(m.species)
         {
             case Species.Hart:
@@ -249,8 +258,33 @@ internal sealed class BeastMotion
                 nod=-9*look-23*warn+16*strike;
                 tilt=7+10*drift-33*twitch;
                 break;
+            case Species.Witness:
+                pivotHeight=1.32f;
+                sideStep=.089f*Sin(phase-.53f)*weight;
+                bob+=.041f*warn-.121f*strike+.024f*Cos(phase*2)*weight;
+                pitch+=5-9*warn+19*strike;
+                roll+=4.1f*Sin(clock*1.4f)-3*swing;
+                nod=7+8*look-9*warn+33*strike+4*Cos(phase-.3f)*weight;
+                tilt=-13+9*Sin(clock*1.62f)+28*twitch;
+                break;
+            case Species.Maw:
+                pivotHeight=.616f;
+                bob+=.031f*breath-.062f*warn+.068f*strike;
+                shift+=.079f*strike;
+                pitch+=-5*warn+3*load;
+                yaw+=5*swing;
+                nod=-5-5*breath-8*look-21*warn-18*strike;
+                break;
+            case Species.Augur:
+                pivotHeight=1.092f;
+                bob=.091f*Sin(clock*2.14f)+.384f*warn-.126f*strike;
+                roll+=6*breath-53*warn+17*strike;
+                yaw+=14*Sin(clock*1.31f)-8*bank;
+                pitch+=-4-8*look-11*warn+11*strike;
+                nod=13*warn-21*strike;
+                break;
         }
-        var pivot=Vector3.up*(ghost?1.54f:crawl?.54f:.87f);
+        var pivot=Vector3.up*pivotHeight;
         var body=Quaternion.Euler(pitch+push.z*13,yaw,roll-push.x*13);
         var offset=pivot-body*pivot+new Vector3(sideStep,bob+.011f*breath,shift)+push*.082f;
         var toWorld=m.root.localToWorldMatrix;
@@ -271,8 +305,49 @@ internal sealed class BeastMotion
                     break;
                 case "Head":
                     float glance=6*Sin(clock*1.63f)*(1-attention)+10*bank;
+                    if(m.species==Species.Maw || m.species==Species.Augur)
+                    {
+                        joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(nod,0,0));
+                        break;
+                    }
                     joint.SetLocalPositionAndRotation(mount,Quaternion.Euler(
                         nod+m.gaze+2*breath+22*push.z,glance+push.x*15,tilt-14*push.x));
+                    break;
+                case "Tress":
+                    float sway=Sin(1.97f*clock+side)*7+side*swing*10;
+                    joint.SetLocalPositionAndRotation(mount,Quaternion.Euler(
+                        sway*(1-strike)-8*look-28*warn-51*strike,
+                        -side*29*strike,side*(5+7*breath+52*warn)-9*bank));
+                    break;
+                case "Jaw":
+                    joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
+                        3+3*breath+6*look+9*warn+9*strike,0,0));
+                    break;
+                case "Tongue":
+                    float lash=Combat.Lash(t);
+                    var aim=terrain && attack && m.lash.sqrMagnitude>.001f?
+                        Quaternion.Inverse(m.root.rotation)*Quaternion.LookRotation(m.lash):body;
+                    joint.SetLocalPositionAndRotation(mount,Quaternion.Slerp(body,aim,Clamp01(3*lash)));
+                    joint.localScale=new Vector3(1-.23f*lash,1-.23f*lash,Lerp(.659f,Combat.TongueLength,lash));
+                    break;
+                case "Vane":
+                    joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
+                        7*breath,side*(39-23*look-26*warn+13*strike+6*Sin(7*clock+side)),side*(8*breath+17*warn)));
+                    break;
+                case "Train":
+                    joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
+                        5*Sin(clock*2.86f+side)-9*warn+14*strike,side*(11+10*breath+12*warn)-bank*21,-roll*.57f));
+                    break;
+                case "Feeler":
+                    joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
+                        -16*look+12*Sin(clock*2.44f+side)-42*warn+12*strike,side*(15*breath-18*strike),side*(7+9*breath+19*warn)));
+                    break;
+                case "Brine":
+                    tide.enabled=attack && t>.06f && t<.97f;
+                    if(!tide.enabled)break;
+                    float radius=Combat.Tide(t);
+                    float swell=SmoothStep(0,1,InverseLerp(.06f,.12f,t))*SmoothStep(0,1,InverseLerp(.97f,.89f,t));
+                    joint.localScale=new Vector3(radius,swell,radius);
                     break;
                 case "Tail":
                     // Uncoil from the base outward. The flower carries its
@@ -314,8 +389,8 @@ internal sealed class BeastMotion
                         {
                             var claw=new Vector3(.139f*side,-1.35f,.39f)-l.upper-l.lower;
                             var tip=shoulder*(l.upper+l.hinge.localRotation*(l.lower+l.end.localRotation*claw));
-                            float radius=Sqrt(tip.y*tip.y+tip.z*tip.z);
-                            float goal=Acos(Clamp((mount.y-.034f)/radius,0,1));
+                            float armRadius=Sqrt(tip.y*tip.y+tip.z*tip.z);
+                            float goal=Acos(Clamp((mount.y-.034f)/armRadius,0,1));
                             float correction=Atan2(tip.z,-tip.y)-goal;
                             shoulder=Quaternion.Euler(correction*Rad2Deg*strike,0,0)*shoulder;
                         }

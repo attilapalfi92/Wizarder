@@ -12,8 +12,7 @@ internal sealed class Archive
     readonly Renderer vault;
     readonly Material sky,backdrop;
     readonly Transform dais;
-    readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length+1];
-    Observer witness;
+    readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length];
     readonly string[] notes={
         "The compass on his coat points to the court he served. It has been turning for years.",
         "A veil hangs from the antlers. When the hart listens, the seam in its skull opens wide.",
@@ -23,7 +22,9 @@ internal sealed class Archive
         "Its snout has split around a second mouth. The old jaws still chew in its sleep.",
         "The mouth above the sting tastes the wind. The claws turn toward whatever it remembers.",
         "Two hands pray for you. The other two are already measuring your shroud.",
-        "Nineteen watchmen once stood on this road. Eighteen agreed to leave an eye behind. The clerk was never asked."
+        "The sluice keepers fed it by ringing a brass key against the stones. Now it answers the sound of wet boots.",
+        "Each winter the sea fell a little farther from the observatory. Its tide still comes in, one white circle at a time.",
+        "Nineteen watchmen gave an eye apiece. They sent the clerk down the road to count them. He is still walking."
     };
     bool closeUp;
     void FramePortrait(bool enabled)
@@ -84,9 +85,7 @@ internal sealed class Archive
         zoom=1;turn=index==0?15:27;height=0;
         if(index>0)
         {
-            bool last=index==studies.Length;
-            var sample=studies[index-1]??=hunt.Instance(last?CreatureArt.Species.Mourner:(CreatureArt.Species)(index-1));
-            if(last)witness??=new Observer(sample,hunt.Witness);
+            var sample=studies[index-1]??=hunt.Instance((CreatureArt.Species)(index-1));
             sample.hitbox.enabled=false;
             if(sample.mouth)sample.mouth.enabled=false;
             sample.root.gameObject.SetActive(true);
@@ -124,7 +123,7 @@ internal sealed class Archive
             var m=studies[index-1];
             var species=m.species;
             bool fly=species==CreatureArt.Species.Drake;
-            float offset=fly?.94f:species==CreatureArt.Species.Mourner?.14f:0;
+            float offset=fly || species==CreatureArt.Species.Augur?.94f:species==CreatureArt.Species.Mourner?.14f:0;
             m.root.SetPositionAndRotation(stage+Vector3.up*offset,Quaternion.Euler(0,turn,0));
             if(fly)m.flight.Preview(m,Time.unscaledDeltaTime,action);
             else if(action)m.stride+=Time.unscaledDeltaTime*m.data.Pace*BeastMotion.Cadence(species);
@@ -136,7 +135,9 @@ internal sealed class Archive
             if(species==CreatureArt.Species.Hart){center=1.18f;span=3.35f;}
             if(species==CreatureArt.Species.Weaver){center=.86f;span=3.83f;}
             if(species==CreatureArt.Species.Mourner){center=1.44f;span=3.66f;}
-            if(index==studies.Length)witness.Preview(m.attention);
+            if(species==CreatureArt.Species.Witness){center=1.68f;span=4.29f;m.watcher.Preview(m.attention);}
+            if(species==CreatureArt.Species.Maw){center=.82f;span=3.26f;}
+            if(species==CreatureArt.Species.Augur){center=1.59f;span=3.91f;}
             if(species==CreatureArt.Species.Tusk){center=.9f;span=3.28f;}
             if(species==CreatureArt.Species.Scourge){center=1.51f;span=4.66f;}
             if(fly){center=2.22f;span=4.82f;}
@@ -169,7 +170,7 @@ internal sealed class Archive
         }
         var meta=index==0?null:studies[index-1].data;
         Text(42,14,gold,"W I Z A R D E R      /      A R C H I V E");
-        Text(top-42,14,gold,index==0?"01     /     HUMAN":"0"+(index+1)+"     /     BESTIARY");
+        Text(top-42,14,gold,index==0?"01     /     HUMAN":(index+1).ToString("D2")+"     /     BESTIARY");
         Text(top,Min(34,(int)(width*.116f)),white,meta?.Title??"Aurel",47);
         GUI.color=new Color(.67f,.491f,.287f,.68f);
         GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);

@@ -12,9 +12,41 @@ internal sealed class Hunt
         public Definition data;
         public Species species;
         public Vector3 home,drift,course;
+        internal float altitude;
+        float verticalSpeed;
+        internal bool Airborne=>altitude>0 || verticalSpeed>0;
+        internal void Lift(float speed)
+        {
+            // Flight already integrates and collision-checks drift in three axes.
+            if(flight!=null)drift.y=Clamp(speed,-20,11);
+            else verticalSpeed=Clamp(speed,-25,12);
+        }
+        internal void Fall(float dt,int scenery)
+        {
+            if(!Airborne)return;
+            float dy=dt*(verticalSpeed-4.905f*dt);
+            verticalSpeed-=9.81f*dt;
+            if(dy>0)
+            {
+                var b=hitbox.bounds;
+                float r=Min(b.extents.x,b.extents.y)*.8f;
+                var head=b.center+Vector3.up*(b.extents.y-r);
+                if(Physics.SphereCast(head,r,Vector3.up,out var hit,dy+.03f,scenery,QueryTriggerInteraction.Ignore))
+                {
+                    dy=Max(0,hit.distance-.03f);
+                    verticalSpeed=0;
+                }
+            }
+            altitude=Max(0,altitude+dy);
+            if(altitude==0)verticalSpeed=0;
+            else stun=Max(stun,.13f);
+        }
         public float attack,windup,tell,strikePhase,cooldown;
+        public float previousStrike;
+        public Vector3 lash;
         public bool connected;
         public DrakeFlight flight;
+        public Observer watcher;
         public BeastMotion motion;
         // Approximate occupied volume from the species' size in metres.
         public float Mass=>data.Height*data.Radius*data.Radius*data.Size*data.Size*data.Size*245;
@@ -64,6 +96,7 @@ internal sealed class Hunt
     }
     internal Mob Last;
     internal int Kills;
+    internal void Sever(Mob m,Plane plane,Vector3 push)=>gore.Sever(m,plane,push);
     internal int ActiveRemains=>gore.Active;
     public Hunt()
     {
@@ -73,9 +106,8 @@ internal sealed class Hunt
         {
             originals[i]=Build((Species)i);
             portrait[i]=Meshes(originals[i]);
-            var sample=Build((Species)i,true);
+            var sample=Build((Species)i,true,originals[i]);
             field[i]=Meshes(sample);
-            Object.Destroy(sample.GetComponentInChildren<Renderer>(true).sharedMaterial);
             Object.Destroy(sample);
         }
         Spawn(Species.Hart,-1,-23);
@@ -85,26 +117,30 @@ internal sealed class Hunt
         Spawn(Species.Tusk,12,-34);
         Spawn(Species.Scourge,16,-47);
         Spawn(Species.Mourner,-19,-42);
+        // Keep one of each species at its catalog index for the checks. These
+        // three replace existing patrols. Consume every original random draw
+        // to preserve the other encounters and the route through the graves.
+        Spawn(Species.Maw,37,-111);
+        Spawn(Species.Augur,-1.7f,-292);
+        Spawn(Species.Witness,8.4f,-204);
         for(int i=0;i<42;i++)
         {
-            var species=(Species)(i%Catalog.Length);
+            var species=(Species)(i%CommonSpecies);
             float side=species==Species.Mourner||species==Species.Weaver?-1:species==Species.Tusk?1:i%2==0?1:-1;
-            Spawn(species,side*Random.Range(8,95),-60-i*4.2f);
+            float x=side*Random.Range(8,95);
+            if(i!=14 && i!=34)Spawn(species,x,-60-i*4.2f);
         }
         for(int i=0;i<24;i++)
         {
             float x=i%3==0?Random.Range(-8f,8f):i%3==1?Random.Range(49f,63f):Random.Range(-51f,-21f);
-            Spawn((Species)((i*3+2)%Catalog.Length),x,-259-i*5.12f);
+            if(i!=6)Spawn((Species)((i*3+2)%CommonSpecies),x,-259-i*5.12f);
         }
         Random.state=saved;
         // Keep the original pack budget and random layout elsewhere.
-        GraveKeeper=pack[10];
+        GraveKeeper=pack[Catalog.Length+3];
         GraveKeeper.home=new Vector3(-60,0,-72);
-        pack[7].home=new Vector3(-43,0,-57);
-        var observer=pack.Find(m=>m.species==Species.Mourner && m.home.z< -193);
-        observer.home=new Vector3(8.4f,0,-204);
-        Witness=new Observer(observer);
-        lookup.Add(observer.mouth,observer);
+        pack[Catalog.Length].home=new Vector3(-43,0,-57);
+        Witness=pack[(int)Species.Witness].watcher;
         Reset();
     }
     void Spawn(Species type,float x,float z)
@@ -124,6 +160,11 @@ internal sealed class Hunt
             render=obj.GetComponentsInChildren<Renderer>(true),hitbox=obj.GetComponent<CapsuleCollider>()};
         if(type==Species.Drake)m.flight=new DrakeFlight();
         if(type==Species.Scourge)m.mouth=m.root.Find("Tail").GetComponentInChildren<SphereCollider>(true);
+        if(type==Species.Witness)
+        {
+            m.mouth=m.root.Find("Head").GetComponent<SphereCollider>();
+            m.watcher=new Observer(m);
+        }
         m.joints=new Transform[m.root.childCount];
         m.parts=new string[m.joints.Length];
         m.bind=new Vector3[m.joints.Length];
@@ -135,12 +176,14 @@ internal sealed class Hunt
     public Mob At(int i)=>pack[i];
     public void Reset()
     {
-        Last=null;Kills=0;gore.Reset();Witness.Reset();
+        Last=null;Kills=0;gore.Reset();
         for(int i=0;i<pack.Count;i++)
         {
             var m=pack[i];
             m.drift=m.course=Vector3.zero;
-            m.attack=m.windup=m.tell=m.strikePhase=m.cooldown=0;
+            m.altitude=0;m.Lift(0);
+            m.attack=m.windup=m.tell=m.strikePhase=m.previousStrike=m.cooldown=0;
+            m.lash=Vector3.forward;
             m.connected=false;
             m.contact.Clear();
             m.flight?.Reset(i*1.3f);
@@ -151,12 +194,13 @@ internal sealed class Hunt
             m.hp=m.data.Health; m.ice=m.stun=0; m.lastHit=-100;m.angle=i*2.4f;m.stride=i;
             m.root.SetPositionAndRotation(Floor(m,m.home),Quaternion.identity);
             foreach(var r in m.render)r.SetPropertyBlock(null);
+            m.watcher?.Reset();
             m.root.gameObject.SetActive(false);
         }
     }
     static Vector3 Floor(Mob mob,Vector3 p)
     {
-        float fly=mob.species==Species.Drake?1.96f:mob.species==Species.Mourner?.34f:0;
+        float fly=mob.species switch { Species.Drake=>1.96f, Species.Mourner=>.34f, Species.Augur=>.94f, _=>0 };
         p.y=Marches.Height(p.x,p.z)+fly;
         return p;
     }
@@ -180,7 +224,7 @@ internal sealed class Hunt
             float oldIce=m.ice;
             m.ice=Max(0,m.ice-dt);m.stun=Max(0,m.stun-dt);
             if((oldIce>0 && m.ice==0) || (m.lastHit>=0 && Time.time-m.lastHit>=3 && Time.time-dt-m.lastHit<3))
-                foreach(var r in m.render)r.SetPropertyBlock(null);
+                foreach(var r in m.render)if(r!=m.watcher?.lids)r.SetPropertyBlock(null);
             if(d>62*62)m.windup=m.attack=m.strikePhase=m.tell=0;
             if(d>103*103)
             {
@@ -208,7 +252,7 @@ internal sealed class Hunt
             var goal=stalk?player:m.home+new Vector3(Sin(m.angle)*4,0,Cos(m.angle)*4);
             var delta=goal-p;delta.y=0;
             if(!stalk)m.angle+=dt*m.data.Pace*.22f;
-            if(stalk && v.magnitude<3.2f)delta=Vector3.Cross(Vector3.up,v);
+            if(stalk && v.magnitude<(m.species==Species.Witness?2.1f:3.2f))delta=Vector3.Cross(Vector3.up,v);
             var speed=m.data.Pace*(m.ice>0?.22f:1)*(stalk?1.36f:1);
             if(m.stun>0 || m.windup>0)speed=0;
             else if(m.attack>0)speed=Combat.Rush(m);
@@ -238,7 +282,8 @@ internal sealed class Hunt
             var heading=m.root.forward;
             p+=advance*speed*dt;
             p.z=Clamp(p.z,-387,-12);p.x=Clamp(p.x,-116,116);
-            m.root.position=Floor(m,p);
+            m.Fall(dt,mask);
+            m.root.position=Floor(m,p)+Vector3.up*m.altitude;
             if(m.species==Species.Weaver && m.attack>0)m.root.position+=Vector3.up*(.68f*Sin(PI*m.strikePhase));
             combat?.Resolve(m,player);
             Vector3 look=m.attack>0 || m.windup>0?m.course:stalk?v:advance;
@@ -247,7 +292,7 @@ internal sealed class Hunt
             {
                 var facing=Quaternion.LookRotation(look);
                 // Lean with the grade of the ground, but keep hovering creatures upright.
-                bool grounded=m.species!=Species.Mourner && m.species!=Species.Drake;
+                bool grounded=m.species!=Species.Mourner && m.species!=Species.Drake && m.species!=Species.Augur;
                 if(grounded && d<35*35)
                 {
                     float Grade(Vector3 axis)
@@ -265,7 +310,7 @@ internal sealed class Hunt
             float pitch=stalk?Atan2(m.Center.y-player.y-1.36f,Max(1,v.magnitude))*Rad2Deg:0;
             m.gaze=Lerp(m.gaze,Clamp(pitch,-18,22),dt*4);
             m.motion.Advance(m,p-previous,heading,dt);
-            Animate(m,true,true);
+            Animate(m,true,!m.Airborne);
         }
     }
     internal void Animate(Mob m,bool moving=true,bool terrain=false)
@@ -275,7 +320,7 @@ internal sealed class Hunt
         {
             props.SetFloat("_Wound",Exp(-hit*11));
             props.SetFloat("_Frost",Clamp01(m.ice*2));
-            foreach(var r in m.render)r.SetPropertyBlock(props);
+            foreach(var r in m.render)if(r!=m.watcher?.lids)r.SetPropertyBlock(props);
         }
         if(m.flight!=null)
             for(int i=0;i<m.joints.Length;i++)m.flight.Pose(m,i);

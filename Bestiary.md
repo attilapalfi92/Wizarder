@@ -19,6 +19,9 @@ Two production lessons shaped this pass. The [V&A exhibition material on the Cle
 | Briar tusk | A thicket grows through a charging boar | The halves of the snout have drawn apart around a second set of teeth. |
 | Iron scourge | A segmented spine carries an open flower | The flower is a mouth. The sting curls beneath it. |
 | Veiled mourner | A broken sun rises over a bowed figure | The outer hands reach down while an inner pair prays. Only the middle face has its mouth open. |
+| Sluice Maw | An eyeless amphibian spreads two orange fans | Each jaw carries a comb. The gaps admit a hooked tongue. |
+| Salt Augur | A coiled shell floats above the sand | The siphon has a three-part beak, two curling feelers and twin trains of ink. |
+| The Witness | A swollen head sways on two narrow legs | Nineteen eyes blink on different beats. The long nerves at the temples reach for movement. |
 
 Aurel wears the courtyard’s compass as a sign of his order. Its intact geometry and clear blue stones are a reminder of what the creatures’ broken crowns might once have meant.
 
@@ -50,10 +53,28 @@ The Archive, approaches and native close-ups are saved under `Logs/Study*.png`, 
 
 Run the Windows player with `-batchmode -beastCheck` to measure planted ankle motion and foot clearance on a straight three-metre track and inspect the transition from windup to attack. The player saves `Logs/Walk*.png`, `Logs/Brace*.png` and `Logs/Strike*.png`. Use `-flightCheck` for the free flight path and `-combatCheck` for hit timing. In play, check sharp turns, uneven slopes and interrupted attacks separately.
 
-## The Witness
+## Three solitary encounters
 
-One Mourner on the tower road carries a sighting instrument grown through its forehead. Six eyes sit in the inner arc, twelve line the outer arc, and the nineteenth stares out of the center. The pale ribs around them twitch with the head. The sighting instrument and its apertures share two meshes between the field and the last Archive study.
+Each has a single patrol in the 73-creature field. Their three Archive studies follow the Veiled Mourner. From Aurel's page, tap **A** once for the Witness, twice for the Augur or three times for the Maw. Hold **LMB** to see them move and use the wheel to study the joints. **F9** disables attacks in the field.
 
-This variant moves at 0.82 m/s before pursuit modifiers and has 164 HP. In combat, a clear forward sightline within 16 m builds exposure over just over four seconds. At full exposure the bell sounds, Aurel loses 31 HP and the eyes close for 3.2 seconds. Duck behind stone, move out of its view or strike the central cluster to interrupt the gaze. A solid obstruction drains a full bar in under two seconds. The ordinary dirge still has a separate windup.
+### The Witness
 
-Use F4 twice from the courtyard to reach the encounter or F8 then A from the first Archive page to see the instrument. F9 disables both the gaze and the dirge for inspection. The Witness replaces one of the 73 field creatures.
+The tower watch sent an armless clerk to count the eyes that each watchman had surrendered. On the road he still pauses to make his tally. Two bundles of exposed nerves drag past an open cage of ribs. He walks on the points of eight black nibs. Turn the study around to see how far the eyes spread across the back of the skull.
+
+Press **F4 twice** from the courtyard. The Witness patrols near (8.4, −204), with 164 HP and a base pace of 0.82 m/s. A clear forward sightline within 16 m builds exposure over 4.17 seconds. At full exposure the bell sounds, Aurel loses 31 HP and the eyes close for 3.2 seconds. Strike the moving eye mass to interrupt its gaze, or step behind stone to drain a full bar in under two seconds. Close in and it sweeps both nerve bundles forward for 18 damage. Move sideways as they spread.
+
+### Sluice Maw
+
+Follow the eastern valley to the north side of the aqueduct, near (37, −111). Look for the orange vanes. Rows of sound pits replace the eyes. The broad rear legs fold under the flanks, then the webbed toes spread to take the weight. The upper plate lifts and the lower comb drops as it braces for a strike.
+
+The Maw has 149 HP and a base pace of 1.23 m/s. It commits to a line during the 0.94-second warning. Step sideways before the barbed tongue reaches you. Its tip extends to about 6.25 m and deals 23 damage on the outward stroke.
+
+### Salt Augur
+
+Press **F7** and face the observatory. The Augur hangs above the causeway near (−1.7, −292). Follow the spiral inward from the last open chamber to the worn center. The spines grow shorter with each turn. Its feelers curl forward while the longer strands trail behind.
+
+The Augur has 113 HP and a base pace of 1.41 m/s. As the shell rolls to one side, the animal rises and draws in its feelers. The salt tide travels out in every direction from 1.43 to 9.1 m. Stay within a metre of the center, move beyond the edge or dodge through it. Each wave can hit once for 20 damage.
+
+### Checks
+
+Run `-batchmode -beastCheck -lowImpact` for the ten turntable studies, ankle and release measurements, and additional views of the three solitary creatures. Look in `Logs/Preview` for `Front`, `Rear`, `Detail` and `Wild` followed by `Maw`, `Augur` or `Witness`, or open the Creatures tab in the [local viewer](Tools/NightWatch.html). The check also visits both detail ranges. Run `-combatCheck` for the committed tongue line and swept rear arc of the tide, and `-nightCheck` for sight, cover, interruption and reset.

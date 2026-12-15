@@ -72,9 +72,9 @@ internal static partial class MeshCut
         {
             indices.Add(a); indices.Add(b); indices.Add(c);
         }
-        public void Cap(Vector3 a,Vector3 b,Vector3 center,Vector3 normal,float tag)
+        public void Cap(Vector3 a,Vector3 b,Vector3 center,Vector3 normal,float tag,Color tint)
         {
-            var v=new Vertex {p=center,n=normal,color=Color.gray,tag=new Vector2(tag,0)};
+            var v=new Vertex {p=center,n=normal,color=tint,tag=new Vector2(tag,0)};
             int i=Add(v);
             v.p=a; Add(v);
             v.p=b; Add(v);
@@ -103,7 +103,7 @@ internal static partial class MeshCut
         public readonly Half lower=new(0),upper=new(0);
         public readonly List<(Vector3 a,Vector3 b)> seams=new();
         public float[] d=System.Array.Empty<float>();
-        public Vertex Read(int i)=>new Vertex {p=p[i],n=n[i],tag=tag[i],uv=uv.Count==0?default:uv[i],color=colors[i]};
+        public Vertex Read(int i)=>new Vertex {p=p[i],n=n[i],tag=tag.Count==0?default:tag[i],uv=uv.Count==0?default:uv[i],color=colors[i]};
         public void Load(Mesh mesh)
         {
             mesh.GetVertices(p); mesh.GetNormals(n);
@@ -115,7 +115,7 @@ internal static partial class MeshCut
     }
     static Scratch scratch;
 
-    public static (Mesh lower,Mesh upper) Divide(Mesh mesh,Plane plane,float? surface=null)
+    public static (Mesh lower,Mesh upper) Divide(Mesh mesh,Plane plane,float? surface=null,Color? cutColor=null)
     {
         // Do not retain buffers for rare high cuts through whole canopies.
         var src=mesh.vertexCount>65536?new Scratch():(scratch??=new Scratch());
@@ -193,8 +193,8 @@ internal static partial class MeshCut
             foreach(int j in loop)
             {
                 var edge=seams[j];
-                lower.Cap(edge.a,edge.b,center,plane.normal,capTag);
-                upper.Cap(edge.a,edge.b,center,-plane.normal,capTag);
+                lower.Cap(edge.a,edge.b,center,plane.normal,capTag,cutColor??Color.gray);
+                upper.Cap(edge.a,edge.b,center,-plane.normal,capTag,cutColor??Color.gray);
             }
         }
         return (lower.Finish(),upper.Finish());

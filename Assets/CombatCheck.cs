@@ -64,7 +64,7 @@ public sealed partial class Courtyard
         ResetCourt();
         Check(prey.Alive && prey.contact.energy==0 && hunt.Kills==0,"reset clears queued contacts");
         var player=stage+Vector3.forward*1.25f;
-        for(int i=0;i<7;i++)
+        for(int i=0;i<CreatureArt.Catalog.Length;i++)
         {
             combat.Reset();combat.Step(2);
             var enemy=Place(i,stage);
@@ -79,6 +79,30 @@ public sealed partial class Courtyard
             }
             Check(warns && combat.Health<100,enemy.species+" warns and strikes");
         }
+        combat.Reset();combat.Step(2);
+        var maw=Place((int)CreatureArt.Species.Maw,stage);
+        var mark=stage+Vector3.forward*5;
+        maw.connected=false;maw.attack=.5f;maw.lash=Vector3.forward;
+        maw.previousStrike=0;maw.strikePhase=.11f;
+        combat.Resolve(maw,mark);
+        Check(!maw.connected && combat.Health==100,"tongue has not reached five metres");
+        maw.previousStrike=.11f;maw.strikePhase=.38f;
+        combat.Resolve(maw,mark+Vector3.right);
+        Check(!maw.connected && combat.Health==100,"lateral step clears the committed line");
+        combat.Resolve(maw,mark);
+        Check(maw.connected && combat.Health==77,"tongue reaches five metres across a long frame");
+        combat.Reset();combat.Step(2);
+        var augur=Place((int)CreatureArt.Species.Augur,stage+Vector3.up*.94f);
+        augur.connected=false;augur.attack=.5f;
+        augur.previousStrike=0;augur.strikePhase=.27f;
+        combat.Resolve(augur,stage+Vector3.right*.85f);
+        combat.Resolve(augur,stage+Vector3.back*5);
+        Check(!augur.connected && combat.Health==100,"inside and outside the moving tide are safe");
+        augur.previousStrike=.27f;augur.strikePhase=.71f;
+        combat.Resolve(augur,stage+Vector3.back*5);
+        combat.Step(.65f);
+        combat.Resolve(augur,stage+Vector3.back*5);
+        Check(augur.connected && combat.Health==80,"rear arc of the tide hits only once");
         combat.Reset();combat.Step(2);
         combat.Evade(Vector3.right);
         prey.attack=.5f;prey.course=Vector3.forward;prey.connected=false;

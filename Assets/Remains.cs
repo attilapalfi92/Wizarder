@@ -11,6 +11,14 @@ internal sealed class Remains
         internal MeshRenderer render;
         internal BoxCollider box;
         internal float until;
+        internal Mesh owned;
+        internal void Free()
+        {
+            if(!owned)return;
+            filter.sharedMesh=null;
+            Object.Destroy(owned);
+            owned=null;
+        }
     }
     readonly Piece[] pool=new Piece[88];
     readonly Material blood=new Material(Resources.Load<Shader>("Bestiary"));
@@ -78,10 +86,12 @@ internal sealed class Remains
         stains[0].gameObject.SetActive(false);
         for(int i=1;i<stains.Length;i++)stains[i]=Object.Instantiate(stains[0]);
     }
-    void Toss(Mesh mesh,Material mat,Vector3 at,Quaternion rotation,float scale,Vector3 velocity,Vector3 wave)
+    void Toss(Mesh mesh,Material mat,Vector3 at,Quaternion rotation,float scale,Vector3 velocity,Vector3 wave,bool own=false)
     {
         var p=pool[oldest];
         oldest=(oldest+1)%pool.Length;
+        p.Free();
+        if(own)p.owned=mesh;
         p.filter.sharedMesh=mesh;p.render.sharedMaterial=mat;
         p.box.center=mesh.bounds.center;
         p.box.size=Vector3.Max(Vector3.one*.04f,mesh.bounds.size*.59f);
@@ -97,12 +107,35 @@ internal sealed class Remains
         Debris.Strike(p.body,p.body.worldCenterOfMass+rotation*arm,wave,100);
         p.until=Time.time+7;
     }
+    // Scatter already supplies the separate joints. A lethal blade cut also
+    // returns the two pieces of the torso along the actual crossing plane.
+    internal void Sever(Hunt.Mob m,Plane slash,Vector3 push)
+    {
+        var torso=m.root.Find("Body");
+        var source=torso.GetComponent<MeshFilter>().sharedMesh;
+        var normal=torso.InverseTransformDirection(slash.normal);
+        var plane=new Plane(normal,torso.InverseTransformPoint(-slash.distance*slash.normal));
+        var b=source.bounds;
+        float span=Vector3.Dot(b.extents,new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z)));
+        if(Mathf.Abs(plane.GetDistanceToPoint(b.center))>=span)return;
+        var (lo,hi)=MeshCut.Divide(source,plane,0,new Color(.38f,.013f,.017f,.89f));
+        if(!lo || !hi){if(lo)Object.Destroy(lo);if(hi)Object.Destroy(hi);return;}
+        var mat=torso.GetComponent<Renderer>().sharedMaterial;
+        void Half(Mesh part,float side)
+        {
+            var apart=slash.normal*side;
+            Toss(part,mat,torso.position+apart*.045f,torso.rotation,m.data.Size,
+                m.drift+apart*1.55f+Vector3.up*1.28f,push*2.1f+apart*1.6f,true);
+        }
+        Half(lo,-1);Half(hi,1);
+    }
+
     public void Scatter(Hunt.Mob mob,Vector3 dir)
     {
         var center=mob.Center;
         foreach(var r in mob.render)
         {
-            if(r.gameObject.name=="Body")continue;
+            if(r.gameObject.name is "Body" or "Corneas" or "Brine" or "Tongue")continue;
             var mesh=r is SkinnedMeshRenderer skinned?skinned.sharedMesh:r.GetComponent<MeshFilter>().sharedMesh;
             Toss(mesh,r.sharedMaterial,r.transform.position,r.transform.rotation,mob.data.Size,
                 mob.drift,dir*1.6f+insideUnitSphere*3.2f+Vector3.up*1.6f);
@@ -122,12 +155,12 @@ internal sealed class Remains
     }
     public void Tick()
     {
-        foreach(var p in pool)if(p.until<Time.time && p.body.gameObject.activeSelf)p.body.gameObject.SetActive(false);
+        foreach(var p in pool)if(p.until<Time.time && p.body.gameObject.activeSelf){p.body.gameObject.SetActive(false);p.Free();}
     }
     public void Reset()
     {
         oldest=nextStain=0;
-        foreach(var p in pool)if(p.body.gameObject.activeSelf)p.body.gameObject.SetActive(false);
+        foreach(var p in pool)if(p.body.gameObject.activeSelf){p.body.gameObject.SetActive(false);p.Free();}
         foreach(var t in stains)t.gameObject.SetActive(false);
     }
 }
