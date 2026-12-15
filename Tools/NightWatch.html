@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wizarder | The night watch</title>
+<title>Wizarder | The Mercy of Distance</title>
 <style>
 :root{color-scheme:dark;background:#070d14;color:#efe6d9;font:16px system-ui;--brass:#deb87e;--rule:#30343a}
 *{box-sizing:border-box}body{margin:0;padding:3vh 4vw}main{max-width:1540px;margin:auto}
@@ -32,7 +32,7 @@ p{margin:0;font-size:.94rem;line-height:1.5;color:#adbdcd}.controls{font-variant
 </div>
 <footer>
 <div aria-live="polite"><h1></h1><p id="detail"></p></div>
-<div class="controls"><button id="compare" hidden>Show earlier fit</button><button id="prev" aria-label="Previous view">←</button><span id="count"></span><button id="next" aria-label="Next view">→</button></div>
+<div class="controls"><div id="phases" role="group" aria-label="Spell phases"></div><button id="compare" hidden>Show earlier fit</button><button id="prev" aria-label="Previous view">←</button><span id="count"></span><button id="next" aria-label="Next view">→</button></div>
 </footer>
 <div id="strip" aria-label="Views"></div>
 </main>
@@ -46,7 +46,7 @@ const sets={
     ['Valley','The eastern valley','Follow the cross trail into the amber grove.'],
     ['Abyss','The twin towers','Press F4 again near the ridge to reach the road.'],
     ['Corona','The sun court','F7   ·   Totality at the observatory.'],
-    ['NorthCourt','The first token','E   ·   Collect an object. Tab   ·   Reopen the journal.']
+    ['NorthCourt','The swimming floats','E   ·   Collect an object. Tab   ·   Reopen the journal.']
   ],
   Aurel:[
     ['FullFigure','The court sorcerer','F8   ·   Turn the model with the mouse.'],
@@ -58,20 +58,42 @@ const sets={
     ['ShoulderRun','Casting at speed','The staff tracks the cast while the stride follows travel.']
   ],
   Creatures:[
-    ['TheWitness','The Witness','F8 then A from Aurel   ·   Inspect the nineteen eyes.'],
-    ['WitnessRoad','The road to the sun court','Break the sightline or hit the central cluster.'],
-    ['HuntLineup','The silent choir','All seven species at full detail.']
+    ['Preview/TheWitness','The Witness','F8 then A from Aurel   ·   Inspect the nineteen eyes.'],
+    ['Preview/WitnessRoad','The road to the sun court','F4 twice   ·   Break the sightline or hit the eye mass.']
   ],
-  Spells:[
-    ['Starshot','Starshot','5   ·   Press for one cast or hold to repeat.'],
-    ['TideHeld','High Tide','6   ·   Hold to build a wider wave.'],
-    ['HighTide','The breaking wave','Release to strike nearby targets.'],
+  Grimoire:[
+    ['8','Black Hole','9   ·   Pull a crowd into orbit, then collapse the lens.'],
+    ['4','Crown of Wildfire','5   ·   Send a wall of fire across the road.'],
+    ['5','Tidebreaker','6   ·   Launch a high-pressure jet.'],
+    ['6','Galeshear','7   ·   Cut across the point of impact.'],
+    ['7','Stormspire','8   ·   Keep LMB held and aim to move the funnel. Release to end it.'],
+    ['9','Gravity Crush','0   ·   Fold the sky down onto the selected ground.'],
+    ['Draw','Vesper Blade','Q   ·   Click to draw the edge. Click again to continue the sequence.'],
+    ['11',"Winter’s Wake",'Ctrl 1   ·   Drive ice along the ground until it meets a wall.'],
+    ['12','Cathedral Echo','Ctrl 2   ·   Bank off stone. A second clap follows the target.'],
+    ['13','Tidal Reversal','Ctrl 3   ·   Lift the street and hurl its debris forward.'],
+    ['14','Magma Choir','Ctrl 4   ·   Open five vents in a fan.'],
+    ['15','Ashen Pilgrims','Ctrl 5   ·   Click to release nine moths that track prey.'],
+    ['16','The Drowned Bell','Ctrl 6   ·   Enclose the group in water before dropping them.'],
+    ['2','Rime Swarm','3   ·   A flash sends fine crystals through the impact.']
+  ].map(([id,title,caption])=>['Preview/Art'+id,title,caption,id]),
+  Originals:[
+    ['RealityFracture','Reality Fracture','1   ·   Release to split a line through the courtyard.'],
     ['FireHeld','Cinder Halo','2   ·   Hold until the disc forms.'],
     ['FireRolling','Cinder Halo in flight','Follow the left bank of the leading edge.'],
-    ['RimeTrail','Rime Swarm','3   ·   A narrow core sheds a wider trail of ice.'],
+    ['Preview/RimeTrail','Rime Swarm','3   ·   The suspended trail lasts just over three seconds.'],
     ['StormContact','Forked Sky','4   ·   A direct hit can jump to two more creatures.']
   ]
 };
+for(const [id,title,detail,attack,place] of [
+  ['Witness','The Witness','The eyes continue around the back of the skull.','The nerve bundles sweep inward.','F4 twice   ·   Tower road'],
+  ['Augur','Salt Augur','Look under the spiral for a beak with three blades.','Dodge through the salt tide or shelter near its center.','F7   ·   Observatory causeway'],
+  ['Maw','Sluice Maw','The jaws hold interlocking combs.','Step sideways to evade the tongue.','Eastern valley   ·   North of the aqueduct']
+]){
+  for(const [pose,label] of [['Front','Front'],['Detail',detail],['Rear','Rear'],['Walk','Approach'],['Brace','Windup'],['Strike',attack],['Wild',place]])
+    sets.Creatures.push(['Preview/'+pose+id,title,label])
+}
+sets.Creatures.push(['HuntLineup','The silent choir','The original seven species at full detail.'])
 for(const [id,title] of Object.entries({Hart:'Palehart',Weaver:'Crypt weaver',Drake:'Bell drake',Colossus:'Cairn keeper',Tusk:'Briar tusk',Scourge:'Iron scourge',Mourner:'Veiled mourner'})){
   for(const [pose,label] of [['Walk','Approach'],['Brace','Windup'],['Strike','Attack']])
     sets.Creatures.push([pose+id,title,label+'   ·   Use the arrows to step between poses.'])
@@ -87,7 +109,22 @@ function display(i,old=false){
   const views=sets[section]
   index=(i+views.length)%views.length
   earlier=old
-  const [file,title,line]=views[index]
+  const [file,title,line,id]=views[index]
+  const phases=el('#phases')
+  phases.replaceChildren()
+  if(id){
+    const choices=id==='Draw' ? [['Draw','Draw'],...[0,1,2,3].map(i=>['Cut'+i,'Cut '+(i+1)])]
+      : [...(id==='15'?[]:[[id+'Held','Charge']]),[id,'Cast'],...(id==='5'?[['WaterProfile','Side view']]:[]),id==='7'?['Turn','Steer']:[id+'After','After']]
+    for(const [code,label] of choices){
+      const b=button(phases,label,()=>{
+        const src=name('Preview/Art'+code)
+        el('#source').href=src
+        el('#frame').src=src
+        for(const c of phases.children)c.setAttribute('aria-pressed',c===b)
+      })
+      b.setAttribute('aria-pressed',code===id)
+    }
+  }
   const path=name((old?'FinalPortrait/':'')+file)
   el('h1').textContent=title
   el('#detail').textContent=old?'Earlier Windows capture   ·   Before the proportion pass.':line
@@ -129,6 +166,6 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();display(index+(e.key==='ArrowLeft'?-1:1))}
 })
 Object.keys(sets).forEach(key=>button(el('nav'),key,()=>select(key)))
-select('Sky')
+select('Grimoire')
 </script>
 </html>

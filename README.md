@@ -4,9 +4,9 @@ Third-person Gothic fantasy prototype for Windows. The Courtyard scene generates
 
 Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading while you look around. Change the movement keys or release and press again to steer relative to the new view. Aurel turns to aim while charging, and the cast follows the reticle. His stride follows actual travel, including when he strafes or backpedals. **Left Shift** lengthens the stride and lowers the staff into a diagonal carry.
 
-## The night watch
+## The Mercy of Distance
 
-[Browse the Windows captures](Tools/NightWatch.html) or [play Aurel's six stride loops](Tools/Movement.html). These local viewers use the images in Logs. To populate a new checkout, run the player in batch mode with each of the following options in separate runs. Use `-nightCheck`, `-portraitCheck`, `-motionCheck`, `-beastCheck`, `-spellCheck` and `-packBench`. The earlier-fit button appears only if a corresponding earlier capture exists in Logs/FinalPortrait.
+[Browse the Windows captures](Tools/NightWatch.html) or [play Aurel's six stride loops](Tools/Movement.html). These local viewers use the images in Logs. To populate a new checkout, run the player in batch mode with each of the following options in separate runs. Use `-nightCheck`, `-portraitCheck`, `-motionCheck`, `-beastCheck`, `-spellCheck` and `-packBench`. For the new grimoire and creature tabs, run `-grimoireCheck`, `-beastCheck` and `-nightCheck` separately with `-lowImpact`. Choose a thumbnail and use the buttons under the image to see the charge, cast, aftermath, change of aim or individual cuts. The earlier-fit button appears only if a corresponding earlier capture exists in Logs/FinalPortrait.
 
 All seventeen spells are unlocked here. The five relics introduce [The Mercy of Distance](MercyOfDistance.md), including a pair of floats bearing the tooth marks of two children. The [design brief and campaign proposals](NightWatch.md) describe the intended progression. Picking up a fragment gives you a little more of the story, with no required order.
 
@@ -14,11 +14,11 @@ Press **E** by the two swimming floats near spawn. **Tab** opens the collection,
 
 | Destination | What to look for |
 | --- | --- |
-| **F5** south gate | Face south and look up about 30 degrees to see the bright center of the Milky Way. The bell keeper's scroll is on the road. |
-| **F6** graves | Search near the trail for a child's rubbing. The western sky stays dark. |
+| **F5** south gate | Face south and look up about 30 degrees to see the bright center of the Milky Way. Look for an order for dry blankets on the road. |
+| **F6** graves | Search near the trail for a nurse’s tally. The western sky stays dark. |
 | **F4** western ridge | The wizard faces the black hole. Look for the warped star field around the bright gas. |
 | **F4** again near the ridge | A ferryman’s eyecup and the Witness wait on the road to the twin towers. |
-| **F7** sun court | Look a little left of the observatory for the eclipsed sun. A letter lies beside the approach. |
+| **F7** sun court | Look a little left of the observatory for the eclipsed sun. Sen’s shipping order lies beside the approach. |
 
 The sky uses a [NASA star chart](Assets/StreamingAssets/SkyCredits.txt) at La Palma's latitude, fixed at 18 hours local sidereal time. Clouds and the accretion disk move. Exposure, the size of the black hole and eclipse, and the light on the ground are art directed. Walking between areas blends the skies. Campaign events and time of day remain open design questions.
 
