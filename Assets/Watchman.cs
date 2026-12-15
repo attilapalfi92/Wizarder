@@ -23,6 +23,15 @@ internal static partial class CreatureArt
         float r=1+.052f*Sin(n.y*12+n.x*4)+.046f*Cos(n.x*9-n.z*7)+.048f*Sin(n.z*14+n.y*6);
         return new(.81f*r*n.x-.11f*n.y,.704f*r*n.y+.069f*n.x,.654f*r*n.z-.077f*n.y);
     }
+    // The cornea and socket share a drooping boundary. The upper corner
+    // pulls toward scar tissue while fluid weighs down the lower lid.
+    static Vector3 Globe(int j,float x,float y)
+    {
+        float sag=.157f+.112f*Sin(j*3.47f);
+        float droop=y*(.87f+.146f*Sin(j*2.4f)+.137f*x*Cos(j)-.071f*Cos(5*x+j))-
+            sag*(1-x*x)+.046f*Sin(j+5*x);
+        return new(x+.071f*y*Sin(j+x*2),droop,.571f+.52f*Sqrt(Max(0,1-x*x-y*y)));
+    }
     static void Eyes(Transform head,Material mat,bool reduced)
     {
         var eyes=new Shape(reduced);
@@ -35,7 +44,7 @@ internal static partial class CreatureArt
             // Pack independent aperture coordinates into the vertex colour.
             eyes.Surface(28,15,false,(u,v)=>{
                 float x=u*2-1,y=(v*2-1)*.76f*Sqrt(Max(0,1-x*x));
-                return at+q*new Vector3(x,y,.57f+.52f*Sqrt(Max(0,1-x*x-y*y)))*site.z;
+                return at+q*Globe(j,x,y)*site.z;
             },Color.white,null,true,(u,v)=>new Color(u,v,j*.051f,1));
         }
         var glass=eyes.Mount(head,Vector3.zero,mat,"Corneas");
@@ -75,28 +84,47 @@ internal static partial class CreatureArt
             var q=Quaternion.Euler(-site.y,site.x,site.w);
             var at=Cerebrum(q*Vector3.forward);
             float r=site.z;
-            Vector3 P(float x,float y,float z)=>at+q*new Vector3(x,y,z)*r;
-            head.Ball(P(0,0,-.12f),new Vector3(1.43f,1.24f,.95f)*r,livid,24,q);
-            for(int s=-1;s<=1;s+=2)
+            head.Ball(at-q*Vector3.forward*(.16f*r),new Vector3(1.31f,1.13f,.87f)*r,livid,18,q);
+            Vector3 Lid(float u,float t)
             {
-                Vector3 Lid(float t,float h)
+                float a=Tau*u,x=Cos(a),y=Sin(a);
+                var rim=Globe(j,x,.76f*y);
+                float bag=.21f*Max(0,-y)*(.67f+.42f*Sin(j*1.6f+a*3));
+                float width=.64f+.203f*Cos(a*3+j)+.121f*Sin(9*a+j)+bag;
+                float pull=t*(.96f+.18f*Sin(14*t+a*2+j))-.064f;
+                float furrow=.074f*Sin(16*t+2*Sin(4*a+j)+4*bag)+.041f*Cos(27*a+7*t+j);
+                float mound=.121f*Sin(PI*Min(1,t*3))+.069f*Cos(a*7+j);
+                rim.x+=pull*(x*width+.17f*y);
+                rim.y+=pull*y*(width+.29f)-bag*Sin(t*PI);
+                rim.z+=mound+furrow*Sin(t*PI)-1.18f*t*t+.025f;
+                return at+q*rim*r;
+            }
+            head.Surface(52,17,true,Lid,sinew,null,false,(u,t)=>{
+                float a=u*Tau;
+                float fold=.73f+.15f*Sin(a*14+4*t+j)+.14f*Cos(t*16+Sin(4*a+j));
+                float bruise=.16f+.41f*Sin(a*4+j)+.131f*Sin(a*21+9*t)+.37f*t;
+                var flesh=Color.Lerp(blister,marrow,SmoothStep(0,1,bruise));
+                return Dye(Color.Lerp(livid,flesh,SmoothStep(0,1,6*t)),fold);
+            });
+            if(far)continue;
+            for(int k=0;k<21;k++)
+            {
+                float t=(k+.91f*Grain(j*41+k))/21;
+                var start=Lid(t,.142f);
+                float n=Grain(j*71+k);
+                if(k%3==0)
+                    head.Seam(f=>Lid(t+.036f*Sin(f*6+j),.14f+.63f*f),11,.014f*r,livid,4);
+                if(t<.5f && n>.37f)
                 {
-                    float a=t*PI;
-                    return P((1+h)*Cos(a),s*(.76f+h+.033f*Sin(9*a+j))*Sin(a),.562f+.329f*Sin(a)-.76f*h);
+                    var v=q*new Vector3(Cos(Tau*t),Sin(Tau*t),.31f);
+                    head.Curve(start,start+q*Vector3.forward*(.32f*r),start+v*(n*.61f*r)+q*Vector3.forward*(.17f*r),
+                        .023f*r,.00036f,livid,7,4);
                 }
-                head.Seam(t=>Lid(t,0),24,.107f*r,blister,8);
-                head.Seam(t=>Lid(t,.18f),24,.132f*r,s>0?marrow:sinew,8);
-                head.Seam(t=>Lid(t,.42f),24,.148f*r,Dye(blister,.73f),7);
-                for(int k=0;k<(far?3:13);k++)
+                if(t>.57f && n>.68f)
                 {
-                    float f=(k+.3f)/(far?3:13);
-                    float x=Cos(f*PI),y=s*Sin(f*PI);
-                    var start=Lid(f,.13f);
-                    head.Curve(start,P(1.19f*x,1.28f*y,.43f),P(1.69f*x,1.58f*y,-.6f),
-                        r*.046f,r*.119f,k%3==0?livid:sinew,8);
-                    if(s<0 || far)continue;
-                    head.Curve(start,P(1.18f*x,1.11f*y,.92f),P(1.41f*x,(1.17f+.39f*Grain(j+k))*y,1.29f),
-                        r*.026f,.00045f,livid,6,4);
+                    var p=Lid(t,.36f);
+                    var drip=q*new Vector3(.12f*Sin(k),-.21f-.71f*n,.14f)*r;
+                    head.Curve(p,p+drip*.46f+q*Vector3.forward*(r*.12f),p+drip,.019f*r,.001f,livid,9,5,.011f);
                 }
             }
         }
