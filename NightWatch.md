@@ -14,13 +14,9 @@ The eventual campaign should start with one or two simple spells, possibly chose
 
 Start with slower, weaker opponents. Repeated fights should grant levels and unlock spells. Increase the number of attackers before introducing stronger opponents. Build a wider range of speeds, silhouettes and tactics. One request is for an unsettling, many-eyed creature that creates mounting danger when it sees you. Use the pressure of the [Winter Lantern's gaze](https://www.bloodborne-wiki.com/2015/06/winter-lantern.html) as inspiration for a creature with its own anatomy and rules.
 
-## Story proposal • The missing watch
+## The Mercy of Distance
 
-The observatory paid a family of bell keepers to sound the hour when a particular star crossed a slit in the tower. One winter the bell rang twice. The records show both shifts earned their wages. The graves show that only the first shift came home.
-
-The second watch has been calling down from the sky ever since. Their light still reaches the valley. The keeper who signed their pay sheets has been taking eyes from the dead and setting them into instruments, trying to distinguish a signal from a reflection. Aurel carries an instrument with one empty socket.
-
-Start with small discrepancies a player can test. The star has two images near the dark center. The shadow at the observatory has a different cause. A roll of names in the graves makes a seemingly bureaucratic entry in the courtyard personal. Leave room for the player to decide which watch they belong to.
+Read the [seven-movement campaign treatment](MercyOfDistance.md). The five objects found in the sandbox connect Aurel's childhood to the return of a star and the cost of being seen. The treatment replaces the missing watch proposal.
 
 ## Decisions to discuss before building the campaign
 
@@ -30,7 +26,7 @@ Start with small discrepancies a player can test. The star has two images near t
 | How does leveling work? | Earn a little experience per kill and a larger reward for the first clear of each encounter. Let the player choose power or speed at a shrine. Unlock a new spell through an instrument recovered nearby. | Can a new player progress by repeating safe fights while a confident player advances by exploring? |
 | How should pressure rise? | Try one slow, fragile grave tender, then three staggered arrivals. Add a fast flanking hound and finally a slow observer that forces movement between pillars. Keep the early silhouettes and tells familiar. | Can players describe what hit them and how they would avoid it? |
 | Where should the route go? | Use the courtyard as a hub. Let the graveyard and aqueduct offer two routes to the same observatory. Open a short return path through a broken tower. | Can the sky and a landmark guide the return trip without a minimap? |
-| When should the sky change? | Compare a sky that changes when crossing a ridge with a persistent change after sounding a bell. Give the player a view of the old and new sky from the same terrace. | Does the change feel caused by the player's action? |
+| When should the sky change? | Compare a sky that changes when crossing a ridge with a persistent change after turning a burial mirror. Give the player a view of the old and new sky from the same terrace. | Does the change feel caused by the player's action? |
 
 Keep XP values, saves, death costs, travel gates and permanent world changes open until we agree how a run should feel. Test the combat and storytelling pieces in isolation first.
 

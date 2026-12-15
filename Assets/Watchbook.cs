@@ -18,16 +18,16 @@ internal sealed class Watchbook
         }
     }
     readonly Leaf[] pages={
-        new(1.42f,-5.1f,"Two brass tokens","Court pay office",
-            "A hole worn through each coin where it hung from a cord. Both bear the same tooth mark.\n\nPaid to Mara Vale for the last watch of winter. One token for each time the bell rang.\n\nA line in the margin instructs the clerk to recover the second payment from her grave."),
-        new(-1.55f,-18.6f,"Instructions for a bell keeper","South gate",
-            "Wait for the bright star to pass the slit. Ring once. Turn the glass and wake the relief.\n\nIf you see a second star cross the slit, put your hand over it.\n\nThe paper has been folded so often along the last line that the two halves have come apart."),
-        new(-39.6f,-49.4f,"A child's rubbing","Western graves",
-            "Chalk on the back of a burial order. The child has traced the letters of her mother's name. Beneath it, in a much smaller hand, she has drawn the southern sky.\n\nEvery star has a twin. Only the little figure holding the bell rope is alone."),
-        new(13.35f,-194.2f,"An empty eyecup","The dark pass",
-            "Fine threads of tissue still cling to the brass. The cup fits the vacant setting on Aurel's compass.\n\nThe observer's notes end here.\n\nI counted nineteen eyes. When I stepped behind the pier they began to close. I stood there until I could remember my name."),
-        new(1.55f,-282.35f,"A letter never sent","Sun court",
-            "My little star,\n\nWe watched the moon cover the sun today. For three whole minutes we could see the valley and all the lamps in our old street. I saw you carry a candle across my grave.\n\nI pulled the rope as hard as I could. Did you hear it twice?")
+        new(1.42f,-5.1f,"A pair of swimming floats","High court of Orra",
+            "Two hollow brass shells, small enough to close around a child's wrists. The marks in the metal were made by two different sets of teeth.\n\nAurel remembers his sister tying them on. He remembers being very frightened of the water.\n\nThere is no record of a second child in his house."),
+        new(-1.55f,-18.6f,"An order for dry blankets","South gate",
+            "Veyr came back at midnight. A blue star, just where my grandmother said it would be.\n\nWe have taken in four hundred of the drowned. Their hands are in a dreadful state. They keep trying to swim across the paving.\n\nSend blankets. And find out who taught them our children's names."),
+        new(-39.6f,-49.4f,"A nurse's tally","The western graves",
+            "Hold the burial glass above the patient's face until a relative appears. Permit one visit per bed. Wipe the silver with vinegar between families.\n\nThale's little girl has come to eighty beds tonight. At the last one she asked me to turn the glass over.\n\nI could still hear her through the wood."),
+        new(13.35f,-194.2f,"A ferryman's eyecup","The dark pass",
+            "Soot-black brass. Fits the empty setting in the foot of Aurel's staff.\n\nKeep the dark star between you and the animal. A glimpse will give it the shape of your face. A second glimpse will give it everything you thought in between.\n\nIf someone calls from the far bank, answer only in shadow."),
+        new(1.55f,-282.35f,"Sen's shipping order","Sun court, beneath the silver moon",
+            "One berth for the maintenance of the delay. One child born on the seventh day. No allowance for a return voyage.\n\nThe name Aurel has been carefully scraped away. Beneath it a child has written her own name.\n\nOn the back, in an old woman's hand,\n\nPlease tell him I did teach him to swim.")
     };
     readonly Leaf[] collected;
     readonly SpellMesh embers;
@@ -150,12 +150,12 @@ internal sealed class Watchbook
         var leaf=Count>0?collected[page]:null;
         float left=x+40,area=width-80;
         GUI.color=gold;
-        GUI.Label(new Rect(left,y+23,area,25),"T H E    N I G H T    W A T C H",small);
+        GUI.Label(new Rect(left,y+23,area,25),"T H E    M E R C Y    O F    D I S T A N C E",small);
         GUI.Label(new Rect(x+width-100,y+23,95,25),$"{(leaf==null?0:page+1)}  /  {Count}",small);
         GUI.color=new Color(.97f,.91f,.76f);
         GUI.Label(new Rect(left,y+61,area,44),leaf?.title??"An empty ledger",heading);
         GUI.color=new Color(.57f,.72f,.8f);
-        GUI.Label(new Rect(left,y+109,area,24),leaf?.place??"Court of the bell keepers",small);
+        GUI.Label(new Rect(left,y+109,area,24),leaf?.place??"High court of Orra",small);
         Panel(left,y+148,area,1,new(.55f,.49f,.34f,.54f));
         GUI.color=new Color(.88f,.87f,.81f);
         GUI.Label(new Rect(left,y+169,area,245),leaf?.text??"A glint of brass near the courtyard gate catches your eye. Approach and press E to collect it.",copy);
