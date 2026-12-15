@@ -157,89 +157,64 @@ internal sealed class ElementArt
             }
         }
     }
-    public void Shatter(Vector3 p,Vector3 normal,float age,int seed,bool contact)
+    // The burst inherits the swarm's momentum. Stone turns the forward
+    // component into a spray along the surface. Flesh lets it carry through.
+    public void Shatter(Vector3 p,Vector3 dir,Vector3 normal,float age,int seed,bool contact,bool solid)
     {
-        if(age>1.03f)return;
-        float grow=1-Pow(1-Clamp01(age/.156f),3);
-        float fade=1-SmoothStep(0,1,(age-.22f)/.78f);
-        float size=Min(1,Vector3.Distance(eye.position,p)*.36f)*(contact?1:.49f);
-        var x=Right(normal);var y=Vector3.Cross(normal,x);
-        var center=p+normal*.055f;
-        Glint(center,size*(.28f+.62f*grow),Snow*(1.04f*Exp(-age*13)));
-        // A fan of split hexagonal crystals rooted on the actual contact plane.
-        if(contact)
-        for(int j=0;j<18;j++)
+        if(age>1.17f)return;
+        float size=Min(1,Vector3.Distance(eye.position,p)*.36f)*(contact?1:.54f);
+        var x=Right(dir);var y=Vector3.Cross(dir,x);
+        var center=p-dir*.23f+normal*.071f;
+        float flash=Exp(-age*25)*(contact?1:.32f);
+        if(age<.18f)
         {
-            float a=j*Tau/18+.16f*Noise(seed+j);
-            var r=Wheel(x,y,a);
-            var tangent=Wheel(x,y,a+1.57f);
-            float f=Noise(seed+61+j);
-            float length=size*grow*(1-SmoothStep(0,1,(age-.18f-f*.21f)/.49f));
-            if(length<.01f)continue;
-            var root=center+r*length*.13f;
-            var tip=center+(r*(j%3==0?1.48f:.48f+.59f*f)+normal*(.19f+.72f*Noise(seed+33+j)))*length;
-            ice.Shard(root,tip,(.084f+.061f*f)*length,a,fade);
-            var b=Vector3.Lerp(root,tip,.41f);
-            ice.Shard(b,b+(.28f*r+tangent*.22f+normal*.21f)*length,.057f*length,a+1,fade);
-            if(j%3==0)
+            Glint(center,2.28f*size,Snow*(flash*2.16f));
+            light.Glow(center,4.9f*size,Blue*(flash*1.43f));
+        }
+
+        for(int i=0;i<216;i++)
+        {
+            int k=seed+53*i;
+            float t=age-.058f*Noise(k);
+            float life=.42f+.68f*Noise(k+3);
+            if(t<0 || t>=life)continue;
+            float fade=1-SmoothStep(0,1,(t/life-.36f)*1.5625f);
+            var radial=Wheel(x,y,i*2.39996f+.26f*Noise(k+7));
+            float forward=7+20*Noise(k+41);
+            var speed=dir*forward+radial*(3+16*Noise(k+13))+Vector3.up*2;
+            if(solid)
             {
-                Glint(tip,.19f*length,Snow*fade);
-                for(int k=1;k<=3;k++)
-                {
-                    var joint=Vector3.Lerp(root,tip,.2f+k*.16f);
-                    for(int s=-1;s<=1;s+=2)
-                    {
-                        var point=joint+(r+s*tangent+normal*.33f)*((.46f-k*.086f)*length);
-                        ice.Shard(joint,point,.046f*length,a+k,fade);
-                        light.Line(joint,point,.032f*length,Blue*fade,.05f);
-                    }
-                }
+                float into=Max(0,-Vector3.Dot(speed,normal));
+                speed+=(normal*(1.04f+.29f*Noise(k+9))+Vector3.ProjectOnPlane(radial,normal)*.36f)*into;
             }
-            light.Glow(b,.42f*length,Blue*(.12f*fade));
+            float drag=1+3.68f*t;
+            var drift=radial*(.34f*Noise(k+4))+speed*(t/drag)+Vector3.down*(t*t*4.9f);
+            if(solid)drift-=normal*Min(0,Vector3.Dot(drift,normal));
+            var at=center+drift*size;
+            var velocity=speed/(drag*drag)+Vector3.down*(9.8f*t);
+            float w=(.012f+.042f*Noise(k+5))*size*fade;
+            var spin=(velocity.normalized+Jitter(k+17)*Sin(19*t+i)+Jitter(k+11)*Cos(13*t)).normalized;
+            float glimmer=Pulse(Sin(i+t*6)*6);
+            ice.Shard(at-spin*w*2.4f,at+spin*w*1.73f,w,i+t*12,fade*(1+glimmer));
+            if(t<.32f)light.Line(at,at-velocity*(.029f*size),w*1.31f,Blue*(1.6f-t*5),0);
+            if(i%4==0)Glint(at,w*6,Snow*(.36f+glimmer)*fade);
+            else light.Glow(at,w*3.5f,Blue*fade*.55f);
         }
-        // Splintering outer rim outruns the crystal growth and evaporates.
-        if(age<.39f)
-        {
-            float reach=size*(.17f+2.32f*(1-Pow(1-age/.39f,3)));
-            float wave=1-SmoothStep(0,1,(age-.06f)/.33f);
-            for(int i=0;i<48;i++)
-            {
-                float a=i*Tau/48;
-                var r=Wheel(x,y,a);
-                var pos=center+r*reach+normal*(reach*.14f);
-                var end=center+Wheel(x,y,a+.12f)*reach+normal*(reach*.14f);
-                light.Line(pos,end,.072f*size,Blue*(wave*(.26f+Noise(i+seed)*.62f)),.39f);
-                if(i%2==0)light.Line(pos,pos+r*(.29f*size),.034f*size,Snow*wave,0);
-            }
-        }
-        for(int i=0;i<10;i++)
-        {
-            var r=Wheel(x,y,i*2.4f);
-            var at=center+(r*(.46f*grow+age)+Vector3.up*(age*.48f)+normal*.29f)*size;
-            light.Glow(at,(.53f+age*.97f)*size,Snow*(fade*.28f),1.37f,true);
-        }
-        Scatter(center,normal,age,seed,false,size);
     }
 
-    void Scatter(Vector3 p,Vector3 normal,float t,int seed,bool storm,float size)
+    void Sparks(Vector3 p,Vector3 normal,float t,int seed,float size)
     {
-        int count=storm?83:74;
-        for(int i=0;i<count;i++)
+        for(int i=0;i<83;i++)
         {
             int k=seed+i*3;
-            float life=.22f+Noise(k+1)*(storm?.39f:.77f);
+            float life=.22f+Noise(k+1)*.39f;
             if(t>=life)continue;
             float fade=1-t/life;
             var speed=(Jitter(k)*2+normal*.43f)*(3+Noise(k+2)*10);
             var at=p+(speed*(t/(1+1.9f*t))+Vector3.down*(t*t*3.7f))*size;
             float w=(.013f+.043f*Noise(k+43))*size*fade;
-            var c=(storm?(i%4==0?Bolt:Gold):Snow)*fade;
-            if(!storm && i%2==0)
-            {
-                var spin=Jitter(i+45)*Cos(i+12*t)+Jitter(i+13)*Sin(9*t);
-                ice.Shard(at,at+spin*w*5,w,i+t*7,fade);
-            }
-            else light.Line(at,at-(speed-Vector3.up*(7*t))*w*.71f,w,c*2,0);
+            var c=(i%4==0?Bolt:Gold)*fade;
+            light.Line(at,at-(speed-Vector3.up*(7*t))*w*.71f,w,c*2,0);
             if(i%3==0)light.Glow(at,w*4,c);
         }
     }
@@ -374,7 +349,7 @@ internal sealed class ElementArt
         light.Glow(center,size*2.78f,Violet*(flash*.51f));
         if(!contact)return;
         Thunderhead(p,sky,ground,grounded,t,seed,size*(dim?.52f:1));
-        Scatter(center,normal,t,seed,true,size);
+        Sparks(center,normal,t,seed,size);
         for(int j=0;j<9;j++)
         {
             float fade=1-SmoothStep(0,1,(t-.08f)/(.24f+.31f*Noise(seed+j)));

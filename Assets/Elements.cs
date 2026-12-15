@@ -28,7 +28,7 @@ internal sealed class Elements
         public readonly Vector3[] jumps=new Vector3[2];
         public float power,born,impact,distance;
         public AudioSource source;
-        public bool struck,contact;
+        public bool struck,contact,solid;
     }
     // A slot retains its world-space path until the last crystals have faded.
     static float Lifetime(Shot s)=>s.kind==0?ElementArt.Drift:1.05f;
@@ -102,6 +102,7 @@ internal sealed class Elements
         s.struck=true;s.impact=Time.unscaledTime;
         var target=hit.collider;
         s.contact=target!=null;
+        s.solid=s.contact && target.gameObject.layer!=12;
         s.normal=s.contact?hit.normal:-s.dir;
         if(!s.contact)return;
         var body=target.attachedRigidbody;
@@ -186,8 +187,8 @@ internal sealed class Elements
             if(s.kind==0)
             {
                 art.Swarm(s.start,s.staff,s.dir,s.distance,t,s.seed);
-                if(s.struck)art.Shatter(s.at,s.normal,t,s.seed,s.contact);
-                light=s.struck?3.7f*Exp(-t*5):.98f;
+                if(s.struck)art.Shatter(s.at,s.dir,s.normal,t,s.seed,s.contact,s.solid);
+                light=s.struck?(s.contact?6.8f:1)*Exp(-t*17):.98f;
                 Kick=Max(Kick,.37f*Exp(-age*17));
             }
             else
