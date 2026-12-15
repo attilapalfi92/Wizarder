@@ -45,6 +45,7 @@ internal sealed partial class Abyss
     readonly Pool lens=new("AbyssLens");
     readonly Pool flames=new("AbyssFire",true);
     readonly SpellMesh arcs,shale;
+    readonly Rubble rubble=new();
     float light;
     static readonly Color Gold=new(1,.48f,.13f),Rose=new(1,.073f,.009f),
         Iris=new(.49f,.26f,1),Opal=new(.15f,.93f,.83f),Ice=new(.73f,.79f,1);
@@ -58,7 +59,7 @@ internal sealed partial class Abyss
     void EndFrame()
     {
         lens.End();flames.End();
-        arcs.Flush();shale.Flush();
+        arcs.Flush();shale.Flush();rubble.Flush();
     }
     void Glow(Vector3 p,float amount,Color color,float radius=0)
     {
@@ -185,6 +186,19 @@ internal sealed partial class Abyss
         // The lens opens into a broad hanging bowl. Its lower face travels
         // with the descending grit until the instant the pressure arrives.
         Lens(cap,r*3.3f,r*1.62f,1,strength,Time.time,drop);
+        if(t<0)
+        {
+            var a=floor+Vector3.right*r+Up*.075f;
+            for(int i=1;i<=128;i++)
+            {
+                float angle=i*(2*PI/128);
+                var dir=Radial(angle);
+                var b=Ground(floor+dir*r)+Up*(.075f+.021f*Sin(13*angle));
+                float ripple=.57f+.27f*Sin(Time.time*4+angle*7)+.13f*Sin(angle*17-Time.time*6);
+                arcs.Line(a,b,.147f,Iris*(charge*ripple));
+                a=b;
+            }
+        }
         if(t>=0)
         {
             Lens(floor+Up*.4f,11+t*16,3+t*5,3,Exp(-6*t),t);
@@ -201,17 +215,16 @@ internal sealed partial class Abyss
             if(t<0)
             {
                 float energy=Sin(u*PI)*charge;
-                if(j%4==0)shale.Shard(p,p+dir*.145f,.096f*energy,j,-energy);
+                if(j%4==0)rubble.Add(p,.11f*energy,key,Time.time,false);
                 else arcs.Line(p,p+Up*(.12f+ageOffset(age)*Noise(key+7)),.023f,
                     Color.Lerp(Iris,Ice,Noise(key+8))*(1.9f*energy),.15f);
-                if(j%2==0)arcs.Glow(floor+dir*r+Up*.05f,.21f,Iris*(charge*.62f));
             }
             else
             {
                 var v=dir*(1.4f+Noise(key+2)*6.8f)+Up*(1.8f+Noise(key)*3.26f);
                 p+=v*t-Up*(4.905f*t*t);
                 if(p.y<floor.y)continue;
-                shale.Shard(p,p+dir*.24f,.033f+.097f*Noise(key+8),t*9+j,-.4f);
+                rubble.Add(p,.033f+.124f*Noise(key+8),key,t,false);
                 if(j%3==0)arcs.Glow(p,.38f+t,Ice*(.26f*Exp(-3*t)),1,true);
             }
         }
@@ -229,15 +242,24 @@ internal sealed partial class Abyss
             int key=i*37+s.seed;
             float d=26*Noise(key);
             float t=time-d/20;
-            if(t<0 || t>1.25f)continue;
+            if(t<0 || t>1.94f)continue;
             float x=(Noise(key+1)-.5f)*6.9f;
             float release=Max(0,time-1.43f);
-            var p=Ground(s.origin+s.dir*d+axis*x)+Up*(.16f+t*(7+Noise(key+5)*3-4.9f*t))
-                +s.dir*(t*3.24f+release*10);
-            float a=Sin(PI*t/1.25f);
-            var velocity=Up*(7-9.8f*t)+s.dir*(release>0?13:3.24f);
-            if(i%3==0)shale.Shard(p,p+axis*(.12f+.29f*Noise(key+15)),a*.136f,i+t*5,-a);
-            else arcs.Line(p,p-velocity*.11f,.042f,Opal*(1.45f*a),.08f);
+            float launch=6.4f+Noise(key+5)*3.1f;
+            float h=t*(launch-4.905f*t);
+            if(h<=0)continue;
+            var p=Ground(s.origin+s.dir*d+axis*x)+Up*(.06f+h)
+                +s.dir*(t*3.24f+release*10)+axis*((Noise(key+4)-.5f)*1.8f*t);
+            if(i%3==0)
+            {
+                float size=Noise(key+15);
+                rubble.Add(p,(.031f+.158f*size*size)*Ease(h/.44f),key,t,true);
+            }
+            else
+            {
+                var velocity=Up*(launch-9.81f*t)+s.dir*(release>0?13:3.24f);
+                arcs.Line(p,p-velocity*.11f,.042f,Opal*(1.45f*Sin(PI*t*4.905f/launch)),.08f);
+            }
         }
     }
 
@@ -259,8 +281,9 @@ internal sealed partial class Abyss
             var dir=Radial(angle);
             float d=radius+(u-.5f)*2.4f*(.4f+rise)+Noise(key+5)-.5f;
             var p=at+dir*d+Up*(h*u*(.38f+.89f*Noise(key+6)));
-            var v=(dir*(.15f+rise)+Up*1.38f+Vector3.Cross(dir,Up))*Lerp(.03f,.31f,Noise(key+7));
-            arcs.Line(p,p-v,.017f+.041f*Noise(key+2),Color.Lerp(Gold,Rose,u)*(q*fade*Sin(PI*u)*3),.12f);
+            float near=Ease((Vector3.Dot(p-eye.position,eye.forward)-.41f)/2.28f);
+            var v=(dir*(.15f+rise)+Up*1.38f+Vector3.Cross(dir,Up))*Lerp(.03f,.31f,Noise(key+7))*near;
+            arcs.Line(p,p-v,(.017f+.041f*Noise(key+2))*near,Color.Lerp(Gold,Rose,u)*(q*fade*Sin(PI*u)*3),.12f);
         }
     }
     void Seam(Vector3 p,float scale,int seed)
