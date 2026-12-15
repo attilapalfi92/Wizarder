@@ -54,14 +54,14 @@ Shader "Wizarder/TempestSurface"
            float3 r=reflect(-view,n);
            float2 bend=TransformWorldToViewDir(n,false).xy*(.027+.03*a);
            float3 refracted=SampleSceneColor(saturate(screen+bend));
-           float3 depths=lerp(float3(.002,.024,.095),float3(.006,.31,.47),swell*.74+b*.26);
-           float3 sky=lerp(float3(.016,.054,.087),float3(.46,.91,1.04),saturate(.31+.7*r.y));
+           float3 depths=lerp(float3(.002,.018,.043),float3(.004,.196,.29),swell*.74+b*.26);
+           float3 sky=lerp(float3(.014,.041,.069),float3(.26,.53,.67),saturate(.31+.7*r.y));
            c=depths+refracted*float3(.17,.53,.64);
            c=lerp(c,sky,.13+.73*grazing);
            float spec=pow(saturate(dot(r,normalize(float3(-.44,.88,.31)))),27);
            float ridge=smoothstep(.66,.94,b*.47+froth*.53);
            c+=float3(.78,1.22,1.49)*(spec*1.86+ridge*.5);
-           float bubbles=smoothstep(.6,.87,.27*a+.33*swell+.4*froth+i.color.r);
+           float bubbles=smoothstep(.68,.9,.27*a+.33*swell+.4*froth+i.color.r);
            c=lerp(c,float3(.66,1.04,1.21)*(.76+froth*.47),bubbles);
        }
        else if(i.uv.z>1.5 && i.uv.z<3.5)
@@ -78,6 +78,17 @@ Shader "Wizarder/TempestSurface"
                alpha*=1-smoothstep(.67,1,abs(q.x+.17*q.y)*.75+abs(q.y)*.6);
                c=i.color.rgb*lerp(.35,1.24,step(q.x,q.y));
            }
+       }
+       else if(i.uv.z>4.5)
+       {
+           float x=.5+.5*q.x;
+           float crest=exp(-abs(x-.11)*37);
+           float2 direction=normalize(float2(ddx(x),ddy(x))+.000001);
+           float2 bend=direction*(.049*cos(x*8))*saturate(1-x);
+           float3 scene=SampleSceneColor(saturate(screen+bend));
+           float pulse=.48+.52*hash3(float3(q.y*3,8*x,_Time.y*4));
+           c=scene*(.71+.47*pulse)+i.color.rgb*pulse*(crest+.041);
+           alpha*=smoothstep(0,.081,x)*(1-smoothstep(.22,.96,x));
        }
        else
        {

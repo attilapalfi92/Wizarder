@@ -197,7 +197,7 @@ internal sealed partial class TempestArt
                 if(age<.51f)
                 {
                     light.Line(root,peak,width*.62f,Frost*flash*1.63f,.05f);
-                    Star(peak,width*1.4f,Foam*flash*1.8f);
+                    light.Glow(peak,width*.64f,Foam*flash*.7f);
                 }
             }
             for(int b=0;b<17;b++)

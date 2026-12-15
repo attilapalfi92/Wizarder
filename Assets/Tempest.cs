@@ -32,6 +32,7 @@ internal sealed class Tempest
     Vector3 lamp;
     Color hue;
     internal float Kick {get;private set;}
+    internal Vector3 FunnelRoot {get;private set;}
 
     internal Tempest(Transform eye,Breakables props,WorldAudio audio)
     {
@@ -257,6 +258,7 @@ internal sealed class Tempest
             }
         }
         float force=SmoothStep(0,1,t*3.1f)*(s.ended?1-SmoothStep(0,1,(t-s.end)*2.4f):1);
+        if(!s.ended)FunnelRoot=s.at;
         art.Spire(s.at,t,force,s.seed);
         Light(Spire,s.at+Vector3.up,force*2.42f);
         Kick=Max(Kick,.12f*force*(1+Sin(t*31)));

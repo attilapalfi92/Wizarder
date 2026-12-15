@@ -48,10 +48,10 @@ Shader "Wizarder/TempestSpire"
        if(density<.002)return 0;
 
        float key=dot(delta,float2(-.79,.61))/max(.25,radius);
-       float wash=saturate(.14+.41*key+.57*n+.2*h);
-       float3 shade=lerp(float3(.007,.014,.025),float3(.27,.44,.49),wash*wash);
+       float wash=saturate(.024+.53*key+.67*n+.16*h);
+       float3 shade=lerp(float3(.006,.012,.022),float3(.22,.36,.41),wash*wash);
        float rim=exp(-abs(edge)*2.7);
-       shade+=float3(.24,.43,.38)*(rim*(.13+.77*folds)+.37*pow(folds,6));
+       shade+=float3(.16,.32,.3)*(rim*(.08+.94*folds*folds)+.37*pow(folds,6));
        float seams=smoothstep(.74,.94,detail*.49+folds*.51);
        shade+=float3(.3,.49,.46)*seams;
        shade=lerp(shade,float3(.23,.172,.114)*(.28+wash),dust);

@@ -20,24 +20,31 @@ internal sealed partial class TempestArt
             for(int i=0;i<=44;i++)
             {
                 float u=i/44f;
-                float a=j*Tau/3+u*1.68f-u*u*2.84f;
+                float a=j*Tau/3+u*1.1f-u*u*2.72f;
                 var r=Wheel(x,y,a);
                 var tangent=Vector3.Cross(dir,r);
                 float w=Pow(Sin(u*PI*.9999f),.72f);
-                var edge=p+size*(r*(.07f+u*1.39f)-dir*(u*u*1.24f));
-                var tail=edge-(tangent*.59f+dir*.71f-r*.17f)*(size*w);
-                skin.Band(i,edge,tail,u*4.8f+j,Silver,power);
+                var edge=p+size*(r*(.07f+u*1.47f)-dir*(u*u*.98f));
+                var tail=edge-(tangent*.86f+dir*.76f-r*.31f)*(size*w);
+                skin.Band(i,edge,tail,u*4.8f+j,Color.Lerp(Jade,Silver,u),power);
                 if(i>0)
                 {
-                    light.Line(last,edge,(.017f+.079f*w)*size,Silver*(1.26f*power),.9f);
-                    light.Line(last,edge,(.017f+.23f*w)*size,Jade*(.51f*power));
+                    light.Line(last,edge,(.012f+.091f*w)*size,Silver*(1.08f*power),.84f);
+                    light.Line(last,edge,(.012f+.21f*w)*size,Jade*(.41f*power));
                 }
                 last=edge;
             }
-            Star(last,size*.24f,Silver*power);
+            for(int k=0;k<21;k++)
+            {
+                float v=Repeat(t*3+k*.618f,1);
+                var radial=Wheel(x,y,j*Tau/3-1.62f-v*.96f);
+                var at=last+size*v*(radial*.42f-Vector3.Cross(dir,radial)*.83f-dir*.39f);
+                var trail=Vector3.Cross(dir,radial)*(.16f*size);
+                light.Line(at,at+trail,.021f*size,Silver*((1-v)*power),0);
+            }
         }
-        light.Glow(p,size*1.43f,Jade*(.72f*power));
-        Star(p,size*.48f,Silver*power);
+        light.Glow(p,size*1.21f,Jade*(.53f*power),1,true);
+        Star(p,size*.32f,Silver*power);
     }
 
     public void Gale(Vector3 start,Vector3 tip,Vector3 dir,float distance,Vector3 at,
@@ -49,9 +56,9 @@ internal sealed partial class TempestArt
         if(after<.12f)Blades(Path(distance),dir,t,span,1-after/.12f);
         float length=Min(distance,12);
         if(length>.05f && after<.56f)
-        for(int j=0;j<7;j++)
+        for(int j=0;j<5;j++)
         {
-            float phase=j*Tau/7;
+            float phase=j*Tau/5;
             Vector3 last=default;
             for(int i=0;i<=56;i++)
             {
@@ -59,14 +66,21 @@ internal sealed partial class TempestArt
                 float d=distance-u*length;
                 float age=after+(distance-d)/39;
                 float fade=1-SmoothStep(0,1,age/.56f);
-                var r=Wheel(x,y,phase+u*9.7f+t*8.6f);
-                float radius=(.51f+.59f*u+.21f*Sin(u*9+phase)+age)*SmoothStep(.18f,1,d*.47f);
+                var r=Wheel(x,y,phase+u*7.4f+t*8.6f);
+                float radius=(.62f-.31f*u+.19f*Sin(u*8+phase)+age)*SmoothStep(.14f,1,d*.41f);
                 var point=Path(d)+r*radius;
                 var tangent=Vector3.Cross(dir,r);
                 float width=Sin(PI*u)*SmoothStep(0,1,length*.37f);
-                skin.Band(i,point,point-(r*.32f+tangent*.68f+dir*.41f)*width,
-                    u*7+j+t*3,j%2==0?Jade:Silver,fade*width*.7f);
-                if(i>0)light.Line(last,point,.041f*width,Jade*fade*width);
+                skin.Band(i,point,point-(r*.26f+tangent*.53f+dir*.68f)*width,
+                    u*7+j+t*3,j%2==0?Jade:Fog,fade*width*.54f);
+                if(i>0)light.Line(last,point,.044f*width,Jade*fade*width*.54f);
+                if(i%3==0)
+                {
+                    var speck=point+r*(.15f+.59f*Salt(seed+i*43+j));
+                    float w=.045f*width*fade;
+                    skin.Fleck(speck,tangent*w*2,eye.up*w,new Color(.27f,.17f,.06f),fade,false);
+                    light.Line(speck,speck-dir*(.36f*width)-tangent*.17f,.021f*width,Silver*fade*.55f,0);
+                }
                 last=point;
             }
         }
@@ -115,27 +129,27 @@ internal sealed partial class TempestArt
             var dir=(end-from).normalized;
             var x=Right(dir);var y=Vector3.Cross(dir,x);
             int n=Clamp(CeilToInt(length/.24f),4,210);
-            for(int h=0;h<3;h++)
+            for(int h=0;h<2;h++)
             {
                 Vector3 last=from;
                 for(int i=1;i<=n;i++)
                 {
                     float u=i/(float)n;
                     float a=h*Tau/3+u*length*1.47f-t*12;
-                    float amp=(.17f+.24f*Sin(t*19+u*length*2.9f))*Sin(u*PI);
+                    float amp=(.089f+.13f*Sin(t*19+u*length*2.9f))*Sin(u*PI);
                     var at=Vector3.Lerp(from,end,u)+Wheel(x,y,a)*amp;
-                    light.Line(last,at,h==0?.083f:.058f,(h==0?Ivory:Brass)*fade);
+                    light.Line(last,at,h==0?.071f:.043f,(h==0?Ivory:Brass)*fade*.74f);
                     last=at;
                 }
             }
-            int rings=Clamp(CeilToInt(length*.49f),1,21);
+            int rings=Clamp(CeilToInt(length*.42f),1,18);
             for(int b=0;b<rings;b++)
             {
                 float u=(b+.49f+t)/rings;
-                float size=(.19f+.44f*Sin(PI*u)+t*.76f)*Min(1,length*.64f);
-                Ring(Vector3.Lerp(from,end,u),x,y,size,.24f,Brass,fade*.85f,b+t*4);
+                float size=(.11f+.37f*u+t*.59f)*Min(1,length*.64f);
+                Ring(Vector3.Lerp(from,end,u),x,y,size,.13f,Brass,fade*.67f,b+t*4);
             }
-            Star(end-dir*.15f,1.17f,Ivory*fade);
+            Star(end-dir*.15f,.64f,Ivory*fade);
             if(j<count-1)Ring(end-dir*.17f,x,y,.22f+t*4,.32f,Ivory,fade,t*4);
             from=end;
         }
@@ -143,20 +157,39 @@ internal sealed partial class TempestArt
         float age=t-delay;
         float energy=age<0?1:1-SmoothStep(0,1,age/.76f);
         float radius=age<0?.22f-age*5.7f:.22f+4.67f*(1-Exp(-age*5));
-        for(int j=0;j<4;j++)
+        var normal=(eye.position-focus).normalized;
+        var across=Right(normal);
+        var vertical=Vector3.Cross(normal,across);
+        // A single pressure front folds the scene, then a pair of weaker
+        // echoes follows it through the dust. Keep the struck target visible.
+        for(int j=0;j<3;j++)
         {
-            var x=Wheel(Vector3.right,Vector3.forward,j*PI*.25f+t*3);
-            Ring(focus,x,Vector3.up,radius*(1-j*.044f),.34f,j==0?Ivory:Brass,energy,t*5+j);
+            float gain=energy*(1-.26f*j);
+            float span=radius*(1-.16f*j);
+            for(int h=0;h<=96;h++)
+            {
+                float a=h*Tau/96;
+                float vibration=.058f*Sin(a*9+t*17)+.022f*Sin(a*25-t*23);
+                var r=Wheel(across,vertical,a);
+                var rim=focus+r*span*(1+vibration);
+                var inner=focus+(r*.59f+normal*.67f)*span;
+                skin.Band(h,rim,inner,a*1.57f+t*4,j==0?Brass:Ivory,gain,5);
+            }
         }
         if(age<0)return;
-        Star(focus,2.57f,Ivory*(1.9f*Exp(-age*9)));
-        for(int i=0;i<81;i++)
+        Star(focus,2.27f,Ivory*(1.43f*Exp(-age*11)));
+        for(int i=0;i<172;i++)
         {
             int k=seed+i*7;
             var r=Jitter(k).normalized;
-            var p=focus+r*radius*(.52f+Salt(k+4)*.61f);
-            light.Line(p,p-r*.54f*energy,.063f*energy,Brass*energy,.06f);
-            if(i%4==0)light.Glow(p,.47f*energy,Ivory*energy*.56f);
+            var p=focus+r*radius*(.52f+Salt(k+4)*.66f)-Vector3.up*(age*age*4);
+            if(i%3==0)
+            {
+                var w=.067f*energy;
+                skin.Fleck(p,r*w*1.72f,eye.up*w,new Color(.27f,.136f,.054f),energy,false);
+            }
+            else light.Line(p,p-r*.79f*energy,.061f*energy,Brass*energy,.06f);
+            if(i%6==0)light.Glow(p,.92f*energy,Ivory*energy*.33f,1.42f,true);
         }
     }
 
