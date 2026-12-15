@@ -66,7 +66,7 @@ internal sealed partial class TempestArt
         }
         float Radius(float d)
         {
-            float w=.069f+.113f*SmoothStep(0,1,d*.11f);
+            float w=.113f+.165f*SmoothStep(0,1,d*.13f);
             float surge=1+.19f*Sin(d*2.7f-t*28)+.28f*Peak((head-d-.37f)*3);
             return w*surge*SmoothStep(.07f,1,(head-d)*4)*SmoothStep(.2f,1,(d-back+.09f)*4);
         }
@@ -90,6 +90,38 @@ internal sealed partial class TempestArt
                     var n=(radial+line*(.17f*Sin(a*4+v*1.54f)+.36f*Peak(v*1.29f))).normalized;
                     float foam=.018f+.58f*ripples+.12f*Peak((v+.48f)*.87f);
                     skin.Skin(at,n,a+v*.041f,v*.29f,foam,.96f,j*i>0?sides+1:0);
+                }
+            }
+            // The reservoir unwinds into two uneven ribbons. They break free
+            // of the main stream and pitch inwards again at the pressure head.
+            // Keep their phase in metres so a hit never rescales the spin.
+            for(int band=0;band<2;band++)
+            {
+                const int rim=6;
+                int strips=Max(20,sections);
+                for(int j=0;j<=strips;j++)
+                {
+                    float d=Lerp(back,front,j/(float)strips);
+                    float a=band*3.24f+d*.77f-12.4f*t+.19f*Cos(d*1.63f+band-t*9);
+                    var radial=Wheel(x,y,a);
+                    var tangent=Wheel(x,y,a+1.57f);
+                    float wave=Sin(d*1.24f-23*t+band);
+                    float free=SmoothStep(0,1,(d-back)*1.4f)*SmoothStep(0,1,(front-d)*.75f);
+                    float bloom=.74f+.18f*Sin(1.93f*d-t*9.2f)+.068f*wave;
+                    var mid=Path(d)+radial*(bloom*free);
+                    for(int i=0;i<=rim;i++)
+                    {
+                        float b=Tau*i/rim;
+                        var ribbonNormal=(radial*Cos(b)+tangent*Sin(b)-line*(wave*.27f)).normalized;
+                        var p=mid+free*((.071f+.034f*wave)*radial*Cos(b)+(.168f+.063f*wave)*tangent*Sin(b));
+                        skin.Skin(p,ribbonNormal,b,d*.4f-t*8,.12f+.12f*wave,.78f,i*j>0?rim+1:0);
+                    }
+                    if(j%2==0)
+                    {
+                        var flow=(line+radial*.18f+tangent*.37f)*21;
+                        Drop(mid+tangent*.18f,flow,.023f,Foam,free);
+                        light.Glow(mid,.27f,Sea*(.25f*free),1,true);
+                    }
                 }
             }
             // Uneven sheaths of air break away into very fine streamwise streaks.

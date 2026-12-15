@@ -318,7 +318,15 @@ internal sealed class Tempest
             if(s.kind==Echo){Report(s,t);continue;}
             if(!s.ended)Fly(s,t);
             float after=s.ended?t-s.end:0;
-            if(s.kind==Tide)art.Jet(s.start,s.tip,s.dir,s.distance,s.at,s.normal,t,after,s.hit,s.seed);
+            if(s.kind==Tide)
+            {
+                // Keep the water at the moving mouth of the staff during the
+                // wrist stroke. Large turns still leave the shot in the world.
+                var delta=tip-s.tip;
+                float track=1-SmoothStep(0,1,(delta.magnitude-.81f)*1.53f);
+                var nozzle=s.tip+delta*track;
+                art.Jet(s.start,nozzle,s.dir,s.distance,s.at,s.normal,t,after,s.hit,s.seed);
+            }
             else art.Gale(s.start,s.tip,s.dir,s.distance,s.at,s.normal,t,after,s.hit,s.seed);
             float impact=s.hit?Exp(-after*7):0;
             Kick=Max(Kick,.61f*Exp(-t*12)+impact*.36f);

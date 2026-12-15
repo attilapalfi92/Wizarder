@@ -66,6 +66,17 @@ public sealed partial class Courtyard
             else BeginCast();
             yield return Wait(times[kind]);
             Shot(kind.ToString());
+            if(kind==Grimoire.Jet)
+            {
+                // A broadside view makes foreshortening and broken
+                // connections to the source easy to catch.
+                var old=transform.position;
+                var rot=transform.rotation;
+                transform.position=walker.transform.position+new Vector3(6,2.23f,-3.4f);
+                transform.LookAt(walker.transform.position+new Vector3(0,1.48f,-4.6f));
+                Shot("WaterProfile");
+                transform.SetPositionAndRotation(old,rot);
+            }
             if(kind==Grimoire.Funnel)
             {
                 Verify(steering,"continuous while held");
@@ -117,6 +128,20 @@ public sealed partial class Courtyard
             Select(Grimoire.Blade);BeginCast();
             yield return Wait(.43f);
             Verify(pieces.Count>1,"blade divides the monument");
+            ResetCourt();
+            var tower=props.buildings.Find("Tower");
+            var box=tower.collider.bounds;
+            var point=box.center-Vector3.forward*box.extents.z;
+            if(tower.collider.Raycast(new Ray(point-Vector3.forward*7,Vector3.forward),out var face,18))point=face.point;
+            walker.enabled=false;
+            walker.transform.position=point-Vector3.up*1.31f-Vector3.forward*2.27f;
+            yaw=bodyYaw=pitch=bodyPitch=0;
+            Physics.SyncTransforms();PositionCamera();
+            Select(Grimoire.Blade);BeginCast();
+            yield return Wait(.45f);
+            Verify(tower.damage>0 && tower.collider.sharedMesh!=tower.original,"sword leaves a cut in a structural wall");
+            ResetCourt();
+            Verify(tower.damage==0 && tower.collider.sharedMesh==tower.original,"reset restores wall collision");
             // Give the edge an open background at the same camera distance
             // as play, separate from the crowded collision fixture above.
             Stage(9);Select(Grimoire.Blade);BeginCast();

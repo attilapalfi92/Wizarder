@@ -500,9 +500,14 @@ internal sealed partial class Wizard
         var raised=tide?Quaternion.Euler(-79+roll*2,36,24):
             Quaternion.Euler((storm?-55:frost?-20:-31)+roll*2+pitch*.38f,8+roll*3,spell==1?76:34);
         var poised=Quaternion.Slerp(idle,raised,draw)*Quaternion.Euler(19*wind,29*wind,67*wind);
+        // Present the water reservoir to the left of the reticle. The
+        // rear camera can now see the pressure front leave the staff.
+        if(spell==Grimoire.Jet)
+            poised=Quaternion.Slerp(poised,Quaternion.Euler(-31+pitch*.29f,-43+roll*4,54),draw);
         if(halo)poised*=Quaternion.Euler(29*gather+3*roll*sustain,26*gather+12*sustain,34*gather);
         var thrust=tide?Quaternion.Euler(-25,39,4):star?Quaternion.Euler(-52+.38f*pitch,-12,2):
             Quaternion.Euler(pitch+8,storm?-14:-4,-58);
+        if(spell==Grimoire.Jet)thrust=Quaternion.Euler(-19+pitch*.56f,-32,-24);
         focus.rotation=root.rotation*Quaternion.Slerp(poised,thrust,flick)*Quaternion.Euler(settle*9,-settle*13,settle*23);
         if(Cut>=0)
         {
