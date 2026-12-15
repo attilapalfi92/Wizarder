@@ -23,7 +23,7 @@ float3 StarWash(float3 p,float3 eye,float day)
     float3 light=lerp(float3(.22,.37,.53),float3(.73,.32,.16),AbyssLight(eye));
     return light*smoothstep(.3,.85,opening)*(1-day)*(1-BasinLight(eye));
 }
-float4 _StellarCast,_StellarTint;
+float4 _StellarCast,_StellarTint,_TempestCast,_TempestTint,_AbyssCast,_AbyssTint,_AbyssRing;
 float _Thunder;
 float4 _StormAt,_Bonfire,_Ember,_Element,_Hue;
 float3 FireLight(float3 p)
@@ -35,5 +35,14 @@ float3 FireLight(float3 p)
     float fire=_Bonfire.w*2.45/(1+radial*radial*3.8+(f.y-.4)*(f.y-.4)*2.7);
     float3 trail=p-_StellarCast.xyz;
     float3 star=_StellarTint.rgb*(_StellarCast.w/(1+dot(trail,trail)*1.4));
+    float3 wind=p-_TempestCast.xyz,sky=p-_AbyssCast.xyz,rim=p-_AbyssRing.xyz;
+    float bowl=dot(sky,sky);
+    if(_AbyssRing.w>0)
+    {
+        float delta=length(rim.xz)-_AbyssRing.w;
+        bowl=min(bowl,(delta*delta+rim.y*rim.y)*.4624);
+    }
+    star+=_TempestTint.rgb*(_TempestCast.w/(1+dot(wind,wind)*1.4));
+    star+=_AbyssTint.rgb*(_AbyssCast.w/(1+bowl*1.4));
     return star+float3(1,.088,.014)*fire+_Thunder*float3(.32,.36,.72)+float3(1,.139,.023)*_Ember.w/(1+dot(d,d)*.46)+_Hue.rgb*_Element.w/(1+dot(e,e)*1.5);
 }

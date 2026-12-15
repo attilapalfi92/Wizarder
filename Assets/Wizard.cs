@@ -20,9 +20,12 @@ internal sealed partial class Wizard
         silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
         jewel=new(.076f,.16f,.32f,.86f);
     float gesture,heldTide;
+    internal int Cut=-1;
+    internal float CutProgress;
+    internal Vector3 Shaft=>focus.forward;
     public void ResetPose()
     {
-        gesture=heldTide=0;
+        Cut=-1;gesture=heldTide=0;
         Evade=Flinch=0;
         gait=default;
         feet[0]=feet[1]=default;
@@ -388,7 +391,10 @@ internal sealed partial class Wizard
         // Sweep in, turn the wrist up and brace. On release the shoulder leads
         // the wrist, then the head and the coat settle on separate beats.
         bool storm=spell==3, frost=spell==2, halo=spell==1;
-        bool star=spell==4, tide=spell==5;
+        bool star=spell==Grimoire.Moths;
+        bool tide=spell is Grimoire.Crush or Grimoire.Crown or Grimoire.Magma or Grimoire.Bell;
+        storm|=spell is Grimoire.Funnel or Grimoire.Reverse;
+        frost|=spell is Grimoire.Jet or Grimoire.Shear;
         float t=elapsed/(storm?.83f:frost?.68f:1);
         // Hold the brace while the flames converge. The hands finish the
         // forward stroke as the disc begins to move.
@@ -402,7 +408,7 @@ internal sealed partial class Wizard
         float settle=Bell((t-.34f)*9)*(1-charge);
         if(star)
         {
-            // Starshot repeats every .32 casting seconds. Snap from the
+            // The moths scatter on a tap. Snap from the
             // current carry without borrowing a wind-up from heavier spells.
             draw=wind=0;
             flick=Smooth(t/.044f)*Smooth((.24f-t)/.18f);
@@ -421,6 +427,13 @@ internal sealed partial class Wizard
             flick=drive;
             settle=.58f*Bell((t-.26f)*15)*(1-charge);
         }
+        float attack=Cut<0?0:Smooth(CutProgress/.19f)*Smooth((1-CutProgress)/.31f);
+        float cutSweep=Vesper.Sweep(CutProgress);
+        float lead=(Cut==1 || Cut==3)?-1:1;
+        if(Cut>=0)
+        {
+            draw=wind=0;drive=attack*.68f;flick=attack;settle=0;
+        }
         float rest=(1-pace)*(1-draw)*(1-drive);
         float roll=Sin(Time.unscaledTime*4.2f)*draw;
         float gather=halo?Sin(PI*gesture):0;
@@ -438,6 +451,7 @@ internal sealed partial class Wizard
         float recoil=Cos(2*Tau*(gait.phase-.5f*gait.stance-.021f))*pace;
         float twist=draw*23-wind*16-drive*29+rest*8+gait.heading*.4f*(1-draw)
             -swing*(7+4*gait.run)*(1-.63f*draw)-gait.turn*4;
+        twist=Lerp(twist,lead*(38-79*Smooth((CutProgress-.13f)/.5f)),attack);
         torso.localPosition=hips+new Vector3(.009f*rest-.022f*wind,
             .039f+.004f*breath+.007f*recoil,.032f*drive);
         float lean=17*Evade-11*Flinch+gait.direction.z*(pace*(7+7*gait.run)+5*gait.braking+1.2f*recoil);
@@ -489,6 +503,19 @@ internal sealed partial class Wizard
         var thrust=tide?Quaternion.Euler(-25,39,4):star?Quaternion.Euler(-52+.38f*pitch,-12,2):
             Quaternion.Euler(pitch+8,storm?-14:-4,-58);
         focus.rotation=root.rotation*Quaternion.Slerp(poised,thrust,flick)*Quaternion.Euler(settle*9,-settle*13,settle*23);
+        if(Cut>=0)
+        {
+            // Turn the ribs first. The planted side counterbalances the moving
+            // hand, which leads the staff through a different plane on each cut.
+            float reach=Sin(PI*cutSweep);
+            var frame=root.rotation*Quaternion.Euler(Clamp(pitch,-33,42),0,Vesper.Bank(Cut));
+            var direction=frame*Quaternion.Euler(0,lead*Lerp(76,-72,cutSweep),0);
+            var armTarget=root.rotation*Quaternion.Euler(-55-26*reach,lead*Lerp(51,-48,cutSweep),13);
+            arms[1].rotation=Quaternion.Slerp(arms[1].rotation,armTarget,attack);
+            elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(-39+25*reach,0,-8),attack);
+            arms[0].localRotation*=Quaternion.Euler(-17*attack,lead*41*attack,-24*attack);
+            focus.rotation=Quaternion.Slerp(focus.rotation,direction,attack);
+        }
         // The grip follows the shaft through the wrist's range of motion.
         // Fade the correction if a casting flourish reverses the shaft.
         float range=36*Smooth((1+Vector3.Dot(elbow.forward,focus.forward))/.39f);

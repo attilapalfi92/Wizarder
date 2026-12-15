@@ -22,7 +22,15 @@ public sealed partial class Courtyard : MonoBehaviour
     Pyre pyre;
     bool fire;
     Elements elements;
-    FirstLight apprentice;
+    readonly Grimoire book=new();
+    Tempest tempest;
+    Abyss abyss;
+    Votive votive;
+    Vesper blade;
+    SpellVoices voices;
+    int gathering=-1;
+    bool steering;
+    float started,rate,strength,nextBrood;
     float releaseRate=1;
     int quick=-1;
     void Select(int index)
@@ -31,14 +39,9 @@ public sealed partial class Courtyard : MonoBehaviour
         fire=index==1;
     }
     int Selected=>quick>=0?quick+2:fire?1:0;
-    string SpellLabel=>Selected switch
-    {
-        0=>"Reality Fracture",
-        1=>"Cinder Halo",
-        2 or 3=>Elements.Book[quick].name,
-        4=>"Starshot   /   Fire or hold to repeat",
-        _=>"High Tide   /   Tap or hold to widen"
-    };
+    string SpellLabel=>Grimoire.Book[Selected].name+"    /    "+
+        (steering?"Steer with aim, release to end":Charge>=1?"Release to cast":
+         Selected==Grimoire.Blade && blade.Busy?$"Cut {blade.Step+1} of 4":Grimoire.Mode(Selected));
     Vector3 Palm=>mage.Hand;
     Wizard mage;
     Combat combat;
@@ -52,9 +55,10 @@ public sealed partial class Courtyard : MonoBehaviour
     float fixedStep,maxStep,gesture=-10;
     int releasedSpell;
     float recoil,flashNotice=-10;
-    bool Charging=>apprentice.Charging || elements.Charging || pyre.Charging || spell.Charging;
+    bool Charging=>gathering>=0 || elements.Charging || pyre.Charging || spell.Charging;
     bool Ready=>!Charging;
-    float Charge=>quick>=2?apprentice.Charge:quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
+    float Charge=>gathering>=0?Mathf.Clamp01((Time.unscaledTime-started)*rate/Grimoire.Book[gathering].seconds):
+        quick>=2?0:quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
     bool testing;
     GUIStyle label;
 
@@ -125,7 +129,12 @@ public sealed partial class Courtyard : MonoBehaviour
         graves=new GraveBell(props,stone);
         journal=new Watchbook(transform);
         elements=new Elements(transform,props);
-        apprentice=new FirstLight(transform,props.hunt,combat.audio);
+        voices=new SpellVoices(transform);
+        tempest=new Tempest(transform,props,combat.audio);
+        abyss=new Abyss(transform,props,combat.audio);
+        abyss.Bind(paving,pieces);
+        votive=new Votive(transform,props,combat.audio);
+        blade=new Vesper(transform,props,pieces,combat.audio,voices);
         for(int i=0;i<3;i++)
         {
             var fx=new Veil(transform,props,i==0);
@@ -135,7 +144,12 @@ public sealed partial class Courtyard : MonoBehaviour
         spell=waves[0]; veil=veils[0];
         pyre=NewDisc();
         ResetCourt();
-        if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-spellCheck"))
+        if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-grimoireCheck"))
+        {
+            testing=true;camera.enabled=false;Application.targetFrameRate=24;
+            StartCoroutine(GrimoireCheck());
+        }
+        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-spellCheck"))
         {
             testing=true;
             camera.enabled=false;
@@ -285,6 +299,8 @@ public sealed partial class Courtyard : MonoBehaviour
         if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
             offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
         transform.position=pivot+offset;
+        mage.Cut=blade.Busy?blade.Step:-1;
+        mage.CutProgress=blade.Progress;
         mage.Pose(walker.transform.position,bodyYaw,Charge,(Time.unscaledTime-gesture)*releaseRate,
                   offset.sqrMagnitude>.78f*.78f,Charging?Selected:releasedSpell,bodyPitch,transform);
     }
@@ -340,7 +356,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void AdvanceWizard(Vector3 previous,float dt,float turnTime)
     {
-        if(Charging || releasedSpell==4 && (Time.unscaledTime-gesture)*releaseRate<.27f)
+        if(Charging || blade.Busy || releasedSpell==Grimoire.Moths && (Time.unscaledTime-gesture)*releaseRate<.27f)
         {
             bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,yaw,turnTime*1350);
             bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,pitch,turnTime*630);
@@ -373,6 +389,13 @@ public sealed partial class Courtyard : MonoBehaviour
         var keys=Keyboard.current;
         var mouse=Mouse.current;
         if(keys==null || mouse==null) return;
+        if(book.Open)
+        {
+            int choice=book.Browse(keys,mouse);
+            if(choice>=0)Select(choice);
+            if(!book.Open){Time.timeScale=1;PositionCamera();}
+            return;
+        }
         if(journal.Open)
         {
             if(keys.escapeKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame)ToggleJournal();
@@ -409,6 +432,10 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         if(combat.Dead)return;
         if(keys.tabKey.wasPressedThisFrame){ToggleJournal();return;}
+        if(keys.gKey.wasPressedThisFrame)
+        {
+            ClearEffects();book.Show(Selected);Time.timeScale=0;return;
+        }
         combat.Step(Time.deltaTime);
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
@@ -449,19 +476,12 @@ public sealed partial class Courtyard : MonoBehaviour
         if(keys.eKey.wasPressedThisFrame && journal.Collect(combat.audio)){ToggleJournal();return;}
         if(Ready)
         {
-            craft.Read(keys);
-            if(keys.digit1Key.wasPressedThisFrame) Select(0);
-            if(keys.digit2Key.wasPressedThisFrame) Select(1);
-            if(keys.digit3Key.wasPressedThisFrame) Select(2);
-            if(keys.digit4Key.wasPressedThisFrame) Select(3);
-            if(keys.digit5Key.wasPressedThisFrame) Select(4);
-            if(keys.digit6Key.wasPressedThisFrame) Select(5);
-            float scroll=mouse.scroll.y.ReadValue();
-            if(scroll!=0) Select((Selected+(scroll>0?1:5))%6);
-            if(mouse.leftButton.wasPressedThisFrame || Selected==4 && mouse.leftButton.isPressed)
+            if(!blade.Busy)
             {
-                BeginCast();
+                craft.Read(keys);
+                Select(Grimoire.Shortcut(keys,Selected,mouse.scroll.y.ReadValue()));
             }
+            if(mouse.leftButton.wasPressedThisFrame)BeginCast();
         }
         if(mouse.leftButton.wasReleasedThisFrame)
         {
@@ -479,12 +499,21 @@ public sealed partial class Courtyard : MonoBehaviour
     void BeginCast()
     {
         if(!Ready) return;
-        if(Selected==4)
+        if(Selected==Grimoire.Blade)
         {
-            if(apprentice.Shoot(Aim(),Palm,craft))Gesture();
-            return;
+            blade.Press(craft);return;
         }
-        if(Selected==5){apprentice.Gather(craft);return;}
+        if(Selected==Grimoire.Moths)
+        {
+            if(Time.unscaledTime<nextBrood)return;
+            nextBrood=Time.unscaledTime+.7f/craft.Rate;
+            InvokeArt(Selected,craft.Strength);return;
+        }
+        if(quick>=2)
+        {
+            gathering=Selected;started=Time.unscaledTime;
+            strength=craft.Strength;rate=craft.Rate;return;
+        }
         if(quick>=0) {elements.Begin(quick,craft.Strength,craft.Rate);return;}
         if(fire)
         {
@@ -517,11 +546,28 @@ public sealed partial class Courtyard : MonoBehaviour
         releaseRate=craft.Rate;
     }
 
+    // Local effect indices belong to the two renderers. Hotkeys live in Grimoire.
+    static int Wind(int i)=>i switch {
+        Grimoire.Jet=>0,Grimoire.Shear=>1,Grimoire.Funnel=>2,Grimoire.Wake=>3,Grimoire.Echo=>4,_=>-1};
+    static int Depth(int i)=>i switch {
+        Grimoire.Hole=>0,Grimoire.Crush=>1,Grimoire.Crown=>2,Grimoire.Reverse=>3,Grimoire.Magma=>4,_=>-1};
+    void InvokeArt(int kind,float power)
+    {
+        Gesture();voices.Strike(kind);
+        var ray=Aim();var feet=walker.transform.position;
+        if(Wind(kind)>=0)tempest.Cast(Wind(kind),ray,feet,Palm,power);
+        else if(Depth(kind)>=0)abyss.Cast(Depth(kind),ray,feet,Palm,power);
+        else votive.Cast(kind,ray,feet,Palm,power);
+    }
     void ReleaseCast()
     {
         if(!Charging) return;
-        if(Charge>=1 || apprentice.Charging)Gesture();
-        if(apprentice.Charging){apprentice.Release(walker.transform.position);return;}
+        if(gathering>=0)
+        {
+            if(Charge>=1 && gathering!=Grimoire.Funnel)InvokeArt(gathering,strength);
+            gathering=-1;steering=false;return;
+        }
+        if(Charge>=1)Gesture();
         if(quick>=0)elements.Release(Aim(),Palm);
         else if(fire) pyre.Release(Aim());
         else spell.Release(Aim());
@@ -531,7 +577,8 @@ public sealed partial class Courtyard : MonoBehaviour
     {
         mage?.ResetPose();
         elements?.Clear();
-        apprentice?.Clear();
+        gathering=-1;steering=false;nextBrood=0;
+        abyss?.Clear();tempest?.Clear();votive?.Clear();blade?.Clear();voices?.Clear();
         foreach(var wave in waves) wave.Clear(discarding);
         foreach(var disc in discs) disc.Clear();
         Shader.SetGlobalVector("_Bonfire",Vector4.zero);
@@ -543,13 +590,24 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
-        if(restoring || archive?.Open==true || journal.Open)return;
+        if(restoring || book.Open || archive?.Open==true || journal.Open)return;
         props.buildings.Tick();
         props.TrackLanterns();
         elements.Tick(Palm);
-        apprentice.Tick(walker.transform.position,Palm);
+        if(gathering==Grimoire.Funnel && !steering && Charge>=1)
+        {
+            steering=true;
+            InvokeArt(gathering,strength);
+        }
+        var ray=gathering>=0?Aim():new Ray(transform.position,transform.forward);
+        var feet=walker.transform.position;
+        voices.Fade(gathering,Charge);
+        tempest.Tick(Wind(gathering),Charge,ray,feet,Palm);
+        abyss.Tick(Depth(gathering),Charge,ray,feet,Palm);
+        votive.Tick(gathering,Charge,ray,feet,Palm);
+        blade.Tick(feet,Palm,mage.Shaft,craft);
         float speed=1;
-        recoil=elements.Kick;
+        recoil=elements.Kick+tempest.Kick+abyss.Kick+votive.Kick+blade.Kick;
         for(int i=0;i<waves.Count;i++)
         {
             veils[i].Dominant=waves[i]==spell;
@@ -580,7 +638,7 @@ public sealed partial class Courtyard : MonoBehaviour
     }
     void CancelHold()
     {
-        apprentice.Cancel();
+        gathering=-1;steering=false;blade.Clear();
         if(elements.Charging)elements.Cancel();
         if(spell.Charging)spell.CancelHold();
         if(pyre.Charging)pyre.Clear();
@@ -593,7 +651,8 @@ public sealed partial class Courtyard : MonoBehaviour
         float w=Screen.width/s, h=Screen.height/s;
         if(journal.Open){journal.Draw(w,h);return;}
         if(archive?.Open==true) {archive.Draw(w,h);return;}
-        GUI.color=quick>=2 && apprentice.Recovery>0 ? new Color(.47f,.4f,.35f) : new Color(1,.94f,.83f);
+        if(book.Open){book.Draw(w,h);return;}
+        GUI.color=Selected==Grimoire.Moths && Time.unscaledTime<nextBrood ? new Color(.47f,.4f,.35f) : new Color(1,.94f,.83f);
         void Line(float x,float y,float width,float height) =>
             GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
         Line(w/2-12,h/2-1,8,2); Line(w/2+4,h/2-1,8,2);
@@ -666,16 +725,15 @@ public sealed partial class Courtyard : MonoBehaviour
         Line(w/2-394,h-82,788,64);
         GUI.color=new Color(.94f,.82f,.62f);
         if(Charging) Line(w/2-Charge*120,h-52,Charge*240,2);
-        if(quick>=2 && apprentice.Recovery>0)Line(w/2-120,h-52,(1-apprentice.Recovery)*240,2);
         if(journal.Prompt!=null)
             GUI.Label(new Rect(0,h-124,w,32),"E    Collect    /    "+journal.Prompt,label);
         else if(transform.position.z>-8 && Time.time<15)
             GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
         label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),SpellLabel+(Charge>=1?"   /   Release to cast":""),label);
+        GUI.Label(new Rect(0,h-80,w,30),SpellLabel,label);
         label.fontSize=14;
         props.hunt.Readout(w,h,label);
         GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"1-6  Spell   |   LMB  Cast   |   WASD   |   Shift  Run   |   Space  Dodge   |   R  Reset   |   Tab  Journal   |   F8  Archive   |   Esc  Exit",label);
+        GUI.Label(new Rect(0,h-52,w,30),"G  Spells    |    Wheel  Cycle    |    Q  Blade    |    Shift  Run    |    Space  Dodge    |    R  Reset    |    Tab  Journal    |    F8  Archive",label);
     }
 }

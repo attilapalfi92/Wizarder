@@ -8,16 +8,16 @@ Move the mouse to orbit Aurel. Holding the same **WASD** keys keeps your heading
 
 [Browse the Windows captures](Tools/NightWatch.html) or [play Aurel's six stride loops](Tools/Movement.html). These local viewers use the images in Logs. To populate a new checkout, run the player in batch mode with each of the following options in separate runs. Use `-nightCheck`, `-portraitCheck`, `-motionCheck`, `-beastCheck`, `-spellCheck` and `-packBench`. The earlier-fit button appears only if a corresponding earlier capture exists in Logs/FinalPortrait.
 
-All six spells are unlocked here. The [design brief and campaign proposals](NightWatch.md) describe the intended progression. Picking up a fragment gives you a little more of the story, with no required order.
+All seventeen spells are unlocked here. The five relics introduce [The Mercy of Distance](MercyOfDistance.md), including a pair of floats bearing the tooth marks of two children. The [design brief and campaign proposals](NightWatch.md) describe the intended progression. Picking up a fragment gives you a little more of the story, with no required order.
 
-Press **E** by the two brass tokens near spawn. **Tab** opens the collection, **A / D** or **Left / Right** turns the page and **Tab / Esc** closes it. Reading pauses play and clears active spells just like the Archive. **R** in the field resets the five objects. They are local to the current run.
+Press **E** by the two swimming floats near spawn. **Tab** opens the collection, **A / D** or **Left / Right** turns the page and **Tab / Esc** closes it. Reading pauses play and clears active spells just like the Archive. **R** in the field resets the five objects. They are local to the current run.
 
 | Destination | What to look for |
 | --- | --- |
 | **F5** south gate | Face south and look up about 30 degrees to see the bright center of the Milky Way. The bell keeper's scroll is on the road. |
 | **F6** graves | Search near the trail for a child's rubbing. The western sky stays dark. |
 | **F4** western ridge | The wizard faces the black hole. Look for the warped star field around the bright gas. |
-| **F4** again near the ridge | An empty eyecup and the Witness wait on the road to the twin towers. |
+| **F4** again near the ridge | A ferryman’s eyecup and the Witness wait on the road to the twin towers. |
 | **F7** sun court | Look a little left of the observatory for the eclipsed sun. A letter lies beside the approach. |
 
 The sky uses a [NASA star chart](Assets/StreamingAssets/SkyCredits.txt) at La Palma's latitude, fixed at 18 hours local sidereal time. Clouds and the accretion disk move. Exposure, the size of the black hole and eclipse, and the light on the ground are art directed. Walking between areas blends the skies. Campaign events and time of day remain open design questions.
@@ -52,9 +52,11 @@ Reality Fracture and Cinder Halo can breach buildings. Hits remove a local volum
 
 ## Spells
 
-Use **1–6** or scroll between spells while ready. For **1–4**, hold left mouse until the release cue, aim, then let go. Releasing early cancels the hold. **5** fires on press and repeats while held. **6** fires on release at any charge. Each shot keeps its original trajectory.
+Press **G** for the grimoire. Browse with the wheel, WASD or arrow keys. Equip with G, Enter or left click. Escape returns without changing the spell. Opening the book pauses the world and clears active magic. In play, use the hotkeys below or cycle with the wheel. The four columns group the spells by fire, water and ice, wind, and gravity. Vesper Blade is available separately on **Q**.
 
-While ready, use **minus / equals** to tune spell power from 50% to 200%, and **[ / ]** to tune casting speed from 50% to 160%. Both start at 100%. Values persist across courtyard resets for repeated tests and return to normal when restarting the player. The table gives base values. Damage scales once per hit, including chains. Charge time and apprentice recovery divide by cast speed.
+Hold **LMB** until the charge line fills, then release. Let go early to cancel. For Stormspire, **keep holding** once the funnel rises, then aim where it should move. Releasing cuts off the pull immediately. Click for Ashen Pilgrims. Click repeatedly for Vesper Blade. You can queue up to three additional swings, with the fifth attack returning to the first once the queue has room.
+
+While ready, use **minus / equals** to tune spell power from 50% to 200%, and **[ / ]** to tune casting speed from 50% to 160%. Both start at 100%. Values persist across courtyard resets for repeated tests and return to normal when restarting the player. The table gives base values. Damage scales once per hit, including chains. Charge time, blade swing duration and brood recovery divide by cast speed.
 
 | Key | Spell | Hold | Creature damage | Effect |
 | --- | --- | --- | --- | --- |
@@ -62,8 +64,21 @@ While ready, use **minus / equals** to tune spell power from 50% to 200%, and **
 | 2 | Cinder Halo | 0.65 s | 38–143 | Fire blast, up to 95 m |
 | 3 | Rime Swarm | 0.16 s | 26 | 64 ice fragments, 1.85 s slow |
 | 4 | Forked Sky | 0.29 s | 38 + 24 per jump | Lightning arcs to two nearby targets |
-| 5 | Starshot | Instant | 17 | One target up to 78 m, 0.32 s repeat |
-| 6 | High Tide | Tap to 0.85 s | 14–58 | A wave expands 2.8–6.4 m from the caster, 0.46 s recovery |
+| 5 | Crown of Wildfire | 0.92 s | 74–129 | Expanding fire wall, about 11 m radius |
+| 6 | Tidebreaker | 0.48 s | Up to 80 | Water jet, pressure blast, 46 m |
+| 7 | Galeshear | 0.38 s | 62 | A rolling shear cuts across the contact point |
+| 8 | Stormspire | 0.86 s then sustain | 3–7 per tick | Steer a lifting funnel up to 31 m away |
+| 9 | Black Hole | 0.88 s | 22 + 174 | Pull a group inward, then collapse the lens |
+| 0 | Gravity Crush | 0.69 s | 216 | Compress a 4.55 m radius column from above |
+| Q | Vesper Blade | Click | 54, 56, 69, 116 | Four staff cuts. Lethal hits can divide the torso. |
+| Ctrl 1 | Winter's Wake | 0.71 s | 91 | Ice erupts along the ground until it hits a wall |
+| Ctrl 2 | Cathedral Echo | 0.59 s | 28 + 8 per bank, then blast | Ricochet up to three times before a delayed clap |
+| Ctrl 3 | Tidal Reversal | 0.56 s | 61 + 42 | Lift a lane of targets and throw them forward |
+| Ctrl 4 | Magma Choir | 0.68 s | 119 | Successive eruptions fan out from the target |
+| Ctrl 5 | Ashen Pilgrims | Click | 11 per moth | Nine seekers spread across enemies in view |
+| Ctrl 6 | The Drowned Bell | 0.78 s | 18 + 81 | Trap the group in water, raise it and drop it |
+
+The original four keep their hotkeys. Starshot and High Tide have been retired. Rime Swarm's impact now sends a brief flash and 216 small crystals along the incoming path. Solid surfaces turn the spray outward.
 
 Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across against creatures. Its narrower core checks terrain and cover. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
 
@@ -87,19 +102,27 @@ Run `-batchmode -resetCheck` for 19 resets with automatic physics and offscreen 
 
 After building, run `-batchmode -physicsCheck` to compare the same impact on wood and stone, check falling and settling, cut a spinning slab, fell trees, break the paving and topple one of the paired towers into its neighbor. The check runs with fixed physics steps and saves snapshots under `Logs`. Look for `Tower pair physics + destruction` to compare the median, 95th percentile, 99th percentile and peak cost of a step across a full collapse. These timings cover simulation and structural updates. Rendering and saving the snapshots are excluded.
 
-Use `-batchmode -spellCheck` for a short check of shoulder targeting, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` to `-veilTest` to cap the player at 30 FPS and render only the saved 960 × 600 snapshots. The test writes camera captures to `Logs` and returns a nonzero exit code on a failed check.
+Use `-batchmode -spellCheck` for a short check of shoulder targeting, disc flight, ice, lightning and tree destruction. Launch with `-batchmode -veilTest` to check early cancellation, sustained charge, release, suspension, recovery, splitting, recutting, prop and paving damage, range, crossing the south gate, fire-disc hits in the courtyard and fields, shoulder targeting, overlapping shots, angled cuts, partial structural damage, support loss, moving creatures, kills, quick casts, the southern route, observatory collapse and reset. Add `-lowImpact` for 672 × 420 stills in `Logs/Preview` and to cap the full `-veilTest` at 30 FPS. Other captures go to `Logs`. A failed check returns a nonzero exit code.
+
+Run `-batchmode -grimoireCheck -lowImpact` to check the expanded spellbook in the Windows player. It stages a target, tries early release, tests contact and reset, and saves charge, release, and recovery frames. Add `-artOnly=7` to isolate Stormspire. These test indices start at zero.
 
 ## Bestiary
 
-Run `-batchmode -nightCheck` for sky captures, collection and reset, both starter spells, cover and the Witness. Run `-batchmode -beastCheck` for foot contacts, attacks and sting alignment.
+Run `-batchmode -nightCheck` for sky captures, collection and reset, casting speed, cover and the Witness. Run `-batchmode -beastCheck` for foot contacts, attacks and sting alignment.
 
 See [The silent choir](Bestiary.md) for the design research and what to look for on each creature.
 
-There are 73 creatures across the two regions. Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. Each species has its own attack, audio cue and recovery. A bell warns of a diving drake. Moving across its approach line can evade it. Watch for a lowered antler rack, a gathering leap or a raised arm. Hitting the mouth above the Iron Scourge’s tail interrupts its sting. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
+| Where to look | Solitary encounter | How to evade |
+| --- | --- | --- |
+| **F4** twice, tower road | The Witness | Break its gaze behind stone. Strike the eyes to interrupt it and avoid the close snare. |
+| North of the eastern aqueduct, near (37, −111) | Sluice Maw | When the orange vanes open and its jaws lift, move sideways clear of the tongue. |
+| **F7**, toward the observatory | Salt Augur | Dodge through the moving ring or stay close to the center where the tide begins. |
 
-Run `-batchmode -combatCheck` to test the seven attacks, dodging, damage, cover, heavy contacts and both shrine routes. Use `-batchmode -flightCheck` to sample ten simulated seconds of flight, capture the stroke sequence and check dismemberment and reset.
+There are 73 creatures across ten species. Follow the south road to meet the first Palehart. The Marches also contain Crypt weavers, Bell drakes, Cairn keepers, Briar tusks, Iron scourges and Veiled mourners. Each species has its own attack, audio cue and recovery. A bell warns of a diving drake. Moving across its approach line can evade it. Watch for a lowered antler rack, a gathering leap or a raised arm. Hitting the mouth above the Iron Scourge’s tail interrupts its sting. Kills eject body parts, blood and entrails. The last 24 stains remain until reset. Press **R** to revive everything and clear the debris.
 
-Use `-batchmode -artCheck` for the Archive, close-ups and outdoor views. Use `-batchmode -packBench` to render all seven living species at full detail together at 1920 × 1200. This short offscreen check animates the rigs at fixed positions, reports the average frame rate and the 95th percentile of three-frame averages, and saves `Logs/HuntLineup.png` after timing.
+Run `-batchmode -combatCheck` to test the ten attacks, dodging, damage, cover, heavy contacts and both shrine routes. Use `-batchmode -flightCheck` to sample ten simulated seconds of flight, capture the stroke sequence and check dismemberment and reset.
+
+Use `-batchmode -artCheck` for the Archive, close-ups and outdoor views. Use `-batchmode -packBench` to render the original seven species at full detail together at 1920 × 1200. This short offscreen check animates the rigs at fixed positions, reports the average frame rate and the 95th percentile of three-frame averages, and saves `Logs/HuntLineup.png` after timing.
 
 ## Graphics
 
@@ -128,7 +151,7 @@ The original glTF models were converted to static meshes, with foliage removed a
 
 ## Character archive
 
-Press **F8** to inspect the human sorcerer, all seven species and the Witness. Use **A** and **D** or the arrow keys to browse. Move the mouse sideways to turn the model, move it vertically to pan and scroll to zoom. **Hold LMB** for a casting pose or creature movement. **R** recenters the current model.
+Press **F8** to inspect the human sorcerer and all ten species. From Aurel, tap **A** for the Witness, **A** twice for the Salt Augur or **A** three times for the Sluice Maw. Use **A** and **D** or the arrow keys to browse. Move the mouse sideways to turn the model, move it vertically to pan and scroll to zoom. **Hold LMB** for a casting pose or creature movement. **R** recenters the current model.
 
 On Aurel’s page, press **P** for a portrait. The turntable follows his head, and the staff moves out of view. Press **P** again for the full figure. The portrait uses the same animated character as the field. See [the local portrait guide](LIBRARY.md#local-portrait) for the optional fitted head.
 

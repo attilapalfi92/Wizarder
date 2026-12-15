@@ -83,6 +83,12 @@ internal sealed partial class Structures
         Object.Destroy(obj);
     }
 
+    internal bool Score(RaycastHit hit,Vector3 dir,Vector3 edge)
+    {
+        if(!sections.TryGetValue(hit.collider,out var s))return false;
+        Damage(s,hit.point,dir,edge);
+        return true;
+    }
     internal bool Sweep(Vector3 origin,Vector3 forward,Vector3 right,float near,float far,
                         HashSet<Collider> touched,out Vector3 contact)
     {

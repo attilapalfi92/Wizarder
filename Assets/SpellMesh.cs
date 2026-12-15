@@ -54,6 +54,17 @@ internal sealed class SpellMesh
         indices.Add(i);indices.Add(i+1);indices.Add(i+2);
         indices.Add(i+1);indices.Add(i+3);indices.Add(i+2);
     }
+    // Independent parameters at all four corners for folded wings, blade
+    // faces and swept trails. UV.z selects a surface in the material.
+    internal void Patch(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,
+                        float u0,float u1,float v0,float v1,float mode)
+    {
+        int i=points.Count;
+        Vertex(a,new(u0,v0,mode),color);Vertex(b,new(u1,v0,mode),color);
+        Vertex(c,new(u0,v1,mode),color);Vertex(d,new(u1,v1,mode),color);
+        indices.Add(i);indices.Add(i+1);indices.Add(i+2);
+        indices.Add(i+1);indices.Add(i+3);indices.Add(i+2);
+    }
     public void Glow(Vector3 p,float radius,Color color,float stretch=1,bool vapor=false)
     {
         var x=eye.right*(radius*stretch);var y=eye.up*radius;

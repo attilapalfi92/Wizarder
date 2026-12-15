@@ -1,0 +1,114 @@
+using System.Collections;
+using UnityEngine;
+
+public sealed partial class Courtyard
+{
+    // Drive the normal input state machine. Single low-resolution frames at
+    // named events keep the interactive GPU available to other applications.
+    IEnumerator GrimoireCheck()
+    {
+        yield return null;
+        bool ok=true;
+        void Verify(bool success,string message)
+        {
+            Debug.Log($"Grimoire {success} {message}");ok&=success;
+        }
+        var hunt=props.hunt;
+        var dummy=hunt.At(3);
+        void Stage(float range)
+        {
+            ResetCourt();
+            Travel(0,-18,180);
+            for(int j=0;j<hunt.Count;j++)hunt.At(j).root.gameObject.SetActive(false);
+            var p=new Vector3(0,0,-18-range);
+            p.y=Marches.Height(p.x,p.z);
+            dummy.root.SetPositionAndRotation(p,Quaternion.identity);
+            dummy.root.gameObject.SetActive(true);
+            hunt.Animate(dummy,false);
+            Physics.SyncTransforms();
+            LookAtTarget(dummy.Center);
+            bodyYaw=yaw;bodyPitch=pitch;
+            PositionCamera();
+        }
+        IEnumerator Wait(float time)
+        {
+            float end=Time.unscaledTime+time;
+            do{PositionCamera();yield return null;}while(Time.unscaledTime<end);
+        }
+        void Shot(string id)
+        {
+            // Capture already simulated geometry. Never give a live cast a
+            // second deltaTime for a screenshot.
+            Capture("Art"+id,tick:false);
+        }
+        var times=new float[]{0,0,.34f,0,.71f,.17f,.17f,.77f,.62f,.31f,0,.63f,.11f,.53f,1.04f,.29f,1.1f};
+        int first=2,last=Grimoire.Book.Length-1;
+        foreach(var arg in System.Environment.GetCommandLineArgs())
+            if(arg.StartsWith("-artOnly=") && int.TryParse(arg.Substring(9),out int index))first=last=index;
+        for(int kind=first;kind<=last;kind++)
+        {
+            if(kind==3 || kind==Grimoire.Blade)continue;
+            Stage(kind==Grimoire.Crown?7:11);
+            Select(kind);
+            int initial=dummy.hp;
+            var spec=Grimoire.Book[kind];
+            if(spec.seconds>0)
+            {
+                BeginCast();ReleaseCast();
+                Verify(Ready && dummy.hp==initial,"quick cancellation "+spec.name);
+                BeginCast();
+                yield return Wait(spec.seconds*.77f);
+                Shot(kind+"Held");
+                yield return Wait(spec.seconds*.26f+.05f);
+                Verify(Charging && Charge>=1,"ready "+spec.name);
+                if(kind!=Grimoire.Funnel)ReleaseCast();
+            }
+            else BeginCast();
+            yield return Wait(times[kind]);
+            Shot(kind.ToString());
+            if(kind==Grimoire.Funnel)
+            {
+                Verify(steering,"continuous while held");
+                yaw+=32;yield return Wait(.45f);
+                Shot("Turn");ReleaseCast();
+                Verify(!steering && Ready,"channel stops on release");
+            }
+            else if(kind==Grimoire.Magma || kind==Grimoire.Crown || kind==Grimoire.Wake)
+                yield return Wait(.39f);
+            else if(kind==Grimoire.Hole || kind==Grimoire.Bell)
+                yield return Wait(1.15f);
+            else yield return Wait(.46f);
+            Shot(kind+"After");
+            Verify(dummy.hp<initial && Ready,spec.name+" damage "+(initial-dummy.hp));
+            ClearEffects();
+            Verify(Shader.GetGlobalVector("_StellarCast").w==0 &&
+                Shader.GetGlobalVector("_TempestCast").w==0 && Shader.GetGlobalVector("_AbyssCast").w==0,"lights clear");
+        }
+        if(first<=Grimoire.Blade && last>=Grimoire.Blade)
+        {
+            Stage(2.84f);Select(Grimoire.Blade);
+            for(int i=0;i<4;i++)BeginCast();
+            float until=Time.unscaledTime+3;
+            int frame=0;
+            while(blade.Busy && Time.unscaledTime<until)
+            {
+                PositionCamera();
+                yield return null;
+                if(blade.Step==frame && blade.Progress>=.51f)Shot("Cut"+frame++);
+            }
+            Verify(!blade.Busy && blade.Swings==4 && blade.Step==3 && !dummy.Alive,"four distinct cuts and lethal torso split, hp="+dummy.hp);
+            BeginCast();
+            Verify(blade.Step==0 && blade.Swings==5,"fifth click wraps");
+            ResetCourt();
+            walker.enabled=false;walker.transform.position=new Vector3(0,.025f,-2.8f);walker.enabled=true;
+            LookAtTarget(Vector3.up*1.39f);
+            Select(Grimoire.Blade);BeginCast();
+            yield return Wait(.43f);
+            Verify(pieces.Count>1,"blade divides the monument");
+        }
+        ResetCourt();
+        Verify(!Charging && !blade.Busy && pieces.Count==1,"reset");
+        Debug.Log($"Grimoire check passed={ok}");
+        Application.Quit(ok?0:1);
+    }
+}
