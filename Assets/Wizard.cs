@@ -21,7 +21,8 @@ internal sealed partial class Wizard
         jewel=new(.076f,.16f,.32f,.86f);
     float gesture,heldTide;
     internal int Cut=-1;
-    internal float CutProgress;
+    internal float CutProgress,AttackWeight;
+    internal bool JoinedCut;
     internal Vector3 Shaft=>focus.forward;
     public void ResetPose()
     {
@@ -427,7 +428,7 @@ internal sealed partial class Wizard
             flick=drive;
             settle=.58f*Bell((t-.26f)*15)*(1-charge);
         }
-        float attack=Cut<0?0:Smooth(CutProgress/.19f)*Smooth((1-CutProgress)/.31f);
+        float attack=Cut<0?0:AttackWeight;
         float cutSweep=Vesper.Sweep(CutProgress);
         float lead=(Cut==1 || Cut==3)?-1:1;
         if(Cut>=0)
@@ -508,12 +509,14 @@ internal sealed partial class Wizard
             // Turn the ribs first. The planted side counterbalances the moving
             // hand, which leads the staff through a different plane on each cut.
             float reach=Sin(PI*cutSweep);
-            var frame=root.rotation*Quaternion.Euler(Clamp(pitch,-33,42),0,Vesper.Bank(Cut));
+            float bankAngle=Vesper.Bank(Cut);
+            if(JoinedCut)bankAngle=Lerp(Vesper.Bank((Cut+3)%4),bankAngle,Smooth(CutProgress/.22f));
+            var frame=root.rotation*Quaternion.Euler(Clamp(pitch,-33,42),0,bankAngle);
             var direction=frame*Quaternion.Euler(0,lead*Lerp(76,-72,cutSweep),0);
             var armTarget=root.rotation*Quaternion.Euler(-55-26*reach,lead*Lerp(51,-48,cutSweep),13);
             arms[1].rotation=Quaternion.Slerp(arms[1].rotation,armTarget,attack);
             elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(-39+25*reach,0,-8),attack);
-            arms[0].localRotation*=Quaternion.Euler(-17*attack,lead*41*attack,-24*attack);
+            arms[0].localRotation*=Quaternion.Euler(-17*attack,lead*(41-82*cutSweep)*attack,-24*attack);
             focus.rotation=Quaternion.Slerp(focus.rotation,direction,attack);
         }
         // The grip follows the shaft through the wrist's range of motion.

@@ -18,6 +18,7 @@ internal sealed class Votive
         internal Vector3 at,dir,goal;
         internal readonly Vector3[] path=new Vector3[12];
         internal int step,id;
+        internal float previous;
         internal Hunt.Mob prey;
         internal float power,born,hit;
         internal bool live;
@@ -81,11 +82,11 @@ internal sealed class Votive
                 var s=swarm.Find(a=>!a.live);
                 if(s==null)swarm.Add(s=new Moth());
                 s.live=true;s.id=j;s.power=power;s.step=0;s.hit=-1;s.goal=goal;
-                s.born=now+j*.023f;
+                s.previous=s.born=now+j*.027f;
                 s.at=Physics.Linecast(ray.origin,tip,Cover)?ray.origin:tip;
                 var side=Vector3.Cross(up,ray.direction).normalized;
-                s.dir=(ray.direction+side*(1.43f*Sin(2.4f*j))+up*(.69f+.69f*Cos(2.4f*j))).normalized;
-                s.prey=visible.Count==0?null:direct!=null && j%2==0?direct:visible[j%visible.Count];
+                s.dir=(ray.direction+side*(2.36f*Sin(2.4f*j))+up*(.77f+.97f*Cos(2.4f*j))).normalized;
+                s.prey=visible.Count==0?null:direct!=null && j%2==0?direct:visible[(direct!=null?j/2+1:j)%visible.Count];
             }
             return;
         }
@@ -117,7 +118,7 @@ internal sealed class Votive
             }
             light.Line(at+dir*size*.23f,at+(dir*.69f+side*sign*.19f)*size,.012f,flame,0);
         }
-        light.Glow(at,size*.97f,flame*.59f);
+        light.Glow(at,size*.89f,flame*.32f);
         light.Line(at-dir*.41f*size,at+dir*.3f*size,.049f,flame);
     }
     void Fly(Moth s,float now)
@@ -128,10 +129,10 @@ internal sealed class Votive
         {
             if(s.prey!=null && s.prey.Alive)s.goal=s.prey.Center;
             var d=s.goal-s.at;
-            float dt=Min(.08f,Time.deltaTime);
-            float speed=Lerp(5,26,SmoothStep(0,1,t/.48f));
+            float dt=Min(.08f,now-s.previous);s.previous=now;
+            float speed=Lerp(8.6f,26,SmoothStep(0,1,t/.59f));
             var turn=(d.normalized+Radial(14*t+s.id)*Min(.24f,d.magnitude*.07f)*Cos(s.id*17)).normalized;
-            s.dir=Vector3.RotateTowards(s.dir,turn,dt*Lerp(1,14,SmoothStep(0,1,t/.24f)),0);
+            s.dir=Vector3.RotateTowards(s.dir,turn,dt*Lerp(.47f,14,SmoothStep(0,1,(t-.09f)/.27f)),0);
             float travel=Min(speed*dt,d.magnitude);
             s.path[s.step++%s.path.Length]=s.at;
             if(Physics.SphereCast(s.at,.073f,s.dir,out var h,travel))
@@ -152,17 +153,17 @@ internal sealed class Votive
         {
             float q=1-(k+.5f)/s.path.Length;
             var p=s.path[(s.step-1-k)%s.path.Length];
-            light.Line(a,p,.089f*q,flame*(q*fade*.45f),.72f);
+            light.Line(a,p,.067f*q,flame*(q*fade*.38f),.72f);
             light.Glow(p-up*(1-q)*.52f,.032f+q*.028f,flame*(fade*q));
-            light.Glow(p,.29f,flame*(.17f*fade*q),1,true);a=p;
+            light.Glow(p,.32f,flame*(.12f*fade*q),1,true);a=p;
         }
-        if(s.hit<0)Wing(s.at,s.dir,t+s.id*.29f,.197f+.058f*Sin(s.id*8));
+        if(s.hit<0)Wing(s.at,s.dir,t+s.id*.29f,.314f+.061f*Sin(s.id*8));
         else
         {
-            light.Glow(s.at,1.18f*fade+.34f,flame*(fade*2.1f));
+            light.Glow(s.at,1.02f*fade+.32f,flame*(fade*1.4f));
             for(int j=0;j<29;j++)
             {
-                var v=Radial(2.4f*j+s.id)*(1+j%5)+up*(2.3f+3.2f*Cos(j))+s.dir*1.7f;
+                var v=Radial(2.4f*j+s.id)*(1+j%6)+up*(2.9f+3.9f*Cos(j))-s.dir*1.27f;
                 var p=s.at+v*burst-up*burst*burst*6;
                 light.Line(p,p-v*.035f,.033f,flame*(fade*2),0);
             }
@@ -237,9 +238,11 @@ internal sealed class Votive
         for(int j=0;j<220;j++)
         {
             float u=Repeat(j*.618f+t*.69f,1);
-            float a=Tau*j*.382f+u*1.41f+t*1.94f;
+            float a=Tau*j*.4498f+u*1.41f+t*1.94f;
             var radial=Radial(a);
-            var p=Vector3.Lerp(at+radial*(2.97f-.61f*u),center+radial*1.17f+up*1.68f,u);
+            float reach=2.5f+.37f*Cos(j*87);
+            var p=Vector3.Lerp(at+radial*reach,center+radial*1.86f+up*1.78f,u);
+            p+=radial*(.34f*Sin(PI*u));
             if(fall>0)
             {
                 radial=Radial(j*2.4f);
@@ -247,9 +250,27 @@ internal sealed class Votive
                 p.y=Max(at.y+.03f,p.y);
             }
             float l=fade*Sin(u*PI)*gather;
-            light.Line(p,p+(radial*.19f+up*.43f)*(fall>0?1:-1),.023f+l*.036f,pearl*l,.04f);
-            light.Glow(p,.053f,pearl*l);
+            light.Line(p,p+(radial*.033f+up*(.089f+.22f*Abs(Sin(j*9))))*(fall>0?1:-1),.018f+l*.017f,pearl*l,.04f);
+            light.Glow(p,.077f,pearl*l*.88f);
             if(j%3==0)light.Glow(p,.49f,aqua*(l*.51f),1,true);
+        }
+        // Broken caustics skim the ground, pulled up into a spiralling
+        // meniscus before gravity wins and the water runs away.
+        for(int band=0;band<3;band++)
+        {
+            Vector3 prev=default;
+            for(int j=0;j<=105;j++)
+            {
+                float q=j/105f;
+                float a=Tau*q+band*Tau/3-t*2.73f;
+                float mask=Sin(PI*q)*fade*gather;
+                float r=1.13f+1.57f*q+fall*(3+band)+.12f*Sin(6*a+4*t);
+                var p=at+Radial(a)*r+up*(.065f+.09f*Cos(7*a)+.11f*Sin(3*a)+
+                    (fall>0?.3f*fade:rise*1.29f*(1-q)));
+                if(j>0)light.Line(prev,p,.117f,aqua*(mask*.68f));
+                if(j%2==0)light.Glow(p,.37f,aqua*mask*.39f,1.4f,true);
+                prev=p;
+            }
         }
         if(fade<=0){b.live=false;b.trapped.Clear();}
     }

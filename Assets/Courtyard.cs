@@ -301,6 +301,8 @@ public sealed partial class Courtyard : MonoBehaviour
         transform.position=pivot+offset;
         mage.Cut=blade.Busy?blade.Step:-1;
         mage.CutProgress=blade.Progress;
+        mage.AttackWeight=blade.Weight;
+        mage.JoinedCut=blade.Joined;
         mage.Pose(walker.transform.position,bodyYaw,Charge,(Time.unscaledTime-gesture)*releaseRate,
                   offset.sqrMagnitude>.78f*.78f,Charging?Selected:releasedSpell,bodyPitch,transform);
     }
@@ -605,7 +607,7 @@ public sealed partial class Courtyard : MonoBehaviour
         tempest.Tick(Wind(gathering),Charge,ray,feet,Palm);
         abyss.Tick(Depth(gathering),Charge,ray,feet,Palm);
         votive.Tick(gathering,Charge,ray,feet,Palm);
-        blade.Tick(feet,Palm,mage.Shaft,craft);
+        blade.Tick(Palm,mage.Shaft,craft);
         float speed=1;
         recoil=elements.Kick+tempest.Kick+abyss.Kick+votive.Kick+blade.Kick;
         for(int i=0;i<waves.Count;i++)

@@ -19,8 +19,14 @@ internal sealed class Vesper
     readonly float[] times=new float[36];
     int count,buffer;
     float started=-30,period=.31f,power,oldU,breakAt=-20;
-    Vector3 lastDir,lastGrip,point,spray;
-    bool blood;
+    Vector3 lastDir,lastGrip,point,spray,streak;
+    bool blood,joined;
+    // Keep the edge out between buffered attacks. The next wind-up picks
+    // up the staff where the last cut ended, without a visit to idle.
+    internal bool Linking=>buffer>0;
+    internal bool Joined=>joined;
+    internal float Weight=>(joined?1:SmoothStep(0,1,Progress/.19f))*
+        (Linking?1:SmoothStep(0,1,(1-Progress)/.31f));
     internal int Step {get;private set;}
     internal int Swings {get;private set;}
     internal float Progress=>Clamp01((Time.unscaledTime-started)/period);
@@ -37,7 +43,7 @@ internal sealed class Vesper
     {
         if(Busy){buffer=Min(3,buffer+1);return;}
         Step=Time.unscaledTime-started<period*2.34f?(Step+1)%4:0;
-        Busy=true;Swings++;
+        Busy=true;joined=false;Swings++;
         power=stats.Strength;
         started=Time.unscaledTime;
         period=(Step switch {0=>.34f,1=>.31f,2=>.32f,_=>.44f})/stats.Rate;
@@ -97,7 +103,7 @@ internal sealed class Vesper
                 }
                 if(!cut)continue;
             }
-            point=at;spray=push;blood=mob!=null;
+            point=at;spray=push;streak=Step==1 || Step==3?edge:-edge;blood=mob!=null;
             if(Time.unscaledTime-breakAt>.07f)
                 audio.Play(blood?WorldAudio.Cue.Chitin:WorldAudio.Cue.StoneBlow,at,.78f,Step==3?.69f:1.28f);
             breakAt=Time.unscaledTime;
@@ -136,7 +142,7 @@ internal sealed class Vesper
         Color metal=Step==3?new(1.2f,.6f,.16f):new(.56f,.68f,1);
         Vector3 Section(float t,int j)
         {
-            float width=charge*(.094f+.055f*Exp(-Pow((t-.1f)*24,2)))*Pow(1-t,.42f);
+            float width=charge*(.118f+.084f*Exp(-Pow((t-.1f)*24,2)))*Pow(1-t,.42f);
             return a+spine*t+width*(wide*Cos(j*PI*.5f)+ridge*(.34f*Sin(j*PI*.5f)));
         }
         for(int i=0;i<16;i++)
@@ -151,7 +157,15 @@ internal sealed class Vesper
             sparks.Line(a,fork,.051f*charge,metal*2,.64f);
             sparks.Line(fork,fork+spine*.14f-wide*sign*.063f,.044f*charge,metal*2,0);
         }
-        sparks.Line(a,b,.32f*charge,metal*.43f,.27f);
+        // A double edge remains legible even when a bevel turns away from
+        // the camera. The fuller stays dark between the white cutting edges.
+        for(int j=0;j<14;j++)
+        {
+            float t=j/14f,u=(j+1)/14f;
+            for(int side=0;side<=2;side+=2)
+                sparks.Line(Section(t,side),Section(u,side),.035f*charge,metal*1.42f);
+        }
+        sparks.Line(a,b,.42f*charge,metal*.67f,.27f);
         sparks.Glow(a,.42f*charge,metal*1.7f);
         sparks.Glow(b,.13f*charge,metal*2,3);
     }
@@ -163,19 +177,34 @@ internal sealed class Vesper
         for(int i=1;i<Min(count,ends.Length);i++)
         {
             int prev=(k+ends.Length-1)%ends.Length;
-            float age=(Time.unscaledTime-times[k])/(period*.46f);
-            float next=(Time.unscaledTime-times[prev])/(period*.46f);
+            float age=(Time.unscaledTime-times[k])/(period*.58f);
+            float next=(Time.unscaledTime-times[prev])/(period*.58f);
             if(age>=1)break;
-            silk.Patch(bases[k],ends[k],bases[prev],ends[prev],Step==3?new(1,.44f,.08f):new(.24f,.47f,1),0,1,age,next,1);
+            // Interpolate rotations, never chord the two blade tips. This
+            // matters when the fastest slash takes only three rendered frames.
+            var d=ends[k]-bases[k];var e=ends[prev]-bases[prev];
+            int n=Clamp(CeilToInt(Vector3.Angle(d,e)/4),1,36);
+            var a=bases[k];var b=ends[k];
+            var tint=Step==3?new Color(1,.41f,.073f):new Color(.24f,.47f,1);
+            for(int j=1;j<=n;j++)
+            {
+                float t=j/(float)n;
+                var c=Vector3.Lerp(bases[k],bases[prev],t);
+                var f=c+Vector3.Slerp(d,e,t);
+                float u=Lerp(age,next,t);
+                silk.Patch(a,b,c,f,tint,0,1,Lerp(age,next,(j-1)/(float)n),u,1);
+                sparks.Line(b,f,.056f,tint*(1-Clamp01(u))*.71f);
+                a=c;b=f;
+            }
             k=prev;
         }
     }
-    internal void Tick(Vector3 feet,Vector3 tip,Vector3 dir,Spellcraft stats)
+    internal void Tick(Vector3 tip,Vector3 dir,Spellcraft stats)
     {
         if(Busy)
         {
             float u=Progress;
-            float amount=SmoothStep(0,1,u/.19f)*SmoothStep(0,1,(1-u)/.28f);
+            float amount=Weight;
             float length=Step==3?2.93f:2.26f;
             var grip=tip-dir*WizardArt.Core;
             if(oldU<0){lastDir=dir;lastGrip=grip;}
@@ -184,12 +213,12 @@ internal sealed class Vesper
             {
                 var end=tip+dir*(length*amount);
                 Edge(tip,end,dir,amount);
-                Fan(tip,end);
+                if(u>.15f && u<.83f)Fan(tip,end);
             }
             if(u>=1)
             {
                 Busy=false;
-                if(buffer>0){buffer--;Press(stats);}
+                if(buffer>0){buffer--;Press(stats);joined=true;}
             }
         }
         float age=Time.unscaledTime-breakAt;
@@ -197,12 +226,21 @@ internal sealed class Vesper
         if(age<.5f)
         {
             Color c=blood?new(1,.052f,.011f):new(1.4f,.61f,.16f);
-            sparks.Glow(point,1.3f,c*(Kick*5));
+            var center=point+spray*.08f;
+            sparks.Glow(center,.45f,c*(Kick*3));
+            var flare=new Color(2.7f,1.46f,.68f)*Exp(-age*21);
+            sparks.Line(center-streak*.56f,center+streak*.88f,.091f,flare,.03f);
+            sparks.Glow(center,.094f,flare*2.7f,5);
+            for(int j=0;j<14;j++)
+            {
+                var spot=point+streak*(j/14f-.42f)*1.38f+new Vector3(Sin(j*31),Cos(j),Sin(j))*(age+.11f);
+                sparks.Glow(spot,.21f+age*.51f,c*(Exp(-age*13)*.41f),1.7f,true);
+            }
             for(int j=0;j<53;j++)
             {
                 float a=j*2.4f;
-                var v=new Vector3(Sin(a),.39f+Cos(a),Sin(j*7.1f))*3.4f+spray*(j%7);
-                var p=point+v*age-Vector3.up*(age*age*5);
+                var v=new Vector3(Sin(a),.39f+Cos(a),Sin(j*7.1f))*2.8f+streak*(j%9)-spray*1.3f;
+                var p=point+v*age+streak*(Sin(j)*.39f)-Vector3.up*(age*age*5);
                 sparks.Line(p,p-v*.026f,.034f,c*(Exp(-age*6)*2),0);
             }
         }

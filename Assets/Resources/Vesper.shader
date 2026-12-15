@@ -38,14 +38,17 @@ Shader "Wizarder/Vesper"
        if(i.uv.z<1.5)
        {
            float fade=pow(saturate(1-v),2)*smoothstep(0,.25,u);
-           float wisps=pow(.5+.5*sin(91*u+2*sin(u*37+4*v)+7*v),6);
-           float light=.12+.24*wisps+.49*pow(u,6)+1.31*exp(-abs(u-.98)*134);
+           float wisps=pow(.5+.5*sin(48*u+2*sin(u*17+4*v)+7*v),5);
+           float light=.14+.21*wisps+.63*pow(u,6)+1.47*exp(-abs(u-.98)*108);
+           light*=.74+.26*sin(18*v+u*3);
+           light+=.75*exp(-abs(v-.01)*45);
            return float4(c*fade*light,fade*.17);
        }
        if(i.uv.z<2.5)
        {
            float vein=pow(.5+.5*cos(38*u+sin(16*v+5*u)*.54+3*v),15);
-           float3 ember=lerp(float3(.05,.002,.001),float3(1,.19,.002),saturate(.87*v+vein*.56));
+           float3 ember=lerp(float3(.054,.002,.004),float3(.83,.103,.002),saturate(.57*v+vein*.81));
+           ember*=.54+.46*sin(9*v+2*u);
            float ocellus=length((float2(u,v)-float2(.26,.67))*float2(1.9,1));
            ember*=smoothstep(.072,.11,ocellus);
            ember+=float3(1,.68,.23)*(smoothstep(.93,1,v)+smoothstep(.025,0,abs(ocellus-.113)));
@@ -65,10 +68,10 @@ Shader "Wizarder/Vesper"
        float3 sea=SampleSceneColor(saturate(uv+(.039+.006*eddy)*offset+.0019*float2(q,eddy)));
        float vein=pow(saturate(1-abs(sin(b*19+2*q+eddy+t*2))),11);
        float sheen=saturate(dot(n,normalize(float3(-.38,.64,-.46))));
-       float3 water=sea*float3(.45,.91,.97)+float3(.002,.054,.084);
+       float3 water=sea*float3(.46,.88,.98)+float3(.003,.028,.055);
        water+=float3(.16,.68,.74)*(fres*1.41+vein*.78+.14*saturate(eddy));
        water+=.67*pow(sheen,13);
-       float alpha=i.tint.a*(front?.38:.62);
+       float alpha=i.tint.a*(front?.28:.53);
        return float4(water*alpha,alpha);
    }
    ENDHLSL

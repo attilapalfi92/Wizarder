@@ -41,13 +41,13 @@ public sealed partial class Courtyard
             // second deltaTime for a screenshot.
             Capture("Art"+id,tick:false);
         }
-        var times=new float[]{0,0,.34f,0,.71f,.17f,.17f,.77f,.62f,.31f,0,.63f,.11f,.53f,1.04f,.29f,1.1f};
+        var times=new float[]{0,0,.34f,0,.71f,.17f,.17f,.77f,.62f,.31f,0,.63f,.11f,.53f,1.04f,.32f,1.1f};
         int first=2,last=Grimoire.Book.Length-1;
         foreach(var arg in System.Environment.GetCommandLineArgs())
             if(arg.StartsWith("-artOnly=") && int.TryParse(arg.Substring(9),out int index))first=last=index;
         for(int kind=first;kind<=last;kind++)
         {
-            if(kind==3 || kind==Grimoire.Blade)continue;
+            if(kind<2 || kind>=Grimoire.Book.Length || kind==3 || kind==Grimoire.Blade)continue;
             Stage(kind==Grimoire.Crown?7:11);
             Select(kind);
             int initial=dummy.hp;
@@ -69,14 +69,26 @@ public sealed partial class Courtyard
             if(kind==Grimoire.Funnel)
             {
                 Verify(steering,"continuous while held");
+                var funnel=tempest.FunnelRoot;
                 yaw+=32;yield return Wait(.45f);
+                Verify((tempest.FunnelRoot-funnel).sqrMagnitude>4,"funnel follows new aim");
                 Shot("Turn");ReleaseCast();
-                Verify(!steering && Ready,"channel stops on release");
+                int final=dummy.hp;
+                yield return Wait(.53f);
+                Verify(!steering && Ready && dummy.hp==final,"no further damage after release");
             }
             else if(kind==Grimoire.Magma || kind==Grimoire.Crown || kind==Grimoire.Wake)
                 yield return Wait(.39f);
-            else if(kind==Grimoire.Hole || kind==Grimoire.Bell)
-                yield return Wait(1.15f);
+            else if(kind==Grimoire.Hole)
+            {
+                yield return Wait(2.12f);
+                Verify(initial-dummy.hp==196,"singularity capture and collapse");
+            }
+            else if(kind==Grimoire.Bell)
+            {
+                yield return Wait(1.03f);
+                Verify(initial-dummy.hp==99,"submersion and release");
+            }
             else yield return Wait(.46f);
             Shot(kind+"After");
             Verify(dummy.hp<initial && Ready,spec.name+" damage "+(initial-dummy.hp));
@@ -105,6 +117,13 @@ public sealed partial class Courtyard
             Select(Grimoire.Blade);BeginCast();
             yield return Wait(.43f);
             Verify(pieces.Count>1,"blade divides the monument");
+            // Give the edge an open background at the same camera distance
+            // as play, separate from the crowded collision fixture above.
+            Stage(9);Select(Grimoire.Blade);BeginCast();
+            yield return Wait(.115f);
+            Shot("Draw");
+            CancelHold();
+            Verify(!blade.Busy,"evade abandons a cut");
         }
         ResetCourt();
         Verify(!Charging && !blade.Busy && pieces.Count==1,"reset");
