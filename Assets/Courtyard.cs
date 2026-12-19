@@ -189,6 +189,7 @@ public sealed partial class Courtyard : MonoBehaviour
         playtest=System.Array.IndexOf(args,"-playtest")>=0;
         StartJourney(playtest?TestSlot("interactive"):System.IO.Path.Combine(Application.persistentDataPath,"Journeys"),
             System.Array.IndexOf(args,"-practice")>=0);
+        if(System.Array.IndexOf(args,"-developer")>=0)EnterYard();
     }
 
     // Bootstrap and fixed-step fixtures need an immediate world. A player
@@ -294,9 +295,11 @@ public sealed partial class Courtyard : MonoBehaviour
         archive??=new Archive(GetComponent<Camera>(),skyRenderer,mage,props.hunt);
         if(archive.Open)
         {
+            if(yardStudy && archive.ObjectOpen)reviewPage=archive.ObjectIndex/BatchSize;
             archive.Leave();
             Time.timeScale=1;
             PositionCamera();
+            if(yardStudy){yardStudy=false;SetPanel(Overlay.Review);}
         }
         else
         {
@@ -354,7 +357,7 @@ public sealed partial class Courtyard : MonoBehaviour
     void HandleInput(Keyboard keys,Mouse mouse)
     {
         if(keys==null || mouse==null) return;
-        if(playtest && keys.f12Key.wasPressedThisFrame)
+        if(playtest && keys.ctrlKey.isPressed && keys.f12Key.wasPressedThisFrame)
         {
             testing=true;
             StartCoroutine(InterfaceCheck());
@@ -386,6 +389,7 @@ public sealed partial class Courtyard : MonoBehaviour
             if(mouse.leftButton.wasPressedThisFrame) Cursor.lockState=CursorLockMode.Locked;
             return;
         }
+        if(YardControls(keys))return;
         if(!combat.Dead && keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
         if(keys.f9Key.wasPressedThisFrame){ChangeMode();return;}
         if(game.practice && keys.f11Key.wasPressedThisFrame)combat.Toggle();
@@ -405,7 +409,7 @@ public sealed partial class Courtyard : MonoBehaviour
         combat.Step(Time.deltaTime);
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
-        if(game.practice && keys.f4Key.wasPressedThisFrame)
+        if(game.practice && !Reviewing && keys.f4Key.wasPressedThisFrame)
         {
             // The ridge gives a clear view. A second press visits the road
             // between the two towers directly below the disk.
@@ -415,9 +419,9 @@ public sealed partial class Courtyard : MonoBehaviour
             else Travel(-42,-186,200);
             pitch=ridge?-6:-26;
         }
-        if(game.practice && keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
-        if(game.practice && keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
-        if(game.practice && keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);
+        if(game.practice && !Reviewing && keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
+        if(game.practice && !Reviewing && keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
+        if(game.practice && !Reviewing && keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);
         var delta=mouse.delta.ReadValue();
         if(ReadSelection(keys,mouse,delta))delta=Vector2.zero;
         yaw+=delta.x*.105f;
@@ -429,6 +433,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(keys.spaceKey.wasPressedThisFrame && combat.Evade(course==Vector3.zero?
            Quaternion.Euler(0,yaw,0)*Vector3.back:course))CancelHold();
         MoveWizard(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
+        if(Reviewing && (Player.y< -4 || AbsOutsideYard())){YardArrival();return;}
         props.hunt.Tick(walker.transform.position,combat);
         props.hunt.Witness.Tick(walker.transform.position,combat,Time.deltaTime);
         graves.Tick(walker.transform.position,combat,Time.deltaTime);

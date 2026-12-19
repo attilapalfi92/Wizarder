@@ -24,6 +24,7 @@ internal sealed partial class Structures
     }
     readonly Dictionary<Collider,Section> sections=new();
     readonly Queue<GameObject> fallen=new();
+    internal IEnumerable<Section> Originals=>sections.Values;
     internal int Count=>sections.Count;
     internal Section Register(GameObject obj,int strength,Section support=null)
     {

@@ -71,6 +71,7 @@ public sealed partial class Courtyard
     }
     bool ReadSelection(Keyboard keys,Mouse mouse,Vector2 motion)
     {
+        if(game.known==0)return false;
         var right=mouse.rightButton;
         bool aiming=wheel.Held || right.wasPressedThisFrame;
         int pick=wheel.Update(game,right.wasPressedThisFrame,right.isPressed,
@@ -108,6 +109,7 @@ public sealed partial class Courtyard
     // stream. Dodge, death, focus loss, rest and menus all flush the buffer.
     void CastInput(bool press,bool down,bool release)
     {
+        if(game.known==0)return;
         float now=SpellClock.Now;
         if(Charging && (Automatic(Selected)?Charge>=1:release || !down))ReleaseCast();
         if(press)

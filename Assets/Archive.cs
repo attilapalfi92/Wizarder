@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 using static UnityEngine.Mathf;
 
 // Isolate the turntable outside the camera range of the playable landscape.
-internal sealed class Archive
+internal sealed partial class Archive
 {
     static readonly Vector3 stage=new(0,900,-91);
     readonly Camera camera;
@@ -76,6 +76,7 @@ internal sealed class Archive
     }
     public void Leave()
     {
+        ClearModel();
         Hide();
         FramePortrait(false);
         dais.position=stage;
@@ -163,6 +164,7 @@ internal sealed class Archive
     }
     public void Browse(Keyboard keys,Mouse mouse)
     {
+        if(ObjectOpen){BrowseObjects(keys,mouse);return;}
         if(keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame)Show(index-1);
         if(keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame)Show(index+1);
         if(keys.rKey.wasPressedThisFrame)
@@ -278,7 +280,7 @@ internal sealed class Archive
         GUI.color=new Color(.67f,.491f,.287f,.68f);
         GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);
         Text(top+75,16,gold,statistics);
-        Text(top+109,16,grey,notes[index],100);
+        Text(top+109,16,grey,ObjectOpen?"Width, height and depth at yard scale. The display turns an intact copy.":notes[index],100);
         void Timing(float row,string title,float phase,bool releasing)
         {
             Text(row,17,gold,title);
@@ -288,7 +290,8 @@ internal sealed class Archive
             GUI.color=releasing?white:gold;
             GUI.DrawTexture(new Rect(left+4,row+34,width*.78f*phase,2),Texture2D.whiteTexture);
         }
-        if(index==0)
+        if(ObjectOpen)Text(h-181,15,white,"F8    Back to the yard list");
+        else if(index==0)
         {
             Timing(h-292,mage.StudyName,mage.StudyProgress,false);
             Text(h-237,15,white,"V      Change spell");
@@ -305,7 +308,7 @@ internal sealed class Archive
         Text(h-153,15,white,"A   /   D      Browse");
         Text(h-123,15,grey,"Mouse      Rotate and pan");
         Text(h-95,15,grey,"Wheel      Zoom");
-        Text(h-67,15,grey,index==0?"Hold LMB      Casting pose":"Hold LMB      Movement");
+        Text(h-67,15,grey,ObjectOpen?"Hold LMB      Auto rotate":index==0?"Hold LMB      Casting pose":"Hold LMB      Movement");
         GUI.color=gold;type.fontSize=15;
         GUI.Label(new Rect(w-249,h-65,224,32),"R    Recenter      /      F8    Return",type);
     }

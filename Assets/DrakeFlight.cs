@@ -207,7 +207,8 @@ internal sealed class DrakeFlight
             var away=Vector3.ProjectOnPlane(wall.normal,Vector3.up);
             desired=(away*1.6f+Vector3.Cross(Vector3.up,away)*sense).normalized;
         }
-        if(p.x<Marches.West+10 || p.x>Marches.East-10 || p.z<Marches.South+12 || p.z>Marches.North-9)
+        if(m.Reviewing?Abs(p.x)>39 || p.z<3451 || p.z>3498:
+            p.x<Marches.West+10 || p.x>Marches.East-10 || p.z<Marches.South+12 || p.z>Marches.North-9)
             desired=(desired+Vector3.ProjectOnPlane(m.home-p,Vector3.up).normalized*2).normalized;
         float error=DeltaAngle(yaw,Atan2(desired.x,desired.z)*Rad2Deg);
         float limit=swoop?44:flaring?154:106;
@@ -234,8 +235,7 @@ internal sealed class DrakeFlight
         if(Physics.SphereCast(m.Center,.51f,shift.normalized,out var block,shift.magnitude+.04f,mask,QueryTriggerInteraction.Ignore))
             shift=shift.normalized*Max(0,block.distance-.04f);
         p+=shift;
-        p.x=Clamp(p.x,Marches.West+4,Marches.East-4);
-        p.z=Clamp(p.z,Marches.South+4,Marches.North-4);
+        Hunt.Constrain(m,ref p);
         p.y=Max(Marches.Height(p.x,p.z)+.27f,p.y);
         // Coordinated turns bank with lateral acceleration. Pitch follows climb.
         float bank=-Atan2(speed*turn*Deg2Rad,9.81f)*Rad2Deg;

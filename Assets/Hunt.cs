@@ -29,14 +29,15 @@ internal sealed partial class Hunt
         internal bool Shield=>species==Species.Pilgrim && regalia && regalia.enabled;
         internal bool Lantern=>species==Species.Husk && regalia;
         internal bool retreat,watchGate;
-        internal bool Campaign=>hunt!=null && hunt.campaign;
-        internal bool Ascended=>Campaign && hunt.Ascended;
-        internal bool RegionalGuardian=>Campaign && Elite && species!=Species.Warden;
+        internal bool Reviewing=>hunt!=null && hunt.Reviewing;
+        internal bool FieldRules=>hunt!=null && hunt.FieldRules;
+        internal bool Ascended=>FieldRules && hunt.Ascended;
+        internal bool RegionalGuardian=>FieldRules && Elite && species!=Species.Warden;
         internal bool Committed=>art.Live && (attack>0 || windup>0 && tell>=HuntingArt.Commit);
-        internal int Gap=>Campaign?Max(0,Level-hunt.PlayerLevel-2):0;
+        internal int Gap=>FieldRules?Max(0,Level-hunt.PlayerLevel-2):0;
         // Large level gaps reduce displacement and the duration of control.
-        internal float ControlFactor=>Campaign?(Elite?.43f:1)/(1+.31f*Gap):1;
-        internal float Harm=>Campaign?(1+.008f*(Level-1))*(Elite?1.22f:1)*(1+.145f*Min(Gap,16)):1;
+        internal float ControlFactor=>FieldRules?(Elite?.43f:1)/(1+.31f*Gap):1;
+        internal float Harm=>FieldRules?(1+.008f*(Level-1))*(Elite?1.22f:1)*(1+.145f*Min(Gap,16)):1;
         public Transform root;
         public Definition data;
         public Species species;
@@ -132,6 +133,7 @@ internal sealed partial class Hunt
     readonly List<Mob> court=new(),wilds=new();
     List<Mob> pack;
     bool campaign;
+    bool FieldRules=>campaign || Reviewing;
     internal bool Ascended{get;private set;}
     internal int PlayerLevel=1;
     internal Mob[] Elites{get;private set;}=System.Array.Empty<Mob>();
@@ -333,7 +335,7 @@ internal sealed partial class Hunt
             for(int j=0;j<m.joints.Length;j++)
                 m.joints[j].SetLocalPositionAndRotation(m.bind[j],Quaternion.identity);
             m.Id=i;
-            m.MaxHP=campaign?Vitality(m):m.data.Health;
+            m.MaxHP=FieldRules?Vitality(m):m.data.Health;
             m.hp=m.MaxHP; m.ice=m.stun=m.grit=m.staggerDelay=m.mend=m.pursuit=0;
             m.retreat=false;
             m.watchGate=campaign && m.Id==10 && m.species==Species.Pilgrim;
@@ -387,9 +389,10 @@ internal sealed partial class Hunt
                 foreach(var r in m.render)if(r!=m.watcher?.lids)r.SetPropertyBlock(null);
                 if(m.regalia)m.regalia.SetPropertyBlock(null);
             }
-            bool stalk=campaign?Engage(m,player,p,d,dt):d<15*15 && player.z< -11;
+            bool stalk=Reviewing?ReviewAlert(m,p,d,dt):
+                campaign?Engage(m,player,p,d,dt):d<15*15 && player.z< -11;
             if(!stalk && d>62*62)m.windup=m.attack=m.strikePhase=m.tell=0;
-            if(d>ActiveRange*ActiveRange)
+            if(!Reviewing && d>ActiveRange*ActiveRange)
             {
                 m.elapsed=m.sleeping=0;
                 if(m.root.gameObject.activeSelf)m.root.gameObject.SetActive(false);
@@ -406,11 +409,11 @@ internal sealed partial class Hunt
             Detail(m,d);
             bool arriving=!m.root.gameObject.activeSelf;
             if(arriving)m.root.gameObject.SetActive(true);
-            if(!campaign && !stalk && d>62*62)continue;
+            if(!FieldRules && !stalk && d>62*62)continue;
             // Distant patrols keep walking. Stagger movement and rig
             // updates by identity to spread out the work.
             // Timers, close combat and hit reactions always run every frame.
-            if(campaign && !stalk && d>36*36 && m.drift.sqrMagnitude<.01f &&
+            if(FieldRules && !stalk && d>36*36 && m.drift.sqrMagnitude<.01f &&
                 !m.Airborne && m.stun<=0 && m.ice<=0 && Time.time-m.lastHit>3)
             {
                 float interval=m.flight!=null?.052f:d>62*62?.097f:.049f;
@@ -439,10 +442,10 @@ internal sealed partial class Hunt
                 Animate(m);
                 continue;
             }
-            float roam=!campaign?4:m.retreat || m.watchGate?0:m.Elite?2.5f:2.9f;
-            var goal=stalk?player:m.home+new Vector3(Sin(m.angle)*roam,0,Cos(m.angle)*roam);
+            float roam=!FieldRules?4:m.retreat || m.watchGate?0:m.Elite?2.5f:2.9f;
+            var goal=stalk?player:Reviewing?ReviewPath(m,dt):m.home+new Vector3(Sin(m.angle)*roam,0,Cos(m.angle)*roam);
             var delta=goal-p;delta.y=0;
-            if(!stalk)m.angle+=dt*m.data.Pace*.22f;
+            if(!stalk && !Reviewing)m.angle+=dt*m.data.Pace*.22f;
             float circle=m.species switch
             {
                 Species.Witness=>2.1f,Species.Pilgrim=>1.63f,Species.Husk=>1.45f,
@@ -451,7 +454,7 @@ internal sealed partial class Hunt
             if(stalk && v.sqrMagnitude<circle*circle)
             {
                 delta=Vector3.Cross(Vector3.up,v);
-                if(campaign)
+                if(FieldRules)
                 {
                     if((m.Id&1)!=0)delta=-delta;
                     // Long-range hunters back out of a clinch. Melee still
@@ -460,7 +463,7 @@ internal sealed partial class Hunt
                 }
             }
             float speed=m.data.Pace*(stalk?1.36f:1);
-            if(campaign)
+            if(FieldRules)
             {
                 // A hit draws the animal out of its patrol. At long range
                 // it accelerates to close on the caster.
@@ -473,14 +476,15 @@ internal sealed partial class Hunt
             else if(striking)speed=Combat.Rush(m);
             else if(m.ice>0)speed*=1-.78f*m.ControlFactor;
             var advance=striking?m.course:delta.normalized;
-            if(campaign && stalk && !striking && speed>0 && d<24*24)advance=Separate(m,advance);
+            if(Reviewing && !stalk && dt>0)speed=Min(speed,delta.magnitude/dt);
+            if(FieldRules && stalk && !striking && speed>0 && d<24*24)advance=Separate(m,advance);
             if(m.species==Species.Colossus && !striking)speed*=.65f+.67f*Abs(Cos(m.stride));
             int mask=Physics.DefaultRaycastLayers & ~(1<<12);
             if(speed>0 && advance.sqrMagnitude>.001f)
             {
                 var center=m.Center;
                 float probe=.29f;
-                if(campaign && stalk)
+                if(FieldRules && stalk)
                 {
                     // Allow room for the body and a slight lean while turning.
                     probe=m.hitbox.radius*m.data.Size+.08f;
@@ -489,7 +493,7 @@ internal sealed partial class Hunt
                 if(Physics.SphereCast(center,probe,advance,out var wall,Max(.75f,speed*dt+.04f),mask,QueryTriggerInteraction.Ignore))
                 {
                     if(striking)speed=Min(speed,Max(0,wall.distance-.04f)/Max(.00001f,dt));
-                    else if(campaign && stalk)
+                    else if(FieldRules && stalk)
                         advance=Around(m,wall,advance,center,probe,mask,dt,ref speed);
                     else
                     {
@@ -514,8 +518,7 @@ internal sealed partial class Hunt
             var previous=m.root.position;
             var heading=m.root.forward;
             p+=advance*speed*dt;
-            p.z=Clamp(p.z,Marches.South+4,Marches.North-4);
-            p.x=Clamp(p.x,Marches.West+4,Marches.East-4);
+            Constrain(m,ref p);
             m.Fall(dt,mask);
             m.root.position=Floor(m,p)+Vector3.up*m.altitude;
             if(m.attack>0 && !m.art.Live && m.species is Species.Weaver or Species.Jackal)
@@ -546,7 +549,7 @@ internal sealed partial class Hunt
             m.gaze=Lerp(m.gaze,Clamp(pitch,-18,22),dt*4);
             m.motion.Advance(m,p-previous,heading,dt);
             Animate(m,true,!m.Airborne,dt);
-            if(campaign && combat!=null && d<14*14)
+            if(FieldRules && combat!=null && d<14*14)
             {
                 m.footDelay=Max(0,m.footDelay-dt);
                 if(m.motion.Touchdown && footGate<=0 && m.footDelay<=0)
@@ -597,7 +600,7 @@ internal sealed partial class Hunt
     public bool Hit(Collider collider,int amount,Vector3 dir,float ice=0)
     {
         if(amount<=0 || !lookup.TryGetValue(collider,out var m)||!m.Alive)return false;
-        if(campaign)
+        if(FieldRules)
         {
             int gap=m.Gap;
             amount=Max(1,RoundToInt(amount/(1+.067f*gap*gap)));
@@ -615,12 +618,12 @@ internal sealed partial class Hunt
             m.assist=0;
         }
         Last=m;m.lastHit=Time.time;m.ice=Max(ice*m.ControlFactor,m.ice);
-        if(!campaign)m.stun=.134f;
+        if(!FieldRules)m.stun=.134f;
         var impulse=m.root.InverseTransformDirection(dir.normalized)*Clamp(amount/42f,.3f,1);
         if(m.flight!=null)m.flight.Impact=impulse;
         else m.motion.Impact=impulse;
         bool interrupt=collider==m.mouth || amount>=45 || ice>0;
-        if(campaign)
+        if(FieldRules)
         {
             m.grit+=amount*(ice>0?1.4f:1);
             interrupt=collider==m.mouth && (m.Gap==0 || m.staggerDelay<=0) ||
@@ -700,6 +703,6 @@ internal sealed partial class Hunt
         GUI.color=new Color(.76f,.17f,.08f);
         if(m.hp>0)GUI.DrawTexture(new Rect(w/2-110,63,220f*m.hp/m.MaxHP,5),Texture2D.whiteTexture);
         GUI.color=new Color(.96f,.86f,.7f);
-        GUI.Label(new Rect(0,30,w,30),(campaign?"Lv "+m.Level+"    ":"")+m.Title+"    /    "+(m.Alive?m.hp+" HP":"Slain     "+Kills),label);
+        GUI.Label(new Rect(0,30,w,30),(FieldRules?"Lv "+m.Level+"    ":"")+m.Title+"    /    "+(m.Alive?m.hp+" HP":"Slain     "+Kills),label);
     }
 }

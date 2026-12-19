@@ -65,6 +65,9 @@ public sealed partial class Courtyard
                     Application.runInBackground=true;
                     return Run(RoadCheck(),0,!Application.isBatchMode);
                 case "-controlCheck":return Run(ControlCheck(),60);
+                case "-yardCheck":
+                    Application.runInBackground=true;
+                    return Run(YardCheck(),60,!Application.isBatchMode);
                 case "-interfaceCheck":return Run(InterfaceCheck(),0,true);
                 case "-journeyCheck":return Run(JourneyCheck(),45);
                 case "-reactionCheck":return Run(ReactionCheck(),60);

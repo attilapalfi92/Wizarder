@@ -1,5 +1,6 @@
 float _Ascended;
-float Exterior(float3 eye) { return smoothstep(9,38,-eye.z); }
+float _ReviewDusk;
+float Exterior(float3 eye) { return eye.z>3350 ? 1 : smoothstep(9,38,-eye.z); }
 float FenMist(float3 p)
 {
     return smoothstep(98,160,-p.x)*(1-smoothstep(205,264,-p.z));
@@ -18,6 +19,7 @@ float AbyssLight(float3 p) { return smoothstep(141,175,-p.z)*(1-smoothstep(205,2
 float Sunlight(float3 eye)
 {
     if(eye.y>800)return 1;
+    if(eye.z>3350)return lerp(.92,.06,_ReviewDusk);
     float valley=smoothstep(4,38,eye.x)*Exterior(eye)*(1-smoothstep(115,158,-eye.z));
     float lowlands=lerp(lerp(valley,.58,Firwood(eye)),.18,FenMist(eye));
     return lerp(lerp(lowlands,.62,BasinLight(eye)),1-.72*StarsEnd(eye),Highlands(eye));
@@ -35,6 +37,7 @@ float RoadMist(float3 eye,float3 p,float d,float day)
 {
     float fen=FenMist(eye);
     float extinction=lerp(.029,.0095,day)+Firwood(eye)*.005;
+    if(eye.z>3350)extinction=.004;
     [branch] if(fen>0)
     {
         float ground=1-smoothstep(-.2,3.5,p.y+.46*sin(.43*p.x+.27*p.z+_Time.y*.28));

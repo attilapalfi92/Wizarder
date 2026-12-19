@@ -42,7 +42,8 @@ internal sealed class Observer
 
     internal void Tick(Vector3 player,Combat combat,float dt)
     {
-        if(!host.Alive || combat.Sandbox || combat.Dead || !host.root.gameObject.activeSelf)
+        if(!host.Alive || combat.Sandbox || combat.Dead || !host.root.gameObject.activeSelf ||
+           host.Reviewing && !host.hunt.ReviewAttacks)
         {
             if(Exposure>0 || closed>0 || Seen || lastAperture!=.52f)Reset();
             return;

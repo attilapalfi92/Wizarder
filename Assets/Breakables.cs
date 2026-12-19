@@ -27,6 +27,37 @@ internal sealed class Breakables
     }
     readonly List<Part> parts=new();
     readonly List<Part> originals=new();
+    // Constructed once, between clearing a field and restoring it. Keep
+    // these originals out of campaign spell queries and debris accounting.
+    readonly List<Part> exhibits=new();
+    int exhibitCount;
+    StudyLamp yardLantern;
+    // Only the glass of each sample receives this override. A lamp on a
+    // turntable or in the yard never consumes a campaign lighting channel.
+    internal sealed class StudyLamp
+    {
+        readonly Renderer glass;
+        readonly MaterialPropertyBlock block=new();
+        readonly Vector4[] lights;
+        readonly bool gas;
+        internal StudyLamp(Renderer glass)
+        {
+            this.glass=glass;
+            gas=glass.name=="Gaslight";
+            lights=new Vector4[gas?4:3];
+            Track();
+        }
+        internal void Track()
+        {
+            if(!glass || !glass.gameObject.activeInHierarchy)return;
+            Vector3 p=glass.transform.TransformPoint(Vector3.up*(gas?3f:.18f));
+            if(((Vector3)lights[0]-p).sqrMagnitude<.000001f)return;
+            lights[0]=new(p.x,p.y,p.z,.92f);
+            block.SetVectorArray(gas?"_Gas":"_Lanterns",lights);
+            glass.SetPropertyBlock(block);
+        }
+    }
+    internal IReadOnlyList<Part> Originals=>originals;
     readonly Dictionary<Mesh,Mesh> reusableHulls=new();
     readonly List<(Part part,Vector3 position,Quaternion rotation)> looseProps=new();
     readonly (Transform lamp,Vector3 offset)[] movingLights=new (Transform,Vector3)[3];
@@ -39,7 +70,7 @@ internal sealed class Breakables
     const float CrownHeight=5.7f;
     public Part Find(string name)=>parts.Find(p=>p.obj.name==name);
 
-    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0,float ashSize=0)
+    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0,float ashSize=0,bool exhibit=false)
     {
         var mesh=go.GetComponent<MeshFilter>().sharedMesh;
         var b=mesh.bounds;
@@ -112,6 +143,14 @@ internal sealed class Breakables
             part.support=null;
             part.body=Debris.Body(part.shape,part.mass);
         }
+        if(exhibit)
+        {
+            exhibits.Add(part);
+            if(go.name=="Lantern")yardLantern=new StudyLamp(go.GetComponent<MeshRenderer>());
+            if(go.name=="Gaslight")new StudyLamp(go.GetComponent<MeshRenderer>());
+            if(part.body)looseProps.Add((part,go.transform.position,go.transform.rotation));
+            return part;
+        }
         if(original) originals.Add(part);
         parts.Add(part);
         return part;
@@ -131,6 +170,7 @@ internal sealed class Breakables
 
     internal void TrackLanterns()
     {
+        if(exhibitCount>0)yardLantern?.Track();
         bool changed=false;
         for(int i=0;i<movingLights.Length;i++)
         {
@@ -165,8 +205,17 @@ internal sealed class Breakables
             if(!p.obj.activeSelf)p.obj.SetActive(true);
             parts.Add(p);
         }
+        exhibitCount=0;
+        foreach(var p in exhibits)
+        {
+            if(!p.obj.transform.parent.gameObject.activeInHierarchy)continue;
+            p.obj.SetActive(true);
+            parts.Add(p);
+            exhibitCount++;
+        }
         foreach(var (part,position,rotation) in looseProps)
         {
+            if(!part.obj.activeInHierarchy)continue;
             var body=part.body;
             body.transform.SetPositionAndRotation(position,rotation);
             body.position=position;
@@ -315,7 +364,7 @@ internal sealed class Breakables
     // A pending wave may still have the retired item in its snapshot.
     bool MakeRoom(Part target,Vector3 origin)
     {
-        if(parts.Count-originals.Count<100)return true;
+        if(parts.Count-originals.Count-exhibitCount<100)return true;
         var eye=observer?observer.position:origin;
         float best=0;
         Part old=null;
@@ -340,7 +389,7 @@ internal sealed class Breakables
         for(int index=snapshot.Count-1;index>=0;index--)
         {
             var part=snapshot[index];
-            if(!part.obj || !part.obj.activeSelf) {snapshot.RemoveAt(index); continue;}
+            if(!part.obj || !part.obj.activeInHierarchy) {snapshot.RemoveAt(index); continue;}
             var b=part.shape.bounds;
             float depth=Vector3.Dot(b.center-origin,forward);
             float Support(Vector3 axis)=>Mathf.Abs(axis.x)*b.extents.x+Mathf.Abs(axis.y)*b.extents.y+Mathf.Abs(axis.z)*b.extents.z;

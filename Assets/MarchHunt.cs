@@ -128,6 +128,7 @@ internal sealed partial class Hunt
     }
     internal void SetCampaign(bool enabled,int level,bool ascended=false)
     {
+        if(Reviewing)SetReview(false);
         PlayerLevel=Max(1,level);
         Ascended=enabled && ascended;
         if(campaign!=enabled)

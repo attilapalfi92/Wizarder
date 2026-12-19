@@ -15,7 +15,7 @@ public sealed partial class Courtyard
     static Rect StudySlot(int i)=>new(29+60*i,648,55,60);
     static readonly Rect cycleToggle=new(649,684,272,31);
     static readonly Rect steeringOption=new(45,548,531,43),lightningOption=new(613,548,531,43);
-    static Rect MenuItem(int i)=>new(402,165+i*54,396,46);
+    static Rect MenuItem(int i)=>new(402,159+i*50,396,43);
     static Rect SaveCard(int i)=>new(55+i*373,189,343,319);
     static Rect AttributeRect(int i)=>new(32+i*271,544,262,72);
     static int AttributeAt(int i)=>i switch{0=>Power,1=>Speed,_=>Blade};
@@ -75,11 +75,12 @@ public sealed partial class Courtyard
         {
             case 0:SetPanel(Overlay.Field);break;
             case 1:SetPanel(Overlay.Studies);break;
-            case 2:if(game.practice)combat.Toggle();else SetPanel(Overlay.Chart);break;
+            case 2:if(Reviewing)YardAttacks();else if(game.practice)combat.Toggle();else SetPanel(Overlay.Chart);break;
             case 3:SetPanel(Overlay.Help);break;
             case 4:if(!game.practice)SetPanel(Overlay.Saves);break;
             case 5:ChangeMode();break;
-            case 6:
+            case 6:if(!combat.Dead)EnterYard();break;
+            case 7:
                 SaveNow();
                 if(Application.isEditor)SetPanel(Overlay.Field);
                 else Application.Quit();
@@ -107,6 +108,13 @@ public sealed partial class Courtyard
                 Overlay.Hunts=>Overlay.Chart,_=>Overlay.Field});
             return;
         }
+        if(keys.f12Key.wasPressedThisFrame && !combat.Dead)
+        {
+            if(panel==Overlay.Review)SetPanel(Overlay.Field);
+            else EnterYard();
+            return;
+        }
+        if(panel==Overlay.Review){ReadYard(p,press,right,confirm,x,y,keys);return;}
         if(panel is Overlay.Studies or Overlay.Pairs or Overlay.Chart)
         {
             if(g || press && studiesTab.Contains(p)){SetPanel(g && panel==Overlay.Studies?Overlay.Field:Overlay.Studies);return;}
@@ -116,8 +124,8 @@ public sealed partial class Courtyard
         switch(panel)
         {
             case Overlay.Menu:
-                menuFocus=(menuFocus+y+7)%7;
-                for(int i=0;i<7;i++)if(press && MenuItem(i).Contains(p)){MenuAction(i);return;}
+                menuFocus=(menuFocus+y+8)%8;
+                for(int i=0;i<8;i++)if(press && MenuItem(i).Contains(p)){MenuAction(i);return;}
                 if(confirm)MenuAction(menuFocus);
                 break;
             case Overlay.Saves:
@@ -204,13 +212,14 @@ public sealed partial class Courtyard
             ui.Button(studiesTab,"G    Studies",panel==Overlay.Studies);
             ui.Button(pairTab,"C    Reactions",panel==Overlay.Pairs);
             if(!game.practice)ui.Button(mapTab,"M    Map",panel==Overlay.Chart);
-            ui.Type(897,27,169,game.practice?"Proving ground":$"Lv {game.level}   ·   {game.Free} "+(game.Free==1?"point":"points"),16,Gold,MiddleCenter);
+            ui.Type(897,27,169,Reviewing?"Developer yard":game.practice?"Proving ground":$"Lv {game.level}   ·   {game.Free} "+(game.Free==1?"point":"points"),16,Gold,MiddleCenter);
             ui.Button(closePage,"Esc");
             Box(29,78,1141,1,A(Copper,.67f));
             if(panel==Overlay.Studies)DrawStudies();
             else if(panel==Overlay.Pairs)DrawPairs();
             else DrawChart();
         }
+        else if(panel==Overlay.Review)DrawYard();
         else if(panel==Overlay.Menu)DrawMenu();
         else if(panel==Overlay.Saves)DrawSlots();
         else if(panel==Overlay.Help)DrawHelp();
@@ -239,18 +248,19 @@ public sealed partial class Courtyard
         ui.Sheet(new(362,29,476,674));
         ui.Icon(new(600,83),48,Insignia.Key,Gold);
         ui.Type(364,112,472,"W I Z A R D E R",27,Paper,MiddleCenter,true);
-        for(int i=0;i<7;i++)
+        for(int i=0;i<8;i++)
         {
             string title=i switch {
-                0=>"Resume",1=>"Grimoire",2=>game.practice?(combat.Sandbox?"Enable damage":"Free casting"):"Map of the Marches",
-                3=>"Controls and field guide",4=>"Saved journeys",5=>game.practice?"Return to journey":"Enter proving ground",
+                0=>"Resume",1=>"Grimoire",2=>Reviewing?combat.Sandbox?"Enable attacks":"Disable attacks":game.practice?(combat.Sandbox?"Enable damage":"Free casting"):"Map of the Marches",
+                3=>"Controls and field guide",4=>"Saved journeys",5=>Reviewing?"Leave developer yard":game.practice?"Return to journey":"Enter proving ground",
+                6=>Reviewing?"F12    Developer tools":"F12    Developer yard",
                 _=>game.practice?"Leave game":"Save and quit"};
-            ui.Button(MenuItem(i),title,i==menuFocus,!(i==4 && game.practice || combat.Dead && i is 1 or 2),Gold,17);
+            ui.Button(MenuItem(i),title,i==menuFocus,!(i==4 && game.practice || combat.Dead && i is 1 or 2 or 6),Gold,17);
         }
         ui.Rule(new(600,569),316,Copper);
-        string save=game.practice?"All spells available. Progress is paused.":"Journey "+(files.Slot+1)+"     ·     Lv "+game.level+"     ·     "+game.slain+" slain";
+        string save=Reviewing?"Developer changes stay in this yard.":game.practice?"All spells available. Progress is paused.":"Journey "+(files.Slot+1)+"     ·     Lv "+game.level+"     ·     "+game.slain+" slain";
         ui.Type(378,590,444,save,16,Paper,MiddleCenter);
-        ui.Say(new(394,621,412,59),files.Problem??(game.practice?"F9    Back to the campaign":"Autosave active    /    Return at "+Hearthfires.Name(game.camp)),15,files.Problem!=null?Rust:Muted,MiddleCenter,false,true);
+        ui.Say(new(394,621,412,59),files.Problem??(Reviewing?"F9    Leave the yard":game.practice?"F9    Back to the campaign":"Autosave active    /    Return at "+Hearthfires.Name(game.camp)),15,files.Problem!=null?Rust:Muted,MiddleCenter,false,true);
     }
     void DrawSlots()
     {
@@ -406,14 +416,15 @@ public sealed partial class Courtyard
         if(!stat)ui.Type(879,368,291,SpellDamage.Preview(id,craft.Strength),15,ink,MiddleCenter);
         ui.Rule(new(1025,397),252,Copper);
         string info=known?slot>=0?"Bound to "+KeyLabel(slot)+"     ·     Select a slot to swap":"Available on the spell wheel":
+            Reviewing?stat?"Adjust this rank in the yard.":"Enable this spell in the developer panel.":
             !available?game.Prerequisites(id):game.practice?"Tune this in the proving ground":
             "Cost    "+price+(price==1?" point":" points");
-        if(!known && !available && !stat)
+        if(!known && !available && !stat && !Reviewing)
             info+="\n"+price+(price==1?" point":" points")+"    ·    "+game.PathCost(id)+" with prerequisites";
         if(stat && available && !game.practice)
             info=(id==Power?$"{craft.Power}%  →  {PowerValue(game.power+1)}%":$"{craft.Speed}%  →  {SpeedValue(game.speed+1)}%")+"     ·     "+info;
         ui.Say(new(890,407,272,75),info,16,known || canBuy?Gold:Muted,MiddleCenter,false,true);
-        string verb=known?id==game.selected?"Equipped    ·    Return":"Equip":!available?stat?"At maximum":"Locked":
+        string verb=known?id==game.selected?"Equipped    ·    Return":"Equip":Reviewing&&!stat?"F12    Developer yard":!available?stat?"At maximum":"Locked":
             game.practice?id==Power?"Adjust with − and +":"Adjust with [ and ]":canBuy?stat?"Raise rank":"Learn spell":
             "Need "+(price-game.Free)+(price-game.Free==1?" more point":" more points");
         ui.Button(learnAction,verb,canBuy || known,canBuy || known,ink,18);
@@ -422,7 +433,7 @@ public sealed partial class Courtyard
             bool safe=NearHearth && !InBattle;
             ui.Button(refundAction,safe?"Return all points":InBattle?"Leave combat to reset":"Reset at a hearth",false,safe);
         }
-        else ui.Type(886,567,278,"All spells learned",15,Gold,MiddleCenter);
+        else ui.Type(886,567,278,Reviewing?"F12    Change active spells":"All spells learned",15,Gold,MiddleCenter);
     }
     static Rect PairCard(int i)=>new(34+i%2*574,145+i/2*141,557,129);
     void DrawPairs()

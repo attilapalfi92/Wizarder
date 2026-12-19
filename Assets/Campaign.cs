@@ -9,7 +9,7 @@ public sealed partial class Courtyard
 {
     partial void ReadPanel(Keyboard keys,Mouse mouse);
     partial void DrawInterface(float w,float h);
-    enum Overlay { Field, Studies, Pairs, Chart, Menu, Saves, Help, Refund, Victory, Hunts }
+    enum Overlay { Field, Studies, Pairs, Chart, Menu, Saves, Help, Refund, Victory, Hunts, Review }
     Overlay panel;
     JourneyFiles files;
     Journey campaign;
@@ -78,6 +78,7 @@ public sealed partial class Courtyard
         {
             hearths.Hide();
             bells?.Hide();
+            if(Reviewing){YardArrival();return;}
             Tell("Proving ground     /     F9  Return to your journey");
             return;
         }
@@ -117,6 +118,7 @@ public sealed partial class Courtyard
 
     void ChangeMode()
     {
+        if(Reviewing){LeaveYard();return;}
         if(!game.practice)SaveNow();
         game=game.practice?campaign:Journey.Practice();
         if(game.practice)

@@ -31,7 +31,8 @@ public sealed partial class Courtyard
             else DrawAim(w,h);
             DrawWindups(w,h);
             DrawVitals();
-            if(!game.practice)DrawRoute(w);
+            if(Reviewing)DrawYardLabel(w);
+            else if(!game.practice)DrawRoute(w);
             if(!wheel.Visible)DrawMessages(w,h);
             if(!wheel.Visible)DrawBar(w,h);
         }
@@ -52,9 +53,9 @@ public sealed partial class Courtyard
         Vector2 p=new(50,59);
         ui.Disc(p,57,A(Void,.82f));
         ui.Ring(p,57,Gold);ui.Ring(p,62,A(Copper,.68f));
-        if(game.practice)ui.Icon(p,36,Insignia.Compass,Gold);
+        if(game.practice && !Reviewing)ui.Icon(p,36,Insignia.Compass,Gold);
         else ui.Type(p.x-27,p.y-17,54,game.level.ToString(),24,Paper,MiddleCenter,true);
-        ui.Type(91,20,181,game.practice?combat.Sandbox?"Free casting":"Practice hunt":"Aurel",19,Paper,MiddleLeft,true,true);
+        ui.Type(91,20,181,Reviewing?"Developer yard":game.practice?combat.Sandbox?"Free casting":"Practice hunt":"Aurel",19,Paper,MiddleLeft,true,true);
         ui.Type(252,24,65,combat.Health+" HP",13,Paper,MiddleRight,false,true);
         Box(91,53,226,10,A(Void,.83f));
         Box(92,54,224*combat.Health*.01f,8,new(.74f,.189f,.12f));
@@ -63,7 +64,7 @@ public sealed partial class Courtyard
         Box(92,69,224*combat.DodgeReady,3,Glow);
         if(game.practice)
         {
-            ui.Type(28,92,335,"F9   Journey     F11   Toggle damage",14,Gold,shadow:true);
+            ui.Type(28,92,335,Reviewing?"F12   Tools     F11   Attacks "+(combat.Sandbox?"off":"on"):"F9   Journey     F11   Toggle damage",14,Gold,shadow:true);
             ui.Type(28,114,343,$"Power  {craft.Power}%   − +      Cast  {craft.Speed}%   [  ]",13,Paper,shadow:true);
         }
         else
@@ -154,7 +155,7 @@ public sealed partial class Courtyard
             float start=x-width*.5f;
             bool danger=m.Gap>=3;
             string title=m.Title??m.data.Title;
-            if(!game.practice)title="Lv "+m.Level+"    "+title;
+            if(!game.practice || Reviewing)title="Lv "+m.Level+"    "+title;
             if(m.Elite)title="◆    "+title+"    ◆";
             Image(new(x-253,58,506,80),ui.pen.band,A(Void,.7f));
             ui.Type(x-232,60,464,title,m.Elite?21:18,danger?Rust:Paper,MiddleCenter,true,true);
@@ -230,7 +231,7 @@ public sealed partial class Courtyard
             Vector2 across=new(-dir.y,dir.x);
             var tip=mid+dir*(wheel.Visible?333:103);
             var basePoint=tip-dir*12;
-            var a=basePoint-across*14,b=basePoint+across*14;
+            Vector2 a=basePoint-across*14,b=basePoint+across*14;
             Color tint=Color.Lerp(Gold,Rust,SmoothStep(0,1,mob.tell));
             ui.Halo(basePoint,75,A(Void,.86f));
             Line(a,tip,Void,6);Line(b,tip,Void,6);
@@ -316,6 +317,12 @@ public sealed partial class Courtyard
     void DrawBar(float w,float h)
     {
         float x=w*.5f;
+        if(game.known==0)
+        {
+            Image(new(x-294,h-83,588,69),ui.pen.band,A(Void,.84f));
+            ui.Type(x-278,h-63,556,"No spells enabled     /     F12    Developer tools",18,Gold,MiddleCenter,true,true);
+            return;
+        }
         int active=Charging || blade.Busy?Selected:game.selected;
         var colour=Studies.Ink[Studies.School[active]];
         bool cooling=active==Moths && SpellClock.Now<nextBrood;

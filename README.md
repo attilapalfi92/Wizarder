@@ -34,6 +34,16 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 | F8 | Open the character and creature Archive. The world pauses and live spells clear. |
 | F9 / F11 | Enter or leave practice. F11 toggles incoming damage in practice. |
 | F10 | Reduce flashes from Forked Sky. Movement and lightning preferences are saved per journey. |
+| F12 | Enter the developer yard or open its controls. F9 leaves the yard. |
+
+## Developer yard
+
+Press **F12**, select **Developer yard** in the pause menu, or launch the player with `-developer`. The yard uses a temporary wizard. Your journey, unlocks, slots and combat record stay separate.
+
+- **Wizard** lets you adjust level, spell power and casting speed. Shift changes five steps at a time. Click a spell to toggle it or right-click to try it alone. You can also enable or disable the entire book. **Inspect portrait** opens a rotating close-up.
+- **Creatures** lists 25 roaming creatures, including variants and guardians. Attacks start off. Press **F11** to enable or stop them.
+- **Objects** lists 75 examples of scenery, props and structures. Large buildings are displayed at reduced scale. Click a name in either directory to visit it, or right-click for a close-up. Mouse movement rotates the model and the wheel zooms. **Esc** returns to the directory.
+- **Page Up** and **Page Down** move between viewing positions. **Home** takes you to the centre. **R** restores creatures and objects with your test build intact. **F9** returns you to your previous mode.
 
 **Bind a combo.** In G, select a learned spell, then press a number or click the slot. Moving a bound spell onto another swaps them. Right-click a slot to clear it. Mark a few occupied slots with **Shift + number** or **Shift + click**. Right-click now loops just those slots from left to right. Other number keys and the wheel still work. **V** toggles between all learned spells and your marked loop, or all assigned slots if none are marked.
 
