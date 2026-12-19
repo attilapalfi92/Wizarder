@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using static UnityEngine.Mathf;
 
 // The local pack was lofted from near, oblique camera views. Keep its
@@ -28,16 +29,16 @@ internal static class PortraitAnatomy
         float cheek=Fall((y-106)/25)*temple;
         x+=Sign(p.x)*(.65f*cheek-.9f*Fall((y-53)/24)*temple*(1-brow));
         float crown=Ease(196,255,y);
-        float tall=y-2.5f*crown-1.1f*cheek;
+        float tall=y-1.1f*crown-1.1f*cheek;
         tall+=jaw*(4.7f-3.7f*temple+3.4f*Ease(29,-1,z));
-        float depth=z-back*(12*Fall((y-143)/62)+4.1f*scalp-6.6f*jaw);
+        float depth=z-back*(9.8f*Fall((y-143)/62)+3.7f*scalp-6.6f*jaw);
         depth-=brow*(1.6f*Fall((y-158)/27)+4.1f*Fall((y-224)/20));
         depth+=brow*1.7f*Fall((y-186)/14);
         if(y>163)
         {
             // Ease the squared-off upper sections towards a cranial
             // ellipsoid. Allow more volume for the longer hair in front.
-            float a=(x-2)/88,b=(tall-157)/102,c=(depth+19)/(115+19*brow);
+            float a=(x-2)/88,b=(tall-157)/104,c=(depth+19)/(112+21*brow);
             float k=Lerp(1,1/Sqrt(a*a+b*b+c*c),.87f*Ease(163,227,y));
             x=2+(x-2)*k;
             tall=157+(tall-157)*k;
@@ -51,27 +52,83 @@ internal static class PortraitAnatomy
         // alae, shorten the tip without flattening the nasolabial fold.
         if(z>19 && y>31 && y<167)
         {
-            float nose=Fall((p.x-1)/14)*Ease(52,75,z);
+            float nose=Fall((p.x-1)/15.5f)*Ease(52,79,z);
             float tip=Fall((y-84)/17);
-            depth-=nose*(2.3f*tip+3.95f*Fall((y-112)/36)+1.7f*Fall((y-89)/3.6f));
-            tall-=nose*tip*2.8f;
+            depth-=nose*(2.44f*tip+3.71f*Fall((y-112)/36)+.69f*Fall((y-89)/8.3f));
+            tall-=nose*tip*2.19f;
             float eye=Fall((side-36)/15)*Fall((y-132)/7);
             depth+=1.37f*eye*Ease(22,51,z);
         }
         // Carry the jaw from the ear to the chin along an oblique return.
         // Taper both cheeks into the beard, keeping the lip volume.
         depth-=3.1f*jaw*brow*Ease(44,7,y);
+        // The original bottom loops run almost level from the throat
+        // to the chin tip. Roll them up into the mandibular angle.
+        float underside=Ease(33,-14,y)*Ease(-36,18,z)*Ease(77,24,z);
+        tall+=underside*(5.33f+2.37f*temple);
+        depth-=underside*1.22f;
+        // Round the transition from short hair into the nape behind
+        // the ears. Apply the same warp to the coloured and strand meshes.
+        tall+=Ease(-42,-93,z)*Fall((y-82)/26)*(3.7f*temple-2.3f*Fall(x/29));
         if(ear)
         {
-            x-=Sign(p.x)*(1.1f+2.5f*Ease(-19,-63,z));
+            x-=Sign(p.x)*(1.56f+3.3f*Ease(-19,-63,z));
             tall=113+(y-113)*.894f;
             depth-=1.5f+1.5f*Ease(111,149,y);
         }
         return new Vector3(x,tall,depth);
     }
 
+    // The scan stores the beard in circular sections. Longitudinal
+    // ridges in their normals converge on a single point under the chin.
+    // Smooth around each ring, including its duplicated seam, before
+    // the jaw is fitted. Never sample the nearby lips or throat island.
+    static void SmoothChin(Vector3[] points,Vector3[] normals,Vector2[] atlas)
+    {
+        var rings=new Dictionary<float,List<int>>();
+        for(int i=0;i<points.Length;i++)
+        {
+            if(atlas[i].y<.184f || atlas[i].y>.43f)continue;
+            if(!rings.TryGetValue(atlas[i].y,out var ring))
+                rings.Add(atlas[i].y,ring=new List<int>());
+            ring.Add(i);
+        }
+        foreach(var ring in rings.Values)
+        {
+            int n=ring.Count-1;
+            if(n<20)continue;
+            ring.Sort((a,b)=>atlas[a].x.CompareTo(atlas[b].x));
+            if((points[ring[0]]-points[ring[n]]).sqrMagnitude>1e-9f)continue;
+            var section=new Vector3[n];
+            float sigma=n*.0165f;
+            int radius=CeilToInt(sigma*3);
+            var kernel=new float[radius+1];
+            for(int i=0;i<=radius;i++)kernel[i]=Exp(-.5f*i*i/(sigma*sigma));
+            bool pole=(points[ring[0]]-points[ring[n/2]]).sqrMagnitude<1e-10f;
+            var average=Vector3.zero;
+            for(int i=0;i<n;i++)
+            {
+                section[i]=normals[ring[i]];
+                average+=section[i];
+            }
+            for(int i=0;i<=n;i++)
+            {
+                int index=ring[i];
+                var p=points[index];
+                float amount=Ease(.049f,.004f,p.y-.013f*Ease(.026f,.057f,Abs(p.x)));
+                if(amount==0)continue;
+                var mean=pole?average:Vector3.zero;
+                if(!pole)
+                    for(int j=-radius;j<=radius;j++)
+                        mean+=kernel[Abs(j)]*section[(i+n+j)%n];
+                normals[index]=Vector3.Lerp(normals[index],mean.normalized,amount).normalized;
+            }
+        }
+    }
+
     internal static void Face(Vector3[] points,Vector3[] normals,Vector2[] atlas)
     {
+        SmoothChin(points,normals,atlas);
         for(int i=0;i<points.Length;i++)
         {
             if(atlas[i].y<.184f && atlas[i].x>.5f)continue;

@@ -87,6 +87,10 @@ public sealed partial class Courtyard
         transform.position=stage+Vector3.forward*3;
         mage.Pose(stage,0,0,10,true,0,0,transform);
         View("Field",0,10);
+        View("Front",180);
+        View("RestProfile",90);
+        View("RestLeft",-90);
+        View("Nape",-38,11);
         for(int i=0;i<42;i++)
         {
             var delta=Vector3.forward*.15f;
@@ -114,6 +118,7 @@ public sealed partial class Courtyard
         }
         View("Meteor",150,1);
         View("Jaw",219,-22);
+        View("Under",180,-48);
         Destroy(baked);
         ToggleArchive();
         ok &= Abs(camera.fieldOfView-lens)<.05f;

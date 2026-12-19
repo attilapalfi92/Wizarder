@@ -125,9 +125,13 @@ Shader "Wizarder/Likeness"
        float footprint=length(fwidth(i.local));
        // The underside of the beard faces away from the key. Recover
        // chestnut reflected light on that return, under the short fibres.
-       float beard=(1-throat)*smoothstep(-.013,.013,i.local.z)*(1-smoothstep(.036,.071,i.local.z));
-       beard*=1-smoothstep(-.013,.008,i.local.y-.012*side);
-       base=lerp(base,max(base,float3(.103,.051,.031)),beard);
+       // The photograph's projection converges on the underside. Fade
+       // out that chart before its pole and grow the stubble in jaw space.
+       float beard=(1-throat)*smoothstep(-.008-.019*side,.016-.014*side,i.local.z);
+       beard*=1-smoothstep(.084,.096,i.local.z);
+       beard*=1-smoothstep(.006,.029,i.local.y-.016*side);
+       float beardDepth=smoothstep(.004,.081,i.local.z);
+       base=lerp(base,float3(.103,.054,.032)*(.81+.43*beardDepth),beard);
        float whisker=0;
        if(detail+beard>.001 && footprint<.003)
        {
@@ -143,7 +147,9 @@ Shader "Wizarder/Likeness"
            float fade=smoothstep(.017,.063,i.local.y+.006*grain)*(1-smoothstep(-.038,.018,i.local.z));
            color-=fade*(.062+.131*smoothstep(.14,.41,pores))*float3(1,.72,.49);
            base*=1+color*detail*(1-smoothstep(.0012,.003,footprint));
-           base*=1+beard*(.43*whisker+.18*pores);
+           float3 fibre=i.local+float3(.31*split,.45,0)*i.local.z;
+           float bristle=PigmentGrain(fibre*float3(1097,583,139));
+           base*=1+beard*(.42*grain+.23*pores+.81*bristle*(1-smoothstep(.00064,.0019,footprint)));
        }
        float chin=smoothstep(-.024,.019,i.local.z)*(1-smoothstep(.021,.066,abs(i.local.x)));
        float collar=1-smoothstep(.001,.024,i.joint.w);

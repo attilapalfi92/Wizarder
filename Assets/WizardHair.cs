@@ -105,9 +105,9 @@ internal static partial class WizardArt
             {
                 var q=p[i];
                 float side=Ramp(.018f,.063f,Abs(q.x));
-                float line=-.009f+.025f*side;
-                float growth=Ramp(line+.014f,line-.004f,q.y)*Ramp(.014f-.029f*side,.023f-.022f*side,q.z);
-                mask[i]=new Vector2(0,mask[i].y<.184f?0:growth*Ramp(.074f,.05f,q.z));
+                float line=-.004f+.022f*side;
+                float growth=Ramp(line+.015f,line-.008f,q.y)*Ramp(.011f-.021f*side,.024f-.023f*side,q.z);
+                mask[i]=new Vector2(0,mask[i].y<.184f?0:growth*Ramp(.084f,.068f,q.z));
             }
         }
         var triangles=skin.triangles;
@@ -140,7 +140,7 @@ internal static partial class WizardArt
             float width=(portrait?.00033f:.00067f)*(.6f+.72f*R())*(beard?.67f:1);
             float bend=(beard?.0023f:.004f+.005f*arc)*(.4f+.9f*R());
             float drift=(beard?.0015f:.006f)*Signed();
-            if(jawEdge){length*=.51f;bend*=.35f;drift*=.66f;}
+            if(jawEdge){length*=.44f;bend*=.34f;drift*=.72f;}
             float tint=R();
             int steps=portrait?(beard?4:7):(beard?2:3);
             float radius=jawEdge?.11f:beard?.041f:.093f;
