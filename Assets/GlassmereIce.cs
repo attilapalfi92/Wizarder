@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+internal static partial class Glassmere
+{
+    // A closed, tilted plate with a bevelled rim. The keel projects into
+    // the shallow bed so an ice tooth never balances on a single edge.
+    static void Ice(Masonry m,Vector3 offset,float seed,float width,float height,bool tooth)
+    {
+        int n=tooth?6:8;
+        var root=new Vector3[n];
+        var side=new Vector3[n];
+        var top=new Vector3[n];
+        var wind=RingPoint(seed)*width;
+        var lean=wind*(tooth?.63f:.083f);
+        float bevel=tooth?.21f:.927f;
+        var normal=U+RingPoint(seed+1.33f)*(tooth?.671f:.039f);
+        var crest=offset+lean+U*height;
+        var under=offset-U*(tooth?1.493f:.68f);
+        var middle=(crest+under)*.5f;
+        for(int i=0;i<n;i++)
+        {
+            var axis=RingPoint((i+.119f*Sin(i*21+seed))*2*PI/n);
+            axis.z*=.71f;
+            var d=axis*(width*(.89f+.122f*Sin(axis.x*4+seed)));
+            root[i]=under+d*.877f;
+            side[i]=offset+d+U*(tooth?height*(.33f+.187f*axis.x):.033f);
+            top[i]=crest+(d-U*Vector3.Dot(d,normal))*bevel;
+        }
+        Color white=Color.white,blue=new(.571f,.722f,.951f);
+        m.Polygon(root,middle,blue,-2);
+        m.Polygon(top,middle,white,-2);
+        for(int i=0;i<n;i++)
+        {
+            int j=(i+1)%n;
+            m.Polygon(new[]{root[i],side[i],side[j],root[j]},middle,blue,-2);
+            m.Polygon(new[]{side[i],top[i],top[j],side[j]},middle,white,-2);
+        }
+    }
+
+    static partial void Floes(Breakables props,Transform parent)
+    {
+        var ice=new Material(Resources.Load<Shader>("GlassmereIce"));
+        var rng=new System.Random(1511);
+        float Range(float a,float b)=>Lerp(a,b,(float)rng.NextDouble());
+        var occupied=new List<Vector3>();
+        bool Float(Vector2 p,float width,bool tooth)
+        {
+            if(FarSouth.Lake(p.x,p.y)>1.013f || Marches.Height(p.x,p.y)>Level+.047f)return false;
+            if((p-Island).magnitude<width+28 || Distance(p,Pier,PierEnd)<width+6 ||
+                Distance(p,PierEnd,Island)<width+12)return false;
+            foreach(var b in occupied)
+            {
+                var d=p-new Vector2(b.x,b.y);
+                if(d.sqrMagnitude<(b.z+width)*(b.z+width)*.81f)return false;
+            }
+            occupied.Add(new(p.x,p.y,width));
+            var chunk=new Masonry();
+            var point=World(p,Level);
+            float angle=Range(0,2*PI);
+            float height=tooth?width*Range(1.41f,2.71f):Range(.116f,.403f);
+            Ice(chunk,Vector3.zero,angle,width,height,tooth);
+            if(tooth)
+                for(int sign=-1;sign<=1;sign+=2)
+                    Ice(chunk,R*sign*width*.714f,angle+sign*1.61f,width*.626f,height*Range(.33f,.77f),true);
+            Place(chunk,tooth?"Pressure ridge":"Broken floe",ice,parent,props,point,
+                Turn(Range(0,360)),tooth?4:2,null,SpellLoad.Material.Glass);
+            return true;
+        }
+        Float(new(-34,-1097),2.16f,true);
+        Float(new(-57,-1056),2.33f,false);
+        foreach(var shoal in new Vector2[]{new(-53,-1096),new(4,-1136),new(57,-1111),
+            new(78,-1044),new(37,-987),new(-26,-991)})
+        {
+            for(int j=0;j<23;j++)
+            {
+                var d=Range(0,2*PI);
+                var p=shoal+new Vector2(Cos(d),Sin(d))*Range(1,26);
+                Float(p,j<4?Range(2.13f,4.63f):Range(.42f,2.69f),j<4);
+            }
+        }
+    }
+}

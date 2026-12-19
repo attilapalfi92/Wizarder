@@ -156,10 +156,12 @@ public sealed partial class Courtyard : MonoBehaviour
         mage=new Wizard();
         combat=new Combat();
         if(show){Loading("The Grimoire");yield return null;}
-        props.reactions=new Reactions(transform,props.hunt,combat.audio);
+        props.reactions=new Reactions(transform,props.hunt,combat.audio){world=props};
+        props.paving=paving;
+        props.monuments=pieces;
         battle=new BattleSpells(transform,props,paving,pieces,combat.audio);
         graves=new GraveBell(props,stone);
-        journal=new Watchbook(transform);
+        journal=new Watchbook(transform,props);
         elements=new Elements(transform,props);
         voices=new SpellVoices(transform);
         tempest=new Tempest(transform,props,combat.audio);
@@ -215,6 +217,7 @@ public sealed partial class Courtyard : MonoBehaviour
     {
         walker.enabled=false;
         ClearEffects(discarding:true);
+        Marches.ApplyCraters(true);
         props.ClearDebris();
         paving.ClearRubble();
         foreach(var part in pieces) if(part!=monument)part.Remove();
@@ -252,6 +255,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void PositionCamera()
     {
+        Marches.GroundView(walker.transform.position);
         var pivot=walker.transform.position+Vector3.up*1.6f;
         transform.rotation=Quaternion.Euler(pitch-recoil,yaw,0);
         Vector3 offset=transform.rotation*new Vector3(1.04f,.12f,-3.24f);
@@ -401,6 +405,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(returnHeld>=1.2f){Rest(game.camp);return;}
         if(keys.f10Key.wasPressedThisFrame)Lightning();
         if(combat.Dead)return;
+        if(!game.practice && keys.xKey.wasPressedThisFrame){BeginMeditation();return;}
         if(keys.tKey.wasPressedThisFrame)Steering();
         if(keys.tabKey.wasPressedThisFrame){ToggleJournal();return;}
         if(keys.gKey.wasPressedThisFrame){SetPanel(Overlay.Studies);return;}
@@ -606,6 +611,7 @@ public sealed partial class Courtyard : MonoBehaviour
         Shader.SetGlobalVector("_Ember",light);
         Shader.SetGlobalVector("_Bonfire",ring);
         props.reactions.Tick();
+        Marches.ApplyCraters();
     }
     void OnDisable()
     {

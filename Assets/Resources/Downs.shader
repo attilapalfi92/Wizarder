@@ -70,12 +70,13 @@ Shader "Wizarder/Downs"
    {
        float3 eye=_WorldSpaceCameraPos;
        float d=distance(eye,i.p),day=Sunlight(eye);
-       float3 base;float road;
+       float3 base,soil;float road;
        float3 n=normalize(i.n);
        {
            float2 uv=i.p.xz*.31;
            float3 grass=_Sod_diff.Sample(sampler_TrilinearRepeat,uv).rgb;
            float3 path=_Dirt_diff.Sample(sampler_TrilinearRepeat,uv*.87).rgb;
+           soil=path;
            road=1-smoothstep(.14,.31,i.c.x+.058*i.c.y-grass.g*.32);
            base=lerp(grass*float3(.85,1.04,.62),path*1.48,road)*(.72+.61*i.c.y);
            float3 m=lerp(_Sod_nor_gl.Sample(sampler_TrilinearRepeat,uv).xyz,
@@ -103,11 +104,16 @@ Shader "Wizarder/Downs"
            float avenue=1-smoothstep(2.9,3.38,abs(p.x)+i.c.y*.64);
            float plinth=1-smoothstep(21,22.5,distance(p,float2(-1,-319))+i.c.y);
            float3 floorColor=lerp(cracks,sand,smoothstep(.2,.74,i.c.y)*.81);
-           float dune=smoothstep(79,154,-p.x);
+           float eastern=Sunlands(i.p);
+           float dune=max(smoothstep(79,154,-p.x),eastern);
            float wind=dot(p,float2(2.64,1.35))+.78*sin(p.y*.91)+.6*i.c.y;
            float ripples=sin(wind*5.3)*.046*(1-smoothstep(5,23,d));
            float3 silt=lerp(float3(.408,.131,.036),float3(.837,.325,.075),i.c.y*.5+.18);
            floorColor=lerp(floorColor,silt*(.89+sand.r*.31+ripples)*(.97+.09*road),dune);
+           float reg=sin(.048*p.x-.031*p.y+1.83*sin(.02*p.y));
+           float3 grit=lerp(float3(.38,.169,.067),float3(.73,.464,.228),saturate(.41+.43*i.c.y+.12*reg));
+           float3 intact=grit*(.67+1.44*sand.r+.28*cracks.r+ripples);
+           floorColor=lerp(floorColor,lerp(intact,soil*float3(2.3,1.7,1.36),road*.73),eastern);
            // Project the exposed beds of a cut dune along its face. Sand
            // viewed from below the rim otherwise stretches into long streaks.
            float bed=i.p.y+.21*sin(p.x*.72+p.y*.28);
@@ -144,10 +150,10 @@ Shader "Wizarder/Downs"
            float outcropWeight=max(max(cuts,outcrop),wall)*high*(1-road);
            float3 granite=float3(.161,.15,.176)*(.21+1.12*fray);
            base=lerp(base,granite,outcropWeight);
-           snow=high*smoothstep(34,57,i.p.y+15*i.c.y+11*stria-6);
+           snow=high*smoothstep(34,57,Snowpack(i.p)+15*i.c.y+11*stria-6);
            float lee=.11*i.n.x+.083*i.n.z-.146*road-.16*(1-i.c.a);
            float settle=1-smoothstep(.21,.51,steep+lee+.56*(.38-fray)+.19*surface.x);
-           cornice=smoothstep(668,681,-i.p.z+1.4*i.c.y+fray)*(1-smoothstep(17,49,abs(i.p.x+12)));
+           cornice=smoothstep(668,681,-i.p.z+1.4*i.c.y+fray)*(1-smoothstep(17,49,abs(i.p.x+12)))*(1-smoothstep(681,711,-i.p.z));
            settle=lerp(settle,1,cornice);
            float3 drift=float3(.633,.732,.85)*(.68+.21*i.c.y+.31*fray);
            base=lerp(base,drift*(1-.36*road),snow*settle);
@@ -160,6 +166,15 @@ Shader "Wizarder/Downs"
        float3 inlay=0;
        if(i.p.z< -633 && i.p.z> -663 && abs(i.p.x+12)<15)
            inlay=Meridian(i.p,saturate(.61*i.c.y+8*boulder.r),base);
+       float scar=GroundScar(i.p);
+       float grit=saturate(2.1*soil.g+1.24*boulder.r);
+       float burn=smoothstep(.61,1,scar);
+       float3 torn=soil*float3(.95,.73,.53)+float3(.022,.013,.008);
+       float3 charred=(.016+.084*grit*grit)*float3(1.07,.93,.86);
+       float clearing=smoothstep(.21,.63,scar+.34*(grit-.42));
+       base=lerp(base,lerp(torn,charred,burn),clearing);
+       inlay*=1-clearing;
+       snow*=1-clearing;
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float3 main=normalize(lerp(float3(.38,.77,1),float3(-.69,.55,.47),high));
        float diffuse=saturate(dot(n,main));

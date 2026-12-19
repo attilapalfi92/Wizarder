@@ -4,6 +4,9 @@ Shader "Wizarder/Outcrop"
  {
     _Sandstone ("Sandstone",2D)="white"{}
     _Lichen ("Lichen",2D)="white"{}
+    _Scree ("Loose gravel",Float)=0
+    [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearBurn ("Burn",Float)=0
  }
  SubShader
  {
@@ -20,6 +23,11 @@ Shader "Wizarder/Outcrop"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    Texture2D _Rock_diff,_Rock_nor_gl,_Sandstone,_Lichen;
+   CBUFFER_START(UnityPerMaterial)
+   float _Scree;
+   float4 _WearMark;
+   float _WearBurn;
+   CBUFFER_END
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float4 c:COLOR;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
@@ -33,6 +41,7 @@ Shader "Wizarder/Outcrop"
    float4 frag(V i):SV_Target
    {
        float3 p=i.p,eye=_WorldSpaceCameraPos;
+       if(_Scree>.5)clip(.66-GroundScar(p));
        float d=distance(eye,p),day=Sunlight(eye);
        float3 n=normalize(i.n);
        float3 facet=normalize(cross(ddy(p),ddx(p)));
@@ -89,6 +98,7 @@ Shader "Wizarder/Outcrop"
        float3 lit=ambient*(.77+.37*n.y)+direct*diffuse;
        lit+=StarWash(p,eye,day)*(.21+.57*diffuse)+FireLight(p);
        lit+=snow*float3(.034,.118,.225)*(.78-.42*diffuse);
+       base=SpellScoring(base,p,_WearMark,_WearBurn);
        float3 colour=base*lit*ao*i.c.r*CloudShadow(i.p);
        return float4(lerp(colour,Horizon(eye),RoadMist(eye,p,d,day)),1);
    }

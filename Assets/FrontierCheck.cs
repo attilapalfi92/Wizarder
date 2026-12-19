@@ -1,0 +1,186 @@
+using System.Collections;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+// Exercise each approach in isolation, with the actual player capsule.
+// Only the initial placement teleports. Every turn and slope is walked.
+public sealed partial class Courtyard
+{
+    float routeMetres;
+    static Vector3 OnPath(Vector2 p)=>new(p.x,Marches.Height(p.x,p.y),p.y);
+    internal bool WalkRoute(string name,Vector3[] path,bool reverse=false,float tolerance=.48f)
+    {
+        Vector3 Point(int i)=>path[reverse?path.Length-i-1:i];
+        walker.enabled=false;
+        walker.transform.position=Point(0)+Vector3.up*.22f;
+        walker.enabled=true;
+        Physics.SyncTransforms();
+        walker.Move(Vector3.down*.52f);
+        bool Fail(int index,string reason)
+        {
+            var p=walker.transform.position;
+            string around="";
+            foreach(var c in Physics.OverlapCapsule(p+Vector3.up*.38f,p+Vector3.up*1.44f,.79f))
+                if(c!=walker && c.name is not ("Downland" or "Mountain ways"))around+=" "+c.name+" at "+c.bounds.center;
+            Debug.LogError($"Route {name} {(reverse?"return":"out")} {index} {reason} at {p:F2} ground {Marches.Height(p.x,p.z):F2} to {Point(index):F2}, nearby{around}");
+            return false;
+        }
+        if(Abs(Point(0).y-walker.transform.position.y)>tolerance)return Fail(0,"start");
+        for(int i=1;i<path.Length;i++)
+        {
+            Vector3 next=Point(i);
+            int cap=CeilToInt(Vector3.Distance(next,Point(i-1))*12)+23,stalls=0;
+            for(int j=0;j<cap;j++)
+            {
+                var here=walker.transform.position;
+                var to=next-here;to.y=0;
+                if(to.sqrMagnitude<.072f*.072f)break;
+                walker.Move(Vector3.ClampMagnitude(to,.16f)+Vector3.down*.164f);
+                var step=walker.transform.position-here;
+                routeMetres+=step.magnitude;
+                stalls=Vector3.Dot(step,to.normalized)<.011f?stalls+1:0;
+                if(stalls>8 || j==cap-1)return Fail(i,"blocked");
+            }
+            if(Abs(next.y-walker.transform.position.y)>tolerance)return Fail(i,"wrong landing");
+        }
+        return true;
+    }
+
+    IEnumerator FrontierCheck(int sector)
+    {
+        yield return null;
+        var hunt=props.hunt;
+        for(int i=0;i<hunt.Count;i++)hunt.At(i).root.gameObject.SetActive(false);
+        Physics.SyncTransforms();
+        int count=0;
+        bool ok=true;
+        string label=new[]{"West","East","South"}[sector];
+        void Walk(Vector2[] path,string title)
+        {
+            var points=System.Array.ConvertAll(path,OnPath);
+            ok&=WalkRoute(label+title,points);
+            ok&=WalkRoute(label+title,points,true);
+            count++;
+        }
+        for(int i=sector*3;i<Min(sector*3+3,Marches.Passes.Length);i++)Walk(Marches.Passes[i]," pass "+i);
+        if(sector==2)
+        {
+            int leg=0;
+            foreach(var road in FarSouth.Roads)Walk(System.Array.ConvertAll(road,p=>new Vector2(p.x,p.z))," road "+leg++);
+            var lake=new[]{OnPath(new(-139,-992)),OnPath(new(-120,-1005)),OnPath(Glassmere.Pier),
+                OnPath(Glassmere.PierEnd),OnPath(new(-33,-1041)),OnPath(Glassmere.Island)};
+            lake[2].y=lake[3].y=34.132f;
+            lake[5].y=38.267f;
+            ok&=WalkRoute("Bell isle",lake);ok&=WalkRoute("Bell isle",lake,true);count++;
+        }
+        else
+        {
+            int leg=0;
+            foreach(var trail in sector==0?Westreach.Trails:Eastreach.Trails)Walk(trail," road "+leg++);
+            Walk(sector==0?new[]{Westreach.BridgeFrom,Westreach.BridgeTo}:
+                new[]{Eastreach.BridgeFrom,Eastreach.BridgeTo}," bridge");
+        }
+        Debug.Log($"{label} walked {routeMetres:F0} m over {count} two-way routes");
+        void View(string name,Vector3 eye,Vector3 target)
+        {
+            Travel(eye.x,eye.z,Quaternion.LookRotation(target-eye).eulerAngles.y);
+            transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
+            Capture(label+name,tick:false);
+        }
+        if(sector!=2)
+        {
+            bool west=sector==0;
+            var sites=west?Westreach.Landmarks:Eastreach.Landmarks;
+            for(int i=0;i<sites.Length;i++)
+            {
+                var at=OnPath(sites[i]);
+                var offset=(sector,i) switch{
+                    (0,4)=>new Vector3(-40,18,24),
+                    (0,5)=>new Vector3(36,27,-31),
+                    (0,3)=>new Vector3(19,15,17),
+                    (0,1)=>new Vector3(19,18,34),
+                    (1,2)=>new Vector3(-32,19,28),
+                    _=>new Vector3(west?12:-12,9,19)};
+                var eye=at+offset;
+                eye.y=Max(eye.y,Marches.Height(eye.x,eye.z)+3);
+                View("Site"+i,eye,at+Vector3.up*(offset.y>12?offset.y-5:3));
+                yield return null;
+            }
+            if(!west)View("Wells",new(787,36,-340),new(856,27,-296));
+            var a=OnPath(west?Westreach.BridgeFrom:Eastreach.BridgeFrom);
+            var b=OnPath(west?Westreach.BridgeTo:Eastreach.BridgeTo);
+            View("Crossing",a+Vector3.up*2,b+Vector3.up*1.8f);
+            View("Span",Vector3.Lerp(a,b,.5f)+new Vector3(-40,16,29),Vector3.Lerp(a,b,.5f)-Vector3.up*12);
+            var gate=OnPath(west?Westreach.Gate:Eastreach.Gate);
+            View("Gate",gate+new Vector3(0,24,53),gate+new Vector3(0,13,-37));
+        }
+        else
+        {
+            for(int i=0;i<FarSouth.Fires.Length;i++)
+            {
+                var fire=OnPath(FarSouth.Fires[i]);
+                var eye=fire+new Vector3(-2,3,4);
+                View("Fire"+i,eye,fire+new Vector3(11,11,-75));
+                yield return null;
+            }
+            View("Glassmere",new(4,93,-951),new(4,40,-1100));
+            View("Bell",new(-69,38,-1034),new(9,50,-1064));
+            View("Belfry",new(-22,36,-1046),new(9,49,-1064));
+            View("Reflection",new(-47,36,-1077),new(9,43,-1064));
+            View("Pier",new(-103,37,-1017),new(-49,34,-1040));
+            View("Dawnwatch",new(-91,300,-1946),new(14,230,-1910));
+        }
+        Debug.Log(label+" check "+(ok?"passed":"FAILED"));
+        Application.Quit(ok?0:1);
+    }
+
+    IEnumerator EarthCheck()
+    {
+        yield return null;
+        bool ok=true;
+        void Verify(bool pass,string what)
+        {
+            if(!pass)Debug.LogError("Earth check "+what);
+            ok&=pass;
+        }
+        void Contact(float x,float z)
+        {
+            var p=OnPath(new(x,z));
+            float diff=999;
+            foreach(var hit in Physics.RaycastAll(p+Vector3.up,Vector3.down,2))
+                if(hit.collider.name is "Downland" or "Mountain ways")diff=Min(diff,Abs(p.y-hit.point.y));
+            Verify(diff<.008f,$"mesh height at {p:F3} off by {diff}");
+        }
+        foreach(var at in new Vector2[]{new(0,-56),new(-336,-148),new(164,-680),new(480,-200),new(96,-1736)})
+        {
+            var p=OnPath(at);
+            props.GroundImpact(p,2,new(Grimoire.Spring,19));
+            Marches.ApplyCraters();
+            Verify(Abs(OnPath(at).y-p.y)<.001f,"weak cast displaced ground");
+            props.GroundImpact(p,4.7f,new(Grimoire.Meteor,SpellDamage.Meteor,2));
+            Marches.ApplyCraters();
+            float depth=p.y-OnPath(at).y;
+            Debug.Log($"Earth: {p} impact of {depth:F3} m");
+            Verify(depth>.7f,"force too low "+p);
+            for(int i=-16;i<=16;i++)
+            {
+                Contact(p.x+i*.27f,p.z-.076f);
+                Contact(p.x+.054f,p.z+i*.27f);
+            }
+            if(p.x==0)
+            {
+                Travel(5,-51,225);
+                transform.SetPositionAndRotation(p+new Vector3(4,3,6),Quaternion.LookRotation(new(-4,-3,-6)));
+                Capture("EarthImpact",tick:false);
+            }
+            props.GroundImpact(OnPath(at),4.7f,new(Grimoire.Meteor,SpellDamage.Meteor,3));
+            Marches.ApplyCraters();
+            Verify(p.y-OnPath(at).y>depth,"repeated impact");
+            ResetCourt();
+            Verify(Abs(OnPath(at).y-p.y)<.001f,"restore "+p);
+            Contact(p.x,p.z);
+        }
+        Debug.Log("Earth check "+(ok?"passed":"FAILED"));
+        Application.Quit(ok?0:1);
+    }
+}

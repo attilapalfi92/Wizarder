@@ -4,27 +4,31 @@ using static UnityEngine.Mathf;
 internal sealed partial class Masonry
 {
     static readonly Color bronze=new(.087f,.066f,.041f);
-    void Railing(Quaternion rot,bool gate)
+    void Railing(Quaternion rot,bool gate,int half=0,int panel=-1)
     {
         Vector3 P(float x,float y,float z=8)=>rot*new Vector3(x,y,z);
         void Rail(float x,float y,float w,float h,float d,Color c,float taper=1)
             =>Block(P(x,y),new(w,h,d),c,taper,4,rot.eulerAngles.y);
         foreach(int sign in new[]{-1,1})
         {
+            if(half!=0 && sign!=half)continue;
             float start=gate?1.8f:0;
+            int bays=gate?3:4;
+            float width=(8-start)/bays;
             float span=8-start;
-            float mid=sign*(start+span*.5f);
+            if(panel>=0)span=width;
+            float mid=sign*(start+Max(0,panel)*width+span*.5f);
             Rail(mid,.31f,span,.62f,.59f,rock);
             Rail(mid,.09f,span,.18f,.78f,rock);
             Rail(mid,.6f,span,.09f,.74f,rock);
             Rail(mid,.7f,span,.12f,.68f,rock,.99f);
             foreach(float y in new[]{.81f,1.01f,1.65f,1.85f})
                 Rail(mid,y,span,.035f,.087f,iron);
-            int bays=gate?3:4;
             for(int bay=0;bay<bays;bay++)
             {
-                float x0=start+bay*span/bays;
-                float step=span/bays/10;
+                if(panel>=0 && panel!=bay)continue;
+                float x0=start+bay*width;
+                float step=width/10;
                 for(int j=0;j<10;j++)
                 {
                     float x=sign*(x0+j*step);

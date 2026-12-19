@@ -7,6 +7,7 @@ using static UnityEngine.Mathf;
 internal sealed class Vesper
 {
     readonly Breakables world;
+    readonly Transform eye;
     readonly List<Stone> pieces;
     readonly SpellMesh sparks,silk;
     readonly SpellVoices voice;
@@ -14,6 +15,7 @@ internal sealed class Vesper
     readonly HashSet<Collider> touched=new();
     readonly RaycastHit[] hits=new RaycastHit[48];
     readonly List<Breakables.Part> parts=new();
+    readonly List<Collider> rubble=new();
     readonly List<Breakables.Part> one=new(1);
     readonly Vector3[] ends=new Vector3[36],bases=new Vector3[36];
     readonly float[] times=new float[36];
@@ -36,7 +38,7 @@ internal sealed class Vesper
     internal static float Sweep(float u)=>SmoothStep(0,1,(u-.19f)/.49f);
     internal Vesper(Transform eye,Breakables props,List<Stone> stones,WorldAudio audio,SpellVoices voice)
     {
-        world=props;pieces=stones;this.voice=voice;this.audio=audio;
+        world=props;pieces=stones;this.voice=voice;this.audio=audio;this.eye=eye;
         sparks=new SpellMesh("Arc",eye);silk=new SpellMesh("Vesper",eye);
     }
     internal void Press(Spellcraft stats)
@@ -48,14 +50,14 @@ internal sealed class Vesper
         stroke=world.reactions.Stroke();
         started=SpellClock.Now;
         period=(Step switch {0=>.34f,1=>.31f,2=>.32f,_=>.44f})/stats.Rate;
-        touched.Clear();parts.Clear();parts.AddRange(world.Targets());
+        touched.Clear();world.Gather(parts,eye.position,eye.position,8.3f,rubble);
         oldU=-1;count=0;
         voice.Strike(Grimoire.Blade,(Step==3?.69f:1+Step*.087f)*Sqrt(stats.Rate));
     }
     internal void Clear()
     {
         buffer=count=Swings=0;Busy=false;started=breakAt=-30;Kick=0;
-        parts.Clear();one.Clear();touched.Clear();sparks.Flush();silk.Flush();
+        parts.Clear();one.Clear();rubble.Clear();touched.Clear();sparks.Flush();silk.Flush();
     }
 
     void Cross(Vector3 grip,Vector3 dir,Vector3 edge,Vector3 normal,float reach)
@@ -78,7 +80,7 @@ internal sealed class Vesper
                 if(!world.hunt.Hit(target,RoundToInt(power*SpellDamage.Blade(Step)),push))continue;
                 if(!mob.Alive)world.hunt.Sever(mob,plane,push);
             }
-            else if(!world.buildings.Score(hit,dir,edge))
+            else if(!world.buildings.Score(hit,dir,edge,new SpellLoad(Grimoire.Blade,SpellDamage.Blade(Step),power)))
             {
                 bool cut=false;
                 for(int j=pieces.Count-1;j>=0 && pieces.Count<32;j--)
@@ -99,10 +101,13 @@ internal sealed class Vesper
                     {
                         if(part.shape!=target && part.crown!=target)continue;
                         one.Clear();one.Add(part);
-                        cut=world.Strike(at-dir*.11f,dir,edge,at.y,push*4.5f,one,.45f,sliceNormal:normal)>0;
+                        var load=new SpellLoad(Grimoire.Blade,SpellDamage.Blade(Step),power);
+                        cut=world.Strike(at-dir*.11f,dir,edge,at.y,push*4.5f,one,.45f,sliceNormal:normal,load:load)>0;
                         break;
                     }
                 }
+                if(!cut && (rubble.Contains(target) || target.name=="Paving" || target.name=="Downland"))
+                    cut=world.Focus(target,at,dir,new(Grimoire.Blade,SpellDamage.Blade(Step),power),edge);
                 if(!cut)continue;
             }
             point=at;spray=push;streak=Step==1 || Step==3?edge:-edge;blood=mob!=null;

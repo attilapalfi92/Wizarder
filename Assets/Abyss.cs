@@ -14,18 +14,15 @@ internal sealed partial class Abyss
         public readonly Vector3[] vents=new Vector3[5];
         public readonly HashSet<Hunt.Mob> struck=new();
         public readonly HashSet<Rigidbody> moved=new();
-        public readonly List<Breakables.Part> trees=new();
     }
     readonly List<CastState> slots=new();
     readonly Transform eye;
     readonly Breakables props;
     readonly Hunt hunt;
     readonly WorldAudio audio;
-    Paving paving;
     List<Stone> pieces;
     readonly Collider[] nearby=new Collider[512];
     readonly HashSet<Rigidbody> loose=new();
-    readonly List<Breakables.Part> targets=new();
     const int Scenery=Physics.DefaultRaycastLayers & ~(1<<12);
     static readonly Vector3 Up=Vector3.up;
     int sequence;
@@ -37,7 +34,7 @@ internal sealed partial class Abyss
         arcs=new SpellMesh("Arc",eye);
         shale=new SpellMesh("AbyssShale",eye);
     }
-    internal void Bind(Paving paving,List<Stone> pieces){this.paving=paving;this.pieces=pieces;}
+    internal void Bind(Paving paving,List<Stone> pieces){props.paving??=paving;this.pieces=pieces;}
     static Vector3 Flat(Vector3 v)=>new(v.x,0,v.z);
     static Vector3 Ground(Vector3 p)=>new(p.x,Marches.Height(p.x,p.z),p.z);
     static float Ease(float t)=>SmoothStep(0,1,t);
@@ -85,7 +82,7 @@ internal sealed partial class Abyss
         if(s==null)slots.Add(s=new CastState());
         s.kind=kind;s.seed=++sequence*127;s.power=power;
         s.stroke=props.reactions.Stroke();
-        s.struck.Clear();s.moved.Clear();s.trees.Clear();
+        s.struck.Clear();s.moved.Clear();
         s.age=s.travel=0;s.impact=-1;s.stage=0;
         s.dir=Flat(ray.direction).normalized;
         if(s.dir.sqrMagnitude<.1f)s.dir=Flat(eye.forward).normalized;
@@ -98,13 +95,7 @@ internal sealed partial class Abyss
                 s.dir=Vector3.Dot(delta,ray.direction)>.01f?delta.normalized:ray.direction;
                 break;
             case 1:s.at=Preview(ray);s.height=Ceiling(s.at);break;
-            case 2:
-                s.at=feet;
-                foreach(var part in props.Targets())
-                    if(part.tree && part.original && part.obj.activeSelf &&
-                        Flat(part.obj.transform.position-feet).sqrMagnitude<121)
-                        s.trees.Add(part);
-                break;
+            case 2:s.at=feet;break;
             case 3:s.at=feet+s.dir*1.5f;break;
             case 4:
                 s.origin=tip;
@@ -138,8 +129,8 @@ internal sealed partial class Abyss
     }
     internal void Clear()
     {
-        foreach(var s in slots){s.kind=-1;s.struck.Clear();s.moved.Clear();s.trees.Clear();}
-        loose.Clear();targets.Clear();Kick=0;
+        foreach(var s in slots){s.kind=-1;s.struck.Clear();s.moved.Clear();}
+        loose.Clear();Kick=0;
         BeginFrame();EndFrame();
     }
 
@@ -158,37 +149,19 @@ internal sealed partial class Abyss
     void Split(Vector3 point,Vector3 force,float radius)
     {
         if(pieces==null)return;
-        for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)
+        for(int i=pieces.Count-1;i>=0;i--)
         {
             var rock=pieces[i];
             var center=rock.body.worldCenterOfMass;
             if((center-point).sqrMagnitude>radius*radius)continue;
             var normal=(Up+new Vector3(.48f,0,.27f)*(i%2==0?1:-1)).normalized;
-            if(rock.Split(new Plane(normal,center),force,pieces,point))pieces.RemoveAt(i);
+            if(rock.Shatter(normal,force,pieces,point))pieces.RemoveAt(i);
         }
     }
-    static bool Intersects(Bounds bounds,Vector3 point,float radius,float height)
+    void BreakAt(Vector3 point,Vector3 force,SpellLoad load,float radius=2.8f,float height=0)
     {
-        if(height<=0)return bounds.SqrDistance(point)<=radius*radius;
-        var d=bounds.ClosestPoint(point)-point;
-        return Abs(d.y)<=height*.5f && Flat(d).sqrMagnitude<=radius*radius;
-    }
-    void BreakAt(Vector3 point,Vector3 force,float radius=2.8f,float height=0)
-    {
-        var center=height>0?Ground(point)+Up*(height*.5f):point;
-        targets.Clear();
-        foreach(var part in props.Targets())
-        {
-            if(part.cuts>0 || !part.obj.activeSelf)continue;
-            if(Intersects(part.shape.bounds,center,radius,height) ||
-                part.crown && Intersects(part.crown.bounds,center,radius,height))
-                targets.Add(part);
-        }
-        if(targets.Count>0)props.Strike(point,force.normalized,Vector3.right,point.y,force,targets,blast:true,direct:true);
-        props.buildings.Blast(point,force.normalized);
-        if(height>0 && point.y-Ground(point).y>5.4f)props.buildings.Blast(Ground(point),force.normalized);
+        props.Burst(height>0?Ground(point):point,force.normalized,radius,load,height,splitStones:false);
         Split(height>0?Ground(point)+Up*1.8f:point,force,radius+.7f);
-        paving?.Break(point,force.normalized);
     }
     void Hit(Hunt.Mob m,Vector3 force,float damage,float power)
     {
@@ -216,7 +189,7 @@ internal sealed partial class Abyss
                 s.impact=s.age;
                 if(touch)
                 {
-                    BreakAt(hit.point,Up*2.3f);
+                    BreakAt(hit.point,Up*2.3f,new(Grimoire.Hole,SpellDamage.Hole,s.power));
                     s.at=hit.point+hit.normal*.53f+Up*.72f;
                 }
                 Sound(WorldAudio.Cue.WingAir,s.at,.79f,.53f);
@@ -258,6 +231,7 @@ internal sealed partial class Abyss
         {
             s.stage=1;
             Sound(WorldAudio.Cue.StoneBlow,s.at,.84f,.58f);
+            props.Burst(s.at,-Up,4,new(Grimoire.Hole,SpellDamage.Collapse,s.power));
             for(int j=0;j<hunt.Count;j++)
             {
                 var m=hunt.At(j);
@@ -295,8 +269,7 @@ internal sealed partial class Abyss
                     p.y<floor.y-.6f || p.y>floor.y+height)continue;
                 Hit(m,-Up*22,SpellDamage.Crush,s.power);
             }
-            BreakAt(point,-Up*16*s.power,CrushRadius,height);
-            if(point.y-floor.y>1.1f)paving?.Break(floor,-Up);
+            BreakAt(point,-Up*16*s.power,new(Grimoire.Crush,SpellDamage.Crush,s.power),CrushRadius,height);
             Bodies(mid,height*.5f+CrushRadius);
             foreach(var b in loose)
             {
@@ -321,20 +294,13 @@ internal sealed partial class Abyss
                 s.stage=1;
                 Sound(WorldAudio.Cue.WingAir,s.at,.74f,.74f);
             }
-            // Reach the trunk when the hot front arrives. Spread coincident
-            // felling over successive frames to limit mesh cutting costs.
-            for(int j=s.trees.Count-1;j>=0;j--)
+            // Burn the newly reached annulus once as the hot front passes.
+            if(r>=s.travel+.66f || s.travel<10.7f && t>1.62f)
             {
-                var tree=s.trees[j];
-                var trunk=tree.obj.transform.position+Up*.86f;
-                var wave=Flat(trunk-s.at);
-                if(wave.sqrMagnitude>r*r)continue;
-                s.trees.RemoveAt(j);
-                if(!tree.obj.activeSelf || Abs(trunk.y-s.at.y)>5.4f)continue;
-                if(Physics.Linecast(s.at+Up*1.3f,trunk,out var block,Scenery,QueryTriggerInteraction.Ignore)
-                    && block.collider!=tree.shape && block.collider!=tree.crown)continue;
-                props.HitTree(tree.shape,trunk,wave.normalized*s.power);
-                break;
+                var wave=new SpellLoad(Grimoire.Crown,Lerp(SpellDamage.Crown,SpellDamage.CrownEdge,r/11),s.power);
+                props.Burst(s.at+Up*.84f,Vector3.zero,r,wave,ground:false,inner:s.travel==0?-1:s.travel);
+                props.GroundImpact(s.at,r,wave);
+                s.travel=r;
             }
             for(int j=0;j<hunt.Count;j++)
             {
@@ -373,7 +339,7 @@ internal sealed partial class Abyss
             if(front>=4+s.stage*5 && s.stage<5)
             {
                 s.stage++;
-                paving?.Break(s.at,s.dir);
+                props.Burst(s.at+Up*.4f,Up,3.43f,new(Grimoire.Reverse,SpellDamage.Reverse,s.power));
                 Split(s.at+Up*1.5f,Up*17,2.6f);
                 Sound(WorldAudio.Cue.Chitin,s.at,.37f,.67f+s.stage*.068f);
             }
@@ -423,8 +389,9 @@ internal sealed partial class Abyss
                 s.stage=j+1;
                 props.reactions.Touch(Grimoire.Magma,p+Up*.3f,s.power,cast:s.stroke);
                 Sound(WorldAudio.Cue.StoneBlow,p,.51f,.79f+j*.081f);
-                if(j==0)BreakAt(p,Up*11*s.power,2);
-                else paving?.Break(p,Up);
+                var packet=new SpellLoad(Grimoire.Magma,SpellDamage.Magma,s.power);
+                if(j==0)BreakAt(p,Up*11*s.power,packet,2);
+                else props.Burst(p+Up*.17f,Up,2.47f,packet);
                 for(int i=0;i<hunt.Count;i++)
                 {
                     var m=hunt.At(i);

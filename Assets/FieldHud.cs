@@ -18,10 +18,11 @@ public sealed partial class Courtyard
         ui.pointer=mouse==null?new(-100,-100):Point(mouse);
         if(Paused)
         {
-            Box(0,0,w,h,A(Void,.64f));
+            if(panel!=Overlay.Meditation)Box(0,0,w,h,A(Void,.64f));
             GUI.matrix*=Matrix4x4.Translate(PageOffset);
             ui.pointer-=PageOffset;
-            DrawPanel();
+            if(panel==Overlay.Meditation)DrawMeditation();
+            else DrawPanel();
         }
         else if(combat.Dead)DrawDefeat(w,h);
         else
@@ -69,15 +70,17 @@ public sealed partial class Courtyard
         }
         else
         {
-            float fraction=game.Mastered?1:game.xp/(float)game.ToNext;
+            float fraction=game.Mastered?1:Clamp01(game.xp/(float)game.ToNext);
             Box(91,79,226,4,A(Void,.83f));Box(92,80,224*fraction,2,Gold);
             string counter=game.Mastered?"Master of the four schools":$"{game.xp} / {game.ToNext} XP";
             ui.Type(91,85,game.Mastered?226:153,counter,13,Paper,shadow:true);
             if(!game.Mastered && Since(xpAt)<3.28f)ui.Type(218,85,98,"+"+gained+" XP",14,Gold,MiddleRight,false,true);
-            if(game.Free>0)
+            if(game.Potential>game.level || game.Free>0)
             {
                 ui.Icon(new(37,124),19,Insignia.Point,Gold);
-                ui.Type(55,111,282,game.Free+(game.Free==1?" point":" points")+" available     G   Grimoire",15,Gold,shadow:true);
+                string hint=game.Potential>game.level?"X    Meditate to reach level "+game.Potential:
+                    "X    Meditate to spend "+game.Free+(game.Free==1?" point":" points");
+                ui.Type(55,111,286,hint,15,Gold,shadow:true);
             }
         }
     }
@@ -265,8 +268,8 @@ public sealed partial class Courtyard
         else if(!game.practice && hearths.Near>=0)
         {
             int spot=hearths.Near;
-            string action=spot==Hearthfires.Summit?game.Aligned?"Revisit":"Align":
-                game.Lit(spot)?"Rest and revive common foes":"Kindle";
+            string action=spot==Hearthfires.LensStop?game.Aligned?"Revisit":"Align":
+                game.Lit(spot)?"Meditate and revive common foes":"Kindle";
             Prompt(h-172,"E    "+action+"    /    "+Hearthfires.Name(spot),Gold);
         }
         else if(!game.practice && bells.Near>=0 && !game.Rung(bells.Near))
@@ -290,7 +293,7 @@ public sealed partial class Courtyard
             if(eventText)title+="     ·     "+notice;
             ui.Type(0,top+5,w,title,eventText?22:29,Gold,MiddleCenter,true,true);
             string points=game.Free==1?"1 point available":game.Free+" points available";
-            ui.Type(0,top+45,w,points+"     /     G    Grimoire",16,Paper,MiddleCenter,false,true);
+            ui.Type(0,top+45,w,game.Free>0?points+"     /     X    Meditate":"G    Grimoire",16,Paper,MiddleCenter,false,true);
         }
         else if(Since(noticeAt)<3.8f)Prompt(h*.284f,notice,Gold);
         else if(SpellClock.Now-flashNotice<2.6f)Prompt(h*.284f,elements.Dim?"Reduced lightning flashes":"Full lightning flashes",Paper);

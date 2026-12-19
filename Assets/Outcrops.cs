@@ -10,11 +10,12 @@ internal sealed partial class Marches
     sealed class RockFace
     {
         readonly Batch rock=new(),grit=new();
+        readonly System.Collections.Generic.List<Structures.Seam> deposits=new();
         readonly Vector3[] rim=new Vector3[10],course=new Vector3[27];
         float highest;
         internal void Deposit(float x,float z,float radius,float height,float yaw,bool sand,bool gravel=false)
         {
-            if(x-radius<West || x+radius>East || z-radius<South || z+radius>North)return;
+            if(x-radius<CoreWest || x+radius>CoreEast || z-radius<CoreSouth || z+radius>North)return;
             if(Reserved(x,z,radius*1.26f) || RoadDistance(x,z)<(gravel?1.42f:3.7f+radius*1.43f))return;
             if(Abs(x+250)<14+radius && Abs(z+126)<20+radius || Abs(x-234)<11+radius && Abs(z+130)<12+radius ||
                 Abs(x-236)<13+radius && Abs(z+397)<16+radius || Abs(x+244)<14+radius && Abs(z+394)<16+radius)return;
@@ -27,6 +28,7 @@ internal sealed partial class Marches
             float rake=sand?Range(-.28f,.28f):Range(-.63f,.63f);
             int n=gravel?5:Range(6,10);
             var mesh=gravel?grit:rock;
+            int start=mesh.v.Count,first=mesh.tris.Count;
             if(mesh.v.Count>64000)return;
             var offset=new Vector3(Cos(yaw),0,Sin(yaw));
             var across=Vector3.Cross(offset,Vector3.up);
@@ -111,21 +113,25 @@ internal sealed partial class Marches
             Add(cap+Vector3.up*(height*(1.021f+.044f*Sin(x))),1.11f,1);
             for(int j=0;j<count;j++)Triangle(top-count+j,top,top-count+(j+1)%count);
             highest=Max(highest,height);
+            if(!gravel)deposits.Add(new(mesh.v,start,first,mesh.tris.Count));
         }
 
-        internal void Finish(Transform root,Material material)
+        internal void Finish(Transform root,Material material,Structures buildings=null)
         {
             if(rock.v.Count>0)
             {
                 var ledge=rock.Build("Bedrock",material,highest>5?15:14);
                 ledge.transform.SetParent(root,false);
                 ledge.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.On;
-                ledge.AddComponent<MeshCollider>();
+                if(buildings!=null)buildings.RegisterBed(ledge,deposits);
             }
             if(grit.v.Count>0)
             {
                 var chips=grit.Build("Scree",material,9);
                 chips.transform.SetParent(root,false);
+                var mask=new MaterialPropertyBlock();
+                mask.SetFloat("_Scree",1);
+                chips.GetComponent<MeshRenderer>().SetPropertyBlock(mask);
                 chips.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
             }
         }
@@ -143,8 +149,8 @@ internal sealed partial class Marches
         var saved=state;
         InitState(48119);
         var root=new GameObject("Faults and scree").transform;
-        for(int u=(int)West;u<East;u+=TileSize)
-        for(int v=(int)South;v<North;v+=TileSize)
+        for(int u=(int)CoreWest;u<CoreEast;u+=TileSize)
+        for(int v=(int)CoreSouth;v<North;v+=TileSize)
         {
             bool core=u>=-144 && u<144 && v>=-392;
             if(core)continue;
@@ -178,7 +184,7 @@ internal sealed partial class Marches
                     bed.Deposit(a,b,w,w*Range(.4f,.94f),yaw+Range(-.74f,.44f),sand,true);
                 }
             }
-            bed.Finish(root,stonework);
+            bed.Finish(root,stonework,props.buildings);
         }
         // Exposed shoulders above the deer track and the south face, plus
         // the red sandstone palisade beyond the buried procession.
@@ -209,7 +215,7 @@ internal sealed partial class Marches
                         height*(.32f+.14f*Sin(a)),yaw+.34f*Cos(a),red);
                 }
             }
-            cliff.Finish(root,stonework);
+            cliff.Finish(root,stonework,props.buildings);
         }
         state=saved;
     }

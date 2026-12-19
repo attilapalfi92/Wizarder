@@ -79,7 +79,8 @@ internal sealed partial class Reactions
     readonly Burst[] bursts=new Burst[16];
     readonly int[] spent=new int[128];
     readonly Hunt hunt;
-    readonly WorldAudio audio;
+    internal readonly WorldAudio audio;
+    internal Breakables world;
     readonly Transform camera;
     readonly SpellMesh light,ice;
     readonly TempestSurface veil=new();
@@ -228,6 +229,10 @@ internal sealed partial class Reactions
             if(lift!=0)m.Lift(lift);
             if(stun>0)m.Restrain(stun);
         }
+        // Scenery shares pulse timings and the depth bonus of the chain.
+        bool pull=b.id is Tide or Spiral || b.id==Nova && pulse==0;
+        var thrust=b.id==Rift && pulse>0?Vector3.down:Vector3.up*.74f;
+        world?.Burst(b.at,thrust,radius,new SpellLoad(-1,damage),inward:pull);
     }
     internal void Tick()
     {

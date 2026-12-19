@@ -138,6 +138,7 @@ internal sealed partial class Structures
         body.angularVelocity=Vector3.zero;
         Debris.Inherit(body,parent);
         Debris.Strike(body,block.box.ClosestPoint(point),wave);
+        Track(block.box,s,0);
         body.WakeUp();
         lastRelease=Time.time;
         ReleasedBlocks++;
@@ -272,7 +273,9 @@ internal sealed partial class Structures
                 box.center+=Vector3.up*(gap*.5f);
             }
             fall.floors.Add((s,pose));
-            foreach(var next in s.above)Add(next);
+            foreach(var next in s.above)
+                if(next.cells==null)Collapse(next,point,Vector3.zero);
+                else Add(next);
         }
         Add(foot);
         var body=fall.body=root.AddComponent<Rigidbody>();

@@ -6,8 +6,9 @@ using static UnityEngine.Mathf;
 internal sealed class Hearthfires
 {
     internal static readonly Vector2 Lens=new(-12,-648);
-    internal static int Summit=>Marches.Hearths.Length;
-    readonly Transform[] bases=new Transform[Summit+1],rings=new Transform[Summit+1];
+    internal const int Summit=10; // Stable compass index after the ten guardians
+    internal static int LensStop=>Marches.Hearths.Length;
+    readonly Transform[] bases=new Transform[LensStop+1],rings=new Transform[LensStop+1];
     readonly SpellMesh glints;
     static readonly Vector3 Up=Vector3.up;
     static Vector3 Arm(float a)=>new(Cos(a),0,Sin(a));
@@ -18,10 +19,10 @@ internal sealed class Hearthfires
     internal int Near {get;private set;}=-1;
     internal static Vector3 At(int i)
     {
-        var q=i==Summit?Lens:Marches.Hearths[i];
+        var q=i==LensStop?Lens:Marches.Hearths[i];
         return new(q.x,Marches.Height(q.x,q.y),q.y);
     }
-    internal static string Name(int i)=>i<0?"High Court of Orra":i==Summit?"The Last Lens":Marches.HearthNames[i];
+    internal static string Name(int i)=>i<0?"High Court of Orra":i==LensStop?"The Last Lens":Marches.HearthName(i);
     internal Hearthfires(Transform eye)
     {
         glints=new SpellMesh("Arc",eye);
@@ -52,7 +53,7 @@ internal sealed class Hearthfires
         dial.Seam(f=>new Vector3(Cos(Tau*f),.26f*Sin(Tau*f),.81f*Sin(Tau*f))*.47f,44,.018f,brass,6);
         for(int i=0;i<bases.Length;i++)
         {
-            float size=i==Summit?2.18f:1;
+            float size=i==LensStop?2.18f:1;
             var pos=At(i);
             var basis=bases[i]=i==0?seat.Mount(null,pos,surface,"Hearth"):Object.Instantiate(bases[0]);
             var ring=rings[i]=i==0?dial.Mount(null,pos,surface,"Astrolabe"):Object.Instantiate(rings[0]);
@@ -76,7 +77,8 @@ internal sealed class Hearthfires
         Near=-1;
         for(int i=0;i<bases.Length;i++)
         {
-            var p=bases[i].position;
+            var p=At(i);
+            if(bases[i].position!=p)bases[i].position=p;
             float d=(player-p).sqrMagnitude;
             bool close=d<89*89;
             if(bases[i].gameObject.activeSelf!=close)
@@ -85,7 +87,7 @@ internal sealed class Hearthfires
                 rings[i].gameObject.SetActive(close);
             }
             if(d>178*178)continue;
-            bool final=i==Summit;
+            bool final=i==LensStop;
             if(d<(final?18f:10.24f))Near=i;
             bool lit=final?data.Aligned:data.Lit(i);
             var color=lit?new Color(.089f,.93f,1.57f):new Color(2.06f,.63f,.086f);

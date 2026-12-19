@@ -95,6 +95,17 @@ internal sealed class Stone
         Object.Destroy(mesh);
     }
 
+    // An impact through the centre consumes a chip that can no longer
+    // split. A suspended shard waits for release. Grazing planar attacks
+    // still use Split below, so a missed cut never erases a whole stone.
+    internal bool Shatter(Vector3 axis,Vector3 wave,List<Stone> output,Vector3 contact)
+    {
+        if(body.isKinematic && !anchored)return false;
+        if(output.Count<32 && Split(new Plane(axis,body.worldCenterOfMass),wave,output,contact))return true;
+        Remove();
+        return true;
+    }
+
     internal bool Split(Plane world, Vector3 wave, List<Stone> output, Vector3? contact=null)
     {
         if(body.isKinematic && !anchored)return false; // Temporarily suspended.

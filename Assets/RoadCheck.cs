@@ -104,20 +104,14 @@ public sealed partial class Courtyard
         yield return Run(0,-19);
         Verify(Player.z< -17 && Player.z> -22,"sprint through the gate");
         yield return Fight(husk);
-        Verify(!husk.Alive && game.level>=2 && game.Free>0,"kill a roaming husk and gain a level");
-        yield return PressKey(Key.G);
-        yield return Frame(tap:true,button:StudyPoint(Lance));
-        yield return Frame();
-        yield return PressKey(Key.Enter);
-        yield return PressKey(Key.G);
-        Verify(game.Knows(Lance) && game.selected==Lance && game.slots[1]==Lance,"spend the first point on fire");
+        Verify(!husk.Alive && game.level==1 && game.Free==0,"the first two foes no longer buy a level");
         yield return Run(-6,-31);
         // Pass between the crag and the road to get a view of the patrol.
         yield return Run(-6,-38);
         Verify(Player.z< -28,"turn down the western shoulder of the road");
         if(!window)Capture("RoadApproach",tick:false);
-        yield return Fight(hunt.At(12),true);
-        Verify(!hunt.At(12).Alive && (game.reactions&1)!=0,"alternate right and left clicks to scald a third foe");
+        yield return Fight(hunt.At(12));
+        Verify(!hunt.At(12).Alive,"clear the western pilgrim with water");
         yield return Run(1,-39);
         var foe=hunt.At(16);
         Vector3 home=foe.home;
@@ -134,14 +128,41 @@ public sealed partial class Courtyard
         yield return Sit(27);
         Verify(incoming && dodge && before==combat.Health,"dodge a committed attack during actual pursuit");
         int kills=game.slain;
-        yield return Fight(foe,true);
-        yield return Fight(hunt.At(17),true);
+        yield return Fight(foe);
+        yield return Fight(hunt.At(17));
         Verify(!combat.Dead && game.slain>=kills+2,"survive a two-opponent pull");
+        yield return Run(-16,-49,3);
+        yield return Fight(hunt.At(20));
+        yield return Run(-24,-40,3);
+        yield return Fight(hunt.At(14));
+        yield return Fight(hunt.At(15));
+        Verify(!combat.Dead && game.Potential>=2 && game.level==1 && game.Free==0,
+            "eight real kills bank the first level without granting it on the road");
         var camp=Marches.Hearths[0];
-        yield return Run(camp.x,camp.y,2.6f);
+        yield return Run(-12,-56,2);
+        yield return Run(-11,-73,2);
+        yield return Run(camp.x,camp.y,2.3f);
         if(journal.Prompt!=null){yield return PressKey(Key.E);yield return PressKey(Key.Tab);}
         yield return PressKey(Key.E);
         Verify(!combat.Dead && game.Lit(0) && game.camp==0,"reach and light the Western Graves hearth");
+        for(int k=0;k<540 && InBattle;k++)yield return Frame();
+        yield return PressKey(Key.X);
+        for(int k=0;k<360 && !Seated && Meditating;k++)yield return Frame();
+        Verify(Seated && game.level>=2 && game.Free>0 && guard.Alive && husk.Alive,
+            "meditate at the western hearth to gain a level and revive the road patrols");
+        if(!Seated){Application.Quit(1);yield break;}
+        yield return PressKey(Key.G);
+        yield return Frame(tap:true,button:StudyPoint(Lance));yield return Frame();
+        yield return PressKey(Key.Enter);
+        yield return PressKey(Key.G);yield return PressKey(Key.X);
+        for(int k=0;k<360 && Meditating;k++)yield return Frame();
+        Verify(!Paused && game.Knows(Lance) && game.selected==Lance && game.slots[1]==Lance,
+            "spend the first point on fire and stand");
+        yield return Run(-11,-73,2);
+        yield return Run(-12,-56,2);
+        yield return Run(-16,-49,3);
+        yield return Fight(hunt.At(20),true);
+        Verify(!hunt.At(20).Alive && (game.reactions&1)!=0,"alternate right and left clicks to scald a returning foe");
         yield return Sit(60);
         Verify(files.Read(files.Slot) is Journey saved && saved.Knows(Lance) && saved.camp==0 &&
             saved.level==game.level && saved.slain==game.slain,"run persists to isolated save");

@@ -45,6 +45,7 @@ Shader "Wizarder/Meadow"
        extent*=1-smoothstep(.31,.45,(_Extent.w-land.r)*land.a);
        extent*=1-smoothstep(1-rand.z,1.14-rand.z,snow*1.43+sand*1.13+forest*.26);
        extent*=1-smoothstep(44,52,anchor.y);
+       extent*=1-smoothstep(.29,.53,GroundScar(anchor));
        float sway=sin(_Time.y*2.1+dot(anchor.xz,float2(1.35,.67)));
        float3 card=p-float3(root.x,0,root.y);
        card.x+=tip*(.052*sway+.029*sin(anchor.z*.15+_Time.y));

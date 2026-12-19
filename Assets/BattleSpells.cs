@@ -25,7 +25,6 @@ internal sealed partial class BattleSpells
     readonly Transform eye;
     readonly WorldAudio audio;
     readonly Breakables props;
-    readonly Paving paving;
     readonly List<Stone> stones;
     readonly Reactions reactions;
     readonly Hunt hunt;
@@ -39,7 +38,7 @@ internal sealed partial class BattleSpells
 
     internal BattleSpells(Transform eye,Breakables props,Paving paving,List<Stone> stones,WorldAudio audio)
     {
-        this.eye=eye;this.props=props;this.audio=audio;this.paving=paving;this.stones=stones;
+        this.eye=eye;this.props=props;this.audio=audio;props.paving??=paving;this.stones=stones;
         hunt=props.hunt;reactions=props.reactions;
         arc=new SpellMesh("Arc",eye,true);frost=new SpellMesh("Rime",eye);
         skin=new SpellMesh("StarIron",eye);
@@ -131,6 +130,7 @@ internal sealed partial class BattleSpells
         {
             Radial(s,origin,3.8f,SpellDamage.Orbit,-5.8f,1.52f);
             MoveLoose(origin,3.8f,-5);
+            props.Burst(origin,-s.dir,3.8f,new(Orbit,SpellDamage.Orbit,s.power));
         }
         else if(mob!=null)
         {
@@ -139,8 +139,9 @@ internal sealed partial class BattleSpells
         }
         else if(surface.attachedRigidbody is Rigidbody body && !body.isKinematic)
             Debris.Strike(body,s.at,s.dir*(s.art==Lance?3.6f:1.86f));
-        if(mob==null && (s.art==Lance || s.art==Razor))
-            props.HitTree(surface,s.at,s.dir);
+        if(mob==null && s.art!=Orbit)
+            props.Focus(surface,s.at,s.dir,new(s.art,s.art switch {
+                Lance=>SpellDamage.Lance,Razor=>SpellDamage.Razor,_=>SpellDamage.Spring},s.power));
         reactions.Touch(s.art,origin,s.power,mob,s.art==Orbit?3.8f:0,s.stroke);
         audio.Play(s.art switch {
             Spring=>WorldAudio.Cue.StepGrass,Lance=>WorldAudio.Cue.StoneBlow,
@@ -217,17 +218,14 @@ internal sealed partial class BattleSpells
         float radius=star?7.4f:4.1f;
         Radial(s,mid,radius,star?SpellDamage.Meteor:SpellDamage.Brand,star?10:6,star?7:4);
         MoveLoose(mid,radius,star?12:5);
+        props.Burst(s.at,s.dir,radius,new(s.art,star?SpellDamage.Meteor:SpellDamage.Brand,s.power),splitStones:!star);
         if(star)
         {
-            props.buildings.Blast(s.at,s.dir);
-            props.Blast(s.at,s.dir);
-            paving.Break(s.at,s.dir);
-            for(int i=stones.Count-1;i>=0 && stones.Count<32;i--)
+            for(int i=stones.Count-1;i>=0;i--)
             {
                 var stone=stones[i];
                 if(!stone.body || (stone.body.worldCenterOfMass-mid).sqrMagnitude>24)continue;
-                if(stone.Split(new Plane((Up+s.dir*.5f).normalized,stone.body.worldCenterOfMass),
-                    s.dir*9,stones,s.at))stones.RemoveAt(i);
+                if(stone.Shatter((Up+s.dir*.5f).normalized,s.dir*9,stones,s.at))stones.RemoveAt(i);
             }
         }
         reactions.Touch(s.art,mid,s.power,area:radius,cast:s.stroke);
@@ -254,7 +252,10 @@ internal sealed partial class BattleSpells
             Contact=s.at;
             Radial(s,at,RainRadius,SpellDamage.Rain,0,0,1.62f);
             if(!Physics.Raycast(at,Up,7,Cover,Ignore))
+            {
+                props.Burst(at,-Up,RainRadius,new(Rain,SpellDamage.Rain,s.power));
                 reactions.Touch(s.art,at,s.power,area:RainRadius,cast:s.stroke);
+            }
             audio.Play(WorldAudio.Cue.Chitin,at,.39f,1.22f-.054f*s.pulses);
         }
     }
@@ -276,6 +277,7 @@ internal sealed partial class BattleSpells
         if(front>=WaveRange)
         {
             s.impact=s.age;
+            props.Burst(s.start,s.dir,WaveRange,new(Thunder,SpellDamage.Thunder,s.power),cone:.74f,ground:false);
             if(Physics.Raycast(s.start,s.dir,out var h,WaveRange,Cover,Ignore))
             {
                 reactions.Touch(s.art,h.point+h.normal*.11f,s.power,cast:s.stroke);

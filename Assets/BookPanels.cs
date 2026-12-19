@@ -101,6 +101,16 @@ public sealed partial class Courtyard
         int y=(keys.downArrowKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame?1:0)-
               (keys.upArrowKey.wasPressedThisFrame || keys.wKey.wasPressedThisFrame?1:0);
         if(mouse.scroll.y.ReadValue()!=0)y=mouse.scroll.y.ReadValue()>0?-1:1;
+        if(panel==Overlay.Meditation)
+        {
+            ReadMeditation(keys,p,press,confirm,keys.escapeKey.wasPressedThisFrame);return;
+        }
+        if(!game.practice && keys.xKey.wasPressedThisFrame && panel is Overlay.Studies or Overlay.Pairs or Overlay.Chart)
+        {
+            if(Seated)SetPanel(Overlay.Meditation);
+            else BeginMeditation();
+            return;
+        }
         if(back)
         {
             SetPanel(panel switch {
@@ -108,7 +118,7 @@ public sealed partial class Courtyard
                 Overlay.Hunts=>Overlay.Chart,_=>Overlay.Field});
             return;
         }
-        if(keys.f12Key.wasPressedThisFrame && !combat.Dead)
+        if(keys.f12Key.wasPressedThisFrame && !combat.Dead && !Meditating)
         {
             if(panel==Overlay.Review)SetPanel(Overlay.Field);
             else EnterYard();
@@ -119,7 +129,8 @@ public sealed partial class Courtyard
         {
             if(g || press && studiesTab.Contains(p)){SetPanel(g && panel==Overlay.Studies?Overlay.Field:Overlay.Studies);return;}
             if(c || press && pairTab.Contains(p)){SetPanel(c && panel==Overlay.Pairs?Overlay.Studies:Overlay.Pairs);return;}
-            if(!game.practice && (m || press && mapTab.Contains(p))){SetPanel(m && panel==Overlay.Chart?Overlay.Field:Overlay.Chart);return;}
+            if(Seated && press && mapTab.Contains(p)){SetPanel(Overlay.Meditation);return;}
+            if(!game.practice && !Meditating && (m || press && mapTab.Contains(p))){SetPanel(m && panel==Overlay.Chart?Overlay.Field:Overlay.Chart);return;}
         }
         switch(panel)
         {
@@ -150,7 +161,11 @@ public sealed partial class Courtyard
                         }
                         focusStudy=id;doubleClick=Time.unscaledTime;return;
                     }
-                    if(refundAction.Contains(p) && NearHearth && !InBattle && !game.practice)
+                    if(refundAction.Contains(p) && !game.practice && !Seated)
+                    {
+                        BeginMeditation();return;
+                    }
+                    if(refundAction.Contains(p) && Seated && NearHearth && !InBattle && !game.practice)
                     {
                         SetPanel(Overlay.Refund);return;
                     }
@@ -183,7 +198,7 @@ public sealed partial class Courtyard
                 }
                 if(right && land.Contains(p))SetWaypoint(p);
                 else if(keys.backspaceKey.wasPressedThisFrame && game.pin!=0)Track(0);
-                else ChartInput(p,press,confirm,y,x);
+                else ChartInput(mouse,keys,p,press,confirm,y,x);
                 break;
             case Overlay.Hunts:
                 if(confirm || press && yesAction.Contains(p))ChangeHunts();
@@ -211,7 +226,7 @@ public sealed partial class Courtyard
             ui.Type(34,19,415,panel==Overlay.Chart?"The Marches":panel==Overlay.Pairs?"Elemental reactions":"The Grimoire",31,Paper,MiddleLeft,true);
             ui.Button(studiesTab,"G    Studies",panel==Overlay.Studies);
             ui.Button(pairTab,"C    Reactions",panel==Overlay.Pairs);
-            if(!game.practice)ui.Button(mapTab,"M    Map",panel==Overlay.Chart);
+            if(!game.practice)ui.Button(mapTab,Seated?"X    Rest":"M    Map",panel==Overlay.Chart);
             ui.Type(897,27,169,Reviewing?"Developer yard":game.practice?"Proving ground":$"Lv {game.level}   ·   {game.Free} "+(game.Free==1?"point":"points"),16,Gold,MiddleCenter);
             ui.Button(closePage,"Esc");
             Box(29,78,1141,1,A(Copper,.67f));
@@ -399,7 +414,8 @@ public sealed partial class Courtyard
     {
         int id=focusStudy;
         bool stat=id==Power || id==Speed,known=game.Knows(id);
-        bool available=game.Available(id),canBuy=available && game.Free>=game.Price(id) && !game.practice;
+        bool available=game.Available(id),canBuy=available && game.Free>=game.Price(id) && !game.practice && Seated;
+        bool canStudy=!game.practice && !known && available && !Seated && CanTravel;
         int price=game.Price(id),slot=game.SlotOf(id);
         Color ink=stat?id==Power?Rust:Glow:Ink[School[id]];
         string school=stat?"All schools":Names[School[id]];
@@ -425,13 +441,14 @@ public sealed partial class Courtyard
             info=(id==Power?$"{craft.Power}%  →  {PowerValue(game.power+1)}%":$"{craft.Speed}%  →  {SpeedValue(game.speed+1)}%")+"     ·     "+info;
         ui.Say(new(890,407,272,75),info,16,known || canBuy?Gold:Muted,MiddleCenter,false,true);
         string verb=known?id==game.selected?"Equipped    ·    Return":"Equip":Reviewing&&!stat?"F12    Developer yard":!available?stat?"At maximum":"Locked":
-            game.practice?id==Power?"Adjust with − and +":"Adjust with [ and ]":canBuy?stat?"Raise rank":"Learn spell":
+            game.practice?id==Power?"Adjust with − and +":"Adjust with [ and ]":!Seated?InBattle?"Leave combat to study":"Meditate to study":canBuy?stat?"Raise rank":"Learn spell":
             "Need "+(price-game.Free)+(price-game.Free==1?" more point":" more points");
-        ui.Button(learnAction,verb,canBuy || known,canBuy || known,ink,18);
+        ui.Button(learnAction,verb,canBuy || known || canStudy,canBuy || known || canStudy,ink,18);
         if(!game.practice)
         {
             bool safe=NearHearth && !InBattle;
-            ui.Button(refundAction,safe?"Return all points":InBattle?"Leave combat to reset":"Reset at a hearth",false,safe);
+            if(!Seated)ui.Button(refundAction,InBattle?"Leave combat to meditate":"X    Meditate",false,CanTravel);
+            else ui.Button(refundAction,safe?"Return all points":"Reset at a hearth",false,safe);
         }
         else ui.Type(886,567,278,Reviewing?"F12    Change active spells":"All spells learned",15,Gold,MiddleCenter);
     }
@@ -497,8 +514,8 @@ public sealed partial class Courtyard
         Row(0,6,"Hold right, aim","Release to select on the spell wheel");
         Row(0,7,"Scroll","Cycle forward or back");
         Row(0,8,"1 – 0    /    Q","Select a binding or the learned blade");
-        Row(0,9,"E","Collect, kindle, rest or align the Lens");
-        Row(1,0,"G","Study spells, improve stats and bind keys");
+        Row(0,9,"E","Collect, kindle, meditate or align the Lens");
+        Row(1,0,"X    /    G","Meditate to level up. Study or bind spells.");
         Row(1,1,"G    then    C","Learn reactions and track wayside bells");
         Row(1,2,"M","Track guardians or travel to lit hearths");
         Row(1,3,"Tab    /    F8","Read your journal or visit the bestiary");
@@ -511,7 +528,7 @@ public sealed partial class Courtyard
         ui.Button(steeringOption,game.followView?"T    Moving follows the camera":"T    Hold a direction to look around",game.followView,true,Gold,16);
         ui.Button(lightningOption,elements.Dim?"F10    Reduced lightning flashes":"F10    Full lightning flashes",elements.Dim,true,Gold,16);
         ui.Type(44,600,1110,"The road to Starfall",21,Gold,MiddleCenter,true);
-        ui.Say(new(81,633,1038,75),"Hunt the walking dead on the south road and learn a second school. Stronger foes resist weak spells. Amber arrows point to attackers outside your view. Defeat the Keeper at Starfall and use the Last Lens beyond the tower. Every other guardian is optional.",16,Paper,MiddleCenter,false,true);
+        ui.Say(new(81,633,1038,75),"Hunt the walking dead on the south road. Outside combat, press X to meditate. Health returns, common foes revive and stored XP becomes levels. Press G while seated to learn spells or improve power and speed. Each new level gives one point.",16,Paper,MiddleCenter,false,true);
     }
     int Defeated
     {

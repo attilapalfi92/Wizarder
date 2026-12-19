@@ -108,8 +108,8 @@ internal sealed class Elements
         if(!s.contact)return;
         var body=target.attachedRigidbody;
         if(body && !body.isKinematic)Debris.Strike(body,hit.point,s.dir*(s.kind==0?1.6f:3.1f));
-        else if(target.gameObject.layer!=12)props.HitTree(target,s.at,s.dir);
         var spec=Book[s.kind];
+        if(s.solid)props.Focus(target,s.at,s.dir,new SpellLoad(s.kind==0?Grimoire.Rime:Grimoire.Sky,spec.damage,s.power));
         if(s.kind==0)
         {
             hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir,1.85f);

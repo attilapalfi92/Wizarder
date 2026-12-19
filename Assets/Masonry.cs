@@ -87,7 +87,13 @@ internal sealed partial class Masonry
                 arcade.Cloister(rot);
                 props.buildings.Register(arcade.Build("Cloister",mat),9);
             }
-            Railing(rot,side==2);
+            foreach(int sign in new[]{-1,1})
+            for(int bay=0;bay<(side==2?3:4);bay++)
+            {
+                var rail=new Masonry();
+                rail.Railing(rot,side==2,sign,bay);
+                props.buildings.Register(rail.Build("Court railing",mat),2);
+            }
             for(int k=-4;k<=4 && side!=2;k++)
             {
                 if((side==1 || side==3) && (side==1?k:-k)>1) continue;
@@ -105,7 +111,7 @@ internal sealed partial class Masonry
         }
         for(int i=0;i<Lamps.Length;i++) new Masonry().Gaslight(mat,props,i);
         foreach(var region in Relics(mat,props).Populate())yield return region;
-        var world=Build("Cathedral close",mat);
+        var world=new GameObject("Cathedral close");
         void Barrier(Vector3 pos,Vector3 size)
         {
             var collider=world.AddComponent<BoxCollider>();
@@ -115,11 +121,5 @@ internal sealed partial class Masonry
         // Continue the foundation under the surrounding abbeys and
         // watchtowers, up to the edge of the landscape at z = -8.
         Barrier(new(0,-.38f,26),new(104,.4f,68));
-        foreach(int sign in new[]{-1,1})
-        {
-            Barrier(new(8*sign,1,0),new(.86f,2,16));
-            Barrier(new(4.9f*sign,1,-8),new(6.2f,2,.86f));
-        }
-        Barrier(new(0,1,8),new(16,2,.86f));
     }
 }

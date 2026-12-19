@@ -65,7 +65,7 @@ public sealed partial class Courtyard
         void Rim(Vector2 p,Vector3 outward)
         {
             var at=Ground(p)-outward*1.43f;
-            at.y=189;
+            at.y=493;
             Verify(Physics.Raycast(at,outward,out var hit,2.6f) && hit.collider.name=="Mountain pass limits",
                 "missing mountain boundary "+p);
         }
@@ -75,7 +75,7 @@ public sealed partial class Courtyard
             float x=Lerp(Marches.West,Marches.East,t),z=Lerp(Marches.South,Marches.North,t);
             Rim(new(Marches.West,z),Vector3.left);Rim(new(Marches.East,z),Vector3.right);
             Rim(new(x,Marches.South),Vector3.back);
-            if(Abs(x)>8)Rim(new(x,Marches.North),Vector3.forward);
+            if(Abs(x)>18.2f)Rim(new(x,Marches.North),Vector3.forward);
         }
         // Check the render seam separately from the high collision fence.
         // Every playable metre, including the four corners, must be shared.
@@ -114,7 +114,7 @@ public sealed partial class Courtyard
             Verify(Vector3.Dot(p-end,outward)<0 && p.y>Marches.Height(p.x,p.z)-.23f,
                 "walked through the rim at "+p);
         }
-        Approach(new(12,Marches.North),Vector3.forward);
+        Approach(new(24,Marches.North),Vector3.forward);
         Approach(new(-12,Marches.South),Vector3.back);
         Approach(new(Marches.East,-311),Vector3.right);
         Approach(new(Marches.West,-311),Vector3.left);
@@ -139,7 +139,7 @@ public sealed partial class Courtyard
             Vector3 p=Ground(new(x,z));
             float delta=float.PositiveInfinity;
             foreach(var hit in Physics.RaycastAll(p+Vector3.up,Vector3.down,2,1))
-                if(hit.collider.name=="Downland")delta=Min(delta,Abs(p.y-hit.point.y));
+                if(hit.collider.name is "Downland" or "Mountain ways")delta=Min(delta,Abs(p.y-hit.point.y));
             Verify(delta<.008f,"terrain and contact disagree "+p+" by "+delta);
             largestError=Max(largestError,delta);
             visits++;

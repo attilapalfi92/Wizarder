@@ -52,6 +52,7 @@ public sealed partial class Courtyard
                 case "-grimoireCheck":return Run(GrimoireCheck());
                 case "-spellCheck":return Run(SpellCheck());
                 case "-physicsCheck":return Run(PhysicsCheck());
+                case "-ruinCheck":return Run(RuinCheck());
                 case "-resetCheck":return Run(ResetCheck());
                 case "-tourCheck":return Run(TourCheck(),45);
                 case "-ridgeCheck":return Run(TourCheck(true),45);
@@ -73,6 +74,14 @@ public sealed partial class Courtyard
                 case "-reactionCheck":return Run(ReactionCheck(),60);
                 case "-artsCheck":return Run(ArtsCheck(),45);
                 case "-realmCheck":return Run(RealmCheck(),0);
+                case "-westCheck":return Run(FrontierCheck(0),0);
+                case "-eastCheck":return Run(FrontierCheck(1),0);
+                case "-southCheck":return Run(FrontierCheck(2),0);
+                case "-earthCheck":return Run(EarthCheck(),0);
+                case "-crownCheck":return Run(CrownCheck(),0);
+                case "-atlasCheck":
+                    Application.runInBackground=true;
+                    return Run(AtlasCheck(),60,!Application.isBatchMode);
                 case "-wizardCheck":return Run(WizardCheck(camera));
                 case "-motionCheck":return Run(MotionCheck(camera));
                 case "-packBench":return Run(PackBenchmark(camera),0,true);
@@ -83,6 +92,11 @@ public sealed partial class Courtyard
                 case "-nightCheck":return Run(NightCheck());
                 case "-flightCheck":return Run(FlightCheck());
                 case "-portraitCheck":return Run(PortraitCheck());
+                case "-headCheck":return Run(HeadCheck());
+                case "-lotusCheck":return Run(LotusCheck());
+                case "-meditationCheck":
+                    Application.runInBackground=true;
+                    return Run(MeditationCheck(),60,!Application.isBatchMode);
                 case "-artCheck":return Run(ArtCheck());
                 case "-veilTest":return Run(Check(),low?30:0,!low);
             }

@@ -23,7 +23,8 @@ internal sealed partial class Marches
         go.layer=id=="Marigold"?10:id=="Tree"||id=="Log"||id=="Stump"?8:9;
         if(id=="Buttress") props.buildings.Register(go,3);
         else if(cut) props.Add(go);
-        else if(go.layer!=10) go.AddComponent<MeshCollider>();
+        else if(go.layer!=10) props.buildings.Register(go,id=="Shale"?2:3);
+        else props.Cover(go);
         DistantProp(go);
         return go;
     }
@@ -57,6 +58,7 @@ internal sealed partial class Marches
     {
         yield return "The Marches";
         LayLand();
+        foreach(var part in LayFrontier())yield return part;
         yield return "The mountain range";
         var bedrock=OutcropFinish();
         Ranges(bedrock);
@@ -65,18 +67,20 @@ internal sealed partial class Marches
         void Fence(float x,float z,float w,float d)
         {
             var b=edge.AddComponent<BoxCollider>();
-            b.center=new(x,80,z); b.size=new(w,360,d);
+            b.center=new(x,220,z); b.size=new(w,760,d);
         }
         Fence(West-1,(North+South)/2,2,Span+4);
         Fence(East+1,(North+South)/2,2,Span+4);
         Fence(0,South-1,Span+4,2);
         foreach(int sign in new[]{-1,1})
         {
-            Fence(sign*(East+8)/2,North+1,East-8,2);
+            Fence(sign*(East+18.2f)/2,North+1,East-18.2f,2);
+            Fence(sign*19.2f,26,2,70);
             Prop("Buttress",sign*3,-9.5f,1,90,0,false);
             Prop("Sentinel",sign*2.1f,-10,1.36f,180,0);
             Prop("Lantern",sign*1.9f,-11,1.65f,0,0);
         }
+        Fence(0,61,38.4f,2);
         yield return "The low roads";
         Camps();
         // Split-rail wayside shrines and stacked supplies flank both cross trails.
@@ -147,6 +151,18 @@ internal sealed partial class Marches
         shrines.Summit();
         yield return "Saint's Meadow";
         Understory(glass);
+        var west=new GameObject("Westreach").transform;
+        foreach(var part in Westreach.Populate(props,west))yield return part;
+        var east=new GameObject("Eastreach").transform;
+        foreach(var part in Eastreach.Populate(props,east))yield return part;
+        var crownCourt=new GameObject("The Sunken Crown").transform;
+        foreach(var part in SunkenCrown.Populate(props,crownCourt))yield return part;
+        var mountains=new GameObject("The high south").transform;
+        foreach(var part in FarSouth.Growth(props,mountains))yield return part;
+        foreach(var part in Glassmere.Populate(props,mountains))yield return part;
+        groups.Clear();
+        foreach(var root in new[]{west,east,crownCourt,mountains})IndexScenery(root);
+        ShowScenery(Vector2.zero);
         Weather();
     }
 

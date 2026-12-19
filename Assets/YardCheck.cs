@@ -96,13 +96,25 @@ public sealed partial class Courtyard
         yield return FieldPicture("YardLantern");
         if(!Application.isBatchMode)
             for(int i=0;i<exhibits.Count;i++)
-                if(exhibits.Name(i) is "West signal" or "East signal")
+            {
+                string shot=exhibits.Name(i) switch
                 {
-                    archive.ReviewObject(objectStudies,i);
-                    yield return FieldPicture(exhibits.Name(i)=="East signal"?"YardEast":"YardWest");
-                }
+                    "West signal"=>"YardWest",
+                    "East signal"=>"YardEast",
+                    "Hunting lodge"=>"YardLodge",
+                    "Ravine footbridge"=>"YardBridge",
+                    "Sun Canal"=>"YardCanal",
+                    "Mirror pavilion"=>"YardPavilion",
+                    _=>null
+                };
+                if(shot==null)continue;
+                archive.ReviewObject(objectStudies,i);
+                yield return FieldPicture(shot);
+            }
         yield return pilot.Tap(Key.Escape);
         var names=new HashSet<string>();
+        var footprints=new List<(string title,Bounds bounds)>();
+        Physics.SyncTransforms();
         int clear=0;
         for(int i=0;i<exhibits.Count;i++)
         {
@@ -110,7 +122,28 @@ public sealed partial class Courtyard
             var aim=exhibits.Centre(i);
             var size=objectStudies[i].size;
             bool valid=size.sqrMagnitude>.0001f && size.magnitude<100 && exhibits.Intact(i) && names.Add(exhibits.Name(i)) && Mathf.Abs(pos.x)<46 &&
-                pos.z>=YardZ && pos.z<YardZ+56 && (pos-aim).sqrMagnitude>.25f;
+                pos.z>=YardZ && pos.z<YardZ+YardNorth && (pos-aim).sqrMagnitude>.25f;
+            foreach(var obstruction in Physics.OverlapCapsule(pos+Vector3.up*.35f,pos+Vector3.up*1.5f,
+                walker.radius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            {
+                Debug.Log($"Yard stand {exhibits.Name(i)} blocked by {obstruction.name} at {obstruction.bounds.center}");
+                valid=false;
+            }
+            if(aim.z>YardZ+56)
+            {
+                var pieces=exhibits.Pieces(i);
+                var footprint=pieces[0].GetComponent<Renderer>().bounds;
+                foreach(var piece in pieces)footprint.Encapsulate(piece.GetComponent<Renderer>().bounds);
+                // A rotated arch may have empty space within its box. Flag
+                // close neighbours for review without assuming contact.
+                foreach(var other in footprints)
+                {
+                    float gap=Mathf.Abs(footprint.center.x-other.bounds.center.x)-footprint.extents.x-other.bounds.extents.x;
+                    if(gap<.28f && Mathf.Abs(footprint.center.z-other.bounds.center.z)<1)
+                        Debug.Log($"Yard neighbours {other.title} and {exhibits.Name(i)}, horizontal clearance {gap:F2} m");
+                }
+                footprints.Add((exhibits.Name(i),footprint));
+            }
             if(valid)clear++;
             else Debug.Log($"Yard exhibit {i} {exhibits.Name(i)} at {aim} stand {pos} intact={exhibits.Intact(i)}");
         }

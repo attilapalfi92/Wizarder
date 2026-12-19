@@ -28,6 +28,7 @@ internal sealed class WaysideBells
     readonly Vector3[] sites=new Vector3[Count];
     readonly Transform[] frames=new Transform[Count],cups=new Transform[Count],tongues=new Transform[Count];
     readonly Collider[] targets=new Collider[Count];
+    readonly Structures.Section[] stands=new Structures.Section[Count],bells=new Structures.Section[Count];
     readonly float[] struck=new float[Count];
     readonly SpellMesh echoes;
     readonly WorldAudio audio;
@@ -153,7 +154,7 @@ internal sealed class WaysideBells
     }
 
 
-    internal WaysideBells(Transform camera,Hunt hunt,WorldAudio audio)
+    internal WaysideBells(Transform camera,Hunt hunt,WorldAudio audio,Breakables props)
     {
         this.audio=audio;
         echoes=new SpellMesh("Arc",camera);
@@ -169,17 +170,8 @@ internal sealed class WaysideBells
             if(i==0)
             {
                 frames[i]=Belfry().Mount(null,site,material,"Wayside belfry");
-                var plinth=frames[i].gameObject.AddComponent<BoxCollider>();
-                plinth.center=Up*-.16f;plinth.size=new(3.09f,.55f,1.41f);
-                foreach(int side in new[]{-1,1})
-                {
-                    var post=frames[i].gameObject.AddComponent<CapsuleCollider>();
-                    post.center=new(1.13f*side,1.28f,0);post.radius=.221f;post.height=2.93f;
-                }
                 cups[i]=CastBronze().Mount(frames[i],Up*2.26f,material,"Resonant bronze");
                 tongues[i]=clapper.Mount(frames[i],Up*2.26f,material,"Clapper");
-                var receiver=cups[i].gameObject.AddComponent<CapsuleCollider>();
-                receiver.center=-Up*.69f;receiver.height=1.25f;receiver.radius=.545f;
             }
             else
             {
@@ -187,7 +179,16 @@ internal sealed class WaysideBells
                 cups[i]=frames[i].GetChild(0);tongues[i]=frames[i].GetChild(1);
             }
             frames[i].SetPositionAndRotation(site,Quaternion.Euler(0,direction,0));
-            frames[i].name=Name(i);targets[i]=cups[i].GetComponent<CapsuleCollider>();
+            frames[i].name=Name(i);
+        }
+        // Register after cloning so each physical bell has its own wear
+        // and bearing chain. Leave room to ring an opening two-spell pair.
+        for(int i=0;i<Count;i++)
+        {
+            stands[i]=props.buildings.Register(frames[i].gameObject,6);
+            bells[i]=props.buildings.Register(cups[i].gameObject,4,stands[i]);
+            targets[i]=bells[i].collider;
+            props.buildings.Register(tongues[i].gameObject,2,bells[i]);
         }
         Hide();
     }
@@ -206,7 +207,7 @@ internal sealed class WaysideBells
     internal bool RingBell(int i,Vector3 origin)
     {
         var to=Centre(i);
-        if((origin-to).sqrMagnitude>3.35f*3.35f || !frames[i].gameObject.activeSelf)return false;
+        if((origin-to).sqrMagnitude>3.35f*3.35f || bells[i].Broken || !frames[i].gameObject.activeSelf)return false;
         if(Physics.Linecast(origin,to,out var hit,Physics.DefaultRaycastLayers & ~(1<<12),QueryTriggerInteraction.Ignore) &&
             !hit.transform.IsChildOf(frames[i]))return false;
         float note=.63f*Pow(2,(i switch{0=>0,1=>2,2=>5,3=>7,4=>9,_=>12})/12f);
@@ -224,8 +225,9 @@ internal sealed class WaysideBells
             var p=sites[i];
             float dist=(player-p).sqrMagnitude;
             var frame=frames[i];
+            if(stands[i].Broken)continue;
             if(frame.gameObject.activeSelf!=(dist<90*90))frame.gameObject.SetActive(dist<90*90);
-            if(!frame.gameObject.activeSelf)continue;
+            if(!frame.gameObject.activeSelf || bells[i].Broken)continue;
             if(dist<15*15)Near=i;
             float age=t-struck[i];
             float swing=Exp(-age*1.13f);

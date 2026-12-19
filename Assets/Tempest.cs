@@ -18,6 +18,7 @@ internal sealed class Tempest
         public Hunt.Mob echo;
         public readonly Vector3[] marks=new Vector3[20];
         public readonly HashSet<Hunt.Mob> touched=new();
+        public readonly List<Breakables.Part> sever=new();
         public void Stop(float t){ended=true;end=t;}
     }
 
@@ -67,11 +68,11 @@ internal sealed class Tempest
         brightness=level;lamp=at;hue=TempestArt.Tint(kind);
     }
 
-    void Touch(Collider col,Vector3 at,Vector3 force)
+    void Touch(Collider col,Vector3 at,Vector3 force,SpellLoad load)
     {
         var body=col.attachedRigidbody;
         if(body && !body.isKinematic)Debris.Strike(body,at,force);
-        else if(col.gameObject.layer!=12)props.HitTree(col,at,force.normalized);
+        if(col.gameObject.layer!=12)props.Focus(col,at,force.normalized,load);
     }
 
     void Fly(Shot s,float t)
@@ -110,8 +111,7 @@ internal sealed class Tempest
                 mob.Lift(2.4f);
             }
             var loose=Physics.OverlapSphere(s.at,3.5f,World,Ignore);
-            props.buildings.Blast(s.at,pulse);
-            props.Blast(s.at,pulse);
+            props.Burst(s.at,pulse,3.5f,new(Grimoire.Jet,SpellDamage.Halo*SpellDamage.JetScale,s.power));
             Debris.Shock(loose,s.at,pulse*1.7f,3.5f);
             audio.Play(WorldAudio.Cue.StoneBlow,s.at,.65f,.7f);
             audio.Play(WorldAudio.Cue.WingAir,s.at,.81f,.9f);
@@ -124,10 +124,13 @@ internal sealed class Tempest
             if(mob!=null)props.hunt.Hit(col,RoundToInt(SpellDamage.Shear*s.power),s.dir+side*.35f);
             else
             {
-                int cuts=props.Strike(s.at-s.dir*.2f,s.dir,side,s.at.y,
-                    side*4+s.dir*4,distance:.72f,sliceNormal:up);
-                if(cuts==0)Touch(col,s.at,s.dir*5);
-                if(col.gameObject.layer==11)props.buildings.Blast(s.at,s.dir);
+                var load=new SpellLoad(Grimoire.Shear,SpellDamage.Shear,s.power);
+                props.Gather(s.sever,s.at-s.dir*.2f,s.at+s.dir*.52f,Breakables.HalfWidth);
+                bool prop=false;
+                foreach(var p in s.sever)if(p.shape==col || p.crown==col)prop=true;
+                props.Strike(s.at-s.dir*.2f,s.dir,side,s.at.y,side*4+s.dir*4,
+                    s.sever,distance:.72f,sliceNormal:up,load:load);
+                if(!prop)props.Focus(col,s.at,s.dir,load,side);
             }
             audio.Play(WorldAudio.Cue.WingAir,s.at,.86f,1.35f);
         }
@@ -157,7 +160,7 @@ internal sealed class Tempest
                 break;
             }
             audio.Play(WorldAudio.Cue.ChoirBell,s.at,.39f,1.05f+j*.12f);
-            Touch(hit.collider,s.at,s.dir*7);
+            Touch(hit.collider,s.at,s.dir*7,new(Grimoire.Echo,SpellDamage.Echo+j*SpellDamage.Bounce,s.power));
             if(j==3 || left<=.04f)break;
             s.dir=Vector3.Reflect(s.dir,hit.normal);
             s.at+=hit.normal*.03f;
@@ -174,6 +177,7 @@ internal sealed class Tempest
                 s.clapped=true;
                 props.hunt.Blast(s.at,s.dir,SpellDamage.EchoScale*s.power);
                 Debris.Shock(Physics.OverlapSphere(s.at,4,World,Ignore),s.at,s.dir,4);
+                props.Burst(s.at,s.dir,4,new(Grimoire.Echo,SpellDamage.Halo*SpellDamage.EchoScale,s.power));
                 audio.Play(WorldAudio.Cue.ChoirBell,s.at,.93f,.59f);
                 audio.Play(WorldAudio.Cue.StoneBlow,s.at,.74f,.78f);
             }
@@ -195,7 +199,7 @@ internal sealed class Tempest
             bool wall=Physics.Raycast(root,s.dir,out var hit,Gap,Cover,Ignore);
             if(wall)
             {
-                Touch(hit.collider,hit.point,s.dir*4+Vector3.up*7);
+                Touch(hit.collider,hit.point,s.dir*4+Vector3.up*7,new(Grimoire.Wake,SpellDamage.Wake,s.power));
                 s.Stop(t);
             }
             var ahead=root+s.dir*(wall?Max(0,hit.distance-.16f):Gap);
@@ -209,6 +213,7 @@ internal sealed class Tempest
             if(s.count%4==1)audio.Play(WorldAudio.Cue.Chitin,s.at,.54f,.66f+s.count*.025f);
             var basePoint=s.at+Vector3.up*.34f;
             props.reactions.Touch(Grimoire.Wake,basePoint,s.power,cast:s.stroke);
+            props.GroundImpact(s.at,1.13f,new(Grimoire.Wake,SpellDamage.Wake,s.power));
             int n=Physics.OverlapCapsuleNonAlloc(basePoint,s.at+Vector3.up*2.1f,1.34f,nearby,World,Ignore);
             bodies.Clear();
             for(int j=0;j<n;j++)
@@ -251,7 +256,6 @@ internal sealed class Tempest
             if(Physics.Raycast(root,delta.normalized,out var block,step+.18f,Cover,Ignore))
             {
                 step=Max(0,block.distance-.18f);
-                if(t>=s.next)Touch(block.collider,block.point,delta.normalized*3+Vector3.up*4);
             }
             var next=root+delta.normalized*step;
             if(Physics.Raycast(next,Vector3.down,out var floor,3,Cover,Ignore))s.at=floor.point;
@@ -274,6 +278,7 @@ internal sealed class Tempest
         if(size<=.05f)return;
         var core=s.at+Vector3.up*.76f;
         props.reactions.Touch(Grimoire.Funnel,core,s.power,area:3.76f*size,cast:s.stroke);
+        props.Burst(core,Vector3.up,3.76f*size,new(Grimoire.Funnel,SpellDamage.Funnel,s.power),height:5.5f);
         int n=Physics.OverlapCapsuleNonAlloc(core,s.at+Vector3.up*7,3.76f*size,nearby,World,Ignore);
         bodies.Clear();s.touched.Clear();
         for(int j=0;j<n;j++)

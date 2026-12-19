@@ -8,7 +8,7 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 
 1. Run `Builds/Windows/Wizarder.exe`. At the gate, **E** picks up the swimming floats. Close the journal with **Tab**.
 2. The view starts on a Bone pilgrim. **Click once** to cast, then click a second time during the gesture to queue another bolt. The shot follows your aim at release. Nearby cover can catch it.
-3. Take the south road. After the first two kills and the floats, open **G** and spend your first point. **Ember Lance** gives you a quick second school. A new spell goes into the first empty slot and becomes your selection.
+3. Follow the south road, explore the western graves and hunt the roaming dead. When the XP bar fills, leave combat and press **X**. Wait until Aurel sits in lotus, then press **G** to spend a point. **Ember Lance** gives you a quick second school. A new spell goes into the first empty slot and becomes your selection.
 4. On another enemy, press **1**, click, tap **right mouse**, click. Springbolt and Ember Lance produce **Scald** if both hits land together within 4.2 seconds. You can practise on the bronze bell just east of the road. **G**, then **C** shows its location and reward.
 5. **M** opens the map. Try the Western Graves and kindle the hearth with **E**. Watch the amber warnings before the Sexton strikes. Follow any route you like. The last objective is to defeat the Keeper at Starfall and align the Lens beyond it with **E**.
 
@@ -24,7 +24,8 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 | 1–0, Q | Equip a bound spell or the learned staff blade. An in-progress cast keeps its original element. |
 | Right click, scroll | A tap advances in binding order, then through unbound spells. Scroll either way. A marked combo can restrict this cycle. |
 | Hold right mouse | After 0.17 s, move toward an icon and release to select. The second ring appears past ten spells. Release in the centre to cancel. The wheel keeps all learned spells and leaves camera aim alone. |
-| G | Study or equip a spell, improve stats and set hotkeys. Click or navigate with WASD or arrows, then choose the action or press Enter. |
+| X | Meditate on steady ground outside combat. When seated, press G to learn or improve skills. Press X to stand. |
+| G | Inspect and equip spells and set hotkeys. Spend points while meditating. Navigate with WASD or arrows, then choose the action or press Enter. |
 | G, then C | See six reactions. Choose a card to track its bell. |
 | M | Track a guardian or the Lens, inspect the usual levels of nearby patrols, rest, or travel to a lit hearth outside combat. Right-click terrain to set a pin. Right-click the pin again or use Backspace to clear it. |
 | E, Tab | Interact with the nearest object or hearth. Tab opens and closes the journal. Turn pages with A and D or the arrow keys. |
@@ -49,7 +50,9 @@ Press **F12**, select **Developer yard** in the pause menu, or launch the player
 
 ## Experience and saving
 
-Each level earns one point. Spend immediately in G or bank points for a deeper branch. The level cap is **75**, enough for every spell and rank. A new wizard needs 100 XP, then 18 more per level. Beyond level 38 each threshold increases by 33. Lower-level foes pay less as you outgrow them. Named guardians pay extra. Relics, new hearths, the western shrine and six wayside bells also grant XP.
+XP stays with your journey through death and reloading. Press **X** on stable ground outside combat, or **E** beside a lit hearth, to meditate. Aurel sits down, regains health and converts stored XP into levels. Common foes return. Named guardian victories and damage to the landscape persist. Cancel before settling to leave everything unchanged.
+
+Each level earns one point. Spend it in **G** while seated or save points for a deeper branch. **Esc** returns to the seated view, then **X** stands up. The level cap is **75**, enough for every spell and rank. The first level costs 360 XP. Each later threshold rises by 52 XP, then by 74 after level 38. Lower-level foes pay less as you outgrow them. Named guardians pay extra. Relics, new hearths, the western shrine and six wayside bells also grant XP.
 
 | Investment | Cost of each successive rank | Effect |
 | --- | --- | --- |

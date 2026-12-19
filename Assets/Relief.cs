@@ -4,9 +4,11 @@ using static UnityEngine.Mathf;
 internal sealed partial class Marches
 {
     const float Waterline=-1.25f;
-    const int Span=(int)(East-West), Samples=Span+1;
+    const int CoreSpan=(int)(CoreEast-CoreWest), CoreSamples=CoreSpan+1;
     internal static float WaterDepth(float x,float z) =>
-        InFen(x,z)?Max(0,Waterline-Height(x,z)):0;
+        InFen(x,z)?Max(0,Waterline-Height(x,z)):
+        x>CoreEast && z>=-1352?Eastreach.WaterDepth(x,z):
+        Glassmere.WaterDepth(x,z);
     static bool InFen(float x,float z)=>x<-122 && x>-314 && z<-28 && z>-238;
     static float Fen(float x,float z)=>Blend(-122,-147,x)*Blend(-314,-289,x)*
         Blend(-28,-50,z)*Blend(-238,-211,z);
@@ -16,7 +18,7 @@ internal sealed partial class Marches
     // This also avoids repeating noise and route searches in every foot solve.
     static class Relief
     {
-        internal static readonly float[] y=new float[Samples*Samples],road=new float[Samples*Samples];
+        internal static readonly float[] y=new float[CoreSamples*CoreSamples],road=new float[CoreSamples*CoreSamples];
         static Relief()
         {
             System.Array.Fill(road,22*22);
@@ -25,9 +27,9 @@ internal sealed partial class Marches
             {
                 Vector2 a=line[i-1],b=line[i],dir=b-a;
                 float inv=1/dir.sqrMagnitude;
-                int minX=Max((int)West,FloorToInt(Min(a.x,b.x))-22);
-                int maxX=Min((int)East,CeilToInt(Max(a.x,b.x))+22);
-                int minZ=Max((int)South,FloorToInt(Min(a.y,b.y))-22);
+                int minX=Max((int)CoreWest,FloorToInt(Min(a.x,b.x))-22);
+                int maxX=Min((int)CoreEast,CeilToInt(Max(a.x,b.x))+22);
+                int minZ=Max((int)CoreSouth,FloorToInt(Min(a.y,b.y))-22);
                 int maxZ=Min((int)North,CeilToInt(Max(a.y,b.y))+22);
                 for(int z=minZ;z<=maxZ;z++)
                 for(int x=minX;x<=maxX;x++)
@@ -38,8 +40,8 @@ internal sealed partial class Marches
                     road[id]=Min(road[id],dx*dx+dz*dz);
                 }
             }
-            for(int z=(int)South;z<=North;z++)
-            for(int x=(int)West;x<=East;x++)
+            for(int z=(int)CoreSouth;z<=North;z++)
+            for(int x=(int)CoreWest;x<=CoreEast;x++)
             {
                 int i=Index(x,z);
                 road[i]=Sqrt(road[i]);
@@ -51,12 +53,13 @@ internal sealed partial class Marches
             // Ease into the flat signal vaults over the length of the final
             // approach. A short transition made a steep lip on the west road.
             foreach(var station in Signals)Clearing(station,12,feather:30);
-            foreach(var p in Hearths)Clearing(p,4.8f);
+            foreach(var p in CourtHearths)Clearing(p,4.8f);
             for(int i=0;i<Glades.Length;i++)Clearing(Glades[i],i==5?16:10);
             // The rear of the arena and the front of the terrace overlap.
             // Set them on one foundation before adding the fine snow ripple.
             var arena=Glades[^1];
             Clearing(new(-12,-648),20,datum:y[Index((int)arena.x,(int)arena.y)]);
+            OpenPasses(y,road);
         }
         static void Clearing(Vector2 p,float radius,bool offPath=false,float feather=14,float? datum=null)
         {
@@ -67,7 +70,7 @@ internal sealed partial class Marches
             for(int k=-range;k<=range;k++)
             {
                 int x=(int)p.x+k,z=(int)p.y+j;
-                if(x<West || x>East || z<South || z>North)continue;
+                if(x<CoreWest || x>CoreEast || z<CoreSouth || z>North)continue;
                 int i=Index(x,z);
                 float d=Sqrt(j*j+k*k);
                 float level=Blend(radius+feather,radius,d)*(offPath?Blend(3,7,road[i]):1);
@@ -76,22 +79,22 @@ internal sealed partial class Marches
             }
         }
     }
-    static int Index(int x,int z)=>(z-(int)South)*Samples+x-(int)West;
+    static int Index(int x,int z)=>(z-(int)CoreSouth)*CoreSamples+x-(int)CoreWest;
     static float Read(float[] field,float x,float z)
     {
-        float u=Clamp(x-West,0,Span),v=Clamp(z-South,0,Span);
-        int left=Min((int)u,Span-1),bottom=Min((int)v,Span-1);
-        int i=bottom*Samples+left;
+        float u=Clamp(x-CoreWest,0,CoreSpan),v=Clamp(z-CoreSouth,0,CoreSpan);
+        int left=Min((int)u,CoreSpan-1),bottom=Min((int)v,CoreSpan-1);
+        int i=bottom*CoreSamples+left;
         u-=left;v-=bottom;
-        float a=field[i],d=field[i+Samples+1];
-        return u>=v ? a*(1-u)+field[i+1]*(u-v)+d*v : a*(1-v)+field[i+Samples]*(v-u)+d*u;
+        float a=field[i],d=field[i+CoreSamples+1];
+        return u>=v ? a*(1-u)+field[i+1]*(u-v)+d*v : a*(1-v)+field[i+CoreSamples]*(v-u)+d*u;
     }
-    public static float Height(float x,float z)=>z>North?0:Read(Relief.y,x,z);
-    internal static float RoadDistance(float x,float z)=>Read(Relief.road,x,z);
+    public static float Height(float x,float z)=>z>North?0:InCourtlands(x,z)?Read(Relief.y,x,z):FarRead(Frontier.y,x,z);
+    internal static float RoadDistance(float x,float z)=>InCourtlands(x,z)?Read(Relief.road,x,z):FarRead(Frontier.road,x,z);
     static bool Reserved(float x,float z,float radius=0)
     {
         var p=new Vector2(x,z);
-        foreach(var site in Hearths)
+        foreach(var site in CourtHearths)
             if((site-p).sqrMagnitude<(radius+4)*(radius+4))return true;
         foreach(var station in Signals)
             if((station-p).sqrMagnitude<(radius+12)*(radius+12))return true;

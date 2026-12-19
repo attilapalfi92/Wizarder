@@ -9,7 +9,7 @@ public sealed partial class Courtyard
 {
     partial void ReadPanel(Keyboard keys,Mouse mouse);
     partial void DrawInterface(float w,float h);
-    enum Overlay { Field, Studies, Pairs, Chart, Menu, Saves, Help, Refund, Victory, Hunts, Review }
+    enum Overlay { Field, Studies, Pairs, Chart, Menu, Saves, Help, Refund, Victory, Hunts, Review, Meditation }
     Overlay panel;
     JourneyFiles files;
     Journey campaign;
@@ -26,10 +26,10 @@ public sealed partial class Courtyard
     int lastDamage;
     float hitAt=-50;
     bool warnedDifficulty;
-    bool NearHearth=>hearths!=null && (hearths.Near>=0 && hearths.Near<Hearthfires.Summit ||
+    bool NearHearth=>hearths!=null && (hearths.Near>=0 && hearths.Near<Hearthfires.LensStop ||
         (walker.transform.position-new Vector3(0,0,-6.35f)).sqrMagnitude<8*8);
     bool InBattle=>Time.time-lastCombat<5 || combat.Threat!=null;
-    bool CanTravel=>!combat.Dead && !game.practice && !InBattle;
+    bool CanTravel=>!combat.Dead && !game.practice && !InBattle && !Meditating;
     bool Paused=>panel!=Overlay.Field;
     Vector2 Point(Mouse mouse)
     {
@@ -85,7 +85,7 @@ public sealed partial class Courtyard
         craft.Set(game.PowerPercent,game.SpeedPercent);
         var hunt=props.hunt;
         hunt.PlayerLevel=game.level;
-        bells??=new WaysideBells(transform,hunt,combat.audio);
+        bells??=new WaysideBells(transform,hunt,combat.audio,props);
         bells.Hide();
         for(int i=0;i<hunt.Elites.Length;i++)if(game.Victory(i))hunt.RemoveSlain(hunt.Elites[i].Id);
         journal.Restore(game.relics);
@@ -188,13 +188,9 @@ public sealed partial class Courtyard
     void Earn(int amount)
     {
         if(game.practice || amount<=0 || game.Mastered)return;
-        gained=amount+(Since(xpAt)<1.5f?gained:0);xpAt=Time.time;
-        if(game.Earn(amount)>0)
-        {
-            props.hunt.PlayerLevel=game.level;
-            levelAt=Time.time;
-            Chime(1.51f);
-        }
+        int credit=game.Earn(amount);
+        if(credit==0)return;
+        gained=credit+(Since(xpAt)<1.5f?gained:0);xpAt=Time.time;
         SaveSoon();
     }
     void Wounded(Hunt.Mob m,int amount)
@@ -218,7 +214,7 @@ public sealed partial class Courtyard
             FindGoal();
         }
         game.slain++;
-        Earn(Reward(m.Level,game.level,m.Elite));
+        Earn(Reward(m.Level,game.Potential,m.Elite));
         SaveSoon();
     }
     void Reaction(int id,int depth)
@@ -265,7 +261,7 @@ public sealed partial class Courtyard
         if(index<0)return Vector3.zero;
         if(index==Journey.Waypoint)return new(game.pinX,Marches.Height(game.pinX,game.pinZ),game.pinZ);
         if(index>Hearthfires.Summit)return bells.Centre(index-Hearthfires.Summit-1);
-        if(index==Hearthfires.Summit)return Hearthfires.At(index);
+        if(index==Hearthfires.Summit)return Hearthfires.At(Hearthfires.LensStop);
         var m=props.hunt.Elites[index];
         return m.Alive?m.root.position:m.home;
     }
@@ -294,7 +290,7 @@ public sealed partial class Courtyard
         }
         if(game.practice || hearths.Near<0)return;
         int spot=hearths.Near;
-        if(spot==Hearthfires.Summit)
+        if(spot==Hearthfires.LensStop)
         {
             if(!game.Victory(props.hunt.Elites.Length-1)){Tell("The Keeper still holds the Lens");return;}
             if(game.ascended)game.crowned=true;
@@ -311,8 +307,7 @@ public sealed partial class Courtyard
             combat.Bless();Chime(1.26f);
             Tell(Hearthfires.Name(spot)+" kindled     /     Progress saved");
         }
-        else if(!CanTravel)Tell("Leave combat before resting");
-        else Rest(spot);
+        else BeginMeditation(spot);
     }
     void FieldTick()
     {
@@ -350,6 +345,7 @@ public sealed partial class Courtyard
     }
     void SetPanel(Overlay next)
     {
+        if(Meditating && next==Overlay.Field)next=Overlay.Meditation;
         if(next==panel)return;
         if(next==Overlay.Field)
         {
@@ -367,9 +363,9 @@ public sealed partial class Courtyard
                 SpellClock.Pause();Time.timeScale=0;
                 if(!testing)Cursor.lockState=CursorLockMode.None;
             }
-            if(next==Overlay.Studies){focusStudy=game.selected;doubleClick=-1;}
+            if(next==Overlay.Studies){focusStudy=panel==Overlay.Meditation && studyAfterRest>=0?studyAfterRest:game.selected;studyAfterRest=-1;doubleClick=-1;}
             if(next==Overlay.Pairs)pairFocus=game.pin<0?-1-game.pin:0;
-            if(next==Overlay.Chart){chartIndex=game.camp;chartGuard=-1;}
+            if(next==Overlay.Chart)OpenChart();
             if(next==Overlay.Menu)menuFocus=0;
             if(next==Overlay.Saves)
             {
@@ -387,14 +383,19 @@ public sealed partial class Courtyard
         {
             Choose(focusStudy);SetPanel(Overlay.Field);return;
         }
-        if(!game.Learn(focusStudy))return;
+        if(!Meditating)
+        {
+            if(!game.practice && game.Available(focusStudy))BeginMeditation(study:focusStudy);
+            return;
+        }
+        if(!Seated || !game.Learn(focusStudy))return;
         craft.Set(game.PowerPercent,game.SpeedPercent);
         if(focusStudy<Grimoire.Book.Length)Choose(focusStudy);
         Chime(1.22f);SaveNow();
     }
     void Refund()
     {
-        if(game.practice || !NearHearth || InBattle)return;
+        if(!Seated || game.practice || !NearHearth || InBattle)return;
         game.ClearStudies();craft.Set(100,100);Select(game.selected);
         SaveNow();SetPanel(Overlay.Studies);
     }

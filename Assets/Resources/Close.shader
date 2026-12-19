@@ -3,6 +3,8 @@ Shader "Wizarder/Close"
  Properties {
    _Bark ("Bark", Float) = 0
    _Shrine ("Enamel and bronze", Float) = 0
+   [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearBurn ("Burn",Float)=0
    _Relic ("Relic albedo", 2D) = "white" {}
  }
  SubShader
@@ -35,6 +37,8 @@ Shader "Wizarder/Close"
    CBUFFER_START(UnityPerMaterial)
    float _Bark;
    float _Shrine;
+   float4 _WearMark;
+   float _WearBurn;
    CBUFFER_END
    V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 modelUV:TEXCOORD1,float4 c:COLOR)
    {
@@ -241,6 +245,7 @@ Shader "Wizarder/Close"
        fog=lerp(fog,RoadMist(eye,p,dist,day),Exterior(eye));
        lighting+=day*(.23+float3(.74,.57,.42)*shade*saturate(dot(n,L)))+FireLight(p);
        fog*=1-_Pressure.z*saturate(1-distance(p.xz,_Slice.xz)*.24);
+       base=SpellScoring(base,p,_WearMark,_WearBurn);
        float3 c=lerp(base*lighting+glow,mist*(.7+.46*drift),fog);
        c*=lerp(.89,1.1,smoothstep(.016,.21,c.g));
        c*=1-_Pressure.y;

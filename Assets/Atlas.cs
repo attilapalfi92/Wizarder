@@ -6,8 +6,11 @@ using static UnityEngine.Mathf;
 // clearings. North is positive Z. All distances are metres.
 internal sealed partial class Marches
 {
-    internal const float West=-336, East=336, North=-8, South=-680;
-    internal static readonly Vector2[] Hearths={
+    internal const float West=-1008, East=1008, North=-8, South=-2024;
+    internal const int Span=(int)(East-West), Samples=Span+1;
+    const float CoreWest=-336, CoreEast=336, CoreSouth=-680;
+    internal static bool InCourtlands(float x,float z)=>Abs(x)<=CoreEast && z>=CoreSouth;
+    static readonly Vector2[] CourtHearths={
         new(-23,-77),new(57,-86),new(-174,-88),new(171,-83),new(-9,-167),
         new(0,-251),new(-163,-334),new(157,-317),new(136,-469),new(8,-562)
     };
@@ -15,6 +18,21 @@ internal sealed partial class Marches
         "Western Graves","Amber Vale","Lanternglass Fen","Firwood","Dark Pass",
         "Sun Court","Saffron Sea","Saint's Meadow","Crown Pass","Starfall"
     };
+    // Append the outer hearths without renumbering the original save bits.
+    // Keep the Last Lens outside this list. It does not offer fast travel.
+    static T[] Joined<T>(params T[][] groups)
+    {
+        var all=new List<T>();
+        foreach(var group in groups)all.AddRange(group);
+        return all.ToArray();
+    }
+    static class Shelters
+    {
+        internal static readonly Vector2[] sites=Joined(CourtHearths,Westreach.Fires,Eastreach.Fires,FarSouth.Fires);
+        internal static readonly string[] names=Joined(HearthNames,Westreach.Names,Eastreach.Names,FarSouth.Names);
+    }
+    internal static Vector2[] Hearths=>Shelters.sites;
+    internal static string HearthName(int i)=>Shelters.names[i];
     // The last arenas need extra room for long strides and wing sweeps.
     internal static readonly Vector2[] Glades={
         new(-223,-118),new(213,-112),new(-214,-368),
@@ -26,6 +44,12 @@ internal sealed partial class Marches
     internal static string Region(float x,float z)
     {
         if(z>North)return "High Court of Orra";
+        if(!InCourtlands(x,z))
+        {
+            if(z>=-1352 && x<CoreWest)return Westreach.Region(x,z);
+            if(z>=-1352 && x>CoreEast)return Eastreach.Region(x,z);
+            return FarSouth.Region(x,z);
+        }
         if(z<-543+15*Sin(x*.021f))return HearthNames[9];
         if(z<-430+21*Sin(x*.015f))return HearthNames[8];
         if(z<-238-10*Cos(x*.031f))

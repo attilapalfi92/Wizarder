@@ -98,7 +98,23 @@ public sealed partial class Courtyard
         Verify(Charging && !mouse.leftButton.isPressed,"tapped Springbolt remains charging");
         yield return Advance(.43f);
         Verify(!Charging && gesture>start && releasedSpell==Spring,"release automatically");
-        Earn(1500);
+        Earn(Studies.CostBetween(1,6));
+        IEnumerator MeditateNow()
+        {
+            // Several real casts from the gate can strike the first
+            // pilgrim. Let the last projectile and combat timer expire.
+            for(int i=0;i<500 && InBattle;i++)yield return Frame();
+            yield return Tap(Key.X);
+            for(int i=0;i<360 && !Seated && Meditating;i++)yield return Frame();
+            Verify(Seated,"settled for study");
+        }
+        IEnumerator StandNow()
+        {
+            yield return Tap(Key.X);
+            for(int i=0;i<360 && Meditating;i++)yield return Frame();
+            Verify(!Paused && !Meditating,"back on foot");
+        }
+        yield return MeditateNow();
         yield return Tap(Key.G);
         yield return Tap(left:true,at:StudyPoint(Lance));
         yield return Tap(left:true,at:learnAction.center);
@@ -116,6 +132,7 @@ public sealed partial class Courtyard
         yield return Tap(left:true,at:StudyPoint(Spring));
         yield return Tap(Key.Digit1);
         yield return Tap(Key.G);
+        yield return StandNow();
         yield return Tap(Key.Digit1);
         Verify(Selected==Spring && panel==Overlay.Field,"numeric selection after returning from a page");
         yield return Tap(right:true);
@@ -150,10 +167,12 @@ public sealed partial class Courtyard
         yield return Advance(.84f);
         Verify(!Charging && releasedSpell==Lance && game.selected==Lance && castQueue.Count==0,
             "a quick two-finger combo drains in the requested order");
+        yield return MeditateNow();
         yield return Tap(Key.G);
         yield return Tap(left:true,at:StudyPoint(Halo));
         yield return Tap(Key.Enter);
         yield return Tap(Key.Escape);
+        yield return StandNow();
         yield return Tap(left:true);
         Verify(!Charging && releasedSpell==Lance,"a short click cancels a heavy cast");
         yield return Advance(.74f,left:true);
@@ -217,6 +236,7 @@ public sealed partial class Courtyard
         Verify(!game.followView && !elements.Dim && Abs(DeltaAngle(heading,travelYaw))<.1f && Abs(DeltaAngle(travelYaw,yaw))>18,
             "orbit keeps the original sprint heading when toggled back");
         yield return Frame();
+        yield return MeditateNow();
         yield return Tap(Key.G);
         yield return Tap(left:true,at:refundAction.center);
         yield return Tap(left:true,at:noAction.center);
@@ -226,6 +246,7 @@ public sealed partial class Courtyard
         Verify(panel==Overlay.Studies && !game.Knows(Halo) && game.Free==game.level-1 &&
             craft.Power==100 && game.selected==Spring && game.loop==0,"confirmed refund");
         yield return Tap(Key.Escape);
+        yield return StandNow();
         game.kindled=1;
         yield return Tap(Key.M);
         yield return Tap(left:true,at:Plot(CampPosition(0)));

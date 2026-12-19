@@ -25,8 +25,8 @@ Shader "Wizarder/Weather"
        float phase=c.r*73.51;
        float fen=FenMist(eye),trees=Firwood(eye);
        float high=Highlands(eye);
-       float snow=high*smoothstep(28,57,eye.y);
-       float dust=BasinLight(eye)*smoothstep(94,165,-eye.x);
+       float snow=high*smoothstep(28,57,Snowpack(eye));
+       float dust=BasinLight(eye)*max(smoothstep(94,165,-eye.x),.56*Sunlands(eye));
        float3 world;
        float2 size;
        float3 pigment;

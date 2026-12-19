@@ -4,6 +4,9 @@ using static UnityEngine.Mathf;
 public sealed partial class Courtyard
 {
     bool yardNight;
+    // Keep the original centre, spawn and southern creature pens fixed.
+    // New rows are added only for annexes populated by the current world.
+    float YardNorth=>56+8*(exhibits?.ExtraBays??0);
     void YardLight(bool night)
     {
         yardNight=night;
@@ -18,12 +21,14 @@ public sealed partial class Courtyard
         var brass=new Color(.75f,.425f,.15f);
         var iron=new Color(.052f,.07f,.09f);
         var floor=new Masonry();
-        floor.Block(new(0,-.37f,0),new(94,.46f,114),iron);
+        float length=YardNorth+56;
+        var shift=Vector3.forward*((YardNorth-56)*.5f);
+        floor.Block(new(0,-.37f,0),new(94,.46f,length+2),iron);
         var baseSlab=floor.Build("Assay bed",stone);
         baseSlab.transform.SetParent(yard.transform);
-        baseSlab.transform.position=new(0,0,YardZ);
+        baseSlab.transform.position=shift+Vector3.forward*YardZ;
         var bed=baseSlab.AddComponent<BoxCollider>();
-        bed.size=new(94,.46f,114);bed.center=new(0,-.37f,0);
+        bed.size=new(94,.46f,length+2);bed.center=new(0,-.37f,0);
         GameObject Section(Masonry shape,string title,Vector3 at,int strength,float yaw=0)
         {
             var go=shape.Build(title,stone);
@@ -32,9 +37,11 @@ public sealed partial class Courtyard
             props.buildings.Register(go,strength);
             return go;
         }
-        for(int i=-5;i<=5;i++)for(int j=-6;j<=6;j++)
+        for(int i=-5;i<=5;i++)for(int j=-6;j<=6+exhibits.ExtraBays;j++)
         {
-            const float w=92f/11,h=112f/13;
+            const float w=92f/11;
+            float h=j>6?8:112f/13;
+            float z=j>6?56+(j-6.5f)*h:j*h;
             var tile=new Masonry();
             var colour=(i+j)%2==0?new Color(.37f,.39f,.438f):new Color(.31f,.32f,.36f);
             tile.Course(w,h,colour);
@@ -42,6 +49,7 @@ public sealed partial class Courtyard
             {
                 if(i==0)tile.Block(new(side*3,.003f,0),new(.054f,.005f,h),brass);
                 if(j==0)tile.Block(new(0,.003f,side*3),new(w,.005f,.054f),brass);
+                if(j>6 && (j-7)%3==0)tile.Block(new(0,.003f,-3.84f+side*.058f),new(w,.005f,.035f),brass);
                 for(int k=0;k<4;k++)
                     tile.Block(new(side*(w*.5f-.08f),.003f,(k-1.5f)*h*.25f),new(.095f,.008f,.095f),brass,1,4,45);
             }
@@ -59,15 +67,15 @@ public sealed partial class Courtyard
                                       d*r+Vector3.up*.008f,d-side*.235f+Vector3.up*.008f},Vector3.down,brass,-2);
                 }
             }
-            Section(tile,"Inlaid court paving",new(i*w,0,j*h),3);
+            Section(tile,"Inlaid court paving",new(i*w,0,z),3);
         }
         // Open tracery around the perimeter forms a scale reference and a
         // dark backdrop against which small spells remain easy to read.
         for(int side=0;side<4;side++)
         {
-            int bays=side%2==0?12:14;
-            float width=side%2==0?92:112;
-            float w=width/bays,edge=side%2==0?56:46;
+            int bays=side%2==0?12:14+exhibits.ExtraBays;
+            float width=side%2==0?92:length;
+            float w=width/bays,edge=side%2==0?length*.5f:46;
             var rotation=Quaternion.Euler(0,90*side,0);
             for(int i=0;i<bays;i++)
             {
@@ -99,7 +107,7 @@ public sealed partial class Courtyard
                     bay.Rib(Sun(a),Sun(b),.056f,.056f,iron);
                     if(k%2==0)bay.Rib(new Vector3(0,4.53f,0),Sun(a),.041f,.014f,brass);
                 }
-                Section(bay,"Assay court arcade",rotation*new Vector3(x,0,edge),5,90*side);
+                Section(bay,"Assay court arcade",shift+rotation*new Vector3(x,0,edge),5,90*side);
             }
         }
     }

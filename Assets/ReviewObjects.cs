@@ -8,9 +8,148 @@ using Object=UnityEngine.Object;
 // The north half of the review yard. Group the parts of a real assembly
 // together. Its colliders, bearings and spell damage are live, but its
 // lights, bells and relics must never change a journey in the other world.
-internal sealed class ReviewObjects
+internal sealed partial class ReviewObjects
 {
     const float North=3500;
+    internal int ExtraBays {get;private set;}
+    static partial void WestAnnex(Annex a);
+    static partial void EastAnnex(Annex a);
+    static partial void DungeonAnnex(Annex a);
+    static partial void SunkenAnnex(Annex a);
+    static partial void SouthAnnex(Annex a);
+    static partial void LakeAnnex(Annex a);
+    // Assemble a scaled study of a complete site using its original modules,
+    // including their rotation, strength, materials and support graph.
+    internal sealed class Annex
+    {
+        readonly ReviewObjects gallery;
+        readonly Breakables props;
+        readonly Transform parent;
+        readonly Material stone;
+        readonly List<Section> sections;
+        internal Annex(ReviewObjects gallery,Breakables props,Transform parent,Material stone)
+        {
+            this.gallery=gallery;this.props=props;this.parent=parent;this.stone=stone;
+            sections=new(props.buildings.Originals);
+        }
+        internal void Group(string title,float x,float z,Vector2 origin,float yaw,float scale,params string[] names)
+        {
+            Group(title,x,z,origin,yaw,scale,80,names);
+        }
+        internal void Group(string title,float x,float z,Vector2 origin,float yaw,float scale,float radius,params string[] names)
+        {
+            var chosen=new List<Section>();
+            foreach(var section in sections)
+            {
+                if(System.Array.IndexOf(names,section.obj.name)<0)continue;
+                Vector3 p=section.obj.transform.position;
+                if((origin-new Vector2(p.x,p.z)).sqrMagnitude<=radius*radius)chosen.Add(section);
+            }
+            if(chosen.Count>0)Mount(title,x,z,scale,180-yaw,chosen,null,true);
+        }
+        internal void Sample(string title,float x,float z,string source,float scale=1,float yaw=0)
+        {
+            foreach(var p in props.Originals)
+                if(p.obj.name==source){Mount(title,x,z,scale,yaw,null,p);return;}
+            foreach(var s in sections)
+                if(s.obj.name==source){Mount(title,x,z,scale,yaw,new(){s},null);return;}
+        }
+        void Mount(string title,float x,float z,float scale,float yaw,List<Section> chosen,Part prop,bool assembly=false)
+        {
+            var show=new Exhibit{label=title};
+            var view=Quaternion.Euler(0,yaw,0);
+            var bounds=new Bounds();
+            int count=chosen?.Count??1;
+            for(int i=0;i<count;i++)
+            {
+                var original=prop?.obj??chosen[i].obj;
+                var mesh=prop?.mesh??chosen[i].original;
+                var copy=new GameObject(original.name);
+                var t=copy.transform;
+                t.SetParent(parent,false);
+                var source=original.transform;
+                if(assembly)
+                {
+                    t.SetPositionAndRotation(view*(source.position-chosen[0].obj.transform.position)*scale,view*source.rotation);
+                    t.localScale=source.lossyScale*scale;
+                }
+                else { t.rotation=view;t.localScale=Vector3.one*scale; }
+                copy.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var r=copy.AddComponent<MeshRenderer>();
+                r.sharedMaterial=original.GetComponent<MeshRenderer>().sharedMaterial;
+                if(i==0)bounds=r.bounds;else bounds.Encapsulate(r.bounds);
+                show.pieces.Add(copy);
+            }
+            var extent=bounds.size;
+            float fit=Min(1,Min(8/Max(.01f,extent.z),12/Max(.01f,extent.y)));
+            var basePoint=new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
+            var spot=new Vector3(x,.007f,North+z);
+            var map=new Dictionary<Section,Section>();
+            var supported=new HashSet<Section>();
+            for(int i=0;i<count;i++)
+            {
+                var go=show.pieces[i];
+                var t=go.transform;
+                t.position=spot+(t.position-basePoint)*fit;
+                t.localScale*=fit;
+                if(prop!=null)
+                {
+                    var p=props.Add(go,ashSize:prop.ashSize,exhibit:true,material:prop.material);
+                    if(prop.leaves)p.leaves=Object.Instantiate(prop.leaves,t,false);
+                }
+                else
+                {
+                    var s=chosen[i];
+                    map[s]=props.buildings.Register(go,s.capacity,material:s.material);
+                    var glow=s.obj.transform.Find("Lamplight");
+                    if(glow)CopyLights(glow,t,fit*scale);
+                }
+            }
+            foreach(var pair in map)
+                foreach(var upper in pair.Key.above)
+                    if(map.TryGetValue(upper,out var next))
+                    {
+                        pair.Value.above.Add(next);
+                        supported.Add(next);
+                    }
+            // A bridge or viaduct on two different banks needs the missing
+            // hillside under its high foot. Leave this off the turntable.
+            if(assembly)foreach(var section in map.Values)
+            {
+                var b=section.obj.GetComponent<MeshRenderer>().bounds;
+                if(supported.Contains(section) || b.min.y<.09f)continue;
+                var baseCourse=new Masonry();
+                baseCourse.Block(Vector3.up*b.min.y*.5f,
+                    new(b.size.x+.14f,b.min.y+.003f,b.size.z+.14f),new(.162f,.146f,.14f),.91f);
+                var plinth=baseCourse.Build("Elevated stand",stone);
+                plinth.transform.SetParent(parent,false);
+                plinth.transform.position=new(b.center.x,0,b.center.z);
+                props.buildings.Register(plinth,4).above.Add(section);
+            }
+            show.aim=spot+Vector3.up*extent.y*(fit*.5f);
+            show.stand=new(x,0,North+z-Clamp(2.88f+fit*Max(extent.z*.47f,extent.y*.31f),3.66f,6.45f));
+            if(count==1)show.target=show.pieces[0].GetComponent<MeshRenderer>();
+            gallery.collection.Add(show);
+            gallery.ExtraBays=Max(gallery.ExtraBays,CeilToInt((z+extent.z*fit*.5f+1-56)/8));
+        }
+        static void CopyLights(Transform source,Transform owner,float scale)
+        {
+            // LanternGlass stores each halo's world radius in its UV data.
+            // Scale a private copy without touching the lamp in the field.
+            var copy=Object.Instantiate(source.gameObject,owner,false);
+            var filter=copy.GetComponent<MeshFilter>();
+            var mesh=Object.Instantiate(filter.sharedMesh);
+            mesh.name="Lamplight";
+            var uv=new List<Vector4>();
+            mesh.GetUVs(0,uv);
+            for(int i=0;i<uv.Count;i++)
+            {
+                var v=uv[i];v.z*=scale;v.w*=scale;uv[i]=v;
+            }
+            mesh.SetUVs(0,uv);
+            filter.sharedMesh=mesh;
+        }
+    }
     sealed class Exhibit
     {
         internal string label;
@@ -54,6 +193,7 @@ internal sealed class ReviewObjects
 
     internal ReviewObjects(Breakables props,Material stone,Transform parent)
     {
+        var annex=new Annex(this,props,parent,stone);
         var models=new Dictionary<string,Model>();
         var rings=new List<Model>();
         var meridians=new List<Model>();
@@ -66,6 +206,7 @@ internal sealed class ReviewObjects
         foreach(var s in props.buildings.Originals)
         {
             string key=s.obj.name;
+            if(key=="Sighting rings"){rings.Add(new(s.obj,s.original,s.capacity));continue;}
             if(key=="Meridian"){meridians.Add(new(s.obj,s.original,s.capacity));continue;}
             // The two signal houses use different stone, shaft height and roof.
             if(s.obj.transform.position.x<0 &&
@@ -86,7 +227,7 @@ internal sealed class ReviewObjects
         var wanted=new HashSet<string>{
             floats,order,tally,cup,shipping,"Vigil stone","West reliquary","Votive basin",
             "Choir grille","The last ember","Choir screens","Scald bell","Resonant bronze",
-            "Clapper","Western Graves brazier","Western Graves dial","Sighting rings",
+            "Clapper","Western Graves brazier","Western Graves dial",
             "The eclipsed star","Marigold","Shale","Ground cover","Bentgrass","Bedrock"
         };
         foreach(var f in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include))
@@ -96,7 +237,6 @@ internal sealed class ReviewObjects
             // Stone fragments can survive until the end of the reset frame.
             // Each cut adds a time-stamped face to the otherwise uncut mesh.
             if(id=="Vigil stone" && System.Array.Exists(f.sharedMesh.uv,tag=>tag.x>=0))continue;
-            if(id=="Sighting rings"){rings.Add(new(f.gameObject,f.sharedMesh));continue;}
             if(models.ContainsKey(id))continue;
             models[id]=new(f.gameObject,f.sharedMesh);
         }
@@ -252,6 +392,7 @@ internal sealed class ReviewObjects
         Bed("Fen rushes",-24.5f,1.04f,8,9,10);
         Bed("Water lilies",-31,.14f,11,12);
         Bed("Desert thorn",-37,.78f,13,14);
+        Bed("Fescue",-8.35f,.47f);
         void Tree(string id,float x,float size,string label=null)
         {
             Start(label??id,x,18.65f,4.1f);
@@ -404,6 +545,12 @@ internal sealed class ReviewObjects
         Start("East sentinel",7,back,6.6f);
         Beacon("East sentinel",7,back,.72f,11.3f);
         Signal("East signal",17.5f,.46f,13.25f);
+        WestAnnex(annex);
+        EastAnnex(annex);
+        DungeonAnnex(annex);
+        SunkenAnnex(annex);
+        SouthAnnex(annex);
+        LakeAnnex(annex);
     }
 
     // One full panel from a two-sided screen, excluding any foundation
@@ -468,18 +615,19 @@ internal sealed partial class Marches
     {
         var cards=new Batch();
         bool pool=pages.Length>0 && pages[0]==11;
-        int count=pool?5:pages.Length==0?11:pages.Length;
+        bool outer=label=="Fescue";
+        int count=pool?5:outer?7:pages.Length==0?11:pages.Length;
         for(int i=0;i<count;i++)
         {
             int page=pool?pages[i==2?1:0]:pages.Length==0?-1:pages[i];
             bool fern=page is >=0 and <3,lily=page is 11 or 12;
             Vector3 root=new((i-(count-1)*.5f)*Min(.57f,2.07f/count),0,.17f*Cos(i*2.4f));
-            for(int j=0;j<(lily?1:fern?8:3);j++)
+            for(int j=0;j<(lily?1:fern?8:outer?2:3);j++)
             {
                 float a=i*.3f+j*2.44f;
                 var along=new Vector3(Cos(a),0,Sin(a));
                 Vector3 side=Vector3.Cross(along,Vector3.up);
-                float width=height*(fern?.23f:.39f);
+                float width=height*(fern?.23f:outer?.73f:.39f);
                 var tip=root+height*(along*.17f+Vector3.up*(.95f+.15f*Sin(i+j)));
                 if(fern)
                 {
@@ -494,8 +642,15 @@ internal sealed partial class Marches
                     tip=root+along*(2*width)+Vector3.up*(page==12?.087f:.012f);
                 }
                 float light=fern||lily?1.09f+.27f*Sin(i+j*3.81f):1.49f;
-                cards.Blade(root,side*width,tip,page<0?new(.29f,.54f,.063f):Color.white*light);
-                if(page<0)continue;
+                Color grass=outer?Color.Lerp(new(.082f,.198f,.038f),new(.39f,.426f,.086f),i/6f):new(.29f,.54f,.063f);
+                cards.Blade(root,side*width,tip,page<0?grass:Color.white*light);
+                if(page<0)
+                {
+                    var tile=new Vector2((i+j)%2,(i/2+j)%2);
+                    for(int k=cards.uv.Count-4;k<cards.uv.Count;k++)
+                        cards.uv[k]=.5f*(tile+.98f*cards.uv[k]+Vector2.one*.01f);
+                    continue;
+                }
                 for(int k=cards.uv.Count-4;k<cards.uv.Count;k++)
                     cards.uv[k]=.25f*(new Vector2(page%4,page/4)+.98f*cards.uv[k]+Vector2.one*.01f);
             }

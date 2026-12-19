@@ -11,6 +11,7 @@ internal sealed class Votive
     static readonly Vector3 up=Vector3.up;
     static Vector3 Radial(float t)=>new(Cos(t),0,Sin(t));
     readonly Hunt hunt;
+    readonly Breakables props;
     readonly Reactions reactions;
     readonly WorldAudio audio;
     readonly SpellMesh light,surface;
@@ -41,7 +42,7 @@ internal sealed class Votive
     internal float Kick {get;private set;}
     internal Votive(Transform eye,Breakables props,WorldAudio audio)
     {
-        hunt=props.hunt;this.audio=audio;reactions=props.reactions;
+        this.props=props;hunt=props.hunt;this.audio=audio;reactions=props.reactions;
         light=new SpellMesh("Arc",eye);surface=new SpellMesh("Vesper",eye);
     }
     static Vector3 Mark(Ray ray,float range)
@@ -77,7 +78,7 @@ internal sealed class Votive
                 if(d.sqrMagnitude>38*38 || Vector3.Dot(ray.direction,d.normalized)<.848f)continue;
                 if(!Physics.Linecast(ray.origin,m.Center,Cover))visible.Add(m);
             }
-            var goal=Mark(ray,37);
+            var goal=Physics.Raycast(ray,out var aim,37)?aim.point-aim.normal*.11f:ray.GetPoint(37);
             int cast=reactions.Stroke();
             for(int j=0;j<Clutch;j++)
             {
@@ -144,6 +145,7 @@ internal sealed class Votive
                 hunt.Hit(h.collider,RoundToInt(SpellDamage.Moths*s.power),s.dir);
                 reactions.Touch(Grimoire.Moths,s.at+h.normal*.055f,s.power,hunt.Owner(h.collider),cast:s.stroke);
                 if(h.rigidbody && !h.rigidbody.isKinematic)Debris.Strike(h.rigidbody,h.point,s.dir*.92f);
+                if(h.collider.gameObject.layer!=12)props.Focus(h.collider,s.at,s.dir,new(Grimoire.Moths,SpellDamage.Moths,s.power));
                 if(s.id%3==0)audio.Play(WorldAudio.Cue.Chitin,s.at,.45f,1.32f+.05f*s.id);
             }
             else if(d.sqrMagnitude<.018f || t>2.34f)s.hit=now;
@@ -208,6 +210,7 @@ internal sealed class Votive
             if(!b.marked)
             {
                 reactions.Touch(Grimoire.Bell,center,b.power,area:3);
+                props.Burst(center,up,3,new(Grimoire.Bell,SpellDamage.Bell,b.power));
                 b.marked=true;
             }
             if(t<.46f)
@@ -236,6 +239,7 @@ internal sealed class Votive
             if(t>=Pop)
             {
                 b.popped=true;audio.Play(WorldAudio.Cue.ChoirBell,center,.68f,1.52f);
+                props.Burst(at+up*.12f,-up,3.17f,new(Grimoire.Bell,SpellDamage.Burst,b.power));
                 audio.Play(WorldAudio.Cue.StoneBlow,at,.91f,.83f);
             }
         }

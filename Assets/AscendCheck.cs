@@ -35,7 +35,7 @@ public sealed partial class Courtyard
         Check(panel==Overlay.Chart && !game.SwitchHunts(),"unavailable before alignment");
         yield return pilot.Press(Key.M);
         // A first clear with eight optional guardians still alive.
-        for(int i=1;i<40;i++)game.Earn(Threshold(i));
+        game.Earn(CostBetween(1,40));game.Meditate();
         game.kindled=game.victories=(1<<9)|1;game.finished=true;game.camp=9;
         game.chimes=13;game.reactions=15;
         game.Learn(Lance);game.Learn(Orbit);game.Learn(Power);game.Learn(Speed);
@@ -58,7 +58,7 @@ public sealed partial class Courtyard
         Check(game.Valid() && game.chimes==13 && game.reactions==15 && game.level==40 && game.selected==Orbit &&
             game.slots[9]==Orbit && game.kindled==513 && game.Knows(Lance) && craft.Power==113 && craft.Speed==110,
             "carry studies, bells, discovery, bindings and hearths");
-        bool scaled=hunt.Count==221;
+        bool scaled=hunt.Count>=221;
         int min=999,max=0;
         var route=new System.Collections.Generic.List<Hunt.Mob>();
         for(int j=0;j<hunt.Count;j++)
@@ -73,12 +73,20 @@ public sealed partial class Courtyard
         var sim=new Journey{level=38};
         route.Sort((a,b)=>a.Level.CompareTo(b.Level));
         int kills=0;
-        foreach(var m in route)
+        // Walk through the actual level bands. Meditation revives regular
+        // opponents, so a player can train at a pass before moving on.
+        var defeated=new System.Collections.Generic.HashSet<int>();
+        for(int rest=0;rest<90 && !sim.Mastered;rest++)
         {
-            if(sim.Mastered)break;
-            sim.Earn(Reward(m.Level,sim.level,m.Elite));kills++;
+            foreach(var m in route)
+            {
+                if(m.Level<sim.level-4 || m.Level>sim.level+2 || m.Elite && !defeated.Add(m.Id))continue;
+                sim.Earn(Reward(m.Level,sim.Potential,m.Elite));kills++;
+                if(sim.Potential>=sim.level+2 || sim.Potential==MaxLevel)break;
+            }
+            sim.Meditate();
         }
-        Check(sim.Mastered && sim.Free==MaxLevel-1,$"level 38 reaches mastery without repeats after {kills} of {route.Count} kills");
+        Check(sim.Mastered && sim.Free==MaxLevel-1 && kills is >225 and <610,$"level 38 reaches {sim.level} after {kills} kills and meditation");
         pitch=-16;PositionCamera();Capture("SecondSky",tick:false);
         yield return pilot.Press(Key.F9);
         yield return ReturnToPlay();
@@ -106,7 +114,7 @@ public sealed partial class Courtyard
         yield return pilot.Press(Key.M);
         // Staging the last defeat isolates completion flags and the save
         // path. EndCheck separately plays the actual duel in real time.
-        game.Earn(999999);hunt.PlayerLevel=game.level;
+        game.Earn(999999);game.Meditate();hunt.PlayerLevel=game.level;
         Travel(last.home.x,last.home.z+14,180);
         hunt.Hit(last.hitbox,last.MaxHP*2,Vector3.back);
         var lens=Hearthfires.Lens;

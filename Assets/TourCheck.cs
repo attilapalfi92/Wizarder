@@ -95,7 +95,11 @@ public sealed partial class Courtyard
         void Report(string text)=>Debug.Log($"Tour at {Time.time-began:F1}s  {text} / {Player:F1}, lv={game.level} xp={game.xp} pts={game.Free} hp={combat.Health} kills={game.slain} guardians={Defeated} bells={game.chimes} hearths={game.kindled} clicks={pilot.Clicks} dodges={pilot.Dodges} deaths={deaths}");
         IEnumerator Study()
         {
-            if(bought>=purchases.Length || game.Free<game.Price(purchases[bought]))yield break;
+            if(!CanTravel || !StableSeat || game.Potential==game.level &&
+                (bought>=purchases.Length || game.Free<game.Price(purchases[bought])))yield break;
+            yield return pilot.Press(Key.X);
+            while(Meditating && !Seated)yield return pilot.Play();
+            if(!Seated)yield break;
             yield return pilot.Press(Key.G);
             while(panel==Overlay.Studies && bought<purchases.Length)
             {
@@ -108,7 +112,9 @@ public sealed partial class Courtyard
                 bought++;
                 Report("learned "+Title(id));
             }
-            if(Paused)yield return pilot.Press(Key.Escape);
+            if(panel==Overlay.Studies)yield return pilot.Press(Key.Escape);
+            if(Seated)yield return pilot.Press(Key.X);
+            while(Meditating)yield return pilot.Play();
         }
         IEnumerator Revive()
         {
@@ -277,12 +283,18 @@ public sealed partial class Courtyard
         // engaged foe, allow a creature hidden by cover to reposition.
         IEnumerator Train(int level)
         {
-            if(!game.ascended || game.level>=level)yield break;
+            if(game.level>=level)yield break;
             int attempts=0,before=game.slain;
             var bypass=new HashSet<int>();
-            while(ok && game.level<level && ++attempts<=72)
+            while(ok && game.level<level && ++attempts<=165)
             {
                 if(combat.Dead){yield return Revive();continue;}
+                if(game.Potential>game.level && StableSeat)
+                {
+                    float timeout=Time.time+5.35f;
+                    while(!CanTravel && !combat.Dead && Time.time<timeout)yield return pilot.Play();
+                    if(CanTravel){yield return Study();bypass.Clear();continue;}
+                }
                 Hunt.Mob best=null;
                 float cost=float.PositiveInfinity;
                 for(int j=hunt.Elites.Length;j<hunt.Count;j++)
@@ -305,7 +317,7 @@ public sealed partial class Courtyard
         {
             if(!ok || game.Victory(index))yield break;
             var enemy=hunt.Elites[index];
-            yield return Train(index==9?MaxLevel-1:enemy.Level-2);
+            yield return Train(index==9 && game.ascended?MaxLevel-1:enemy.Level-2);
             Report($"seeking {enemy.Title} lv {enemy.Level}");
             for(int tries=0;tries<3 && ok && enemy.Alive;tries++)
             {

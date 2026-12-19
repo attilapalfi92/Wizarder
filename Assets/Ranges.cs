@@ -8,15 +8,19 @@ internal sealed partial class Marches
     // nearly two kilometres. Their angular spacing is fixed, giving the
     // nearer cirques many more vertices per square metre than the far range.
     static readonly Vector4[] summits={
-        // East face above the forest, then the teeth over Saint's Meadow.
-        new(526,-83,187,226),new(758,-296,368,363),new(492,-315,171,204),
-        new(581,-472,314,276),new(754,-562,361,342),new(418,-609,158,163),
-        new(538,-757,389,287),new(349,-819,286,266),new(280,-1040,383,354),
-        // A notch on the meridian leaves the eclipse visible from Sun Court.
-        new(19,-961,318,272),new(-117,-794,183,203),new(-314,-868,356,268),
-        new(-507,-691,361,341),new(-549,-437,225,264),new(-711,-280,219,215),
-        new(-441,-158,103,153),new(-581,12,178,209),new(-232,283,137,255),
-        new(131,243,122,212),new(402,174,174,233)
+        // Sandstone flanks beyond the salt plain rise to a glaciated horn.
+        new(1301,-68,204,298),new(1188,-471,282,243),new(1449,-350,344,435),
+        new(1382,-1019,481,581),new(1182,-1248,296,299),new(1616,-1450,597,534),
+        new(1330,-1624,601,496),new(1161,-1852,494,364),new(1544,-2028,826,587),
+        // Stagger the cirques to leave saddles between close and far peaks.
+        new(987,-2286,607,406),new(708,-2527,832,672),new(341,-2284,585,499),
+        new(-25,-2761,766,687),new(-234,-2321,542,418),new(-368,-2277,496,417),
+        new(-658,-2510,851,675),new(-751,-2245,619,414),new(-966,-2544,713,567),
+        new(-1162,-2077,629,423),new(-1451,-1835,825,584),new(-1277,-1526,572,419),
+        new(-1198,-1119,458,317),new(-1457,-1016,604,577),new(-1261,-729,434,299),
+        new(-1373,-551,384,377),new(-1168,-335,246,228),new(-1221,24,253,373),
+        new(-809,246,302,274),new(-523,188,221,218),new(-232,283,137,255),
+        new(131,243,122,212),new(402,174,174,233),new(867,222,226,315)
     };
     static float Ridge(float x,float z)=>1-Abs(2*PerlinNoise(x,z)-1);
     static float Mountain(float x,float z,float outward)
@@ -117,7 +121,9 @@ internal sealed partial class Marches
                 float h=Height(edge.x,edge.y);
                 if(depth==0){Vertex(new(edge.x,h,edge.y),.81f);continue;}
                 float split=Ridge(edge.x*.226f+depth*.137f,edge.y*.213f+depth*.095f);
-                float d=depth*(1+.28f*(split-.56f));
+                // The outermost row meets much longer triangles. Keep it
+                // convex so the coarse edge cannot fold back over a notch.
+                float d=depth*(1+.24f*(split-.56f)*Blend(6.83f,4.4f,depth));
                 var p=RimPoint(side,t/East*(East+d),East+d);
                 // The foot catches every notch in the ground. Wider courses
                 // above it bridge the cuts, leaving the skyline less jagged.
@@ -143,7 +149,7 @@ internal sealed partial class Marches
                     face=Lerp(face,Lerp(1.43f*chip,-7-4*split,Blend(.41f,3.72f,d)),drop);
                 }
                 float foot=Lerp(h,Mountain(p.x,p.y,d),Blend(.62f,7.52f,d));
-                if(side==3 && Abs(edge.x)<=8)foot=Min(foot,-.24f);
+                if(side==3 && Abs(edge.x)<=18.5f)foot=Min(foot,-.24f);
                 float lift=face*Min(1,Sqrt(d)*.56f)*Blend(9.56f,4.16f,d);
                 Vertex(new(p.x,foot+lift,p.y),.66f+.23f*split+.17f*chip);
             }
@@ -160,12 +166,13 @@ internal sealed partial class Marches
     // beside the cloisters. The bars sit on the original boundary plane.
     void ChoirScreens(Transform parent)
     {
-        var screen=new Masonry();
+        var footing=new Masonry();
         var iron=new Color(.056f,.058f,.061f);
         var bronze=new Color(.098f,.069f,.039f);
         var slate=new Color(.196f,.181f,.17f);
-        foreach(int sign in new[]{-1,1})
+        foreach(int sign in new[]{1,-1})
         {
+            var screen=new Masonry();
             void Block(float x,float y,float w,float h,float d,Color colour,float taper=1)
             {
                 // Seat the bars inside the sill. Each rail has a different
@@ -173,7 +180,7 @@ internal sealed partial class Marches
                 float z=North+(d<.24f?.167f:d<.5f?.281f:d*.5f);
                 screen.Block(new(x*sign,y,z),new(w,h,d),colour,taper);
             }
-            Block(13.22f,-.29f,10.42f,.43f,20,slate);
+            footing.Block(new(sign*13.22f,-.29f,North+10),new(10.42f,.43f,20),slate);
             Block(13.22f,.24f,10.42f,.55f,.46f,slate);
             Block(13.22f,.545f,10.42f,.095f,.57f,slate*1.24f);
             foreach(float h in new[]{.78f,.96f,1.81f,1.99f})
@@ -201,10 +208,14 @@ internal sealed partial class Marches
                     for(int a=1;a<4;a+=2)screen.Rib(Seal(a*PI/4),Seal((a+4)*PI/4),.022f,.022f,iron,4);
                 }
             }
+            var grilles=screen.Build("Choir screens",stone);
+            grilles.transform.SetParent(parent,false);
+            props.buildings.Register(grilles,5);
         }
-        var grilles=screen.Build("Choir screens",stone);
-        grilles.transform.SetParent(parent,false);
-        grilles.layer=14;
+        // These buried slabs sit on the court's permanent foundation.
+        var bed=footing.Build("Court foundation",stone);
+        bed.transform.SetParent(parent,false);
+        bed.layer=14;
     }
 
     void Ranges(Material rock)

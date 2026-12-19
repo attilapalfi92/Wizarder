@@ -19,7 +19,11 @@ public sealed partial class Courtyard
     string PinName()
     {
         int tower=SignalAt(new(game.pinX,game.pinZ),6);
-        return tower>=0?SignalName(tower):"Pin    ·    "+Marches.Region(game.pinX,game.pinZ);
+        if(tower>=0)return SignalName(tower);
+        foreach(var provinceSites in excursions)
+            foreach(var site in provinceSites)
+                if((site.point-new Vector2(game.pinX,game.pinZ)).sqrMagnitude<16)return site.name;
+        return "Pin    ·    "+Marches.Region(game.pinX,game.pinZ);
     }
     string SignalHint(int i,bool chart)
     {

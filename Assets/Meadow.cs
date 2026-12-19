@@ -9,13 +9,14 @@ internal sealed partial class Marches
     const int TileSize=48, MeadowSize=24;
     void LayLand()
     {
+        groundTiles.Clear();
         var saved=state;
         InitState(9226);
-        var surface=new Texture2D(Samples,Samples,TextureFormat.RGBAHalf,false,true)
+        var surface=new Texture2D(CoreSamples,CoreSamples,TextureFormat.RGBAHalf,false,true)
             {name="Ground elevations and verges",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
-        var data=new ushort[Samples*Samples*4];
-        for(int z=(int)South;z<=North;z++)
-        for(int x=(int)West;x<=East;x++)
+        var data=new ushort[CoreSamples*CoreSamples*4];
+        for(int z=(int)CoreSouth;z<=North;z++)
+        for(int x=(int)CoreWest;x<=CoreEast;x++)
         {
             int i=Index(x,z);
             data[i*4]=FloatToHalf(Relief.y[i]);
@@ -26,9 +27,10 @@ internal sealed partial class Marches
         surface.SetPixelData(data,0);
         surface.Apply(false,true);
         grass.SetTexture("_Relief",surface);
-        grass.SetVector("_Extent",new Vector4(.5f-West,.5f-South,1f/Samples,Waterline));
+        grass.SetVector("_Extent",new Vector4(.5f-CoreWest,.5f-CoreSouth,1f/CoreSamples,Waterline));
         var land=new GameObject("The Marches").transform;
         var indices=new int[TileSize*TileSize*6];
+        allFaces=indices;
         for(int u=0;u<TileSize;u++)
         for(int v=0;v<TileSize;v++)
         {
@@ -38,8 +40,8 @@ internal sealed partial class Marches
             indices[i+3]=n;indices[i+4]=n+TileSize+2;indices[i+5]=n+1;
         }
         var fields=new[]{Field(),Field(),Field()};
-        for(int x=(int)West;x<East;x+=TileSize)
-        for(int z=(int)South;z<North;z+=TileSize)
+        for(int x=(int)CoreWest;x<CoreEast;x+=TileSize)
+        for(int z=(int)CoreSouth;z<North;z+=TileSize)
         {
             var tile=Tile(x,z,indices);
             tile.transform.SetParent(land,false);
@@ -86,8 +88,8 @@ internal sealed partial class Marches
         {
             int i=Index(a,b);
             float h=Relief.y[i];
-            float l=Relief.y[a==West?i:i-1],r=Relief.y[a==East?i:i+1];
-            float t=Relief.y[b==North?i:i+Samples],s=Relief.y[b==South?i:i-Samples];
+            float l=Relief.y[a==CoreWest?i:i-1],r=Relief.y[a==CoreEast?i:i+1];
+            float t=Relief.y[b==North?i:i+CoreSamples],s=Relief.y[b==CoreSouth?i:i-CoreSamples];
             vertices[n]=new(a,h,b);
             normals[n]=new Vector3(l-r,2,s-t).normalized;
             masks[n]=new Color(Clamp01(Relief.road[i]/8),PerlinNoise(a*.13f,b*.13f),Fen(a,b),
@@ -96,11 +98,7 @@ internal sealed partial class Marches
         }
         var mesh=new Mesh{name="Downland",vertices=vertices,normals=normals,colors32=masks,triangles=indices};
         var tile=new GameObject("Downland");
-        tile.AddComponent<MeshFilter>().sharedMesh=mesh;
-        var renderer=tile.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial=ground;
-        renderer.shadowCastingMode=ShadowCastingMode.Off;
-        tile.AddComponent<MeshCollider>().sharedMesh=mesh;
+        AddPatch(x,z,1,tile,mesh);
         return tile;
     }
 

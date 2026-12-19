@@ -2,10 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
-internal sealed class Breakables
+internal sealed partial class Breakables
 {
     public readonly Hunt hunt=new();
     internal Reactions reactions;
+    internal Paving paving;
+    internal List<Stone> monuments;
+    internal System.Action<Vector3,float,float> onEarthImpact;
     public readonly Structures buildings=new();
     public const float Reach=30, HalfWidth=1.9f;
     internal sealed class Part
@@ -14,6 +17,8 @@ internal sealed class Breakables
         public Mesh mesh;
         public Collider shape;
         public float mass;
+        internal float wear;
+        internal SpellLoad.Material material;
         public Rigidbody body;
         public Part support;
         public int light;
@@ -70,11 +75,12 @@ internal sealed class Breakables
     const float CrownHeight=5.7f;
     public Part Find(string name)=>parts.Find(p=>p.obj.name==name);
 
-    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0,float ashSize=0,bool exhibit=false)
+    public Part Add(GameObject go,Part support=null,int light=-1,bool original=true,int cuts=0,float ashSize=0,bool exhibit=false,
+                    SpellLoad.Material? material=null)
     {
         var mesh=go.GetComponent<MeshFilter>().sharedMesh;
         var b=mesh.bounds;
-        var part=new Part{obj=go,mesh=mesh,support=support,light=light,original=original,
+        var part=new Part{obj=go,mesh=mesh,support=support,light=light,original=original,material=material??SpellLoad.Surface(go.name),
             tree=go.name=="Tree" || ashSize>0,cuts=cuts,ashSize=ashSize};
         if(ashSize>0)
         {
@@ -119,6 +125,13 @@ internal sealed class Breakables
             b.size=new Vector3(1.12f,b.size.y,1.12f);
         }
         var (surface,density)=Debris.Profile(go.name);
+        if(material.HasValue && material!=SpellLoad.Surface(go.name))
+            (surface,density)=material switch {
+                SpellLoad.Material.Wood=>(Debris.Wood,330f),
+                SpellLoad.Material.Iron=>(Debris.Iron,470f),
+                SpellLoad.Material.Glass=>(Debris.Iron,110f),
+                SpellLoad.Material.Leaves=>(Debris.Wood,5f),
+                _=>(Debris.Stone,1550f)};
         part.mass=Mathf.Max(.04f,Debris.Volume(b.size,go.transform)*density);
         if(part.crown) part.crown.sharedMaterial=surface;
         bool movable=original && go.name is ("Barrel" or "Cask" or "Pail" or "Coffer" or "Ladder" or "Log" or "Lantern");
@@ -136,6 +149,8 @@ internal sealed class Breakables
             part.shape=box;
         }
         part.shape.sharedMaterial=surface;
+        byShape.Add(part.shape,part);
+        if(part.crown)byShape.Add(part.crown,part);
         if(movable)
         {
             // Rest on the actual surface. A lantern can slide off a
@@ -192,6 +207,7 @@ internal sealed class Breakables
     }
     internal void ClearDebris()
     {
+        ResetImpacts();
         hunt.Reset();
         buildings.ClearDebris();
         foreach(var p in parts) if(!p.original) Delete(p);
@@ -202,12 +218,14 @@ internal sealed class Breakables
         buildings.Restore();
         foreach(var p in originals)
         {
+            p.wear=0;
             if(!p.obj.activeSelf)p.obj.SetActive(true);
             parts.Add(p);
         }
         exhibitCount=0;
         foreach(var p in exhibits)
         {
+            p.wear=0;
             if(!p.obj.transform.parent.gameObject.activeInHierarchy)continue;
             p.obj.SetActive(true);
             parts.Add(p);
@@ -241,10 +259,13 @@ internal sealed class Breakables
         else lanterns[id-4]=new Vector4(0,-100,0,0);
         UpdateLights();
     }
-    static void Delete(Part p)
+    readonly Dictionary<Collider,Part> byShape=new();
+    void Delete(Part p)
     {
         p.obj.SetActive(false);
         if(p.original) return;
+        byShape.Remove(p.shape);
+        if(p.crown)byShape.Remove(p.crown);
         Debris.ReleaseMesh(p.obj,p.mesh);
         Object.Destroy(p.obj);
     }
@@ -291,19 +312,21 @@ internal sealed class Breakables
         var go=new GameObject(source.obj.name){layer=source.obj.layer};
         go.transform.SetPositionAndRotation(original.position,original.rotation);
         go.transform.localScale=original.lossyScale;
+        go.transform.SetParent(original.parent,true);
         go.AddComponent<MeshFilter>().sharedMesh=mesh;
         go.AddComponent<MeshRenderer>().sharedMaterial=source.obj.GetComponent<MeshRenderer>().sharedMaterial;
-        return Add(go,null,-1,false,source.cuts+1,source.ashSize);
+        return Add(go,null,-1,false,source.cuts+1,source.ashSize,material:source.material);
     }
     // The standing canopy is a broad spell target. After the cut only
     // the branch forks bear weight. Flat contact patches arrest rolling.
-    static void Branches(Part piece,Vector3 center,float radius)
+    void Branches(Part piece,Vector3 center,float radius)
     {
         var crown=piece.obj.AddComponent<BoxCollider>();
         crown.center=center;
         crown.size=new Vector3(1.74f,1.36f,1.62f)*radius;
         crown.sharedMaterial=Debris.Wood;
         piece.crown=crown;
+        byShape.Add(crown,piece);
     }
     void AttachCrown(Part piece)
     {
@@ -381,7 +404,7 @@ internal sealed class Breakables
         return true;
     }
 
-    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null,bool direct=false)
+    public int Strike(Vector3 origin,Vector3 forward,Vector3 right,float height,Vector3 impulse,List<Part> pending=null,float distance=Reach,bool blast=false,Vector3? sliceNormal=null,bool direct=false,SpellLoad? load=null)
     {
         int hits=0;
         var snapshot=pending ?? Targets();
@@ -411,13 +434,23 @@ internal sealed class Breakables
                 point=b.center;
                 if(part.tree)
                 {
-                    float top=b.max.y-.1f;
                     if(part.original)
                     {
-                        float limit=part.ashSize>0?2.42f*part.ashSize:(CrownHeight-.1f)*part.obj.transform.lossyScale.y;
-                        top=part.obj.transform.position.y+limit;
+                        float limit=(part.ashSize>0?2.42f*part.ashSize:CrownHeight-.1f)*part.obj.transform.lossyScale.y;
+                        point.y=Mathf.Clamp(origin.y,b.min.y+.46f,part.obj.transform.position.y+limit);
                     }
-                    point.y=Mathf.Clamp(origin.y,b.min.y+.46f,top);
+                    else
+                    {
+                        // Crosscut a fallen trunk perpendicular to its axis.
+                        // Picking a world Y here would split a horizontal
+                        // log lengthwise and leave overlapping trunk boxes.
+                        var axis=part.obj.transform;
+                        normal=axis.up;
+                        var stem=part.mesh.bounds;
+                        float margin=Mathf.Min(.173f,stem.extents.y*.37f);
+                        float along=Mathf.Clamp(axis.InverseTransformPoint(origin).y,stem.min.y+margin,stem.max.y-margin);
+                        point=axis.TransformPoint(Vector3.up*along);
+                    }
                 }
                 else normal=(Vector3.up+Vector3.Cross(away,Vector3.up)*.8f).normalized;
             }
@@ -433,12 +466,32 @@ internal sealed class Breakables
                height<=b.min.y+.018f || height>=b.max.y-.018f) continue;
             var t=part.obj.transform;
             var plane=new Plane(t.InverseTransformDirection(normal),t.InverseTransformPoint(point));
-            if((part.body && part.body.isKinematic) || part.cuts>=5)continue;
+            if(part.body && part.body.isKinematic)continue;
+            if(load is SpellLoad packet)
+            {
+                if(!Wear(part,b.ClosestPoint(origin),forward,packet))continue;
+                wave*=packet.Push;
+            }
+            void Remove()
+            {
+                if(hits==0 || Vector3.Dot(b.center-FirstContact,forward)<0)
+                    FirstContact=b.center;
+                Extinguish(part.light);
+                Delete(part); parts.Remove(part); (removed??=new()).Add(part); hits++;
+            }
+            // Retire chips too small to divide or too numerous to simulate.
+            // Hitting the debris limit must never create an immortal barrier.
+            if(part.cuts>=5 || !MakeRoom(part,origin))
+            {
+                if(direct || load.HasValue)Remove();
+                continue;
+            }
             var (lo,hi)=Cut(part,plane,out bool carryCrown);
-            if(!lo || !hi || !MakeRoom(part,origin))
+            if(!lo || !hi)
             {
                 if(lo) Object.Destroy(lo);
                 if(hi) Object.Destroy(hi);
+                if(direct)Remove();
                 continue;
             }
             var lower=Fragment(part,lo);
@@ -458,15 +511,18 @@ internal sealed class Breakables
             if(part.body) Launch(lower,part.body,contact,Vector3.zero);
             else lower.support=part.support;
             Launch(upper,part.body,contact,wave,part.tree && !part.body);
-            if(hits==0 || Vector3.Dot(b.center-FirstContact,forward)<0)
-                FirstContact=b.center;
-            Extinguish(part.light);
-            Delete(part); parts.Remove(part); (removed??=new()).Add(part); hits++;
+            Remove();
         }
-        // Release attached carvings, statues and lanterns when their base goes.
-        if(hits==0) return 0;
-        foreach(var p in parts.ToArray())
+        if(hits>0)ReleaseSupports(removed);
+        return hits;
+    }
+
+    // Release attached carvings, statues and lanterns when their base goes.
+    void ReleaseSupports(HashSet<Part> removed)
+    {
+        for(int i=parts.Count-1;i>=0;i--)
         {
+            var p=parts[i];
             if(p.support==null || !removed.Contains(p.support)) continue;
             if(p.original)
             {
@@ -477,6 +533,5 @@ internal sealed class Breakables
             }
             else { p.support=null; Launch(p,null,default,Vector3.zero); }
         }
-        return hits;
     }
 }

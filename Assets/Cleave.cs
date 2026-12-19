@@ -8,7 +8,8 @@ internal sealed class Cleave
     readonly Paving paving;
     readonly List<Stone> stones;
     readonly List<Stone> pending=new();
-    List<Breakables.Part> targets;
+    readonly List<Breakables.Part> targets=new();
+    readonly List<Collider> rubble=new();
     readonly List<(Rigidbody body,Vector3 velocity,Vector3 spin,float until)> held=new();
     internal float Dilation {get;private set;}=1;
     readonly Veil veil;
@@ -70,10 +71,11 @@ internal sealed class Cleave
         walls.Clear();
         previous=0;
         stroke=props.reactions.Stroke();
-        ground=Physics.Raycast(ray,out var hit,Breakables.Reach) && hit.point.y<=.025f && forward.y<0;
+        ground=Physics.Raycast(ray,out var hit,Breakables.Reach) && forward.y<0 &&
+            (hit.collider.name=="Paving" || Mathf.Abs(hit.point.y-Marches.Height(hit.point.x,hit.point.z))<.13f);
         point=ground?hit.point:ray.GetPoint(Breakables.Reach);
         impulse=right*6.8f+Vector3.up*.82f+forward*1.2f;
-        targets=props.Targets();
+        props.Gather(targets,origin,ray.GetPoint(Breakables.Reach),Breakables.HalfWidth+.47f,rubble);
         pending.Clear();
         pending.AddRange(stones);
         active=true;
@@ -90,11 +92,30 @@ internal sealed class Cleave
 
     void Advance(float distance)
     {
+        var load=new SpellLoad(Grimoire.Fracture,SpellDamage.Fracture,power);
+        int hits;
         props.onLaunch=Suspend;
-        int hits=props.Strike(origin,forward,right,point.y,impulse,targets,distance,sliceNormal:normal);
-        props.onLaunch=null;
+        try{hits=props.Strike(origin,forward,right,point.y,impulse,targets,distance,sliceNormal:normal,load:load);}
+        finally{props.onLaunch=null;}
         var at=hits>0?props.FirstContact:point;
-        if(props.buildings.Sweep(origin,forward,right,previous,distance,walls,out var wall))
+        for(int i=rubble.Count-1;i>=0;i--)
+        {
+            var col=rubble[i];
+            if(!col || !col.gameObject.activeInHierarchy){rubble.RemoveAt(i);continue;}
+            var b=col.bounds;
+            float Along(Vector3 axis)=>Mathf.Abs(b.extents.x*axis.x)+Mathf.Abs(b.extents.y*axis.y)+Mathf.Abs(b.extents.z*axis.z);
+            var delta=b.center-origin;
+            float depth=Vector3.Dot(delta,forward);
+            if(depth-Along(forward)>distance)continue;
+            rubble.RemoveAt(i);
+            if(depth+Along(forward)<0 || Mathf.Abs(Vector3.Dot(delta,right))>Breakables.HalfWidth+Along(right) ||
+                Mathf.Abs(Vector3.Dot(delta,normal))>Along(normal))continue;
+            var touch=new Plane(normal,origin).ClosestPointOnPlane(b.center);
+            if(!props.Focus(col,touch,forward,load,right))continue;
+            if(hits==0)at=touch;
+            hits++;
+        }
+        if(props.buildings.Sweep(origin,forward,right,previous,distance,walls,out var wall,load))
         {
             if(hits==0) at=wall;
             hits++;
@@ -109,7 +130,8 @@ internal sealed class Cleave
         if(ground && Vector3.Dot(point-origin,forward)<=distance)
         {
             ground=false;
-            hits+=paving.Break(point,forward);
+            hits+=paving.Break(point,forward,load,1.65f);
+            if(props.GroundImpact(point,1.92f,load))hits++;
         }
         for(int i=pending.Count-1;i>=0 && stones.Count<32;i--)
         {
@@ -164,7 +186,8 @@ internal sealed class Cleave
         // or let a delayed release touch colliders from the previous world.
         if(!discarding)foreach(var h in held) if(h.body) h.body.isKinematic=false;
         pending.Clear();
-        targets=null;
+        targets.Clear();
+        rubble.Clear();
         walls.Clear();
         held.Clear();
         active=Charging=false;

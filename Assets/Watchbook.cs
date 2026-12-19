@@ -10,6 +10,7 @@ internal sealed class Watchbook
         internal readonly string title,place,text;
         internal readonly Vector3 at;
         internal Transform relic;
+        internal Structures.Section casting;
         internal bool found;
         internal Leaf(float x,float z,string title,string place,string text)
         {
@@ -55,7 +56,7 @@ internal sealed class Watchbook
     internal bool Open;
     internal string Prompt=>near?.title;
 
-    internal Watchbook(Transform eye)
+    internal Watchbook(Transform eye,Breakables props)
     {
         collected=new Leaf[pages.Length];
         embers=new SpellMesh("Arc",eye);
@@ -96,6 +97,8 @@ internal sealed class Watchbook
                 shape.Gem(new(0,0,.073f),.022f,gold);
             }
             item.relic=shape.Mount(null,item.at,mat,item.title);
+            item.casting=props.buildings.Register(item.relic.gameObject,1,material:k==0 || k==3?
+                SpellLoad.Material.Iron:SpellLoad.Material.Wood);
             item.relic.gameObject.SetActive(false);
         }
     }
@@ -114,7 +117,7 @@ internal sealed class Watchbook
         float t=Time.time;
         foreach(var item in pages)
         {
-            if(item.found)continue;
+            if(item.found || item.casting.Broken)continue;
             float d=(player-item.at).sqrMagnitude;
             bool visible=d<32*32;
             if(visible!=item.relic.gameObject.activeSelf)item.relic.gameObject.SetActive(visible);
@@ -128,7 +131,8 @@ internal sealed class Watchbook
                 float u=Repeat(i*.258f+t*.39f,1);
                 embers.Glow(at+new Vector3(r*Cos(a),1.09f*(u-.47f),r*Sin(a)),.045f,light*Sin(u*PI));
             }
-            if(d<2.85f*2.85f && !Physics.Linecast(player+Vector3.up*1.25f,at,Physics.DefaultRaycastLayers & ~(1<<12),QueryTriggerInteraction.Ignore))
+            if(d<2.85f*2.85f && (!Physics.Linecast(player+Vector3.up*1.25f,at,out var hit,
+                Physics.DefaultRaycastLayers & ~(1<<12),QueryTriggerInteraction.Ignore) || hit.collider==item.casting.collider))
                 near=item;
         }
         embers.Flush();
@@ -136,7 +140,7 @@ internal sealed class Watchbook
 
     internal bool Collect(WorldAudio audio)
     {
-        if(near==null)return false;
+        if(near==null || near.casting.Broken)return false;
         near.found=true;
         near.relic.gameObject.SetActive(false);
         audio.Play(WorldAudio.Cue.ChoirBell,near.at,.47f,1.51f);

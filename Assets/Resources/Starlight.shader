@@ -205,7 +205,7 @@ Shader "Wizarder/Starlight"
        float elevation = saturate(ray.y);
        float3 mist = Horizon(eye);
        float day = Sunlight(eye);
-       float eclipse = BasinLight(eye);
+       float eclipse = BasinLight(eye)*(1-Sunlands(eye));
        float cloud = cirrus(ray);
        float3 sky = 0;
        [branch] if (day<1 && eclipse<1)

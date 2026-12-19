@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using static Grimoire;
 using static Studies;
 
@@ -33,18 +34,22 @@ public sealed partial class Courtyard
         Check(fresh.Valid() && fresh.level==1 && fresh.Free==0 && fresh.Order(order)==1 && order[0]==Spring,
             "level one, exactly one unlocked spell");
         Check(!fresh.Learn(Lance) && !fresh.Bind(Fracture,0) && !fresh.Available(Meteor),"locked skills cannot slip through");
-        int gainedLevels=fresh.Earn(Threshold(1)+Threshold(2)+49);
+        fresh.Earn(Threshold(1)+Threshold(2)+49);
+        Check(fresh.Valid() && fresh.Potential==3 && fresh.level==1 && fresh.Free==0,"no levelling before meditation");
+        int gainedLevels=fresh.Meditate();
         Check(gainedLevels==2 && fresh.level==3 && fresh.xp==49 && fresh.Free==2,"XP carry and banked points");
         Check(fresh.Learn(Lance) && fresh.Learn(Halo) && !fresh.Learn(Halo) && !fresh.Learn(Magma) &&
             fresh.Available(Magma) && fresh.Free==0,"separate prerequisite and point checks");
-        for(int i=0;i<2;i++)fresh.Earn(fresh.ToNext);
+        for(int i=0;i<2;i++){fresh.Earn(fresh.ToNext);fresh.Meditate();}
         Check(fresh.Learn(Magma) && !fresh.Available(Crown) && fresh.Available(Blade),"two-point branch, staff and capstone gates");
         fresh.ClearStudies();
         Check(fresh.Free==4 && fresh.Knows(Spring) && !fresh.Knows(Halo) && fresh.Valid(),"safe respecialisation");
         Check(fresh.Learn(Power) && fresh.Learn(Power) && fresh.Price(Power)==2 &&
             fresh.Learn(Speed) && fresh.Learn(Speed) && fresh.Price(Speed)==2 &&
             fresh.PowerPercent==125 && fresh.SpeedPercent==120 && fresh.Free==0,"progressive stat costs");
-        fresh.Earn(1000000);
+        fresh.Earn(int.MaxValue);
+        Check(fresh.Potential==MaxLevel && fresh.Valid() && fresh.Earn(int.MaxValue)==0,"XP bank cannot overflow at mastery");
+        fresh.Meditate();
         bool reachable=fresh.Mastered;
         foreach(var school in Paths)foreach(int id in school)
             if(!fresh.Knows(id))reachable&=fresh.Learn(id);
@@ -109,12 +114,12 @@ public sealed partial class Courtyard
         Check(bad.Read(0)==null && !bad.Write(fresh,0) && File.Exists(invalid+".bak"),
             "a readable old backup cannot overwrite a newer slot");
         var survivor=bad.Resume();
-        survivor.Earn(100);
+        survivor.Earn(survivor.ToNext);survivor.Meditate();
         bool protectedSave=bad.Slot==1 && bad.Write(survivor);
         var secondLaunch=new JourneyFiles(failure);
         Check(protectedSave && secondLaunch.Slot==1 && secondLaunch.Resume().level==2 &&
             File.ReadAllText(invalid)=="{\"version\":2}","preserve incompatible slot and remember safe destination");
-        var invalidStudy=new Journey{pin=Journey.Waypoint,pinX=432,pinZ=-208};
+        var invalidStudy=new Journey{pin=Journey.Waypoint,pinX=20000,pinZ=-208};
         Check(!invalidStudy.Valid() && !new Journey{finished=true}.Valid() &&
             !new Journey{loop=2}.Valid() && !new Journey{chimes=1}.Valid(),
             "invalid waypoints, victories, empty combo slots and impossible bell progress rejected");
@@ -161,12 +166,22 @@ public sealed partial class Courtyard
             }
             Check(!enemy.Alive && taps is >=2 and <=4,"starter fight "+enemy.Title+" in "+taps+" taps");
         }
-        Check(game.slain==2 && game.level==2 && game.xp==5 && game.Free==1 && hunt.PlayerLevel==2,"real kills grant XP once");
-        SetPanel(Overlay.Studies);
+        Check(game.slain==2 && game.level==1 && game.xp==105 && game.Free==0 && hunt.PlayerLevel==1,"real kills bank XP once");
+        Earn(Threshold(1)+5-game.xp);
+        Travel(0,-6.35f,180);
+        lastCombat=-50;
+        using var keys=new FieldInput(this);
+        yield return keys.Tap(Key.X);
+        yield return Settle(keys);
+        Check(Seated && game.level==2 && game.xp==5 && game.Free==1 && hunt.PlayerLevel==2,"meditation pays the first point");
+        yield return keys.Tap(Key.G);
         focusStudy=Lance;BuyOrEquip();
         Check(game.Knows(Lance) && game.Free==0 && game.slots[1]==Lance && game.selected==Lance,"learn and equip fire");
         game.Bind(Lance,9);
-        SetPanel(Overlay.Field);
+        yield return keys.Tap(Key.G);
+        yield return keys.Tap(Key.X);
+        yield return Settle(keys);
+        if(Paused){Debug.LogError("Journey failed to resume field");Application.Quit(1);yield break;}
         CastInput(true,true,false);
         yield return TimeStep(.38f);
         float frozen=SpellClock.Now;

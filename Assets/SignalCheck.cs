@@ -31,7 +31,7 @@ public sealed partial class Courtyard
             float end=Time.unscaledTime+.69f;
             do{yield return pilot.Play();}while(Time.unscaledTime<end);
         }
-        Earn(720);
+        Earn(CostBetween(1,5));game.Meditate();
         Verify(game.Learn(Lance) && game.Learn(Orbit) && game.Learn(Razor) && game.Learn(Fracture),
             "four schools and a charged spell");
         int earned=XP();

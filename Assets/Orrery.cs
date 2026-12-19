@@ -13,7 +13,7 @@ internal sealed class Orrery : MonoBehaviour
         Light=new(2.15f,2.15f,2.15f,0),Silver=new(.67f,.74f,.79f);
     static Vector3 Radial(float a)=>new(Cos(a),Sin(a),0);
 
-    internal static void Build(Vector3 at,Material glass)
+    internal static void Build(Vector3 at,Material glass,Structures walls)
     {
         var obj=new GameObject("The suspended observatory");
         obj.transform.position=at;
@@ -57,7 +57,7 @@ internal sealed class Orrery : MonoBehaviour
                 }
             }
             var ring=lens.planes[k]=dial.Mount(obj.transform,Vector3.zero,alloy,"Sighting rings");
-            ring.gameObject.layer=15;
+            walls.Register(ring.gameObject,4);
             gleams.Attach(glass,ring);
         }
         var iris=new Shape();
@@ -68,7 +68,7 @@ internal sealed class Orrery : MonoBehaviour
             iris.Seam(t=>Radial(t*Tau)*radius,96,j==0?.089f:.042f,Light,7);
         }
         var pupil=iris.Mount(obj.transform,Vector3.zero,alloy,"The eclipsed star");
-        pupil.gameObject.layer=15;
+        walls.Register(pupil.gameObject,4);
         pupil.localRotation=Quaternion.Euler(18,0,0);
         var aura=new LanternGlass();
         aura.Add(Vector3.zero,15,Color.white*1.43f,LanternGlass.Kind.Lens);
@@ -80,7 +80,7 @@ internal sealed class Orrery : MonoBehaviour
             var v=new Vector3(9*Cos(a),8*Sin(4.74f*a),9*Sin(a));
             aura.Add(v,.21f+.33f*Abs(v.y/8),Color.white,LanternGlass.Kind.Lens);
         }
-        aura.Attach(glass,obj.transform);
+        aura.Attach(glass,pupil);
         lens.Update();
     }
 

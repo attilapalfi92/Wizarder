@@ -7,7 +7,9 @@ internal sealed class Paving
     readonly GameObject root;
     readonly Material stone;
     readonly BoxCollider[,] tiles=new BoxCollider[16,16];
+    readonly float[,] wear=new float[16,16];
     readonly List<GameObject> rubble=new();
+    readonly Dictionary<Collider,float> chips=new();
     GameObject surface,intact;
 
     public Paving(Material material)
@@ -34,11 +36,13 @@ internal sealed class Paving
             Object.Destroy(go);
         }
         rubble.Clear();
+        chips.Clear();
         if(surface && surface!=intact) RetireSurface();
     }
 
     public void Restore()
     {
+        System.Array.Clear(wear,0,wear.Length);
         if(!intact)
         {
             Rebuild();
@@ -101,12 +105,40 @@ internal sealed class Paving
         surface=batch.Build("Cobbles",stone);
     }
 
-    public int Break(Vector3 point,Vector3 direction)
+    internal bool Loose(Collider col)=>chips.ContainsKey(col);
+    internal bool Grind(Collider col,SpellLoad load)
     {
+        if(!chips.TryGetValue(col,out float wear))return false;
+        wear+=load.Against(SpellLoad.Material.Stone);
+        if(wear<26){chips[col]=wear;return true;}
+        chips.Remove(col);
+        var go=col.gameObject;
+        rubble.Remove(go);
+        go.SetActive(false);
+        Object.Destroy(go.GetComponent<MeshFilter>().sharedMesh);
+        Object.Destroy(go);
+        return true;
+    }
+
+    // Only the paving immediately under a light bolt takes wear. A heavy
+    // press can dislodge several courses and send the fragments outwards.
+    public int Break(Vector3 point,Vector3 direction,SpellLoad? load=null,float radius=1.27f)
+    {
+        if(Mathf.Abs(point.x)>8+radius || Mathf.Abs(point.z)>8+radius || Mathf.Abs(point.y)>radius+.18f)return 0;
         int count=0;
-        foreach(var tile in tiles)
+        for(int x=0;x<16;x++)
+        for(int z=0;z<16;z++)
         {
-            if(!tile.enabled || Vector3.Distance(tile.center,point)>1.27f) continue;
+            var tile=tiles[x,z];
+            if(!tile.enabled)continue;
+            var distance=Vector3.Distance(tile.center,point);
+            if(distance>radius)continue;
+            if(load is SpellLoad hit)
+            {
+                float edge=Mathf.InverseLerp(.74f,radius,distance);
+                wear[x,z]+=hit.At(edge).Against(SpellLoad.Material.Stone);
+                if(wear[x,z]<83)continue;
+            }
             tile.enabled=false;
             count++;
             for(int i=0;i<4 && rubble.Count<48;i++)
@@ -124,8 +156,9 @@ internal sealed class Paving
                 var delta=Vector3.ProjectOnPlane(chip.transform.position-point,Vector3.up);
                 float strength=Mathf.Clamp01(1-delta.magnitude/1.55f);
                 var wave=(Vector3.ProjectOnPlane(direction,Vector3.up)*1.9f+delta.normalized*2.3f+Vector3.up*4.2f)*strength;
-                Debris.Strike(body,hull.ClosestPoint(point+Vector3.down*.24f),wave);
+                Debris.Strike(body,hull.ClosestPoint(point+Vector3.down*.24f),wave*(load?.Push??1));
                 rubble.Add(chip);
+                chips.Add(hull,0);
             }
         }
         if(count>0) Rebuild();

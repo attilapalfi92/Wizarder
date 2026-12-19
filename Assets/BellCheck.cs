@@ -35,7 +35,7 @@ public sealed partial class Courtyard
                 yield return null;
             }while(SpellClock.Now<end);
         }
-        Earn(600);
+        Earn(Studies.CostBetween(1,4));game.Meditate();
         for(int j=1;j<4;j++)ok&=game.Learn(Studies.Paths[j][0]);
         int earned=Total();
         for(int i=0;i<WaysideBells.Count;i++)

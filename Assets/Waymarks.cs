@@ -162,7 +162,7 @@ internal sealed partial class Marches
         internal void Summit()
         {
             var site=At(-12,-648);
-            Orrery.Build(site+18.9f*Up,glass);
+            Orrery.Build(site+18.9f*Up,glass,walls);
             for(int side=-1;side<=1;side+=2)
             {
                 for(int end=-1;end<=1;end+=2)

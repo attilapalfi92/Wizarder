@@ -2,10 +2,11 @@
 # any character saves it creates are isolated under Logs/JourneyTests.
 [CmdletBinding()]
 param(
-    [ValidateSet('journeyCheck','controlCheck','roadCheck','ascendCheck','bellCheck','artsCheck','yardCheck',
-        'reactionCheck','endCheck','wizardCheck','motionCheck','portraitCheck','stockHead',
+    [ValidateSet('journeyCheck','controlCheck','roadCheck','ascendCheck','bellCheck','artsCheck','yardCheck','meditationCheck',
+        'reactionCheck','endCheck','wizardCheck','motionCheck','portraitCheck','headCheck','lotusCheck','stockHead',
         'patrolCheck','realmCheck','combatCheck','beastCheck','flightCheck','nightCheck',
-        'physicsCheck','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
+        'westCheck','eastCheck','southCheck','earthCheck','crownCheck','atlasCheck',
+        'physicsCheck','ruinCheck','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
         'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','interfaceCheck','windowRoad','windowDuel')]
     [string[]]$Checks = @('journeyCheck','controlCheck','roadCheck'),
     [switch]$Build,
@@ -28,9 +29,9 @@ if (!(Test-Path -LiteralPath $player -PathType Leaf)) {
 $destination = Join-Path $project ('Logs/Checks/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 if ($All) {
-    $Checks = @('journeyCheck','controlCheck','yardCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck',
-        'portraitCheck','stockHead','artCheck','realmCheck','nightCheck','combatCheck','flightCheck',
-        'beastCheck','physicsCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
+    $Checks = @('journeyCheck','controlCheck','yardCheck','meditationCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck',
+        'portraitCheck','headCheck','lotusCheck','stockHead','artCheck','realmCheck','nightCheck','combatCheck','flightCheck',
+        'beastCheck','physicsCheck','ruinCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
         'bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
 }
 if ($Mastery -and $Checks -notcontains 'tourCheck') { $Checks += 'tourCheck' }

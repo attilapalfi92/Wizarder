@@ -19,7 +19,7 @@ internal static partial class Debris
 
     internal static (PhysicsMaterial surface,float density) Profile(string name) => name switch
     {
-        "Tree" or "Amber ash" or "Silver fir" or "Fen cypress" => (Wood,330),
+        "Tree" or "Amber ash" or "Hartwood ash" or "Silver fir" or "Fen cypress" => (Wood,330),
         "Stump" or "Log" => (Wood,430),
         "Ladder" => (Wood,13),
         "Barrel" or "Cask" or "Coffer" or "Pail" => (Wood,85),

@@ -18,7 +18,7 @@ public sealed partial class Courtyard
     int previousPower,previousSpeed;
     int reviewTab,reviewPage,viewKind,viewIndex=-1;
     const int BatchSize=27;
-    bool AbsOutsideYard()=>Abs(Player.x)>47 || Abs(Player.z-YardZ)>57;
+    bool AbsOutsideYard()=>Abs(Player.x)>47 || Player.z<YardZ-57 || Player.z>YardZ+YardNorth+1;
     static readonly int[] yardKeys={Spring,Lance,Razor,Orbit,Jet,Rime,Halo,Fracture,Meteor,Blade};
 
     void EnterYard()
@@ -50,7 +50,7 @@ public sealed partial class Courtyard
         if(!yard)
         {
             yard=new GameObject("The assay court");
-            bells??=new WaysideBells(transform,hunt,combat.audio);
+            bells??=new WaysideBells(transform,hunt,combat.audio,props);
             bells.Hide();
             exhibits=new ReviewObjects(props,stone,yard.transform);
             objectStudies=new ReviewStudy[exhibits.Count];

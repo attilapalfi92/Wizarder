@@ -90,7 +90,7 @@ public sealed partial class Courtyard
         var lens=Hearthfires.Lens;
         Travel(lens.x,lens.y+1,180);
         yield return pilot.Press(Key.E);
-        Verify(!game.finished && panel==Overlay.Field && hearths.Near==Hearthfires.Summit && notice.Contains("Keeper"),
+        Verify(!game.finished && panel==Overlay.Field && hearths.Near==Hearthfires.LensStop && notice.Contains("Keeper"),
             "walking past the guardian and reaching the Lens early is allowed");
         var camp=Marches.Hearths[9];
         Travel(camp.x,camp.y+1,180);
@@ -106,7 +106,7 @@ public sealed partial class Courtyard
         // that follows runs at actual speed, with the entire hunt enabled.
         int grant=-game.xp;
         for(int i=game.level;i<38;i++)grant+=Studies.Threshold(i);
-        Earn(grant);
+        Earn(grant);game.Meditate();
         bool learned=true;
         for(int i=0;i<6;i++)learned&=game.Learn(Studies.Power);
         for(int i=0;i<5;i++)learned&=game.Learn(Studies.Speed);

@@ -57,7 +57,15 @@ internal static class Studies
     internal static string Title(int id)=>id switch {Power=>"Spell power",Speed=>"Casting speed",_=>Book[id].name};
     internal static int PowerValue(int rank)=>100+(rank*25+1)/2;
     internal static int SpeedValue(int rank)=>100+10*rank;
-    internal static int Threshold(int level)=>100+18*(level-1)+Max(0,level-38)*15;
+    // Roughly eight at-level opponents at the start and ten to twelve
+    // later. Exploring and pursuing a guardian shorten that journey.
+    internal static int Threshold(int level)=>360+52*(level-1)+Max(0,level-38)*22;
+    internal static int CostBetween(int level,int target)
+    {
+        int sum=0;
+        for(int i=level;i<Min(MaxLevel,target);i++)sum+=Threshold(i);
+        return sum;
+    }
     internal static int Reward(int enemyLevel,int playerLevel,bool elite)
     {
         // Over-levelled players still earn something for returning to a region.
@@ -98,6 +106,15 @@ internal sealed class Journey
     internal int SpeedPercent=>SpeedValue(speed);
     internal int ToNext=>Threshold(level);
     internal bool Mastered=>level>=MaxLevel;
+    internal int Potential
+    {
+        get
+        {
+            int l=level,bank=xp;
+            while(l<MaxLevel && bank>=Threshold(l)){bank-=Threshold(l);l++;}
+            return l;
+        }
+    }
     internal int Free
     {
         get
@@ -175,8 +192,16 @@ internal sealed class Journey
     internal int Earn(int amount)
     {
         if(amount<=0 || Mastered || practice)return 0;
+        // Keep XP on the journey even across death or a save/load. Only
+        // completing the seated transition converts it into levels.
+        int credit=Min(amount,CostBetween(level,MaxLevel)-xp);
+        xp+=credit;
+        return credit;
+    }
+    internal int Meditate()
+    {
+        if(practice)return 0;
         int before=level;
-        xp+=amount;
         while(!Mastered && xp>=ToNext){xp-=ToNext;level++;}
         if(Mastered)xp=0;
         return level-before;
@@ -262,18 +287,18 @@ internal sealed class Journey
 
     internal bool Valid()
     {
-        if(version!=Format || level<1 || level>MaxLevel || xp<0 || xp>=ToNext || Mastered && xp!=0 ||
+        if(version!=Format || level<1 || level>MaxLevel || xp<0 || xp>CostBetween(level,MaxLevel) ||
             power<0 || power>PowerCosts.Length || speed<0 || speed>SpeedCosts.Length ||
             !Knows(Spring) || !Knows(selected) || (known>>Book.Length)!=0 ||
             slots==null || slots.Length!=10 || (loop>>10)!=0 || camp< -1 || camp>=Marches.Hearths.Length ||
             !Lit(camp) || relics==null || relics.Length>64 ||
             eastSignal<0 || westSignal<0 || eastSignal>Paths.Length || westSignal>Paths.Length ||
             (ascended || crowned || ascendedVictories!=0) && !finished ||
-            slain<0 || ((ascendedVictories|victories|kindled)>>Hearthfires.Summit)!=0 ||
+            slain<0 || ((ascendedVictories|victories)>>Hearthfires.Summit)!=0 || (kindled>>Hearthfires.LensStop)!=0 ||
             finished && (victories&(1<<(Hearthfires.Summit-1)))==0 ||
             crowned && (ascendedVictories&(1<<(Hearthfires.Summit-1)))==0 ||
             (reactions>>Reactions.Pairs.Length)!=0 || (chimes&~reactions)!=0 ||
-            otherHearth<0 || otherHearth>Hearthfires.Summit || !Lit(otherHearth-1) ||
+            otherHearth<0 || otherHearth>Hearthfires.LensStop || !Lit(otherHearth-1) ||
             (chimes>>WaysideBells.Count)!=0 || pin< -WaysideBells.Count ||
             (pin==Waypoint?pinX<Marches.West || pinX>Marches.East || pinZ<Marches.South || pinZ>Marches.North:
                 pin>Hearthfires.Summit+1))return false;

@@ -14,6 +14,10 @@ internal sealed partial class Structures
         internal Mesh original;
         internal MeshCollider collider;
         internal int capacity,damage;
+        internal bool Broken=>damage>=capacity;
+        internal List<Seam> rocks;
+        internal float wear;
+        internal SpellLoad.Material material;
         internal Mesh[] cells;
         internal float[] mass;
         internal ulong missing;
@@ -26,14 +30,16 @@ internal sealed partial class Structures
     readonly Queue<GameObject> fallen=new();
     internal IEnumerable<Section> Originals=>sections.Values;
     internal int Count=>sections.Count;
-    internal Section Register(GameObject obj,int strength,Section support=null)
+    internal Section Register(GameObject obj,int strength,Section support=null,SpellLoad.Material? material=null)
     {
         var filter=obj.GetComponent<MeshFilter>();
         var collider=obj.GetComponent<MeshCollider>()??obj.AddComponent<MeshCollider>();
         collider.sharedMesh=filter.sharedMesh;
-        collider.sharedMaterial=Debris.Stone;
+        var surface=material??SpellLoad.Surface(obj.name);
+        collider.sharedMaterial=surface switch {
+            SpellLoad.Material.Wood=>Debris.Wood,SpellLoad.Material.Iron=>Debris.Iron,_=>Debris.Stone};
         obj.layer=Layer;
-        var part=new Section{obj=obj,filter=filter,original=filter.sharedMesh,collider=collider,capacity=strength};
+        var part=new Section{obj=obj,filter=filter,original=filter.sharedMesh,collider=collider,capacity=strength,material=surface};
         sections.Add(collider,part);
         obj.AddComponent<StructureContact>().Bind(this,part);
         if(obj.name is "Tower" or "Belfry" or "Spire" or "Watchtower")
@@ -56,15 +62,23 @@ internal sealed partial class Structures
 
     internal void ClearDebris()
     {
+        rubble.Clear();
+        LastLoose=null;
+        lastBreak=-1;
+        recuts=0;
         ClearFalls();
         while(fallen.Count>0) Recycle();
     }
 
     internal void Restore()
     {
+        RestoreBeds();
         foreach(var s in sections.Values)
         {
+            if(s.rocks!=null)
+                foreach(var rock in s.rocks){rock.loose=false;rock.wear=0;}
             s.struckByTower=false;
+            s.wear=0;
             s.missing=0;
             s.queuedDamage=s.cooldown=0;
             if(s.damage==0) continue;
@@ -72,6 +86,7 @@ internal sealed partial class Structures
             s.filter.sharedMesh=s.original;
             s.collider.sharedMesh=s.original;
             s.obj.SetActive(true);
+            if(s.obj.TryGetComponent<LODGroup>(out var lod))lod.ForceLOD(-1);
             s.damage=0;
         }
     }
@@ -79,19 +94,38 @@ internal sealed partial class Structures
     {
         var obj=fallen.Dequeue();
         if(!obj) return;
+        rubble.Remove(obj.GetComponent<Collider>());
         obj.SetActive(false);
         Debris.ReleaseMesh(obj,obj.GetComponent<MeshFilter>().sharedMesh);
         Object.Destroy(obj);
     }
 
-    internal bool Score(RaycastHit hit,Vector3 dir,Vector3 edge)
+    internal bool Resolve(Collider col,out Section section)=>sections.TryGetValue(col,out section);
+
+    internal void Wear(Section s,Vector3 point,Vector3 direction,Vector3 edge,SpellLoad load)
+    {
+        if(!s.obj.activeInHierarchy)return;
+        if(s.rocks!=null){SplitBed(s,point,direction,edge,load.Against(s.material),load.Push);return;}
+        float resistance=s.material switch {
+            SpellLoad.Material.Wood=>49,SpellLoad.Material.Iron=>106,
+            SpellLoad.Material.Rock=>152,SpellLoad.Material.Glass=>24,
+            SpellLoad.Material.Leaves=>8,_=>96};
+        s.wear+=load.Against(s.material);
+        int units=Mathf.FloorToInt(s.wear/resistance);
+        if(units==0)return;
+        s.wear-=units*resistance;
+        Damage(s,point,direction,edge,units,load.Push);
+    }
+
+    internal bool Score(RaycastHit hit,Vector3 dir,Vector3 edge,SpellLoad? load=null)
     {
         if(!sections.TryGetValue(hit.collider,out var s))return false;
-        Damage(s,hit.point,dir,edge);
+        if(load is SpellLoad packet)Wear(s,hit.point,dir,edge,packet);
+        else Damage(s,hit.point,dir,edge);
         return true;
     }
     internal bool Sweep(Vector3 origin,Vector3 forward,Vector3 right,float near,float far,
-                        HashSet<Collider> touched,out Vector3 contact)
+                        HashSet<Collider> touched,out Vector3 contact,SpellLoad? load=null)
     {
         contact=default;
         bool any=false;
@@ -104,29 +138,21 @@ internal sealed partial class Structures
             if(!sections.TryGetValue(hit.collider,out var section) || !touched.Add(hit.collider)) continue;
             if(!any) contact=hit.point;
             any=true;
-            Damage(section,hit.point,forward,right);
+            if(load is SpellLoad packet)Wear(section,hit.point,forward,right,packet);
+            else Damage(section,hit.point,forward,right);
         }
         return any;
     }
-    internal void Blast(Vector3 center,Vector3 direction)
-    {
-        foreach(var col in Physics.OverlapSphere(center,2.7f,1<<Layer))
-        {
-            if(!col.enabled || !col.gameObject.activeSelf || !sections.TryGetValue(col,out var s)) continue;
-            var point=col.bounds.ClosestPoint(center);
-            var inward=(direction+.62f*(col.bounds.center-center).normalized).normalized;
-            Damage(s,point,inward,Vector3.zero);
-        }
-    }
 
-    void Loose(Section s,Mesh mesh,Vector3 point,Vector3 wave,bool large)
+    void Loose(Section s,Mesh mesh,Vector3 point,Vector3 wave,bool large,Rigidbody parent=null,float mass=0)
     {
         if(!mesh) return;
         while(fallen.Count>=38) Recycle();
         var obj=new GameObject("Fallen "+s.obj.name);
-        var t=s.obj.transform;
+        var t=parent?parent.transform:s.obj.transform;
         obj.transform.SetPositionAndRotation(t.position,t.rotation);
         obj.transform.localScale=t.lossyScale;
+        obj.transform.SetParent(t.parent,true);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         obj.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
         Collider hull;
@@ -141,13 +167,16 @@ internal sealed partial class Structures
             hull=box;
         }
         else hull=Debris.Hull(obj,mesh,large);
-        hull.sharedMaterial=Debris.Stone;
+        hull.sharedMaterial=s.collider.sharedMaterial;
         // A whole storey encloses empty rooms. A local breakout is
         // mostly solid. Only the struck section receives a direct impulse.
         float fill=large?.21f:.62f;
-        var body=Debris.Body(hull,Debris.Volume(mesh.bounds.size,obj.transform)*Debris.StoneDensity*fill);
+        float density=s.material switch {SpellLoad.Material.Wood=>540,SpellLoad.Material.Iron=>780,_=>Debris.StoneDensity};
+        var body=Debris.Body(hull,mass>0?mass:Debris.Volume(mesh.bounds.size,obj.transform)*density*fill);
+        Debris.Inherit(body,parent);
         if(hull is BoxCollider)body.collisionDetectionMode=CollisionDetectionMode.Discrete;
         Debris.Strike(body,hull.ClosestPoint(point),wave);
+        Track(hull,s,parent?1:0);
         fallen.Enqueue(obj);
     }
     void Collapse(Section s,Vector3 point,Vector3 wave)
@@ -161,6 +190,7 @@ internal sealed partial class Structures
             // A failed bearing course crushes into rubble, leaving a real
             // gap. Unsupported sections above it shear and fall under gravity.
             var b=mesh.bounds;
+            BurstDust(point,wave,Debris.Volume(b.size,s.obj.transform)*410);
             if(wave.sqrMagnitude>0 && b.size.y>1.2f)
             {
                 var level=b.min.y+Mathf.Min(b.size.y*.57f,3.2f);
@@ -191,10 +221,12 @@ internal sealed partial class Structures
         foreach(var next in s.above) Collapse(next,point,Vector3.zero);
     }
 
-    internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge,int amount=1)
+    internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge,int amount=1,float force=1)
     {
         if(!s.obj.activeSelf) return;
-        var wave=direction*5.2f;
+        if(s.rocks!=null){SplitBed(s,point,direction,edge,amount*161,force);return;}
+        if(s.obj.TryGetComponent<LODGroup>(out var lod))lod.ForceLOD(0);
+        var wave=direction*(5.2f*force);
         s.damage+=amount;
         if(s.cells!=null){DamageTower(s,point,wave,amount);return;}
         if(s.damage>=s.capacity) {Collapse(s,point,wave);return;}
@@ -203,7 +235,9 @@ internal sealed partial class Structures
         if(!slash) edge=Vector3.right;
         var normal=slash?Vector3.Cross(direction,edge).normalized:Vector3.up;
         var depth=slash?direction:Vector3.forward;
-        float grow=1+.16f*s.damage;
+        float grow=(1+.16f*s.damage)*Mathf.Clamp(.74f+.26f*force,.8f,1.35f);
+        float width=Vector3.Scale(s.original.bounds.size,t.lossyScale).magnitude;
+        grow=Mathf.Min(grow,Mathf.Max(.17f,width*.192f));
         Mesh source=s.filter.sharedMesh;
         Mesh core=source;
         var remain=new List<CombineInstance>();

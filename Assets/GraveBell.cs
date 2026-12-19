@@ -1,22 +1,22 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// The bell has two release conditions. Its portcullis is real geometry, so
-// both traversal and line-of-sight change as the counterweight lowers it.
+// The bell can also be reached by breaking the portcullis itself. Both
+// traversal and line-of-sight follow the surviving bars.
 internal sealed class GraveBell
 {
     readonly Hunt.Mob keeper;
-    readonly Structures.Section west;
+    readonly Structures.Section west,gate,ember;
     readonly Transform grille;
     readonly GameObject flame;
     readonly Vector3 threshold,altar;
     bool entered;
     float lift;
-    internal bool Open=>lift>=1;
+    internal bool Open=>lift>=1 || gate.Broken;
     internal bool Complete{get;private set;}
     internal Vector3 Door=>threshold;
     internal Vector3 Shrine=>altar;
-    internal bool Unlocked=>Complete || !keeper.Alive || !west.obj.activeSelf;
+    internal bool Unlocked=>Complete || !keeper.Alive || !west.obj.activeSelf || gate.Broken;
     static Vector3 Floor(float x,float z)=>new(x,Marches.Height(x,z),z);
 
     internal GraveBell(Breakables props,Material stone)
@@ -76,16 +76,16 @@ internal sealed class GraveBell
         for(int i=0;i<5;i++)shrine.Block(new(0,.17f*i,0),new(2.12f-i*.22f,.21f,2.12f-i*.22f),rock,.88f,8);
         shrine.Block(new(0,1.05f,0),new(.71f,.61f,.71f),rock,.76f,8);
         shrine.Block(new(0,1.39f,0),new(.86f,.22f,.86f),iron,1.45f,12);
-        void Stand(Masonry mesh,string title,Vector3 at)
+        Structures.Section Stand(Masonry mesh,string title,Vector3 at,int strength)
         {
             var go=mesh.Build(title,stone);
-            go.transform.position=at;go.AddComponent<MeshCollider>();
+            go.transform.position=at;
+            return props.buildings.Register(go,strength);
         }
-        Stand(arch,"West reliquary",threshold);
-        Stand(shrine,"Votive basin",altar);
+        var frame=Stand(arch,"West reliquary",threshold,7);
+        var basin=Stand(shrine,"Votive basin",altar,3);
         grille=door.Build("Choir grille",stone).transform;
-        var barrier=grille.gameObject.AddComponent<BoxCollider>();
-        barrier.size=new(3.32f,4.85f,.16f);barrier.center=new(0,1.36f,0);
+        gate=props.buildings.Register(grille.gameObject,4,frame);
         var light=new Masonry();
         light.Block(new(0,1.93f,0),new(.44f,.72f,.44f),gold,.054f,8);
         for(int i=0;i<25;i++)
@@ -95,6 +95,7 @@ internal sealed class GraveBell
         }
         flame=light.Build("The last ember",stone);
         flame.transform.position=altar;
+        ember=props.buildings.Register(flame,1,basin,SpellLoad.Material.Glass);
         Reset();
     }
 
@@ -116,12 +117,13 @@ internal sealed class GraveBell
             entered=true;
             combat.audio.Play(WorldAudio.Cue.ChoirBell,threshold,.86f,.81f);
         }
-        if(!Unlocked)return;
+        if(!Unlocked && !(gate.damage>0 && Vector3.Distance(player,altar)<2.54f))return;
+        if(gate.Broken || !Unlocked)lift=1;
         if(lift==0)combat.audio.Play(WorldAudio.Cue.StoneBlow,threshold,.93f,.6f);
         lift=MoveTowards(lift,1,dt*.61f);
         grille.position=threshold-Vector3.up*(SmoothStep(0,1,lift)*5.25f);
         if(!Open)return;
-        if(flame.activeSelf==Complete)flame.SetActive(!Complete);
+        if(!ember.Broken && flame.activeSelf==Complete)flame.SetActive(!Complete);
         if(!Complete && Vector3.Distance(player,altar)<2.54f && !combat.Dead)
         {
             Complete=true;flame.SetActive(false);
@@ -135,6 +137,6 @@ internal sealed class GraveBell
         if(Vector3.Distance(player,threshold)>49)return null;
         if(Complete)return "The Silent Choir   /   Shrine restored";
         if(Unlocked)return Open?"Approach the ember   /   "+RoundToInt(Vector3.Distance(player,altar))+" m":"The choir gate is opening";
-        return "Defeat "+keeper.Title+" or fell the west tower";
+        return "Defeat "+keeper.Title+", fell the west tower or breach the gate";
     }
 }

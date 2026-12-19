@@ -6,7 +6,6 @@ internal sealed class Pyre
 {
     readonly Transform eye;
     readonly Breakables props;
-    readonly Paving paving;
     readonly List<Stone> pieces;
     readonly AudioSource kindle,launch,burst;
     readonly Transform plume;
@@ -50,7 +49,7 @@ internal sealed class Pyre
 
     internal Pyre(Transform eye,Breakables props,Paving paving,List<Stone> pieces)
     {
-        this.eye=eye; this.props=props; this.paving=paving; this.pieces=pieces;
+        this.eye=eye; this.props=props; props.paving??=paving; this.pieces=pieces;
         AudioSource Voice(string id,bool loop=false)
         {
             var host=id=="Burst"?new GameObject("Cinder impact"):eye.gameObject;
@@ -253,16 +252,14 @@ internal sealed class Pyre
         var loose=Physics.OverlapSphere(position,radius);
         props.hunt.Blast(position,direction,power);
         props.reactions.Touch(Grimoire.Halo,position,power,area:3.75f);
-        props.buildings.Blast(position,direction);
-        props.Blast(position,direction);
-        paving.Break(position,direction);
-        for(int i=pieces.Count-1;i>=0 && pieces.Count<32;i--)
+        props.Burst(position,direction,3.75f,new SpellLoad(Grimoire.Halo,SpellDamage.Halo,power),splitStones:false);
+        for(int i=pieces.Count-1;i>=0;i--)
         {
             var s=pieces[i];
             var center=s.body.worldCenterOfMass;
             if(Vector3.Distance(center,position)>3.65f)continue;
             var split=(Vector3.up+.45f*right).normalized;
-            if(s.Split(new Plane(split,center),direction*6.8f+Vector3.up*.68f,pieces,contact))pieces.RemoveAt(i);
+            if(s.Shatter(split,direction*6.8f+Vector3.up*.68f,pieces,contact))pieces.RemoveAt(i);
         }
         Debris.Shock(loose,position,direction,radius);
     }

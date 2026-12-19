@@ -1,18 +1,76 @@
 float _Ascended;
+Texture2D _Scars;
+float4 _ScarDomain;
+float GroundScar(float3 p)
+{
+    float2 uv=(p.xz+_ScarDomain.xy)*_ScarDomain.z;
+    float density=0;
+    [branch] if(_ScarDomain.w>0 && all(uv>=0) && all(uv<=1))
+        density=_Scars.SampleLevel(sampler_LinearClamp,uv,0).r;
+    return density;
+}
+
+// A local impact scar moves with a rolling cask. Intersect several rough
+// fracture planes through the surface without projecting onto open air.
+float3 SpellScoring(float3 colour,float3 world,float4 mark,float burn)
+{
+    [branch] if(mark.w>0)
+    {
+        float3 x=(world-TransformObjectToWorld(mark.xyz))/max(.01,mark.w);
+        float r=length(x);
+        [branch] if(r<1)
+        {
+            float3 split=sin(23*x.yzx+.73*sin(49*x.zxy));
+            float d=r+.061*dot(split,float3(.57,.86,.43));
+            float3 planes=abs(float3(dot(x,float3(.78,-.61,.19)),
+                dot(x,float3(.29,.38,-.87)),dot(x,float3(-.21,.66,.54)))+.039*split);
+            float groove=min(planes.x,min(planes.y,planes.z));
+            float crack=(1-smoothstep(.011,.034,groove))*(1-smoothstep(.39,.91,d));
+            float chip=1-smoothstep(.192,.31,d);
+            float rim=smoothstep(.168,.251,d)*(1-smoothstep(.29,.39,d));
+            float ash=burn*(1-smoothstep(.2,.85,d));
+            colour=colour*(1-.82*max(crack,chip))*(1-.81*ash)+
+                rim*float3(.126,.093,.063)*(1-.71*ash);
+        }
+    }
+    return colour;
+}
 float _ReviewDusk;
 float Exterior(float3 eye) { return eye.z>3350 ? 1 : smoothstep(9,38,-eye.z); }
 float FenMist(float3 p)
 {
-    return smoothstep(98,160,-p.x)*(1-smoothstep(205,264,-p.z));
+    return smoothstep(98,160,-p.x)*(1-smoothstep(205,264,-p.z))*(1-smoothstep(309,403,-p.x));
 }
-float Firwood(float3 p){return smoothstep(105,166,p.x)*(1-smoothstep(210,300,-p.z));}
+float Hartwood(float3 p){return smoothstep(312,422,-p.x)*(1-smoothstep(485,676,-p.z));}
+float Firwood(float3 p)
+{
+    float east=smoothstep(105,166,p.x)*(1-smoothstep(210,300,-p.z))*(1-smoothstep(307,398,p.x));
+    return max(east,.68*Hartwood(p));
+}
+float Sunlands(float3 p){return smoothstep(313,403,p.x)*(1-smoothstep(1320,1458,-p.z));}
 float Highlands(float3 p)
 {
     float plateau=smoothstep(370,466,-p.z);
-    return max(plateau,smoothstep(85,174,p.x)*smoothstep(191,283,-p.z));
+    float high=max(plateau,smoothstep(85,174,p.x)*smoothstep(191,283,-p.z));
+    high=lerp(high,smoothstep(415,679,-p.z),smoothstep(309,421,-p.x));
+    return high*(1-Sunlands(p));
 }
-float StarsEnd(float3 p){return smoothstep(510,585,-p.z);}
-float BasinLight(float3 p) {return smoothstep(229,271,-p.z)*(1-Highlands(p));}
+float StarsEnd(float3 p)
+{
+    float south=smoothstep(510,585,-p.z)*(1-smoothstep(687,832,-p.z));
+    return south*(1-smoothstep(264,405,abs(p.x)));
+}
+float BasinLight(float3 p)
+{
+    float dust=smoothstep(229,271,-p.z)*(1-Highlands(p))*(1-smoothstep(315,388,-p.x));
+    return max(dust,Sunlands(p));
+}
+float Snowpack(float3 p)
+{
+    float outer=max(smoothstep(312,426,abs(p.x)),smoothstep(694,838,-p.z));
+    float snowline=lerp(0,52+9*sin(p.x*.021+p.z*.007),outer);
+    return p.y-snowline;
+}
 // A walk from the open northern sky, through the dark pass, to totality.
 // Keep the turntable's neutral studio illumination independent of the map.
 float AbyssLight(float3 p) { return smoothstep(141,175,-p.z)*(1-smoothstep(205,234,-p.z))*(1-smoothstep(91,158,abs(p.x))); }
@@ -22,7 +80,7 @@ float Sunlight(float3 eye)
     if(eye.z>3350)return lerp(.92,.06,_ReviewDusk);
     float valley=smoothstep(4,38,eye.x)*Exterior(eye)*(1-smoothstep(115,158,-eye.z));
     float lowlands=lerp(lerp(valley,.58,Firwood(eye)),.18,FenMist(eye));
-    return lerp(lerp(lowlands,.62,BasinLight(eye)),1-.72*StarsEnd(eye),Highlands(eye));
+    return lerp(lerp(lowlands,.62+.27*Sunlands(eye),BasinLight(eye)),1-.72*StarsEnd(eye),Highlands(eye));
 }
 float3 Horizon(float3 eye)
 {
@@ -30,6 +88,7 @@ float3 Horizon(float3 eye)
     float3 mist=lerp(lerp(night,float3(.52,.48,.39),Sunlight(eye)),float3(.57,.177,.074),BasinLight(eye));
     mist=lerp(mist,float3(.104,.188,.122),FenMist(eye));
     mist=lerp(mist,float3(.235,.318,.303),Firwood(eye));
+    mist=lerp(mist,float3(.78,.501,.258),Sunlands(eye));
     float3 snow=lerp(float3(.48,.625,.773),float3(.178,.229,.378),StarsEnd(eye));
     return lerp(mist,snow,Highlands(eye));
 }
@@ -44,6 +103,8 @@ float RoadMist(float3 eye,float3 p,float d,float day)
         extinction+=fen*(.005+.024*ground);
     }
     extinction=lerp(extinction,.0033,Highlands(eye));
+    extinction=lerp(extinction,.0041,Sunlands(eye));
+    extinction=lerp(extinction,.0084,Hartwood(eye));
     float height=1-.6*smoothstep(10,90,p.y-eye.y);
     return 1-exp(-max(0,d-7)*extinction*height);
 }
