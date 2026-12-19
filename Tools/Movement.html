@@ -5,45 +5,57 @@
 <title>Wizarder · Aurel in motion</title>
 <style>
 *{box-sizing:border-box}body{background:#0a0e13;color:#f4e8d8;font:16px system-ui;margin:0;padding:4vh 5vw;color-scheme:dark}
-main{max-width:800px;margin:auto}h1{font:normal clamp(2rem,5vw,3rem) Georgia,serif;margin:.3rem 0 1.4rem}
+main{max-width:940px;margin:auto}h1{font:normal clamp(2rem,5vw,3rem) Georgia,serif;margin:.3rem 0 1.4rem}
 small{color:#d2b47f;text-transform:uppercase;letter-spacing:.22em;font-size:12px}
-section{display:flex;gap:24px;align-items:center}aside{display:grid;gap:6px;flex:1}
+section{display:flex;gap:24px;align-items:center}aside{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1}
+aside small,aside p{grid-column:1/-1;margin:.6rem 0 .15rem}a{color:#d6b175;text-decoration:none}
 button,select{background:#10161e;color:#d6dce4;font:inherit;cursor:pointer;border:1px solid #2a3340;border-radius:3px;padding:.56em .8em}
 aside button{text-align:left}button:hover,select:hover{border-color:#bc9d67}
 [aria-pressed=true]{color:#ffe5b5;border-color:#b8945b;background:#29241d}
-#view{width:min(56%,47vh);aspect-ratio:6/7;background-size:400% 400%;outline:1px solid #514231}
+#view{width:min(49%,49vh);aspect-ratio:6/7;background-size:400% 400%;outline:1px solid #514231}
 footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0}
 #play{min-width:82px}input{flex:1;min-width:75px;accent-color:#d6b175}output{font:14px monospace;color:#d8bf91}
 p{color:#9ca9ba;font-size:14px;line-height:1.5}
-@media(max-width:600px){section{display:block}#view{width:min(94%,41vh);margin:0 auto 16px}aside{grid-template-columns:1fr 1fr;font-size:14px}footer{gap:6px;font-size:14px}input{order:5;min-width:100%}}
+@media(max-width:820px){section{display:block}#view{width:min(94%,41vh);margin:0 auto 16px}aside{font-size:14px}footer{gap:6px;font-size:14px}input{order:5;min-width:100%}}
 </style>
 <main>
-<small>Wizarder &nbsp; / &nbsp; Animation study</small>
+<small><a href="NightWatch.html">Wizarder</a> &nbsp; / &nbsp; Animation study</small>
 <h1>Aurel in motion</h1>
 <section>
 <div id="view" role="img" aria-label="Wizard movement captured in the Windows game"></div>
 <aside>
+<small>Footwork</small>
 <button data-src="RunRear" data-speed="9" aria-pressed="true">Sprint · rear</button>
 <button data-src="Sprint" data-speed="9">Sprint · three-quarter</button>
 <button data-src="Walk">Normal pace</button>
 <button data-src="Strafe">Sidestep</button>
 <button data-src="Backpedal">Backpedal</button>
 <button data-src="RunCast" data-speed="9">Sprint while casting</button>
+<small>Dodge</small>
+<button data-src="Dodge0" data-time="0.53333">Forward</button>
+<button data-src="Dodge180" data-time="0.53333">Back</button>
+<button data-src="Dodge270" data-time="0.53333">Left</button>
+<button data-src="Dodge90" data-time="0.53333">Right</button>
+<small>Combinations</small>
+<button data-src="RunningTurn" data-time="1.6" data-note="Turn through 90°, cast, dodge and brake.">Running turn</button>
+<button data-src="BladePhrase" data-time="1.41" data-note="Four linked cuts. The camera turns after the second.">Vesper Blade</button>
+<button data-src="SpringCadence" data-time="1.44" data-note="Four alternating water casts, viewed from two sides.">Springbolt</button>
+<button data-src="LanceCadence" data-time="1.36" data-note="Four alternating fire casts, viewed from two sides.">Ember Lance</button>
 <p id="detail"></p>
 </aside>
 </section>
 <footer>
 <button id="play">Pause</button>
-<input type="range" min="0" max="15" value="0" id="seek" aria-label="Stride frame">
+<input type="range" min="0" max="15" value="0" id="seek" aria-label="Animation frame">
 <output id="count"></output>
 <select id="rate" aria-label="Playback speed"><option value="1">1× speed</option><option value=".5">½ speed</option><option value=".25">¼ speed</option></select>
 </footer>
-<p id="info">Each loop shows one stride from the Windows build. Drag the slider to pause and inspect foot placement.</p>
+<p id="info" aria-live="polite"></p>
 </main>
 <script>
 const el=id=>document.getElementById(id)
 const choices=document.querySelectorAll('aside button')
-let playing=true, phase=0, cadence=0, previous=performance.now()
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, phase=0, cadence=0, previous=performance.now(), current
 function draw(){
   const frame=Math.floor(phase*16)
   el('view').style.backgroundPosition=(frame%4)*100/3+'% '+Math.floor(frame/4)*100/3+'%'
@@ -51,14 +63,29 @@ function draw(){
   el('seek').value=frame
 }
 function choose(b){
+  current=b
+  phase=0
   choices.forEach(c=>c.setAttribute('aria-pressed',String(c===b)))
-  const speed=Number(b.dataset.speed||3.9)
-  cadence=speed/(speed===9?4.46:2.43)
-  el('detail').textContent=speed+' m/s   ·   '+Math.round(120*cadence)+' steps/min'
+  const speed=Number(b.dataset.speed||3.9),time=Number(b.dataset.time)
+  cadence=time?1/time:speed/(speed===9?4.46:2.43)
+  el('detail').textContent=b.dataset.note||(time?'3.63 m   ·   Takeoff, landing and recovery':speed+' m/s   ·   '+Math.round(120*cadence)+' steps/min')
+  el('view').setAttribute('aria-label',b.textContent+' captured in the Windows game')
+  el('view').style.backgroundImage='none'
+  el('info').textContent='Each loop shows 16 poses captured from the Windows build. Drag the slider to pause and inspect a pose.'
   const img=new Image()
-  img.onerror=()=>{el('info').textContent='Run the Windows player with -batchmode -motionCheck to generate the stride sheets in Logs.'}
+  img.onload=()=>{
+    if(current!==b)return
+    el('view').style.aspectRatio=img.naturalWidth+' / '+img.naturalHeight
+    el('view').style.backgroundImage='url("'+img.src+'")'
+    phase=0
+    draw()
+  }
+  img.onerror=()=>{
+    if(current!==b)return
+    if(!img.src.includes('/Preview/')){img.src='../Logs/Preview/'+b.dataset.src+'.png';return}
+    el('info').textContent='Run the Windows player with -batchmode -'+(time?'wizardCheck':'motionCheck')+' to generate the animation sheets in Logs.'
+  }
   img.src='../Logs/'+b.dataset.src+'.png'
-  el('view').style.backgroundImage='url("'+img.src+'")'
   draw()
 }
 function play(on){playing=on;el('play').textContent=on?'Pause':'Play'}
@@ -74,6 +101,7 @@ choices.forEach(b=>b.onclick=()=>choose(b))
 el('play').onclick=()=>play(!playing)
 el('seek').oninput=e=>{play(false);phase=Number(e.target.value)/16;draw()}
 choose(choices[0])
+play(playing)
 requestAnimationFrame(tick)
 </script>
 </html>

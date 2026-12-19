@@ -4,7 +4,22 @@ using static UnityEngine.Mathf;
 internal sealed partial class Wizard
 {
     readonly Transform root,waist,torso,head,focus;
-    internal void InspectLids(float amount)=>likeness?.Blink(amount);
+    // The stock chin ends slightly above its joint, the fitted jaw below it.
+    readonly Vector3 headRest;
+    static readonly Vector3 SkullBase=new(0,.058f,-.043f);
+    const float Forearm=.271f;
+    internal const float Palm=.074f;
+    Material stockFace,stockEyes;
+    readonly int collarFrame=Shader.PropertyToID("_CollarFrame");
+    float stockBlink;
+    internal void InspectLids(float amount)
+    {
+        if(likeness!=null){likeness.Blink(amount);return;}
+        if(stockBlink==amount)return;
+        stockFace.SetFloat("_Blink",amount);
+        stockEyes.SetFloat("_Blink",amount);
+        stockBlink=amount;
+    }
     internal bool StaffVisible { get=>focus.gameObject.activeSelf; set=>focus.gameObject.SetActive(value); }
     internal Vector3 PortraitCenter=>head.TransformPoint(0,.12f,0);
     readonly MeshFilter locks;
@@ -13,25 +28,47 @@ internal sealed partial class Wizard
     readonly Likeness likeness;
     readonly Transform[] arms=new Transform[2], elbows=new Transform[2],legs=new Transform[2],boots=new Transform[2],shoes=new Transform[2];
     readonly Transform[] wrists=new Transform[2];
-    Transform knuckles,fingertips;
+    Transform knuckles,fingertips,pointer,pointerTip,thumb;
     readonly Material material=new Material(Resources.Load<Shader>("Vestment"));
     static readonly Color silk=new(.014f,.013f,.019f,.045f), velvet=new(.024f,.023f,.028f,.105f),
         plate=new(.051f,.05f,.066f,.58f),gold=new(.56f,.362f,.148f,.68f),
         silver=new(.55f,.52f,.46f,.76f), ivory=new(.88f,.77f,.59f,.11f),
         jewel=new(.076f,.16f,.32f,.86f);
-    float gesture,heldTide;
     internal int Cut=-1;
     internal float CutProgress,AttackWeight;
     internal bool JoinedCut;
     internal Vector3 Shaft=>focus.forward;
     public void ResetPose()
     {
-        Cut=-1;gesture=heldTide=0;
+        studyTime=-1;studyReleases=0;
+        Cut=-1;CutProgress=AttackWeight=0;JoinedCut=false;
+        previousStroke=default;ClearThread();
+        winding=lastStrike=-1;counterStroke=counterRelease=interrupted=false;
         Evade=Flinch=0;
-        gait=default;
+        gait=default;bound=default;
         feet[0]=feet[1]=default;
     }
-    public int Footfall=>gait.pace<.15f || gait.fall>.1f?-1:gait.phase<.5f?0:1;
+    public int Footfall
+    {
+        get
+        {
+            if(gait.fall>.1f)return -1;
+            if(bound.active)return bound.phase<.82f?-1:bound.lead;
+            if(gait.settling)
+            {
+                if(gait.replant>=.49f || gait.replant<.27f && feet[gait.anchor].stop.lift>.012f)return -1;
+                return gait.anchor;
+            }
+            // A sprint starts with an airborne interval and has another
+            // between each pair of contacts. Do not stamp a passing boot.
+            if(gait.pace<.15f || Repeat(gait.phase,.5f)>=gait.stance)return -1;
+            return gait.phase<.5f?0:1;
+        }
+    }
+    internal Transform FootContact
+    {
+        get {int k=Footfall;return k<0?null:shoes[k];}
+    }
     public float Evade,Flinch;
     public bool Visible=>root.gameObject.activeSelf;
     internal Vector3 Forward=>root.forward;
@@ -59,11 +96,16 @@ internal sealed partial class Wizard
         Vector4[] cut={
             new(-.046f,.162f,.122f,0),new(.042f,.157f,.119f,0),new(.083f,.153f,.114f,.003f),
             new(.169f,.163f,.124f,.003f),new(.262f,.18f,.128f,.002f),new(.326f,.19f,.132f,.002f),
-            new(.393f,.193f,.122f,-.005f),new(.443f,.19f,.103f,-.009f),new(.477f,.127f,.084f,-.004f),new(.501f,.071f,.073f,0)};
+            new(.393f,.197f,.122f,-.005f),new(.445f,.188f,.104f,-.009f),new(.474f,.131f,.082f,-.004f),new(.494f,.071f,.067f,0)};
         Vector3 Fit(float a,float t,float lift)
         {
             var p=Shape.Profile(cut,t);
-            p.x-=.036f*Abs(Cos(a))*Bell((t-.79f)*9);
+            p.x-=.025f*Abs(Cos(a))*Bell((t-.79f)*9);
+            // Set the neckline and the raised yoke embroidery inside the
+            // fitted lining. Keep the upper back broad across the scapulae.
+            float tuck=Smooth((t-.65f)/.26f)*Max(0,Sin(a));
+            p.x-=.018f*tuck;
+            p.z-=.017f*tuck;
             float fold=Fold(a,t,2)*(.0016f+.004f*Bell((t-.25f)*5));
             return Radial(p,a,lift+fold);
         }
@@ -179,8 +221,8 @@ internal sealed partial class Wizard
             float a=Tau*u, outer=s*Cos(a);
             float b=t*1.57f;
             // A low cap tucks in under the scarf and rolls over the deltoid.
-            return new((.079f+extra)*Cos(a)*Cos(b)-s*.034f*t,
-              -.025f+.096f*Sin(b)-.021f*outer*(1-t),(.096f+extra)*Sin(a)*Cos(b)-.006f);
+            return new((.082f+extra)*Cos(a)*Cos(b)-s*.034f*t,
+              -.025f+.098f*Sin(b)-.021f*outer*(1-t),(.099f+extra)*Sin(a)*Cos(b)-.006f);
         }
         sleeve.Surface(46,21,true,(u,t)=>Mantle(u,t),ivory,(u,t)=>.57f+t*.46f);
         for(int k=0;k<3;k++)
@@ -203,7 +245,7 @@ internal sealed partial class Wizard
         }
         Piping(sleeve,new(-.157f,.062f,.071f,.006f),.0025f,trim);
         sleeve.Ball(new(0,-.303f,0),new(.047f,.048f,.051f),silk,18);
-        arms[i]=sleeve.Mount(torso,new(s*.191f,.409f,-.003f),material,"Mantle");
+        arms[i]=sleeve.Mount(torso,new(s*.196f,.42f,-.003f),material,"Mantle");
 
         var glove=new Shape();
         Vector4[] cuff={new(-.252f,.058f,.061f,.003f),new(-.209f,.052f,.054f,0),new(-.155f,.044f,.047f,0),
@@ -332,37 +374,47 @@ internal sealed partial class Wizard
         waist.localPosition=torso.localPosition=Vector3.up*(HipRest+.039f);
         head=new GameObject("Head").transform;
         head.SetParent(torso,false);
-        head.localPosition=new Vector3(0,.569f,.036f);
+        head.localPosition=headRest=new(0,.544f,.043f);
         likeness=Likeness.Mount(head);
-        // One uniform scale keeps the photograph, eyelids and groom in
-        // registration. The standing figure measures about seven heads.
-        if(likeness!=null)head.localScale=Vector3.one*.901f;
         if(likeness==null)
         {
+            head.localPosition=headRest=new(0,.52f,.041f);
             hair=new Material(Resources.Load<Shader>("Raven"));
             locks=DefaultHead(head,material,out fieldHair,out portraitHair,hair);
         }
+        else hair=likeness.Hair;
         for(int i=0;i<2;i++)
         {
             Arms(i,i*2-1);
             Legs(i,i*2-1);
         }
         BindCoat();
-        focus=WizardArt.Staff(elbows[1],material);
+        focus=WizardArt.Staff(wrists[1],material);
     }
 
-    static MeshFilter DefaultHead(Transform head,Material material,out Mesh fieldHair,out Mesh portraitHair,Material hair)
+    MeshFilter DefaultHead(Transform head,Material material,out Mesh fieldHair,out Mesh portraitHair,Material hair)
     {
         var portrait=Resources.Load<Shader>("Portrait");
+        Mesh face=null;
         void Surface(string name,string texture,int part)
         {
             var obj=new GameObject(name);
             obj.transform.SetParent(head,false);
-            obj.AddComponent<MeshFilter>().sharedMesh=Resources.Load<Mesh>("Library/"+name);
+            var mesh=Resources.Load<Mesh>("Library/"+name);
             var surface=new Material(portrait);
             surface.SetTexture("_Portrait",Resources.Load<Texture2D>("Library/"+texture));
             surface.SetFloat("_Part",part);
-            obj.AddComponent<MeshRenderer>().sharedMaterial=surface;
+            if(part==0)
+            {
+                stockFace=surface;
+                face=Likeness.BindHead(obj,mesh,surface).sharedMesh;
+            }
+            else
+            {
+                if(part==1)stockEyes=surface;
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+                obj.AddComponent<MeshRenderer>().sharedMaterial=surface;
+            }
         }
         Surface("Human","Complexion",0);
         Surface("Eyes","BrownEyes",1);
@@ -370,168 +422,182 @@ internal sealed partial class Wizard
         var raven=new GameObject("Raven hair and beard");
         raven.transform.SetParent(head,false);
         var locks=raven.AddComponent<MeshFilter>();
-        locks.sharedMesh=fieldHair=WizardArt.Hair(false);
-        portraitHair=WizardArt.Hair(true);
-        raven.AddComponent<MeshRenderer>().sharedMaterial=hair;
+        locks.sharedMesh=fieldHair=WizardArt.Hair(face,false);
+        portraitHair=WizardArt.Hair(face,true);
+        var strands=raven.AddComponent<MeshRenderer>();
+        strands.sharedMaterial=hair;
+        strands.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         Diadem(head,material);
         return locks;
     }
 
-    public void Pose(Vector3 at,float yaw,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null)
+    public void Pose(Vector3 at,float yaw,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null,int released=-1)
     {
         root.gameObject.SetActive(visible);
-        if(!visible && eye==null)return;
+        if(!visible && eye==null){ClearThread();return;}
         bool near=eye==null || (eye.position-head.position).sqrMagnitude<1.7f;
-        if(likeness!=null)likeness.Detail(near);
-        else
+        if(likeness==null)
         {
+            InspectLids(Likeness.BlinkWeight(near));
             var desiredHair=near?portraitHair:fieldHair;
             if(locks.sharedMesh!=desiredHair)locks.sharedMesh=desiredHair;
         }
         float pace=gait.pace,step=gait.Swing,breath=Sin(Time.time*2.57f);
-        // Sweep in, turn the wrist up and brace. On release the shoulder leads
-        // the wrist, then the head and the coat settle on separate beats.
-        bool storm=spell==3, frost=spell==2, halo=spell==1;
-        bool star=spell==Grimoire.Moths;
-        bool tide=spell is Grimoire.Crush or Grimoire.Crown or Grimoire.Magma or Grimoire.Bell;
-        storm|=spell is Grimoire.Funnel or Grimoire.Reverse;
-        frost|=spell is Grimoire.Jet or Grimoire.Shear;
-        float t=elapsed/(storm?.83f:frost?.68f:1);
-        // Hold the brace while the flames converge. The hands finish the
-        // forward stroke as the disc begins to move.
-        if(halo)t=Max(0,elapsed-Pyre.MergeTime+.105f);
-        // Unwind an incomplete gesture on cancellation without firing the thrust.
-        gesture=eye==null || elapsed<.16f?charge:Max(charge,gesture-Time.unscaledDeltaTime*6);
-        float draw=Max(SmoothStep(0,1,gesture),1-SmoothStep(0,1,t/.115f));
-        float wind=Sin(PI*gesture)*(1-draw*.35f);
-        float drive=SmoothStep(0,1,t/.105f)*(1-SmoothStep(0,1,(t-.118f)/.35f))*(1-charge);
-        float flick=SmoothStep(0,1,t/.084f)*(1-SmoothStep(0,1,(t-.095f)/.25f))*(1-charge);
-        float settle=Bell((t-.34f)*9)*(1-charge);
-        if(star)
-        {
-            // The moths scatter on a tap. Snap from the
-            // current carry without borrowing a wind-up from heavier spells.
-            draw=wind=0;
-            flick=Smooth(t/.044f)*Smooth((.24f-t)/.18f);
-            drive=.41f*Smooth(t/.065f)*Smooth((.31f-t)/.24f);
-            settle=.36f*Bell((t-.192f)*25);
-        }
-        else if(tide)
-        {
-            // Remember the height actually reached on a short hold.
-            // Open both arms, then drive the wave down into the ground.
-            if(charge>0)heldTide=charge;
-            else if(t>.22f)heldTide=0;
-            draw=Smooth(heldTide)*(charge>0?1:Smooth(1-t/.105f));
-            wind=.31f*Sin(PI*draw);
-            drive=charge>0?0:Smooth(t/.098f)*Smooth((.45f-t)/.32f);
-            flick=drive;
-            settle=.58f*Bell((t-.26f)*15)*(1-charge);
-        }
+        var cue=Conduct(spell,released,charge,elapsed,pitch,eye!=null || studyTime>=0);
         float attack=Cut<0?0:AttackWeight;
         float cutSweep=Vesper.Sweep(CutProgress);
+        float strike=Sin(PI*cutSweep);
         float lead=(Cut==1 || Cut==3)?-1:1;
-        if(Cut>=0)
-        {
-            draw=wind=0;drive=attack*.68f;flick=attack;settle=0;
-        }
-        float rest=(1-pace)*(1-draw)*(1-drive);
-        float roll=Sin(Time.unscaledTime*4.2f)*draw;
-        float gather=halo?Sin(PI*gesture):0;
-        float sustain=halo?draw*(1-drive):0;
-        float orbit=Time.unscaledTime*3.9f;
-        float carry=pace*(1-draw)*(1-drive);
+        float cast=cue.weight;
+        float draw=cast*(1-cue.accent),drive=cast*cue.accent+attack*.68f;
+        float settle=cue.settle;
+        float rest=(1-pace)*(1-cast)*(1-attack);
+        float duck=bound.weight*(1-cast)*(1-attack);
+        float carry=pace*(1-cast)*(1-attack)*(1-duck);
         float pump=Cos(Tau*(gait.phase-.014f))*carry*(1-2*gait.reverse);
         float sway=Sin(Tau*gait.phase)*carry;
         float sprint=gait.run*carry;
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
-        var hips=PlantFeet(draw,drive,eye!=null);
+        float motionStep=gait.dt;
+        var hips=PlantFeet(cue,attack,eye!=null);
         // The supporting hip rises. The shoulder above it swings back a
         // little later, while the neck compensates to keep the gaze steady.
-        float swing=Cos(Tau*(gait.phase-.012f))*pace*(1-2*gait.reverse);
+        float swing=Cos(Tau*(gait.phase-.012f))*pace*(1-2*gait.reverse)*(1-duck);
         float recoil=Cos(2*Tau*(gait.phase-.5f*gait.stance-.021f))*pace;
-        float twist=draw*23-wind*16-drive*29+rest*8+gait.heading*.4f*(1-draw)
-            -swing*(7+4*gait.run)*(1-.63f*draw)-gait.turn*4;
+        float twist=cue.chest.y*cast+rest*8+gait.heading*.4f*(1-cast)
+            -swing*(7+4*gait.run)*(1-.67f*cast)-gait.turn*4;
         twist=Lerp(twist,lead*(38-79*Smooth((CutProgress-.13f)/.5f)),attack);
-        torso.localPosition=hips+new Vector3(.009f*rest-.022f*wind,
+        float dashSide=bound.local.x,dashFront=bound.local.z;
+        twist=Lerp(twist,dashSide*32+(bound.lead*2-1)*(7-24*bound.Air),duck);
+        torso.localPosition=hips+new Vector3(.009f*rest-.012f*draw,
             .039f+.004f*breath+.007f*recoil,.032f*drive);
-        float lean=17*Evade-11*Flinch+gait.direction.z*(pace*(7+7*gait.run)+5*gait.braking+1.2f*recoil);
+        float lean=-11*Flinch+gait.direction.z*(pace*(7+7*gait.run)+5*gait.braking+1.2f*recoil);
         float bank=-gait.direction.x*pace*(6+5*gait.run)-gait.turn*(2+4*pace);
+        lean=Lerp(lean,14+dashFront*(14+9*bound.Air)+7*Bell((bound.phase-.875f)*8),duck);
+        bank=Lerp(bank,-dashSide*(18+12*bound.Air),duck);
         float rock=Sin(Tau*(gait.phase+.065f))*pace*(2.6f-1.1f*gait.run);
-        torso.localRotation=Quaternion.Euler(lean+drive*14-draw*5,twist,draw*-6+drive*5+rest*1.52f+bank+rock);
+        float bend=lean*(1-.54f*cast)+cue.chest.x*cast+(4+(Cut==3?13:7)*strike)*attack;
+        float tilt=bank*(1-.47f*cast)+cue.chest.z*cast+rest*1.52f+rock
+            +attack*(3.4f-5*lead*(1-2*cutSweep));
+        torso.localRotation=Quaternion.Euler(bend,twist,tilt);
         waist.localPosition=hips+Vector3.up*.039f;
         waist.localRotation=Quaternion.Slerp(Quaternion.Euler(0,gait.heading+step*8,0),torso.localRotation,.23f);
-        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(3+breath*.51f)+draw*5-drive*10-.78f*lean,
-            -twist*.82f+gait.turn*7,draw*4-rest*1.35f-bank*.77f-rock*.81f);
+        float gaze=spell==Grimoire.Meteor?-7*draw:0;
+        head.localRotation=Quaternion.Euler(Clamp(pitch*.38f,-15,16)+rest*(3+breath*.51f)+gaze-.78f*bend,
+            -twist*.82f+gait.turn*7,-.78f*tilt);
+        // Rotate around the atlas, between the ears, with the base of the
+        // neck still attached to the collar. The chin traces a short arc.
+        head.localPosition=headRest+SkullBase-head.localRotation*SkullBase;
+        // The beard moves with the jaw and the scarf with the rib cage.
+        // Evaluate the two contact shadows in their respective frames.
+        if(likeness!=null)likeness.Detail(near,head);
+        (likeness?.Skin??stockFace).SetMatrix(collarFrame,torso.worldToLocalMatrix);
         Drape(settle);
-        if(hair)hair.SetVector("_Sway",new Vector4(-.029f*drive+.018f*settle+.021f*step-.034f*gait.turn-.012f*gait.direction.x*pace,-.043f*pace-.019f*gait.run*pace-.023f*draw+.022f*drive,0,0));
+        if(hair)
+        {
+            float cross=-.029f*drive+.018f*settle+.021f*step-.035f*gait.sweep-.018f*dashSide*Evade;
+            float wind=-(.043f+.019f*gait.run)*pace*gait.direction.z-.023f*draw+.022f*drive;
+            hair.SetVector("_Sway",new Vector4(cross,wind,0,0));
+        }
         for(int k=0;k<2;k++)
         {
             float sign=k*2-1;
-            float aim=Clamp(pitch,-56,60);
-            float lift=k==1?(storm?56:41)*draw+(102-.74f*aim)*drive+22*wind:
-                (75-.42f*aim)*draw+31*drive+54*wind;
-            if(tide)lift=(k==1?29:52)*draw+drive*14;
+            float lift=(k==1?65:23)*attack;
+            // The shoulder blade lifts with an overhead cue and glides
+            // around the ribs on an outstretched downbeat. Keep the plate
+            // rooted in the yoke as the elbow reaches its extension limit.
+            var target=k==0?cue.left:cue.right;
+            float rise=cast*Smooth((target.y-.055f)/.39f);
+            float reach=cast*Smooth((target.z-.29f)/.31f);
+            arms[k].localPosition=new Vector3(sign*(.196f-.005f*rise),
+                .42f+.018f*rise+.0017f*breath,.017f*reach-.003f+.006f*pump*sign);
             // Free arm drives across the chest. The shorter staff-side arc
             // keeps the long shaft outside the path of the leading knee.
             float arc=k==0?pump*(23+14*gait.run)+carry*(10+11*gait.run):-pump*(11+5*gait.run)+carry*3;
             float elbowDrive=k==0?carry*(29+24*gait.run)-pump*9+sway*6:0;
             arms[k].localRotation=Quaternion.Euler(4+rest*(sign*6+breath*1.25f)+arc-lean*carry-lift,
                 -sign*11-twist*.6f+(k==0?6*carry-7*pump:0),
-                sign*(9+draw*(tide?43:k==1?32:14)+wind*16+rest*breath
-                    +drive*(tide?31:k==1?1:46)+3*carry+Evade*13));
-            if(halo)
+                sign*(9+rest*breath+(k==1?1:29)*attack+3*carry+Evade*13));
+            elbows[k].localRotation=Quaternion.Euler(-19+rest*4+attack*8-elbowDrive,0,-sign*7);
+            if(duck>0)
             {
-                float sweep=sign*(gather*23+Sin(orbit+sign)*5*sustain);
-                arms[k].localRotation*=Quaternion.Euler(12*gather+4*roll*sustain,sweep*.43f,sweep);
+                // The free hand reaches across the line of travel. Carry the
+                // staff low and clear of the outside leg on lateral bounds.
+                float driveArm=sign*(bound.lead*2-1)*(1-2*bound.Air)*dashFront;
+                float open=k==1?31*bound.Air:0;
+                var upper=Quaternion.Euler(-lean*.57f+driveArm*37+dashSide*sign*17,
+                    -sign*18-twist*.51f+open,sign*(24+11*bound.Air));
+                arms[k].localRotation=Quaternion.Slerp(arms[k].localRotation,upper,duck);
+                elbows[k].localRotation=Quaternion.Slerp(elbows[k].localRotation,
+                    Quaternion.Euler(k==0?-60-19*bound.Air:-69,0,-sign*9),duck);
             }
-            elbows[k].localRotation=Quaternion.Euler(-19+rest*4-draw*(k==1?72:19)+drive*12-wind*39-elbowDrive,0,-sign*7);
         }
         // Support the staff upright. Solve the relaxed forearm at its actual
         // length to keep the ferrule just above the feet through a stride.
-        float free=Clamp01(draw+drive+wind);
         var elbow=elbows[1];
         float targetHeight=WizardArt.Heel+.032f+.046f*carry+.046f*pump+.043f*sprint+.012f*sway;
-        float drop=Clamp((at.y+targetHeight-elbow.position.y)/.345f,-.86f,.86f);
+        float drop=Clamp((at.y+targetHeight-elbow.position.y)/(Forearm+Palm),-.86f,.86f);
         var support=root.rotation*Quaternion.Euler(-90-Asin(drop)*Rad2Deg,11+5*sway,0);
-        elbow.rotation=Quaternion.Slerp(support,elbow.rotation,free);
+        elbow.rotation=Quaternion.Slerp(support,elbow.rotation,Max(attack,duck));
+        if(cast>0)
+        {
+            var elevation=Quaternion.Euler(Clamp(pitch,-48,51)*(.16f+.38f*cue.accent),0,0);
+            Reach(0,elevation*cue.left,cast);
+            Reach(1,elevation*cue.right,cast);
+        }
         var idle=Quaternion.Euler(-84+breath*1.4f+9*carry+11*sprint+5*sway,
             17-18*carry+7*pump-7*gait.turn,8+11*sway+6*gait.turn);
-        var raised=tide?Quaternion.Euler(-79+roll*2,36,24):
-            Quaternion.Euler((storm?-55:frost?-20:-31)+roll*2+pitch*.38f,8+roll*3,spell==1?76:34);
-        var poised=Quaternion.Slerp(idle,raised,draw)*Quaternion.Euler(19*wind,29*wind,67*wind);
-        // Present the water reservoir to the left of the reticle. The
-        // rear camera can now see the pressure front leave the staff.
-        if(spell==Grimoire.Jet)
-            poised=Quaternion.Slerp(poised,Quaternion.Euler(-31+pitch*.29f,-43+roll*4,54),draw);
-        if(halo)poised*=Quaternion.Euler(29*gather+3*roll*sustain,26*gather+12*sustain,34*gather);
-        var thrust=tide?Quaternion.Euler(-25,39,4):star?Quaternion.Euler(-52+.38f*pitch,-12,2):
-            Quaternion.Euler(pitch+8,storm?-14:-4,-58);
-        if(spell==Grimoire.Jet)thrust=Quaternion.Euler(-19+pitch*.56f,-32,-24);
-        focus.rotation=root.rotation*Quaternion.Slerp(poised,thrust,flick)*Quaternion.Euler(settle*9,-settle*13,settle*23);
+        // Lead the sidestep with the crystal. Swinging it the opposite way
+        // drives the heel through the chest on a backward diagonal bound.
+        idle=Quaternion.Slerp(idle,Quaternion.Euler(-34+15*bound.Air,5+27*dashSide,14*bound.Air),duck);
+        // Guide the heel around the right side of the rib cage as the
+        // shoulder returns from a downbeat, especially when aiming low.
+        float wrap=(7+18*Clamp01(pitch/55))*Sin(PI*cast)*cue.accent;
+        focus.rotation=root.rotation*Quaternion.Euler(0,-wrap,0)*
+            Quaternion.Slerp(idle,Quaternion.Euler(cue.shaft),cast);
         if(Cut>=0)
         {
             // Turn the ribs first. The planted side counterbalances the moving
             // hand, which leads the staff through a different plane on each cut.
-            float reach=Sin(PI*cutSweep);
             float bankAngle=Vesper.Bank(Cut);
             if(JoinedCut)bankAngle=Lerp(Vesper.Bank((Cut+3)%4),bankAngle,Smooth(CutProgress/.22f));
             var frame=root.rotation*Quaternion.Euler(Clamp(pitch,-33,42),0,bankAngle);
-            var direction=frame*Quaternion.Euler(0,lead*Lerp(76,-72,cutSweep),0);
-            var armTarget=root.rotation*Quaternion.Euler(-55-26*reach,lead*Lerp(51,-48,cutSweep),13);
+            float start=JoinedCut?Lerp(72,76,Smooth(CutProgress/.19f)):76;
+            var direction=frame*Quaternion.Euler(0,lead*Lerp(start,-72,cutSweep),0);
+            // Sweep the arm in the same plane as the edge, with the grip
+            // outside the shoulder. A level arm beneath an angled cut lets
+            // the long ferrule pass straight through the ribs on the return.
+            float arc=21+lead*69*(1-2*cutSweep);
+            var armTarget=frame*Quaternion.Euler(-55-26*strike,arc,13);
             arms[1].rotation=Quaternion.Slerp(arms[1].rotation,armTarget,attack);
-            elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(-39+25*reach,0,-8),attack);
+            elbow.localRotation=Quaternion.Slerp(elbow.localRotation,Quaternion.Euler(-39+25*strike,0,-8),attack);
             arms[0].localRotation*=Quaternion.Euler(-17*attack,lead*(41-82*cutSweep)*attack,-24*attack);
+            elbows[0].localRotation=Quaternion.Slerp(elbows[0].localRotation,
+                Quaternion.Euler(-62+29*strike,-11,-.16f*bankAngle),attack);
             focus.rotation=Quaternion.Slerp(focus.rotation,direction,attack);
         }
-        // The grip follows the shaft through the wrist's range of motion.
-        // Fade the correction if a casting flourish reverses the shaft.
-        float range=36*Smooth((1+Vector3.Dot(elbow.forward,focus.forward))/.39f);
-        var grip=Quaternion.FromToRotation(elbow.forward,focus.forward);
-        wrists[1].rotation=Quaternion.RotateTowards(Quaternion.identity,grip,range)*elbow.rotation;
-        float close=Clamp01(.31f*rest+.57f*carry+.37f*sprint+.076f*pump+.21f*Evade);
-        wrists[0].localRotation=Quaternion.Euler(5*sway-21*draw,7*pump+28*wind,-17*drive+7*rest);
-        knuckles.localRotation=Quaternion.Euler(0,0,37*close);
-        fingertips.localRotation=Quaternion.Euler(0,0,22*close);
+        HoldStaff(elbow,cast);
+        // As the outside shoulder drops through a sidestep, flatten the
+        // staff slightly around the grip before the ferrule can dig in.
+        var shaft=focus.forward;
+        float limit=Clamp((focus.position.y-at.y-.029f)/WizardArt.Heel,0,1);
+        if(shaft.y>limit)
+        {
+            var flat=Vector3.ProjectOnPlane(shaft,Vector3.up);
+            if(flat.sqrMagnitude<.0001f)flat=root.forward;
+            var safe=flat.normalized*Sqrt(1-limit*limit)+Vector3.up*limit;
+            focus.rotation=Quaternion.FromToRotation(shaft,safe)*focus.rotation;
+        }
+        float close=Clamp01(.31f*rest+.57f*carry+.37f*sprint+.076f*pump+.21f*Evade+attack*(.74f-.39f*strike));
+        wrists[0].localRotation=Quaternion.Slerp(Quaternion.Euler(5*sway,7*pump,-17*drive+7*rest),
+            Quaternion.Euler(cue.hand),cast);
+        close=Lerp(close,cue.curl,cast);
+        float point=cue.point*cast;
+        knuckles.localRotation=Quaternion.Euler(0,0,46*close);
+        fingertips.localRotation=Quaternion.Euler(0,0,29*close);
+        pointer.localRotation=Quaternion.Euler(-5*point,0,Lerp(46*close,-9,point));
+        pointerTip.localRotation=Quaternion.Euler(0,0,Lerp(29*close,-3,point));
+        thumb.localRotation=Quaternion.Euler(19*close-7*point,-21*close,9*close);
+        Trace(cue,motionStep,visible?eye:null);
     }
 }

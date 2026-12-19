@@ -2,6 +2,7 @@ Shader "Wizarder/Close"
 {
  Properties {
    _Bark ("Bark", Float) = 0
+   _Shrine ("Enamel and bronze", Float) = 0
    _Relic ("Relic albedo", 2D) = "white" {}
  }
  SubShader
@@ -30,8 +31,10 @@ Shader "Wizarder/Close"
    float4 _SlashColor;
    float4 _Gas[4];
    float4 _Lanterns[3];
+   float _Iris;
    CBUFFER_START(UnityPerMaterial)
    float _Bark;
+   float _Shrine;
    CBUFFER_END
    V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 modelUV:TEXCOORD1,float4 c:COLOR)
    {
@@ -97,6 +100,9 @@ Shader "Wizarder/Close"
                             _Relic.Sample(sampler_TrilinearRepeat,q.zy*scale).rgb,
                             smoothstep(.38,.82,abs(localN.x)));
            base=wood*float3(.68,.49,.33)*(.61+.52*noise(q.xz+q.y*.57));
+           float moss=smoothstep(.23,.69,noise(q.xz*3+q.y*.74))*(1-smoothstep(.58,2.14,q.y));
+           if(_Bark>1.5)base*=lerp(float3(.29,.32,.36),float3(.23,.46,.19),moss);
+           else base*=lerp(float3(.78,.78,.77),float3(.37,.54,.19),moss*.89);
        }
        base=lerp(base,dot(base,float3(.25,.65,.10)).xxx,.49-.41*day);
        base*=1-.36*wet;
@@ -115,13 +121,24 @@ Shader "Wizarder/Close"
            glow+=float3(.21,.084,.024)*light;
        }
        float fresnel=pow(1-saturate(dot(-ray,n)),4);
-       if(i.tag < -4.5 && i.tag > -5.5 && abs(p.x)<8.5 && abs(p.z)<8.5 && p.y>0)
+       if(i.tag < -4.5 && i.tag > -5.5 && (_Shrine>.5 || (abs(p.x)<8.5 && abs(p.z)<8.5 && p.y>0)))
        {
            float scale=cloud(q.xy*10+q.z*6);
            float tarnish=smoothstep(.36,.66,scale);
            base=lerp(float3(.048,.057,.06),float3(.17,.094,.04),tarnish);
            glow+=float3(.21,.28,.32)*fresnel*(.33+.67*patina);
            glow+=float3(.26,.16,.067)*pow(saturate(dot(reflectDir,normalize(float3(.2,.7,-1)))),18)*scale;
+           if(_Shrine>.5)base=lerp(float3(.067,.128,.115),float3(.59,.302,.096),tarnish);
+       }
+       if(_Shrine>.5 && p.y>41)
+       {
+           float snow=smoothstep(.48,.94,n.y+patina*.27)*smoothstep(41,72,p.y);
+           base=lerp(base,float3(.58,.671,.82),snow);
+       }
+       if(_Shrine>.5)
+       {
+           float stain=.7+.23*noise(q.xz*.58+q.y*.36)+.13*noise(q.xy*4.15);
+           base*=stain*.76;
        }
        float rough=saturate(arm.g-.33*wet);
        float gloss=lerp(118,9,rough);
@@ -186,7 +203,15 @@ Shader "Wizarder/Close"
            float2 pane=uv*float2(30,18);
            float lead=min(abs(frac(pane.x+pane.y)-.5),abs(frac(pane.x-pane.y)-.5));
            float glass=(.12+.78*noise(uv*48))*(.28+.72*smoothstep(.012,.105,lead));
-           if(p.z< -246)
+           if(_Shrine>.5)
+           {
+               float3 enamel=i.tint;
+               if(p.z< -625 || _Shrine>1.5)enamel=lerp(enamel,float3(.42,3.9,5.5),_Iris);
+               if(_Shrine>1.5)enamel=SignalColour(p,enamel);
+               base*=.022;
+               glow=enamel*(.24+.86*glass)*(.86+.07*sin(_Time.y*1.72+q.y));
+           }
+           else if(p.z< -246)
            {
                float2 plume=float2(p.x+p.z,p.y-_Time.y*.92);
                float flicker=noise(plume*5)+.4*noise(plume*10);
@@ -213,7 +238,7 @@ Shader "Wizarder/Close"
        float dist=distance(p,eye);
        float drift=cloud(p.xz*.34+min(2,p.y)*1.45+_Time.y*.065);
        float fog=1-exp(-max(0,dist-5)*(.031+.18*drift*drift*exp(-abs(p.y)*.91)));
-       fog=lerp(fog,1-exp(-max(0,dist-8)*lerp(.029,.0095,day)),Exterior(eye));
+       fog=lerp(fog,RoadMist(eye,p,dist,day),Exterior(eye));
        lighting+=day*(.23+float3(.74,.57,.42)*shade*saturate(dot(n,L)))+FireLight(p);
        fog*=1-_Pressure.z*saturate(1-distance(p.xz,_Slice.xz)*.24);
        float3 c=lerp(base*lighting+glow,mist*(.7+.46*drift),fog);

@@ -40,6 +40,11 @@ Shader "Wizarder/Vestment"
        float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.world));
        float3 H=normalize(l+v);
        float m=i.tint.a;
+       // The narrow folds immediately beneath the beard are smaller
+       // than a studio shadow texel. Use a soft fill there, preserving
+       // real-time lighting in the field and on the piping and clasp.
+       float scarf=studio*step(abs(m-.21),.004);
+       shadow=lerp(shadow,.41,.84*scarf);
        float metal=smoothstep(.44,.65,m);
        float leather=smoothstep(.24,.30,m)*(1-metal);
        float2 uv=float2(i.local.x+i.local.z*.53,i.local.y+i.local.z*.19);
@@ -72,6 +77,7 @@ Shader "Wizarder/Vestment"
        c+=metal*pigment*pow(abs(reflect(-v,n).y),4)*.82;
        if(m>.98)c=i.tint.rgb*(.58+diffuse*.33+rim*.68)+FireLight(i.world)*.66+gloss;
        float contact=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
+       contact=lerp(contact,.64,.73*scarf);
        return float4(c*lerp(1,contact,.81),1);
    }
    ENDHLSL

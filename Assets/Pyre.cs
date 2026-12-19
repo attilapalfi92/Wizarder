@@ -20,7 +20,7 @@ internal sealed class Pyre
     float rate,power,carry,began,launchTime=-10,impact=-10,travel,last;
     bool flying;
     public bool Charging {get;private set;}
-    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)*rate/.65f):0;
+    public float Charge=>Charging?Mathf.Clamp01((SpellClock.Now-began)*rate/.65f):0;
     public bool Flying=>flying;
     public Vector3 Position=>position;
     public Vector3 Direction=>direction;
@@ -42,11 +42,11 @@ internal sealed class Pyre
     internal Vector3 DiscCenter=>disc.position;
     internal Vector3 LaunchPoint=>launchPoint;
     public Vector4 RingLight{get;private set;}
-    public float SinceImpact=>Time.unscaledTime-impact;
-    public bool Ready=>!Charging && !flying && Time.unscaledTime-impact>1.12f;
-    float FlightAge=>Mathf.Max(0,Time.unscaledTime-launchTime-MergeTime);
+    public float SinceImpact=>SpellClock.Now-impact;
+    public bool Ready=>!Charging && !flying && SpellClock.Now-impact>1.12f;
+    float FlightAge=>Mathf.Max(0,SpellClock.Now-launchTime-MergeTime);
     public float Kick=>.72f*Mathf.Exp(-7*FlightAge)*Mathf.Sin(17*FlightAge)
-        +Mathf.Exp(-6*(Time.unscaledTime-impact))*Mathf.Sin(50*(Time.unscaledTime-impact))*2.1f;
+        +Mathf.Exp(-6*(SpellClock.Now-impact))*Mathf.Sin(50*(SpellClock.Now-impact))*2.1f;
 
     internal Pyre(Transform eye,Breakables props,Paving paving,List<Stone> pieces)
     {
@@ -121,7 +121,7 @@ internal sealed class Pyre
         if(!Ready) return;
         power=strength; rate=speed;
         Charging=true;
-        began=Time.unscaledTime;
+        began=SpellClock.Now;
         kindle.volume=0;
         kindle.Play();
     }
@@ -171,7 +171,7 @@ internal sealed class Pyre
         direction=Vector3.Dot(delta,ray.direction)>.001f?delta.normalized:ray.direction;
         right=Vector3.ProjectOnPlane(eye.right,direction).normalized;
         if(right.sqrMagnitude<.01f)right=Vector3.Cross(eye.up,direction).normalized;
-        launchTime=Time.unscaledTime;
+        launchTime=SpellClock.Now;
         last=launchTime+MergeTime;
         travel=0;
         flying=true;
@@ -204,7 +204,7 @@ internal sealed class Pyre
     void Explode(Vector3 normal)
     {
         bool solid=normal.sqrMagnitude>.1f;
-        impact=Time.unscaledTime;
+        impact=SpellClock.Now;
         flying=false;
         launch.volume=.13f;
         burst.volume=solid?.87f:.51f;
@@ -252,6 +252,7 @@ internal sealed class Pyre
         const float radius=4.5f;
         var loose=Physics.OverlapSphere(position,radius);
         props.hunt.Blast(position,direction,power);
+        props.reactions.Touch(Grimoire.Halo,position,power,area:3.75f);
         props.buildings.Blast(position,direction);
         props.Blast(position,direction);
         paving.Break(position,direction);
@@ -316,7 +317,7 @@ internal sealed class Pyre
     }
     public void Tick(Ray? aim=null)
     {
-        float now=Time.unscaledTime;
+        float now=SpellClock.Now;
         if(!Charging && !flying && SinceImpact>2 && !disc.gameObject.activeSelf && !Burning) {Glow=Vector4.zero;return;}
         if(flying && now>last)
         {

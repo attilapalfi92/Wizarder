@@ -109,16 +109,18 @@ internal sealed partial class Abyss
                 var target=Preview(ray);
                 Canopy(target,q,-1,401,Ceiling(target));
                 break;
-            case 2:Ring(feet,1.3f+1.34f*Ease(q),q,-1,17);break;
+            // Keep the sightline above the gathering crown. The released
+            // front still erupts through its full height.
+            case 2:Ring(feet,1.3f+1.34f*Ease(q),q*.46f,-1,17);break;
             case 3:
                 var dir=Flat(ray.direction).normalized;
-                var center=feet+dir*2.38f+Up*1.2f;
-                Lens(center,6.3f*q,3.7f*q,2,q,time,-.18f);
+                var center=feet+dir*2.38f+Up*.48f;
+                Lens(center,5.2f*q,1.86f*q,2,q*.71f,time,-.18f);
                 for(int j=0;j<70;j++)
                 {
                     float u=Repeat(time*.6f+Noise(j),1);
-                    var p=center+Vector3.Cross(Up,dir)*(Noise(j+111)-.5f)*4*q+Up*(u*2.9f-1.2f);
-                    arcs.Line(p,p+Up*.31f,.031f,Opal*(q*Sin(PI*u)),.1f);
+                    var p=center+Vector3.Cross(Up,dir)*(Noise(j+111)-.5f)*3.84f*q+Up*(u*1.42f-.48f);
+                    arcs.Line(p,p+Up*.21f,.027f,Opal*(q*Sin(PI*u)),.1f);
                 }
                 break;
             case 4:

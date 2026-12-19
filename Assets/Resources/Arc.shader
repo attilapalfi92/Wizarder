@@ -1,5 +1,6 @@
 Shader "Wizarder/Arc"
 {
+ Properties { [HideInInspector] _SoftStrike ("Fade at surfaces",Float)=0 }
  SubShader
  {
   Tags {"Queue"="Transparent+5" "RenderPipeline"="UniversalPipeline"}
@@ -12,10 +13,13 @@ Shader "Wizarder/Arc"
    #pragma vertex vert
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-   struct V {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float4 tint:COLOR;};
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+   float _SoftStrike;
+   struct V {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float4 tint:COLOR;float depth:TEXCOORD1;};
    V vert(float3 p:POSITION,float3 uv:TEXCOORD0,float4 c:COLOR)
    {
        V o;o.p=TransformObjectToHClip(p);o.uv=uv;o.tint=c;
+       o.depth=o.p.w;
        o.tint.rgb*=smoothstep(.09,.43,o.p.w);
        return o;
    }
@@ -52,6 +56,16 @@ Shader "Wizarder/Arc"
                c*=d*d*smoothstep(.44,1.35,cloud);
            }
            else c*=d*d*d;
+       }
+       // Keep a struck silhouette visible through the sparks. These
+       // particles can overlap six or more times in a rapid sequence.
+       [branch] if(_SoftStrike>.5)
+       {
+           float depth=SampleSceneDepth(GetNormalizedScreenSpaceUV(i.p));
+           float gap=LinearEyeDepth(depth,_ZBufferParams)-i.depth;
+           float fog=step(1.5,i.uv.z);
+           float amount=smoothstep(.03,lerp(1.18,2.18,fog),gap);
+           c*=lerp(lerp(.32,.11,fog),1,amount);
        }
        return float4(c,0);
    }

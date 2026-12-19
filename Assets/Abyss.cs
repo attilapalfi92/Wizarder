@@ -8,7 +8,7 @@ internal sealed partial class Abyss
 {
     sealed class CastState
     {
-        public int kind,seed,stage;
+        public int kind,seed,stage,stroke;
         public float age,travel,impact,power,height;
         public Vector3 origin,at,dir;
         public readonly Vector3[] vents=new Vector3[5];
@@ -84,6 +84,7 @@ internal sealed partial class Abyss
         var s=slots.Find(c=>c.kind<0);
         if(s==null)slots.Add(s=new CastState());
         s.kind=kind;s.seed=++sequence*127;s.power=power;
+        s.stroke=props.reactions.Stroke();
         s.struck.Clear();s.moved.Clear();s.trees.Clear();
         s.age=s.travel=0;s.impact=-1;s.stage=0;
         s.dir=Flat(ray.direction).normalized;
@@ -193,7 +194,7 @@ internal sealed partial class Abyss
     {
         hunt.Hit(m.hitbox,RoundToInt(damage*power),force.normalized);
         if(!m.Alive)return;
-        m.drift=Flat(force)*Sqrt(power);
+        m.drift=Flat(force)*(Sqrt(power)*m.ControlFactor);
         if(force.y!=0)m.Lift(force.y*Sqrt(power));
     }
     static bool Covered(Vector3 from,Hunt.Mob m)=>
@@ -219,6 +220,7 @@ internal sealed partial class Abyss
                     s.at=hit.point+hit.normal*.53f+Up*.72f;
                 }
                 Sound(WorldAudio.Cue.WingAir,s.at,.79f,.53f);
+                props.reactions.Touch(Grimoire.Hole,s.at,s.power,area:4,cast:s.stroke);
             }
         }
         float t=s.impact<0?-1:s.age-s.impact;
@@ -244,10 +246,11 @@ internal sealed partial class Abyss
                 if(!Live(m))continue;
                 var to=s.at-m.Center;
                 if(to.sqrMagnitude>reach*reach || Covered(s.at,m))continue;
-                if(s.struck.Add(m))hunt.Hit(m.hitbox,RoundToInt(22*s.power),to.normalized);
+                if(s.struck.Add(m))hunt.Hit(m.hitbox,RoundToInt(SpellDamage.Hole*s.power),to.normalized);
+                props.reactions.Touch(Grimoire.Hole,m.Center,s.power,m,cast:s.stroke);
                 if(!m.Alive)continue;
-                m.stun=Max(m.stun,.14f);
-                m.drift=Vector3.ClampMagnitude(Flat(to)*4.8f,9*Sqrt(s.power));
+                m.Restrain(.14f);
+                m.drift=Vector3.ClampMagnitude(Flat(to)*4.8f,9*Sqrt(s.power))*m.ControlFactor;
                 m.Lift(Clamp(to.y*5.4f,-6,6));
             }
         }
@@ -259,7 +262,7 @@ internal sealed partial class Abyss
             {
                 var m=hunt.At(j);
                 if(!Live(m) || (m.Center-s.at).sqrMagnitude>16 || Covered(s.at,m))continue;
-                Hit(m,(s.at-m.Center).normalized*2,174,s.power);
+                Hit(m,(s.at-m.Center).normalized*2,SpellDamage.Collapse,s.power);
             }
         }
         if(t>=0)Recoil(t,.37f);
@@ -277,6 +280,7 @@ internal sealed partial class Abyss
         {
             s.stage=1;
             var point=s.at;
+            props.reactions.Touch(Grimoire.Crush,point+Up*.14f,s.power,area:CrushRadius,cast:s.stroke);
             Sound(WorldAudio.Cue.StoneBlow,point,1,.68f);
             Sound(WorldAudio.Cue.Chitin,point,.45f,.57f);
             // Damage spans the full column, including elevated platforms.
@@ -289,7 +293,7 @@ internal sealed partial class Abyss
                 var p=m.hitbox.bounds.ClosestPoint(mid);
                 if(Flat(p-mid).sqrMagnitude>CrushRadius*CrushRadius ||
                     p.y<floor.y-.6f || p.y>floor.y+height)continue;
-                Hit(m,-Up*22,216,s.power);
+                Hit(m,-Up*22,SpellDamage.Crush,s.power);
             }
             BreakAt(point,-Up*16*s.power,CrushRadius,height);
             if(point.y-floor.y>1.1f)paving?.Break(floor,-Up);
@@ -340,9 +344,11 @@ internal sealed partial class Abyss
                 float d=Flat(v).magnitude;
                 if(d>r+.38f || Abs(v.y)>5.6f || Covered(s.at+Up*1.3f,m))continue;
                 s.struck.Add(m);
-                Hit(m,Flat(v).normalized*6+Up*3.8f,Lerp(129,74,d/11),s.power);
+                Hit(m,Flat(v).normalized*6+Up*3.8f,Lerp(SpellDamage.Crown,SpellDamage.CrownEdge,d/11),s.power);
+                props.reactions.Touch(Grimoire.Crown,m.Center,s.power,m,cast:s.stroke);
             }
             Bodies(s.at+Up*1.6f,r+.85f);
+            props.reactions.Touch(Grimoire.Crown,s.at+Up*.77f,s.power,area:r,cast:s.stroke);
             foreach(var b in loose)
             {
                 var v=b.worldCenterOfMass-s.at;
@@ -363,6 +369,7 @@ internal sealed partial class Abyss
         s.at=Ground(s.origin+s.dir*front);
         if(t<=1.35f)
         {
+            props.reactions.Touch(Grimoire.Reverse,s.at+Up*.8f,s.power,area:3.45f,cast:s.stroke);
             if(front>=4+s.stage*5 && s.stage<5)
             {
                 s.stage++;
@@ -379,7 +386,7 @@ internal sealed partial class Abyss
                 if(depth<0 || depth>front+.5f || Abs(Vector3.Dot(axis,v))>3.42f)continue;
                 if(Abs(m.Center.y-Ground(m.Center).y)>5.6f)continue;
                 s.struck.Add(m);
-                Hit(m,Up*9.3f+s.dir*3.8f,61,s.power);
+                Hit(m,Up*9.3f+s.dir*3.8f,SpellDamage.Reverse,s.power);
             }
             Bodies(s.at+Up,5.7f);
             foreach(var b in loose)
@@ -395,7 +402,7 @@ internal sealed partial class Abyss
             foreach(var b in s.moved)
                 if(b && b.gameObject.activeSelf && !b.isKinematic)b.linearVelocity+=s.dir*(12*Sqrt(s.power));
             foreach(var m in s.struck)
-                if(m.Alive && (m.Airborne || m.flight!=null))Hit(m,s.dir*9-Up*4,42,s.power);
+                if(m.Alive && (m.Airborne || m.flight!=null))Hit(m,s.dir*9-Up*4,SpellDamage.Drop,s.power);
             Sound(WorldAudio.Cue.WingAir,s.at,.66f,.67f);
         }
         if(t>=1.43f)Recoil(t-1.43f,.45f);
@@ -414,6 +421,7 @@ internal sealed partial class Abyss
             if(age>=0 && s.stage<=j)
             {
                 s.stage=j+1;
+                props.reactions.Touch(Grimoire.Magma,p+Up*.3f,s.power,cast:s.stroke);
                 Sound(WorldAudio.Cue.StoneBlow,p,.51f,.79f+j*.081f);
                 if(j==0)BreakAt(p,Up*11*s.power,2);
                 else paving?.Break(p,Up);
@@ -424,7 +432,7 @@ internal sealed partial class Abyss
                     var v=m.Center-p;
                     if(v.y<-.68f || v.y>6 || Flat(v).sqrMagnitude>6.25f || Covered(p+Up*.39f,m))continue;
                     s.struck.Add(m);
-                    Hit(m,Up*7+Flat(v).normalized*3,119,s.power);
+                    Hit(m,Up*7+Flat(v).normalized*3,SpellDamage.Magma,s.power);
                 }
                 Bodies(p+Up*1.4f,2.64f);
                 foreach(var b in loose)

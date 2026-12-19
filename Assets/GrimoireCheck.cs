@@ -42,12 +42,12 @@ public sealed partial class Courtyard
             Capture("Art"+id,tick:false);
         }
         var times=new float[]{0,0,.34f,0,.71f,.17f,.17f,.77f,.62f,.31f,0,.63f,.11f,.53f,1.04f,.32f,1.1f};
-        int first=2,last=Grimoire.Book.Length-1;
+        int first=2,last=Grimoire.Bell;
         foreach(var arg in System.Environment.GetCommandLineArgs())
             if(arg.StartsWith("-artOnly=") && int.TryParse(arg.Substring(9),out int index))first=last=index;
         for(int kind=first;kind<=last;kind++)
         {
-            if(kind<2 || kind>=Grimoire.Book.Length || kind==3 || kind==Grimoire.Blade)continue;
+            if(kind<2 || kind>Grimoire.Bell || kind==3 || kind==Grimoire.Blade)continue;
             Stage(kind==Grimoire.Crown?7:11);
             Select(kind);
             int initial=dummy.hp;

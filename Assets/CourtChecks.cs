@@ -1027,8 +1027,15 @@ public sealed partial class Courtyard : MonoBehaviour
         ResetCourt();Select(0);
         Travel(0,-239,180);
         for(int i=0;i<186;i++)walker.Move(new Vector3(0,-.04f,-.13f));
-        bool basin=walker.transform.position.z< -259 && Mathf.Abs(walker.transform.position.y)<1;
-        Debug.Log($"Marches exit south {walker.transform.position}, path={basin}");
+        var south=walker.transform.position;
+        // The capsule can sit one contact skin from the mesh. Measure the
+        // terrain and the controller separately, including on a slope.
+        float roadHeight=Marches.Height(south.x,south.z);
+        float foot=south.y+walker.center.y-walker.height*.5f;
+        bool basin=south.z< -259 && walker.isGrounded && Mathf.Abs(foot-roadHeight)<=walker.skinWidth+.025f &&
+            Physics.Raycast(south+Vector3.up*.4f,Vector3.down,out var road,1,1,QueryTriggerInteraction.Ignore) &&
+            Mathf.Abs(road.point.y-roadHeight)<.008f;
+        Debug.Log($"Marches exit south {south}, grounded={walker.isGrounded}, foot={foot:F4}, terrain={roadHeight:F4}, skin={walker.skinWidth:F4}, path={basin}");
         Travel(0,-281,180);
         View("Observatory",0,-281,180,-9);
         View("Fossils",57,-271,180,-7);

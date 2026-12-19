@@ -75,7 +75,7 @@ internal sealed partial class Masonry
         }
     }
 
-    internal GameObject Construct(Material mat,Breakables props)
+    internal IEnumerable<string> Construct(Material mat,Breakables props)
     {
         Random.InitState(482);
         for(int side=0;side<4;side++)
@@ -104,7 +104,7 @@ internal sealed partial class Masonry
             }
         }
         for(int i=0;i<Lamps.Length;i++) new Masonry().Gaslight(mat,props,i);
-        Relics(mat,props);
+        foreach(var region in Relics(mat,props).Populate())yield return region;
         var world=Build("Cathedral close",mat);
         void Barrier(Vector3 pos,Vector3 size)
         {
@@ -121,6 +121,5 @@ internal sealed partial class Masonry
             Barrier(new(4.9f*sign,1,-8),new(6.2f,2,.86f));
         }
         Barrier(new(0,1,8),new(16,2,.86f));
-        return world;
     }
 }

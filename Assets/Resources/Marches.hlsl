@@ -1,32 +1,129 @@
+float _Ascended;
 float Exterior(float3 eye) { return smoothstep(9,38,-eye.z); }
-float BasinLight(float3 p) {return smoothstep(229,271,-p.z);}
+float FenMist(float3 p)
+{
+    return smoothstep(98,160,-p.x)*(1-smoothstep(205,264,-p.z));
+}
+float Firwood(float3 p){return smoothstep(105,166,p.x)*(1-smoothstep(210,300,-p.z));}
+float Highlands(float3 p)
+{
+    float plateau=smoothstep(370,466,-p.z);
+    return max(plateau,smoothstep(85,174,p.x)*smoothstep(191,283,-p.z));
+}
+float StarsEnd(float3 p){return smoothstep(510,585,-p.z);}
+float BasinLight(float3 p) {return smoothstep(229,271,-p.z)*(1-Highlands(p));}
 // A walk from the open northern sky, through the dark pass, to totality.
 // Keep the turntable's neutral studio illumination independent of the map.
-float AbyssLight(float3 p) { return smoothstep(141,175,-p.z)*(1-smoothstep(205,234,-p.z)); }
+float AbyssLight(float3 p) { return smoothstep(141,175,-p.z)*(1-smoothstep(205,234,-p.z))*(1-smoothstep(91,158,abs(p.x))); }
 float Sunlight(float3 eye)
 {
     if(eye.y>800)return 1;
     float valley=smoothstep(4,38,eye.x)*Exterior(eye)*(1-smoothstep(115,158,-eye.z));
-    return lerp(valley,.62,BasinLight(eye));
+    float lowlands=lerp(lerp(valley,.58,Firwood(eye)),.18,FenMist(eye));
+    return lerp(lerp(lowlands,.62,BasinLight(eye)),1-.72*StarsEnd(eye),Highlands(eye));
 }
 float3 Horizon(float3 eye)
 {
     float3 night=lerp(float3(.039,.067,.103),float3(.071,.044,.074),AbyssLight(eye));
-    return lerp(lerp(night,float3(.52,.48,.39),Sunlight(eye)),float3(.57,.177,.074),BasinLight(eye));
+    float3 mist=lerp(lerp(night,float3(.52,.48,.39),Sunlight(eye)),float3(.57,.177,.074),BasinLight(eye));
+    mist=lerp(mist,float3(.104,.188,.122),FenMist(eye));
+    mist=lerp(mist,float3(.235,.318,.303),Firwood(eye));
+    float3 snow=lerp(float3(.48,.625,.773),float3(.178,.229,.378),StarsEnd(eye));
+    return lerp(mist,snow,Highlands(eye));
+}
+float RoadMist(float3 eye,float3 p,float d,float day)
+{
+    float fen=FenMist(eye);
+    float extinction=lerp(.029,.0095,day)+Firwood(eye)*.005;
+    [branch] if(fen>0)
+    {
+        float ground=1-smoothstep(-.2,3.5,p.y+.46*sin(.43*p.x+.27*p.z+_Time.y*.28));
+        extinction+=fen*(.005+.024*ground);
+    }
+    extinction=lerp(extinction,.0033,Highlands(eye));
+    float height=1-.6*smoothstep(10,90,p.y-eye.y);
+    return 1-exp(-max(0,d-7)*extinction*height);
 }
 // Broken cloud shadows open onto colder pools of sky light. Keep the
 // pattern in world space across the joins in terrain, grass and masonry.
 float3 StarWash(float3 p,float3 eye,float day)
 {
-    float2 v=p.xz-float2(.49,.98)*p.y+float2(.024,-.041)*_Time.y;
-    float opening=.48+.33*cos(.24*v.x+.13*v.y)+.23*sin(.31*v.y-.071*v.x);
-    float3 light=lerp(float3(.22,.37,.53),float3(.73,.32,.16),AbyssLight(eye));
-    return light*smoothstep(.3,.85,opening)*(1-day)*(1-BasinLight(eye));
+    float3 wash=0;
+    [branch] if(day!=1)
+    {
+        float2 v=p.xz-float2(.49,.98)*p.y+float2(.024,-.041)*_Time.y;
+        float opening=.48+.33*cos(.24*v.x+.13*v.y)+.23*sin(.31*v.y-.071*v.x);
+        float3 light=lerp(float3(.22,.37,.53),float3(.73,.32,.16),AbyssLight(eye));
+          light=lerp(light,float3(.31,.59,.51),.45*_Ascended);
+        wash=light*smoothstep(.3,.85,opening)*(1-day)*(1-BasinLight(eye));
+    }
+    return wash;
 }
 float4 _StellarCast,_StellarTint,_TempestCast,_TempestTint,_AbyssCast,_AbyssTint,_AbyssRing;
+float4 _OrraCast,_OrraTint;
 float _Thunder;
 float4 _StormAt,_Bonfire,_Ember,_Element,_Hue;
-float3 FireLight(float3 p)
+// Project the moving shadow along the sun vector. The same footprint
+// crosses the turf, petals, exposed rock and snow on the higher branches.
+float CloudShadow(float3 p)
+{
+    float high=Highlands(p),transmission=1;
+    [branch] if(high>0)
+    {
+        float2 q=p.xz+p.y*float2(1.25,-.85)+_Time.y*float2(.65,.28);
+        float cover=.45*sin(q.x*.071-q.y*.034)+.34*cos(q.y*.115+.81*sin(q.x*.034));
+        cover+=.21*sin(q.x*.174+q.y*.091);
+        transmission=1-.316*high*smoothstep(.04,.84,cover);
+    }
+    return transmission;
+}
+float2 PulseWind(float3 p,float4 source)
+{
+    float3 v=p-source.xyz;
+    float falloff=saturate(1-dot(v,v)*.041);
+    return v.xz*falloff*falloff*saturate(source.w*.29);
+}
+float2 SpellGust(float3 p)
+{
+    float2 gust=0;
+    [branch] if(any(float4(_OrraCast.w,_TempestCast.w,_AbyssCast.w,_Ember.w)))
+        gust=PulseWind(p,_OrraCast)+PulseWind(p,_TempestCast)-PulseWind(p,_AbyssCast)+PulseWind(p,_Ember);
+    return gust;
+}
+// The lit and shadow passes use identical foliage positions. Page 2
+// contains sixteen small plants. Page 3 has the trailing moss on the right.
+float3 BendLeaves(float3 p,float2 uv,float page)
+{
+    float phase=dot(p.xz,float2(.47,.68));
+    float tip=abs(page-2)<.5?frac(uv.y*4):uv.y;
+    float moss=step(2.5,page)*step(.5,uv.x);
+    p.x+=tip*(.054+.073*moss)*sin(phase+_Time.y*(2.4-1.35*moss));
+    p.y+=tip*.023*sin(phase+.38*p.y+_Time.y*1.7);
+    p.xz+=tip*SpellGust(p)*.18;
+    return p;
+}
+// Keep each roof, its halo and the reflected light in agreement while
+// the bell is ringing, even after the projectile leaves the chamber.
+float4 _EastChime,_WestChime,_EastStation,_WestStation;
+float4 _EastLamp,_WestLamp;
+float3 SignalColour(float3 p,float3 current)
+{
+    float4 bell=p.x>0?_EastChime:_WestChime;
+    float pulse=1+.18*sin(5.1*_Time.y-p.y*.59);
+    float4 lamp=p.x>0?_EastLamp:_WestLamp;
+    current=lerp(current,lamp.rgb*(3.17*pulse),lamp.w*.86);
+    return lerp(current,bell.rgb*(3.94*pulse),smoothstep(0,.82,bell.w));
+}
+float3 SignalPool(float3 p)
+{
+    float4 bell=p.x>0?_EastChime:_WestChime;
+    float3 source=p.x>0?_EastStation.xyz:_WestStation.xyz;
+    float2 d=p.xz-source.xz;
+    float pool=saturate(1-dot(d,d)/64);
+    float phase=length(d)*4.1-_Time.y*7.2;
+    return bell.rgb*(bell.w*pool*pool*(.39+.14*cos(phase)));
+}
+float3 LocalSpellLight(float3 p)
 {
     float3 d=p-_Ember.xyz;
     float3 e=p-_Element.xyz;
@@ -35,6 +132,8 @@ float3 FireLight(float3 p)
     float fire=_Bonfire.w*2.45/(1+radial*radial*3.8+(f.y-.4)*(f.y-.4)*2.7);
     float3 trail=p-_StellarCast.xyz;
     float3 star=_StellarTint.rgb*(_StellarCast.w/(1+dot(trail,trail)*1.4));
+    float3 spark=p-_OrraCast.xyz;
+    star+=_OrraTint.rgb*(_OrraCast.w/(1+dot(spark,spark)*1.4));
     float3 wind=p-_TempestCast.xyz,sky=p-_AbyssCast.xyz,rim=p-_AbyssRing.xyz;
     float bowl=dot(sky,sky);
     if(_AbyssRing.w>0)
@@ -44,5 +143,15 @@ float3 FireLight(float3 p)
     }
     star+=_TempestTint.rgb*(_TempestCast.w/(1+dot(wind,wind)*1.4));
     star+=_AbyssTint.rgb*(_AbyssCast.w/(1+bowl*1.4));
-    return star+float3(1,.088,.014)*fire+_Thunder*float3(.32,.36,.72)+float3(1,.139,.023)*_Ember.w/(1+dot(d,d)*.46)+_Hue.rgb*_Element.w/(1+dot(e,e)*1.5);
+    return star+float3(1,.088,.014)*fire+float3(1,.139,.023)*_Ember.w/(1+dot(d,d)*.46)+_Hue.rgb*_Element.w/(1+dot(e,e)*1.5);
+}
+float3 FireLight(float3 p)
+{
+    // The idle view shades a large amount of cutout foliage. Most of
+    // the time none of the seven local spell lights is active.
+    float3 light=_Thunder*float3(.32,.36,.72);
+    [branch] if(any(float4(_StellarCast.w,_TempestCast.w,_AbyssCast.w,_OrraCast.w)) ||
+                any(float3(_Bonfire.w,_Ember.w,_Element.w)))
+        light+=LocalSpellLight(p);
+    return light;
 }

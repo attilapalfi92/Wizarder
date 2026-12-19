@@ -8,23 +8,13 @@ internal sealed partial class Marches
 {
     readonly Material ground, grass, crown, stone, woodFinish;
     readonly Breakables props;
+    readonly UnityEngine.Random.State generation;
     readonly System.Func<string,Vector3,float,float,GameObject> place;
     static float Blend(float a,float b,float t)=>SmoothStep(0,1,InverseLerp(a,b,t));
     static float Path(float x,float z)
     {
         float road=Abs(x-Sin(z*.056f)*13*Blend(-16,-70,z));
         return Min(road,Min(Abs(z+79+Sin(x*.07f)*7),Abs(z+171+Sin(x*.05f)*12)));
-    }
-    public static float Height(float x,float z)
-    {
-        float rim=Max(Abs(x)-110,Max(-z-382,z+18));
-        float hills=Sin(x*.077f+z*.042f)*2+Cos(z*.096f)*1.6f+9*PerlinNoise(x*.022f+42,z*.022f+6)-4;
-        float h=hills*(.38f+.62f*Blend(2,18,Path(x,z)))+.28f*PerlinNoise(x*.31f,z*.32f);
-        float desert=Blend(-232,-278,z);
-        float canyon=Sin(x*.16f+z*.031f)*2+6*PerlinNoise(x*.091f,z*.064f)-4;
-        h=Lerp(h,canyon*Blend(6,38,Abs(x))*Blend(2,14,Abs(x-57)),desert);
-        return h*Blend(-15,-48,z)+Blend(0,34,rim)*(11+23*PerlinNoise(x*.05f+12,z*.04f))
-            *(z<-19?1:Blend(17,40,Abs(x)));
     }
     static Vector3 At(float x,float z,float lift=0)=>new(x,Height(x,z)+lift,z);
     GameObject Prop(string id,float x,float z,float scale,float yaw=0,float lift=-.03f,bool cut=true)
@@ -34,6 +24,7 @@ internal sealed partial class Marches
         if(id=="Buttress") props.buildings.Register(go,3);
         else if(cut) props.Add(go);
         else if(go.layer!=10) go.AddComponent<MeshCollider>();
+        DistantProp(go);
         return go;
     }
 
@@ -51,26 +42,42 @@ internal sealed partial class Marches
         ground.SetTexture("_Dust",Resources.Load<Texture2D>("Library/mossy_sandstone"));
         ground.SetTexture("_Cracks",Resources.Load<Texture2D>("Library/mud_cracked_dry_03"));
         ground.SetTexture("_Tile",Resources.Load<Texture2D>("Library/red_sandstone_tiles"));
+        ground.SetTexture("_Lichen",Resources.Load<Texture2D>("Library/lichen_rock"));
         woodFinish=new Material(stone);
         woodFinish.SetFloat("_Bark",1);
         woodFinish.SetTexture("_Relic",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
         grass=Spray(false); crown=Spray(true);
-        for(int x=-168;x<168;x+=24)
-        for(int z=-440;z<-8;z+=24) Tile(x,z);
+        generation=state;
+        state=saved;
+    }
+
+    internal IEnumerable<string> Populate()=>WorldStages.Run(BuildRegions(),generation);
+
+    IEnumerator<string> BuildRegions()
+    {
+        yield return "The Marches";
+        LayLand();
+        yield return "The mountain range";
+        var bedrock=OutcropFinish();
+        Ranges(bedrock);
+        FenPools();
         var edge=new GameObject("Mountain pass limits");
         void Fence(float x,float z,float w,float d)
         {
             var b=edge.AddComponent<BoxCollider>();
-            b.center=new(x,10,z); b.size=new(w,80,d);
+            b.center=new(x,80,z); b.size=new(w,360,d);
         }
-        Fence(-121,-200,2,390); Fence(121,-200,2,390); Fence(0,-393,244,2);
+        Fence(West-1,(North+South)/2,2,Span+4);
+        Fence(East+1,(North+South)/2,2,Span+4);
+        Fence(0,South-1,Span+4,2);
         foreach(int sign in new[]{-1,1})
         {
-            Fence(sign*64,-7,112,2);
+            Fence(sign*(East+8)/2,North+1,East-8,2);
             Prop("Buttress",sign*3,-9.5f,1,90,0,false);
             Prop("Sentinel",sign*2.1f,-10,1.36f,180,0);
             Prop("Lantern",sign*1.9f,-11,1.65f,0,0);
         }
+        yield return "The low roads";
         Camps();
         // Split-rail wayside shrines and stacked supplies flank both cross trails.
         for(int lane=0;lane<2;lane++)
@@ -78,6 +85,7 @@ internal sealed partial class Marches
         {
             float x=18*i+5;
             float z=lane==0?-79-Sin(x*.07f)*7:-171-Sin(x*.05f)*12;
+            if(Reserved(x,z,4) || lane==1 && Abs(x+47)<14)continue;
             Prop("Cask",x,z+3.7f,1.22f,17);
             Prop("Pail",x+1,z+3.4f,1.31f,65);
             Prop("Coffer",x-1.2f,z+3.4f,1.55f,8);
@@ -96,17 +104,26 @@ internal sealed partial class Marches
         {
             float x=Range(-115f,115f),z=Range(-244f,-22f);
             if(Path(x,z)<4) continue;
+            OffRoad(ref x,ref z);
             Prop(i%3==0?"Shale":"Crag",x,z,i%3==0?Range(4f,12f):Range(.38f,1.6f),Range(0,360),-.19f,false);
         }
         for(int i=0;i<32;i++)
         {
             float x=Range(-108f,-24f),z=Range(-218f,-34f);
-            if(Path(x,z)>4) Prop("Tree",x,z,Range(.31f,.69f),Range(0,360),-.2f);
+            if(Path(x,z)>4)
+            {
+                OffRoad(ref x,ref z);
+                Prop("Tree",x,z,Range(.31f,.69f),Range(0,360),-.2f);
+            }
         }
         for(int i=0;i<90;i++)
         {
             float x=Range(-17f,109f),z=Range(-232f,-25f);
-            if(Path(x,z)>4) Ash(x,z,Range(.6f,1.38f));
+            if(Path(x,z)>4)
+            {
+                OffRoad(ref x,ref z);
+                Ash(x,z,Range(.6f,1.38f));
+            }
         }
         for(int i=0;i<105;i++)
         {
@@ -114,13 +131,28 @@ internal sealed partial class Marches
             float x=Sin(z*.056f)*13*Blend(-16,-70,z)+Range(2.15f,5.6f)*(value>.5f?1:-1);
             for(int k=0;k<4;k++) Prop("Marigold",x+value,z+value,Range(1.45f,3.2f),Range(0,360),-.016f,false);
         }
-        Basin();
-        state=saved;
+        yield return "The sun court";
+        var glass=new Material(Resources.Load<Shader>("LanternGlass"));
+        Basin(glass);
+        yield return "Firwood";
+        Woodlands();
+        Outcrops(bedrock);
+        yield return "The signal towers";
+        var shrines=new Waymarks(stone,props.buildings,glass);
+        shrines.DrownedBell();
+        shrines.ForesterGate();
+        shrines.SunCradle();
+        shrines.Abbey();
+        shrines.HighSignals(props.observer);
+        shrines.Summit();
+        yield return "Saint's Meadow";
+        Understory(glass);
+        Weather();
     }
 
     void Camps()
     {
-        foreach(var site in new Vector2[]{new(4,-16),new(-8,-37),new(24,-75),new(-47,-81),new(11,-165),new(63,-174),new(-44,-215)})
+        foreach(var site in new Vector2[]{new(4,-16),new(-15,-37),new(24,-75),new(-47,-91),new(11,-165),new(63,-174),new(-44,-215)})
         {
             float x=site.x,z=site.y;
             Prop("Coffer",x,z,1.75f,12);
@@ -214,8 +246,8 @@ internal sealed partial class Marches
     // Draw curved blades and paired leaflets into reusable mipmapped cutout cards.
     static Material Spray(bool leaves)
     {
-        const int width=256;
-        var image=new Texture2D(width,width,TextureFormat.RGBA32,true,true);
+        int width=leaves?256:512;
+        var image=new Texture2D(width,width,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
         var pixels=new Color32[width*width];
         void Stroke(Vector2 a,Vector2 b,float radius,float light)
         {
@@ -224,13 +256,21 @@ internal sealed partial class Marches
                 float t=step/300f;
                 var at=Vector2.Lerp(a,b,t);
                 if(!leaves) at.x+=(a.x-b.x)*t*(1-t)*.9f;
+                else at.y+=.113f*Abs(a.x-b.x)*Sin(PI*t);
                 float r=leaves?Max(.75f,radius*Pow(Max(0,Sin(PI*t)),.72f)):radius*(1-t*t);
-                for(int y=Max(0,FloorToInt(at.y-r));y<=Min(255,CeilToInt(at.y+r));y++)
-                for(int x=Max(0,FloorToInt(at.x-r));x<=Min(255,CeilToInt(at.x+r));x++)
+                for(int y=Max(0,FloorToInt(at.y-r));y<=Min(width-1,CeilToInt(at.y+r));y++)
+                for(int x=Max(0,FloorToInt(at.x-r));x<=Min(width-1,CeilToInt(at.x+r));x++)
                 {
                     if((x-at.x)*(x-at.x)+(y-at.y)*(y-at.y)>r*r) continue;
                     float v=light*(x<at.x?.74f:1);
-                    pixels[y*width+x]=new Color(v,v,v,1);
+                    if(leaves)
+                    {
+                        float edge=Clamp01(Abs(y-at.y)/Max(r,1));
+                        float rib=1-Blend(.6f,1.74f,Abs(y-at.y));
+                        v*=.84f+.3f*t-.14f*edge+.24f*rib;
+                        pixels[y*width+x]=new Color(v,v*(.89f+.106f*t),v*.81f,1);
+                    }
+                    else pixels[y*width+x]=new Color(v,v,v,1);
                 }
             }
         }
@@ -244,9 +284,24 @@ internal sealed partial class Marches
             }
         }
         else for(int i=0;i<48;i++)
-            Stroke(new(Range(43,212),0),new(Range(3,252),Range(92,253)),Range(1.6f,4.4f),Range(.51f,1f));
+        {
+            // Four sparse tufts. Keep each bowed tip separate under mip
+            // filtering, so the edge of a card cannot read as a squared hedge.
+            int u=256*(i/12%2),v=256*(i/24);
+            float root=Range(21,235),tip=Clamp(root+Range(-78,79),7,249);
+            float h=Range(76,249)*Lerp(.63f,1,1-Abs(128-tip)/128);
+            float radius=Range(2.05f,4.37f),light=Range(.54f,1f);
+            Stroke(new(u+root,v+2),new(u+tip,v+h),radius,light);
+            if(i%11!=0)continue;
+            for(int j=0;j<7;j++)
+            {
+                float t=.72f+j*.036f;
+                Vector2 at=new(u+Lerp(root,tip,t)+(root-tip)*t*(1-t)*.9f,v+h*t);
+                Stroke(at,at+new Vector2((j%2==0?1:-1)*4,h*.04f),2.8f,1);
+            }
+        }
         image.SetPixels32(pixels); image.Apply(true,true);
-        var m=new Material(Resources.Load<Shader>("Brush"));
+        var m=new Material(Resources.Load<Shader>(leaves?"Brush":"Meadow"));
         m.SetTexture("_Brush",image);
         return m;
     }
@@ -256,7 +311,7 @@ internal sealed partial class Marches
         public readonly List<Vector3> v=new();
         public readonly List<Color> c=new();
         public readonly List<int> tris=new();
-        readonly List<Vector2> uv=new();
+        public readonly List<Vector2> uv=new();
         public void Blade(Vector3 root,Vector3 side,Vector3 tip,Color tint)
         {
             int n=v.Count;
@@ -266,91 +321,110 @@ internal sealed partial class Marches
             tris.Add(n); tris.Add(n+1); tris.Add(n+2);
             tris.Add(n); tris.Add(n+2); tris.Add(n+3);
         }
-        public GameObject Build(string name,Material mat,int layer)
+        public Mesh Geometry(string name)
         {
             var mesh=new Mesh{name=name};
             mesh.SetVertices(v);
             if(uv.Count>0) mesh.SetUVs(0,uv);
             mesh.SetColors(c);mesh.SetTriangles(tris,0);mesh.RecalculateNormals();
+            return mesh;
+        }
+        public GameObject Build(string name,Material mat,int layer)
+        {
             var go=new GameObject(name){layer=layer};
-            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            go.AddComponent<MeshFilter>().sharedMesh=Geometry(name);
             var r=go.AddComponent<MeshRenderer>();
             r.sharedMaterial=mat;
             r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
         }
     }
-    void Tile(int x,int z)
+    // Preserve the old random sequence while opening the new footpaths.
+    static void OffRoad(ref float x,ref float z)
     {
-        var terrain=new Batch();
-        for(int i=0;i<=24;i++)
-        for(int j=0;j<=24;j++)
+        if(RoadDistance(x,z)>3.4f && !Reserved(x,z,1.5f))return;
+        for(int i=0;i<16;i++)
         {
-            int n=terrain.v.Count;
-            var p=At(x+i,z+j);
-            terrain.v.Add(p);
-            terrain.c.Add(new Color(Path(p.x,p.z)/8,PerlinNoise(p.x*.13f,p.z*.13f),0));
-            if(i*j>0) terrain.tris.AddRange(new[]{n-26,n-25,n,n-26,n,n-1});
+            float r=4+i*.71f,a=x+r*Cos(2.4f*i),b=z+r*Sin(2.4f*i);
+            if(RoadDistance(a,b)<3.4f || Reserved(a,b,1.5f))continue;
+            x=a;z=b;return;
         }
-        var tile=terrain.Build("Downland",ground,0);
-        if(Abs(x+12)>120 || z<-392) return;
-        tile.AddComponent<MeshCollider>();
-        if(z<-248) return;
-        var saved=state;
-        var field=new Batch();
-        for(int i=0;i<3680;i++)
-        {
-            float a=x+value*24,b=z+value*24;
-            if(Path(a,b)<1.5f+value || b>-13) continue;
-            var p=At(a,b,-.048f);
-            float h=.115f+value*.19f+.34f*PerlinNoise(a*.41f,b*.41f);
-            var tint=Color.Lerp(new(.09f,.23f,.032f),new(.72f,.41f,.068f),PerlinNoise(a*.09f,b*.09f));
-            tint*=Range(.85f,1.65f);
-            for(int k=0;k<2;k++)
-            {
-                var dir=Quaternion.Euler(0,92*k+i*131,0)*Vector3.right;
-                var bend=Vector3.Cross(dir,Vector3.up)*Range(-.27f,.27f)+Vector3.right*.12f;
-                field.Blade(p,dir*Range(.19f,.43f),p+(Vector3.up+bend)*h,tint);
-            }
-        }
-        field.Build("Bentgrass",grass,8);
-        state=saved;
     }
 
     void Ash(float x,float z,float size)
     {
         var bark=new Masonry();
         var leaves=new Batch();
+        var distant=new Batch();
         Vector3 basePoint=At(x,z,-.25f);
-        Vector3 root=Vector3.zero;
-        var fork=root+new Vector3(.43f*Sin(x),3.35f+.57f*Cos(z),.37f*Cos(x))*size;
+        var fork=new Vector3(.43f*Sin(x),3.35f+.57f*Cos(z),.37f*Cos(x))*size;
         var wood=new Color(.145f,.103f,.08f);
-        bark.Rib(root,fork,.46f*size,.22f*size,wood,10);
+        var up=Vector3.up;
+        Vector3 Arm(float angle)=>new(Cos(angle),0,Sin(angle));
+        Vector3 Point(float t)=>fork*t+Arm(z+4.1f*t)*(.126f*size*Sin(PI*t));
+        float Radius(float t)=>size*(.36f-.15f*t+.054f*Exp(-6*t));
+        Stem(bark,wood,Point,Radius,x+z,.43f,.162f*size);
         for(int k=0;k<8;k++)
         {
-            var end=root+Quaternion.Euler(0,k*45+x,0)*Vector3.forward*(1.15f+.53f*Sin(z+k))*size;
-            bark.Rib(root+Vector3.up*1.14f*size,At(basePoint.x+end.x,basePoint.z+end.z,-.14f)-basePoint,.26f*size,.057f,wood,7);
+            var dir=Arm(k*PI*.25f+x+.14f*Cos(z+k));
+            var reach=dir*(1.31f+.37f*Sin(z+4.12f*k))*size;
+            var toe=At(x+reach.x,z+reach.z,-.14f)-basePoint;
+            var joint=Vector3.Lerp(Vector3.zero,toe,.51f)+up*size*(.47f+.16f*Cos(k*2.41f+z));
+            bark.Rib(Point(.29f+.077f*Sin(k)),joint,.23f*size,.139f*size,wood,7);
+            bark.Rib(joint,toe,.147f*size,.033f*size,wood,6);
+        }
+        // Offset the major forks along the trunk. Three smaller branches
+        // share each fork. Keep the original seed sequence for every tree.
+        var crotch=new Vector3[6];
+        for(int k=0;k<crotch.Length;k++)
+        {
+            var axis=Arm(k*(PI/3));
+            var origin=Point(.78f+.219f*Sin(k*2.4f+x));
+            var foot=origin+axis*.24f*size;
+            var joint=Vector3.Lerp(foot,fork,.49f)+axis*.39f*size;
+            crotch[k]=fork+(axis*.88f+up*(.13f+.47f*Sin(k*2.8f+z)))*size;
+            bark.Rib(origin,joint,.189f*size,.151f*size,wood,7);
+            bark.Rib(joint,crotch[k],.153f*size,.112f*size,wood,7);
         }
         for(int k=0;k<18;k++)
         {
-            var dir=Quaternion.Euler(0,k*137f,0)*Vector3.right;
-            var elbow=fork+(dir*1.4f+Vector3.up*Range(.45f,2.6f))*size;
-            var end=elbow+(dir*Range(.3f,2.4f)+Vector3.up*Range(1.2f,3.8f))*size;
-            bark.Rib(fork,elbow,.18f*size,.11f*size,wood);
-            bark.Rib(elbow,end,.11f*size,.018f*size,wood);
-            for(int t=0;t<6;t++) bark.Rib(end,end+insideUnitSphere*1.74f*size,.044f*size,.009f*size,wood,4);
+            float angle=Repeat(-k*137f,360);
+            var dir=Arm(angle*Deg2Rad);
+            var root=crotch[RoundToInt(angle/60)%crotch.Length];
+            var elbow=fork+(dir*1.4f+up*Range(.45f,2.6f))*size;
+            var end=elbow+(dir*Range(.3f,2.4f)+up*Range(1.2f,3.8f))*size;
+            bark.Rib(root,elbow,.126f*size,.081f*size,wood,6);
+            bark.Rib(elbow,end,.086f*size,.018f*size,wood,5);
+            for(int t=0;t<6;t++)
+            {
+                var tip=end+insideUnitSphere*1.74f*size;
+                if(t<4)bark.Rib(Vector3.Lerp(elbow,end,.6f+.087f*t),tip,.035f*size,.006f*size,wood,4);
+            }
             for(int i=0;i<155;i++)
             {
                 var v=insideUnitSphere;
                 var p=end+new Vector3(v.x*2,v.y*1.26f,v.z*2)*size;
-                var tint=Color.Lerp(new(.36f,.067f,.008f),new(1.5f,.88f,.12f),Clamp01(.46f+.38f*v.y+value*.43f));
-                leaves.Blade(p,onUnitSphere*.38f*size,p+onUnitSphere*.84f*size,tint);
+                float warmth=.47f+.38f*v.y+value*.43f+.14f*Sin(x+2.47f*k);
+                var tint=Color.Lerp(new(.32f,.047f,.007f),new(1.48f,.91f,.136f),warmth);
+                var side=onUnitSphere*size;
+                var growth=onUnitSphere*size;
+                if(i%5!=4)leaves.Blade(p,side*.406f,p+growth*.91f,tint);
+                if(i%8==0)distant.Blade(p,side*.94f,p+growth*1.62f,tint);
             }
         }
         var trunk=bark.Build("Amber ash",woodFinish);
+        trunk.layer=14;
         trunk.transform.position=basePoint;
-        var foliage=leaves.Build("Amber canopy",crown,0);
+        var foliage=leaves.Build("Amber canopy",crown,14);
         foliage.transform.SetParent(trunk.transform,false);
+        var far=distant.Build("Distant ash",crown,14);
+        far.transform.SetParent(trunk.transform,false);
+        var group=trunk.AddComponent<LODGroup>();
+        group.SetLODs(new[]{
+            new LOD(.23f,new Renderer[]{foliage.GetComponent<Renderer>()}),
+            new LOD(.016f,new Renderer[]{far.GetComponent<Renderer>()})
+        });
+        group.RecalculateBounds();
         props.Add(trunk,ashSize:size).leaves=foliage;
     }
 }

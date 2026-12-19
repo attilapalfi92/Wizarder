@@ -17,7 +17,7 @@ internal sealed class Veil
     readonly Transform view;
     readonly bool ambient;
     public bool Dominant=true;
-    Vector3 center, right, forward, origin;
+    Vector3 right, forward, origin;
     readonly Breakables props;
     readonly AudioSource rumble;
     readonly Transform wave;
@@ -166,7 +166,7 @@ internal sealed class Veil
     {
         points.Clear(); colors.Clear(); uv.Clear(); triangles.Clear();
         Vector3 x=view.right, y=view.up;
-        float time=Time.unscaledTime;
+        float time=SpellClock.Now;
         bool firing=t<.83f;
         float pulse=Mathf.Exp(-t*10);
         float impact=Mathf.Exp(-sinceHit*6);

@@ -18,14 +18,15 @@ internal sealed class Cleave
     Vector3 origin,forward,right,point,impulse,normal;
     readonly HashSet<Collider> walls=new();
     float previous;
+    int stroke;
     public Vector3 Direction=>forward;
     public bool Charging {get;private set;}
     const float Windup=.65f, Recovery=1.05f;
-    public float Charge=>Charging?Mathf.Clamp01((Time.unscaledTime-began)*rate/Windup):0;
-    public float Age=>Time.unscaledTime-fired;
+    public float Charge=>Charging?Mathf.Clamp01((SpellClock.Now-began)*rate/Windup):0;
+    public float Age=>SpellClock.Now-fired;
     public bool Ready=>!Charging && Age>=Recovery;
     public float Kick=>(2.6f*Mathf.Exp(-7*Age)*Mathf.Sin(16*Age)
-        +.64f*Mathf.Exp(-9*(Time.unscaledTime-impact))*Mathf.Sin((Time.unscaledTime-impact)*75));
+        +.64f*Mathf.Exp(-9*(SpellClock.Now-impact))*Mathf.Sin((SpellClock.Now-impact)*75));
 
     internal Cleave(Breakables props,Paving paving,List<Stone> stones,Veil veil,Transform eye)
     {
@@ -40,7 +41,7 @@ internal sealed class Cleave
         if(Charging || Age+Windup/speed<Recovery) return;
         power=strength;rate=speed;
         Charging=true;
-        began=Time.unscaledTime;
+        began=SpellClock.Now;
         veil.Prime();
     }
 
@@ -59,7 +60,7 @@ internal sealed class Cleave
             return;
         }
         Charging=false;
-        fired=Time.unscaledTime;
+        fired=SpellClock.Now;
         impact=-10;
         var ray=aim??new Ray(eye.position,eye.forward);
         origin=ray.origin;
@@ -68,6 +69,7 @@ internal sealed class Cleave
         normal=Vector3.Cross(forward,right).normalized;
         walls.Clear();
         previous=0;
+        stroke=props.reactions.Stroke();
         ground=Physics.Raycast(ray,out var hit,Breakables.Reach) && hit.point.y<=.025f && forward.y<0;
         point=ground?hit.point:ray.GetPoint(Breakables.Reach);
         impulse=right*6.8f+Vector3.up*.82f+forward*1.2f;
@@ -81,7 +83,7 @@ internal sealed class Cleave
     void Suspend(Rigidbody body)
     {
         if(body.isKinematic) return;
-        held.Add((body,body.linearVelocity,body.angularVelocity,Time.unscaledTime+.2f));
+        held.Add((body,body.linearVelocity,body.angularVelocity,SpellClock.Now+.2f));
         body.isKinematic=true;
         body.position+=Vector3.up*.048f;
     }
@@ -99,6 +101,7 @@ internal sealed class Cleave
         }
         if(props.hunt.Sweep(origin,forward,right,previous,distance,walls,out var creature,power))
         {
+            props.reactions.Touch(Grimoire.Fracture,creature,power,area:2.23f,cast:stroke);
             if(hits==0) at=creature;
             hits++;
         }
@@ -125,8 +128,9 @@ internal sealed class Cleave
         }
         if(hits>0 && impact<0)
         {
-            impact=Time.unscaledTime;
+            impact=SpellClock.Now;
             at=new Plane(normal,origin).ClosestPointOnPlane(at);
+            props.reactions.Touch(Grimoire.Fracture,at-forward*.11f,power,area:2.23f,cast:stroke);
             veil.Contact(at);
         }
         active=distance<Breakables.Reach;
@@ -140,7 +144,7 @@ internal sealed class Cleave
         for(int i=held.Count-1;i>=0;i--)
         {
             var h=held[i];
-            if(Time.unscaledTime<h.until) continue;
+            if(SpellClock.Now<h.until) continue;
             if(h.body)
             {
                 h.body.isKinematic=false;
@@ -149,9 +153,9 @@ internal sealed class Cleave
             }
             held.RemoveAt(i);
         }
-        float recovery=Mathf.SmoothStep(0,1,(Time.unscaledTime-impact-.14f)/.23f);
+        float recovery=Mathf.SmoothStep(0,1,(SpellClock.Now-impact-.14f)/.23f);
         Dilation=1-.76f*(1-recovery);
-        veil.Draw(Charge,Age,distance,Time.unscaledTime-impact);
+        veil.Draw(Charge,Age,distance,SpellClock.Now-impact);
     }
 
     internal void Clear(bool discarding=false)

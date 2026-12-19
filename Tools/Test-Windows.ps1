@@ -1,0 +1,94 @@
+# Run the actual standalone player. Each check uses a new process and
+# any character saves it creates are isolated under Logs/JourneyTests.
+[CmdletBinding()]
+param(
+    [ValidateSet('journeyCheck','controlCheck','roadCheck','ascendCheck','bellCheck','artsCheck',
+        'reactionCheck','endCheck','wizardCheck','motionCheck','portraitCheck','stockHead',
+        'patrolCheck','realmCheck','combatCheck','beastCheck','flightCheck','nightCheck',
+        'physicsCheck','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
+        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','interfaceCheck','windowRoad','windowDuel')]
+    [string[]]$Checks = @('journeyCheck','controlCheck','roadCheck'),
+    [switch]$Build,
+    [switch]$All,
+    [switch]$LowImpact,
+    [switch]$Mastery,
+    [switch]$Timings,
+    [switch]$ShowInterface
+)
+$ErrorActionPreference = 'Stop'
+$project = Split-Path -Parent $PSScriptRoot
+$player = Join-Path $project 'Builds/Windows/Wizarder.exe'
+if ($Build) {
+    & (Join-Path $PSScriptRoot 'Build-Windows.ps1')
+}
+if (!(Test-Path -LiteralPath $player -PathType Leaf)) {
+    throw "Missing $player. Use -Build to create the standalone player."
+}
+
+$destination = Join-Path $project ('Logs/Checks/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $destination -Force | Out-Null
+if ($All) {
+    $Checks = @('journeyCheck','controlCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck',
+        'portraitCheck','stockHead','artCheck','realmCheck','nightCheck','combatCheck','flightCheck',
+        'beastCheck','physicsCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
+        'bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
+}
+if ($Mastery -and $Checks -notcontains 'tourCheck') { $Checks += 'tourCheck' }
+if ($Timings) { $Checks += @('realmCheck','packBench','veilBench') }
+if ($ShowInterface) { $Checks += @('interfaceCheck','windowRoad','windowDuel') }
+
+$results = foreach ($name in ($Checks | Select-Object -Unique)) {
+    $log = Join-Path $destination "$name.log"
+    $mode = '-batchmode'
+    $style = 'Hidden'
+    $options = "-$name"
+    $minutes = 6
+    if ($LowImpact -or $name -eq 'stockHead') { $options += ' -lowImpact' }
+    if ($name -eq 'realmCheck' -and $Timings) { $options += ' -realmTiming' }
+    if ($name -eq 'stockHead') { $options += ' -portraitCheck' }
+    if ($name -eq 'tourCheck') {
+        $minutes = 30
+        if ($Mastery) { $options += ' -mastery'; $minutes = 90 }
+    }
+    if ($name -eq 'interfaceCheck') {
+        $mode = '-screen-fullscreen 0 -screen-width 1440 -screen-height 900'
+        $style = 'Normal'
+        $minutes = 2
+    }
+    if ($name -in 'windowRoad','windowDuel') {
+        $mode = '-screen-fullscreen 1 -window-mode borderless -screen-width 1920 -screen-height 1200'
+        $options = if ($name -eq 'windowRoad') { '-roadCheck' } else { '-endCheck' }
+        $style = 'Normal'
+        $minutes = 3
+    }
+    Write-Host "Running $name"
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $arguments = '{0} -force-d3d11 {1} -logFile "{2}"' -f $mode,$options,$log
+    $process = Start-Process -FilePath $player -ArgumentList $arguments -WindowStyle $style -PassThru
+    $completed = $process.WaitForExit($minutes * 60000)
+    if (!$completed) {
+        # Only the child created for this check can time out here.
+        if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
+        Write-Warning "$name did not exit within $minutes minutes."
+    }
+    $clock.Stop()
+    $written = Test-Path -LiteralPath $log -PathType Leaf
+    $unexpected = !$written
+    if ($written) {
+        # JourneyCheck deliberately damages a temporary JSON record to test
+        # recovery. A parse warning about that fixture is expected.
+        $unexpected = Select-String -LiteralPath $log -Quiet -Pattern '^\w+(?:\.\w+)*Exception:|^Shader error|^Assertion failed|check passed=False'
+    }
+    $ok = $completed -and $process.ExitCode -eq 0 -and !$unexpected
+    if (!$ok) { Write-Warning "Check $name failed. See $log" }
+    $process.Dispose()
+    [PSCustomObject]@{
+        Check = $name
+        Passed = $ok
+        Seconds = [Math]::Round($clock.Elapsed.TotalSeconds,2)
+        Log = $log
+    }
+}
+$results | Export-Csv -LiteralPath (Join-Path $destination 'summary.csv')
+$results | Format-Table -AutoSize
+if ($results | Where-Object { !$_.Passed }) { throw "One or more checks failed. See $destination" }

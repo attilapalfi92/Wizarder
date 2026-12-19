@@ -14,7 +14,7 @@ internal sealed class SpellMesh
     readonly List<int> indices=new(6144);
     readonly Transform eye;
 
-    public SpellMesh(string shader,Transform eye)
+    public SpellMesh(string shader,Transform eye,bool softStrike=false)
     {
         this.eye=eye;
         var o=new GameObject(shader);
@@ -25,6 +25,7 @@ internal sealed class SpellMesh
         o.AddComponent<MeshFilter>().sharedMesh=mesh;
         renderer=o.AddComponent<MeshRenderer>();
         renderer.sharedMaterial=new Material(Resources.Load<Shader>(shader));
+        if(softStrike)renderer.sharedMaterial.SetFloat("_SoftStrike",1);
         renderer.shadowCastingMode=ShadowCastingMode.Off;
         renderer.receiveShadows=false;
         renderer.enabled=false;

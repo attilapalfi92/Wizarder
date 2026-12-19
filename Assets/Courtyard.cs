@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -22,11 +21,11 @@ public sealed partial class Courtyard : MonoBehaviour
     Pyre pyre;
     bool fire;
     Elements elements;
-    readonly Grimoire book=new();
     Tempest tempest;
     Abyss abyss;
     Votive votive;
     Vesper blade;
+    BattleSpells battle;
     SpellVoices voices;
     int gathering=-1;
     bool steering;
@@ -39,9 +38,6 @@ public sealed partial class Courtyard : MonoBehaviour
         fire=index==1;
     }
     int Selected=>quick>=0?quick+2:fire?1:0;
-    string SpellLabel=>Grimoire.Book[Selected].name+"    /    "+
-        (steering?"Steer with aim, release to end":Charge>=1?"Release to cast":
-         Selected==Grimoire.Blade && blade.Busy?$"Cut {blade.Step+1} of 4":Grimoire.Mode(Selected));
     Vector3 Palm=>mage.Hand;
     Wizard mage;
     Combat combat;
@@ -57,13 +53,13 @@ public sealed partial class Courtyard : MonoBehaviour
     float recoil,flashNotice=-10;
     bool Charging=>gathering>=0 || elements.Charging || pyre.Charging || spell.Charging;
     bool Ready=>!Charging;
-    float Charge=>gathering>=0?Mathf.Clamp01((Time.unscaledTime-started)*rate/Grimoire.Book[gathering].seconds):
+    float Charge=>gathering>=0?Mathf.Clamp01((SpellClock.Now-started)*rate/Grimoire.Book[gathering].seconds):
         quick>=2?0:quick>=0?elements.Charge:fire?pyre.Charge:spell.Charge;
     bool testing;
-    GUIStyle label;
 
     void Awake()
     {
+        SpellClock.Reset();
         // Unity can remember a window size from a previous run. Resolve
         // the current monitor each time the interactive player starts.
         if(Application.isEditor || Application.isBatchMode)return;
@@ -73,19 +69,41 @@ public sealed partial class Courtyard : MonoBehaviour
         Screen.SetResolution(display.width,display.height,FullScreenMode.FullScreenWindow);
     }
 
-    void Start()
+    System.Collections.IEnumerator Start()
     {
-        testing = System.Array.Exists(System.Environment.GetCommandLineArgs(), s => s == "-veilTest");
+        var args=System.Environment.GetCommandLineArgs();
+        bool show=!Application.isBatchMode;
+        double began=Time.realtimeSinceStartupAsDouble;
         var camera = GetComponent<Camera>();
         camera.GetUniversalAdditionalCameraData().requiresColorTexture=true;
         camera.GetUniversalAdditionalCameraData().requiresDepthTexture=true;
         camera.fieldOfView=61;
         camera.nearClipPlane=.045f;
-        camera.farClipPlane=480;
+        camera.farClipPlane=2450;
         var cull=new float[32];
         cull[8]=108; cull[9]=108; cull[10]=26;
+        cull[14]=235; cull[15]=620; cull[16]=52;
         camera.layerCullDistances=cull;
         camera.clearFlags=CameraClearFlags.SolidColor;
+        int previousMask=camera.cullingMask;
+        var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        sky.name="The night watch";
+        Destroy(sky.GetComponent<Collider>());
+        sky.transform.SetParent(transform,false);
+        sky.transform.localScale=Vector3.one*500;
+        skyRenderer=sky.GetComponent<MeshRenderer>();
+        skyRenderer.sharedMaterial=Starlight.Create();
+        skyRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        if(show)
+        {
+            // Only the real night sky is visible while the land is built.
+            // There is no timed splash or input prompt between here and play.
+            sky.layer=31;camera.cullingMask=1<<31;
+            transform.SetPositionAndRotation(new(0,60,-186),Quaternion.Euler(-16,200,0));
+            Time.timeScale=0;
+            Loading("The northern sky");
+            yield return null;
+        }
         stone=new Material(Resources.Load<Shader>("Close"));
         void Surface(string slot,string id)
         {
@@ -100,21 +118,31 @@ public sealed partial class Courtyard : MonoBehaviour
         moon.shadows=LightShadows.Soft;
         moon.shadowBias=.3f;
         moon.shadowNormalBias=.45f;
+        if(show){Loading("The hunt");yield return null;}
         props=new Breakables{observer=transform};
-        new Masonry().Construct(stone,props);
+        foreach(var band in props.hunt.Gather())
+        {
+            if(!show)continue;
+            Loading(band);
+            yield return null;
+        }
+        if(show){Loading("High Court of Orra");yield return null;}
+        foreach(var region in new Masonry().Construct(stone,props))
+        {
+            if(!show)continue;
+            Loading(region);
+            yield return null;
+            if(region=="The low roads" && System.Array.IndexOf(args,"-interfaceCheck")>=0)
+            {
+                yield return new WaitForEndOfFrame();
+                CaptureInterface("Opening");
+            }
+        }
+        if(show){Loading("The old stonework");yield return null;}
         props.RememberLayout();
         props.buildings.Warmup();
         paving=new Paving(stone);
         monument=Stone.Create(stone);
-        var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
-        sky.name="The night watch";
-        Destroy(sky.GetComponent<Collider>());
-        sky.transform.SetParent(transform,false);
-        sky.transform.localScale=Vector3.one*500;
-        var skyMat=Starlight.Create();
-        skyRenderer=sky.GetComponent<MeshRenderer>();
-        skyRenderer.sharedMaterial=skyMat;
-        sky.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         walker=new GameObject("Walker").AddComponent<CharacterController>();
         walker.gameObject.layer=2; // Ignore the caster in camera and spell queries.
         walker.gameObject.AddComponent<WalkerContact>();
@@ -124,8 +152,12 @@ public sealed partial class Courtyard : MonoBehaviour
         walker.stepOffset=.22f;
         fixedStep=Time.fixedDeltaTime;
         maxStep=Time.maximumDeltaTime;
+        if(show){Loading("Aurel");yield return null;}
         mage=new Wizard();
         combat=new Combat();
+        if(show){Loading("The Grimoire");yield return null;}
+        props.reactions=new Reactions(transform,props.hunt,combat.audio);
+        battle=new BattleSpells(transform,props,paving,pieces,combat.audio);
         graves=new GraveBell(props,stone);
         journal=new Watchbook(transform);
         elements=new Elements(transform,props);
@@ -143,95 +175,20 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         spell=waves[0]; veil=veils[0];
         pyre=NewDisc();
+        if(show)
+        {
+            Loading("The map");
+            yield return null;
+            chart=MakeChart();
+            camera.cullingMask=previousMask;sky.layer=0;
+            Loading(null);
+        }
         ResetCourt();
-        if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-grimoireCheck"))
-        {
-            testing=true;camera.enabled=false;Application.targetFrameRate=24;
-            StartCoroutine(GrimoireCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-spellCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(SpellCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-physicsCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(PhysicsCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-resetCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(ResetCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-motionCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(MotionCheck(camera));
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-packBench"))
-        {
-            testing=true;
-            StartCoroutine(PackBenchmark(camera));
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-veilBench"))
-        {
-            testing=true;
-            StartCoroutine(Benchmark(camera));
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-combatCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(CombatCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-beastCheck" || s=="-nightCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-beastCheck")>=0?BeastCheck():NightCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-flightCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(FlightCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-portraitCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(PortraitCheck());
-        }
-        else if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-artCheck"))
-        {
-            testing=true;
-            camera.enabled=false;
-            Application.targetFrameRate=24;
-            StartCoroutine(ArtCheck());
-        }
-        else if(testing)
-        {
-            if(System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s=="-lowImpact"))
-            {
-                camera.enabled=false;
-                Application.targetFrameRate=30;
-            }
-            StartCoroutine(Check());
-        }
-        else Cursor.lockState=CursorLockMode.Locked;
+        Debug.Log($"World assembled in {Time.realtimeSinceStartupAsDouble-began:F2} s");
+        if(RunPlayerCheck(camera,args))yield break;
+        playtest=System.Array.IndexOf(args,"-playtest")>=0;
+        StartJourney(playtest?TestSlot("interactive"):System.IO.Path.Combine(Application.persistentDataPath,"Journeys"),
+            System.Array.IndexOf(args,"-practice")>=0);
     }
 
     // Bootstrap and fixed-step fixtures need an immediate world. A player
@@ -277,6 +234,7 @@ public sealed partial class Courtyard : MonoBehaviour
         Physics.SyncTransforms();
         journal.Tick(walker.transform.position);
         LookAtTarget(new Vector3(0,2,0));
+        RestoreJourney();
     }
 
     void Travel(float x,float z,float facing)
@@ -303,8 +261,8 @@ public sealed partial class Courtyard : MonoBehaviour
         mage.CutProgress=blade.Progress;
         mage.AttackWeight=blade.Weight;
         mage.JoinedCut=blade.Joined;
-        mage.Pose(walker.transform.position,bodyYaw,Charge,(Time.unscaledTime-gesture)*releaseRate,
-                  offset.sqrMagnitude>.78f*.78f,Charging?Selected:releasedSpell,bodyPitch,transform);
+        mage.Pose(walker.transform.position,bodyYaw,Charge,(SpellClock.Now-gesture)*releaseRate,
+                  offset.sqrMagnitude>.78f*.78f,Charging?Selected:releasedSpell,bodyPitch,transform,releasedSpell);
     }
 
     // Converge the offset shoulder camera on a world point at spawn and in scene checks.
@@ -324,8 +282,9 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void ToggleJournal()
     {
-        if(!journal.Open)ClearEffects();
+        if(!journal.Open)CancelHold();
         journal.Open=!journal.Open;
+        if(journal.Open)SpellClock.Pause();else SpellClock.Resume();
         Time.timeScale=journal.Open?0:1;
         if(!journal.Open)PositionCamera();
     }
@@ -347,32 +306,34 @@ public sealed partial class Courtyard : MonoBehaviour
         }
     }
 
-    // In third person, sample camera yaw when the movement keys change.
-    // Orbiting and switching speed leave a held direction alone.
+    // Preserve the original free orbit by default. Mouse steering updates
+    // a held course every frame, leaving committed dodges independent.
     Vector3 TravelDirection(Vector3 keys)
     {
-        if(keys!=heldMove)travelYaw=yaw;
+        if(game.followView || keys!=heldMove)travelYaw=yaw;
         heldMove=keys;
         return Quaternion.Euler(0,travelYaw,0)*keys.normalized;
     }
 
     void AdvanceWizard(Vector3 previous,float dt,float turnTime)
     {
-        if(Charging || blade.Busy || releasedSpell==Grimoire.Moths && (Time.unscaledTime-gesture)*releaseRate<.27f)
+        if(Charging || blade.Busy || releasedSpell==Grimoire.Moths && (SpellClock.Now-gesture)*releaseRate<.27f)
         {
             bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,yaw,turnTime*1350);
             bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,pitch,turnTime*630);
         }
-        else if((Time.unscaledTime-gesture)*releaseRate>.32f)
+        else if((SpellClock.Now-gesture)*releaseRate>.32f)
         {
             if(heldMove!=Vector3.zero)bodyYaw=Mathf.MoveTowardsAngle(bodyYaw,travelYaw,turnTime*660);
             bodyPitch=Mathf.MoveTowardsAngle(bodyPitch,0,turnTime*340);
         }
+        mage.Dash(combat.DodgePhase,combat.DashDirection);
         mage.Advance(walker.transform.position-previous,bodyYaw,dt,walker.isGrounded);
     }
 
     void Update()
     {
+        if(loading!=null)return;
         if(restoring)
         {
             try
@@ -388,16 +349,18 @@ public sealed partial class Courtyard : MonoBehaviour
             return;
         }
         if(testing) return;
-        var keys=Keyboard.current;
-        var mouse=Mouse.current;
+        HandleInput(Keyboard.current,Mouse.current);
+    }
+    void HandleInput(Keyboard keys,Mouse mouse)
+    {
         if(keys==null || mouse==null) return;
-        if(book.Open)
+        if(playtest && keys.f12Key.wasPressedThisFrame)
         {
-            int choice=book.Browse(keys,mouse);
-            if(choice>=0)Select(choice);
-            if(!book.Open){Time.timeScale=1;PositionCamera();}
+            testing=true;
+            StartCoroutine(InterfaceCheck());
             return;
         }
+        if(Paused){ReadPanel(keys,mouse);return;}
         if(journal.Open)
         {
             if(keys.escapeKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame)ToggleJournal();
@@ -414,35 +377,35 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         if(keys.escapeKey.wasPressedThisFrame)
         {
-            CancelHold();
-            Cursor.lockState=CursorLockMode.None;
-            if(!Application.isEditor) Application.Quit();
+            if(wheel.Held)wheel.Close();
+            else SetPanel(Overlay.Menu);
             return;
         }
-        if(Cursor.lockState!=CursorLockMode.Locked)
+        if(!testing && Cursor.lockState!=CursorLockMode.Locked)
         {
             if(mouse.leftButton.wasPressedThisFrame) Cursor.lockState=CursorLockMode.Locked;
             return;
         }
-        if(keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
-        if(keys.rKey.wasPressedThisFrame){BeginReset();return;}
-        if(keys.f9Key.wasPressedThisFrame)combat.Toggle();
-        if(keys.f10Key.wasPressedThisFrame)
+        if(!combat.Dead && keys.f8Key.wasPressedThisFrame) {ToggleArchive();return;}
+        if(keys.f9Key.wasPressedThisFrame){ChangeMode();return;}
+        if(game.practice && keys.f11Key.wasPressedThisFrame)combat.Toggle();
+        if(keys.rKey.wasPressedThisFrame && (game.practice || combat.Dead))
         {
-            elements.Dim=!elements.Dim;
-            flashNotice=Time.unscaledTime;
+            BeginReset();return;
         }
+        returnHeld=!game.practice && keys.rKey.isPressed?returnHeld+Time.unscaledDeltaTime:0;
+        if(returnHeld>=1.2f){Rest(game.camp);return;}
+        if(keys.f10Key.wasPressedThisFrame)Lightning();
         if(combat.Dead)return;
+        if(keys.tKey.wasPressedThisFrame)Steering();
         if(keys.tabKey.wasPressedThisFrame){ToggleJournal();return;}
-        if(keys.gKey.wasPressedThisFrame)
-        {
-            ClearEffects();book.Show(Selected);Time.timeScale=0;return;
-        }
-        combat.Step(Time.deltaTime);
+        if(keys.gKey.wasPressedThisFrame){SetPanel(Overlay.Studies);return;}
+        if(!game.practice && keys.mKey.wasPressedThisFrame){SetPanel(Overlay.Chart);return;}
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
+        combat.Step(Time.deltaTime);
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
         if(keys.f3Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=1;
-        if(keys.f4Key.wasPressedThisFrame)
+        if(game.practice && keys.f4Key.wasPressedThisFrame)
         {
             // The ridge gives a clear view. A second press visits the road
             // between the two towers directly below the disk.
@@ -452,10 +415,11 @@ public sealed partial class Courtyard : MonoBehaviour
             else Travel(-42,-186,200);
             pitch=ridge?-6:-26;
         }
-        if(keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
-        if(keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
-        if(keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);
+        if(game.practice && keys.f5Key.wasPressedThisFrame) Travel(0,-17,180);
+        if(game.practice && keys.f6Key.wasPressedThisFrame) Travel(-38,-48,222);
+        if(game.practice && keys.f7Key.wasPressedThisFrame) Travel(0,-281,180);
         var delta=mouse.delta.ReadValue();
+        if(ReadSelection(keys,mouse,delta))delta=Vector2.zero;
         yaw+=delta.x*.105f;
         pitch=Mathf.Clamp(pitch-delta.y*.105f,-89,89);
         var move=new Vector3((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),0,
@@ -464,31 +428,27 @@ public sealed partial class Courtyard : MonoBehaviour
         var course=TravelDirection(move);
         if(keys.spaceKey.wasPressedThisFrame && combat.Evade(course==Vector3.zero?
            Quaternion.Euler(0,yaw,0)*Vector3.back:course))CancelHold();
-        walker.SimpleMove(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
+        MoveWizard(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
         props.hunt.Tick(walker.transform.position,combat);
         props.hunt.Witness.Tick(walker.transform.position,combat,Time.deltaTime);
         graves.Tick(walker.transform.position,combat,Time.deltaTime);
         mage.Evade=combat.Dodge;
         mage.Flinch=combat.Wince;
         AdvanceWizard(previous,Time.deltaTime,Time.unscaledDeltaTime);
-        combat.audio.Step(mage.Footfall,walker.transform.position,keys.leftShiftKey.isPressed);
         PositionCamera();
-        if(combat.Dead){CancelHold();return;}
+        combat.audio.Step(mage.Footfall,walker.transform.position,keys.leftShiftKey.isPressed,mage.FootContact);
+        if(combat.Dead){CancelHold();Died();return;}
         journal.Tick(walker.transform.position);
-        if(keys.eKey.wasPressedThisFrame && journal.Collect(combat.audio)){ToggleJournal();return;}
-        if(Ready)
+        FieldTick();
+        if(restoring)return;
+        if(keys.eKey.wasPressedThisFrame)
         {
-            if(!blade.Busy)
-            {
-                craft.Read(keys);
-                Select(Grimoire.Shortcut(keys,Selected,mouse.scroll.y.ReadValue()));
-            }
-            if(mouse.leftButton.wasPressedThisFrame)BeginCast();
+            Interact();
+            if(journal.Open || Paused || restoring)return;
         }
-        if(mouse.leftButton.wasReleasedThisFrame)
-        {
-            ReleaseCast();
-        }
+        if(game.practice && Ready && !blade.Busy)craft.Read(keys);
+        var left=mouse.leftButton;
+        CastInput(left.wasPressedThisFrame && !wheel.Visible,left.isPressed,left.wasReleasedThisFrame);
     }
 
     Pyre NewDisc()
@@ -498,22 +458,23 @@ public sealed partial class Courtyard : MonoBehaviour
         return disc;
     }
 
+    const float BroodDelay=.7f;
     void BeginCast()
     {
         if(!Ready) return;
         if(Selected==Grimoire.Blade)
         {
-            blade.Press(craft);return;
+            blade.Press(craft);LightSignal(Selected);return;
         }
         if(Selected==Grimoire.Moths)
         {
-            if(Time.unscaledTime<nextBrood)return;
-            nextBrood=Time.unscaledTime+.7f/craft.Rate;
+            if(SpellClock.Now<nextBrood)return;
+            nextBrood=SpellClock.Now+BroodDelay/craft.Rate;
             InvokeArt(Selected,craft.Strength);return;
         }
         if(quick>=2)
         {
-            gathering=Selected;started=Time.unscaledTime;
+            gathering=Selected;started=SpellClock.Now;
             strength=craft.Strength;rate=craft.Rate;return;
         }
         if(quick>=0) {elements.Begin(quick,craft.Strength,craft.Rate);return;}
@@ -543,8 +504,10 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void Gesture()
     {
-        gesture=Time.unscaledTime;
+        gesture=SpellClock.Now;
         releasedSpell=Selected;
+        mage.Release(releasedSpell);
+        LightSignal(releasedSpell);
         releaseRate=craft.Rate;
     }
 
@@ -557,7 +520,8 @@ public sealed partial class Courtyard : MonoBehaviour
     {
         Gesture();voices.Strike(kind);
         var ray=Aim();var feet=walker.transform.position;
-        if(Wind(kind)>=0)tempest.Cast(Wind(kind),ray,feet,Palm,power);
+        if(kind>=Grimoire.Lance)battle.Cast(kind,ray,Palm,power);
+        else if(Wind(kind)>=0)tempest.Cast(Wind(kind),ray,feet,Palm,power);
         else if(Depth(kind)>=0)abyss.Cast(Depth(kind),ray,feet,Palm,power);
         else votive.Cast(kind,ray,feet,Palm,power);
     }
@@ -577,8 +541,11 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void ClearEffects(bool discarding=false)
     {
+        FlushControls();
         mage?.ResetPose();
         elements?.Clear();
+        battle?.Clear();
+        props?.reactions?.Clear();
         gathering=-1;steering=false;nextBrood=0;
         abyss?.Clear();tempest?.Clear();votive?.Clear();blade?.Clear();voices?.Clear();
         foreach(var wave in waves) wave.Clear(discarding);
@@ -592,7 +559,7 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void LateUpdate()
     {
-        if(restoring || book.Open || archive?.Open==true || journal.Open)return;
+        if(loading!=null || restoring || Paused || archive?.Open==true || journal.Open || playing && combat.Dead)return;
         props.buildings.Tick();
         props.TrackLanterns();
         elements.Tick(Palm);
@@ -607,9 +574,10 @@ public sealed partial class Courtyard : MonoBehaviour
         tempest.Tick(Wind(gathering),Charge,ray,feet,Palm);
         abyss.Tick(Depth(gathering),Charge,ray,feet,Palm);
         votive.Tick(gathering,Charge,ray,feet,Palm);
+        battle.Tick(gathering,Charge,ray,Palm);
         blade.Tick(Palm,mage.Shaft,craft);
         float speed=1;
-        recoil=elements.Kick+tempest.Kick+abyss.Kick+votive.Kick+blade.Kick;
+        recoil=elements.Kick+tempest.Kick+abyss.Kick+votive.Kick+blade.Kick+battle.Kick;
         for(int i=0;i<waves.Count;i++)
         {
             veils[i].Dominant=waves[i]==spell;
@@ -632,14 +600,25 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         Shader.SetGlobalVector("_Ember",light);
         Shader.SetGlobalVector("_Bonfire",ring);
+        props.reactions.Tick();
     }
-    void OnDisable() => ClearEffects();
+    void OnDisable()
+    {
+        SpellClock.Resume();
+        ClearEffects();
+    }
     void OnApplicationFocus(bool focused)
     {
-        if(!focused && !testing && spell!=null)CancelHold();
+        if(!focused && !testing && spell!=null)
+        {
+            CancelHold();
+            if(playing && !Paused && !journal.Open && archive?.Open!=true)SetPanel(Overlay.Menu);
+            if(dirty)SaveNow();
+        }
     }
     void CancelHold()
     {
+        FlushControls();
         gathering=-1;steering=false;blade.Clear();
         if(elements.Charging)elements.Cancel();
         if(spell.Charging)spell.CancelHold();
@@ -648,94 +627,14 @@ public sealed partial class Courtyard : MonoBehaviour
 
     void OnGUI()
     {
-        float s=Mathf.Max(.8f, Screen.height/900f);
-        GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
-        float w=Screen.width/s, h=Screen.height/s;
+        if(restoring || Event.current.type!=EventType.Repaint || !playing && loading==null)return;
+        float scale=UIScale;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        float w=Width,h=Height;
+        if(loading!=null){DrawOpening(w,h);return;}
         if(journal.Open){journal.Draw(w,h);return;}
-        if(archive?.Open==true) {archive.Draw(w,h);return;}
-        if(book.Open){book.Draw(w,h);return;}
-        GUI.color=Selected==Grimoire.Moths && Time.unscaledTime<nextBrood ? new Color(.47f,.4f,.35f) : new Color(1,.94f,.83f);
-        void Line(float x,float y,float width,float height) =>
-            GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
-        Line(w/2-12,h/2-1,8,2); Line(w/2+4,h/2-1,8,2);
-        Line(w/2-1,h/2-1,2,2);
-        label??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter};
-        if(combat.Dead)
-        {
-            GUI.color=new Color(.072f,.01f,.012f,.59f);
-            Line(0,0,w,h);
-            GUI.color=new Color(.95f,.81f,.62f);
-            label.fontSize=46;
-            GUI.Label(new Rect(0,h*.44f,w,64),"Aurel has fallen",label);
-            label.fontSize=18;
-            GUI.Label(new Rect(0,h*.44f+72,w,35),"R    Return to the courtyard",label);
-            return;
-        }
-        if(combat.Wince>0)
-        {
-            GUI.color=new Color(.69f,.035f,.01f,combat.Wince*.16f);
-            Line(0,0,w,h);
-        }
-        GUI.color=new Color(.01f,.02f,.04f,.72f);
-        Line(24,24,222,86);
-        GUI.color=new Color(.96f,.86f,.69f);
-        label.fontSize=15;
-        GUI.Label(new Rect(24,26,222,25),combat.Sandbox?"Free casting    /    F9 Combat":"Aurel     /     "+combat.Health+" HP     /     F9 Free",label);
-        GUI.color=new Color(.34f,.14f,.13f);
-        Line(39,56,192,6);
-        GUI.color=new Color(.92f,.35f,.21f);
-        Line(39,56,1.92f*combat.Health,6);
-        GUI.color=new Color(.47f,.83f,.88f);
-        Line(39,71,192*combat.DodgeReady,3);
-        GUI.color=new Color(.8f,.86f,.94f);
-        label.fontSize=13;
-        GUI.Label(new Rect(24,78,222,24),$"Power {craft.Power}%  - +     Cast {craft.Speed}%  [ ]",label);
-        label.fontSize=15;
-        var objective=graves.Objective(walker.transform.position);
-        if(objective!=null)
-        {
-            GUI.color=new Color(.01f,.02f,.04f,.74f);
-            Line(w-365,24,341,63);
-            GUI.color=new Color(.95f,.78f,.52f);
-            GUI.Label(new Rect(w-365,29,341,24),"T H E    W E S T E R N    G R A V E S",label);
-            GUI.color=new Color(.95f,.9f,.81f);
-            GUI.Label(new Rect(w-365,53,341,27),objective,label);
-        }
-        if(Time.unscaledTime-flashNotice<2.4f)
-        {
-            GUI.color=new Color(.95f,.88f,.73f);
-            GUI.Label(new Rect(24,115,222,26),elements.Dim?"Reduced lightning flashes":"Full lightning flashes",label);
-        }
-        var watcher=props.hunt.Witness;
-        if(watcher.Exposure>0)
-        {
-            GUI.color=new Color(.048f,.025f,.072f,.88f);
-            Line(w/2-155,h*.74f,310,38);
-            GUI.color=new Color(1,.74f,.39f);
-            GUI.Label(new Rect(w/2-155,h*.74f,310,32),watcher.Seen?"The Witness   /   Break its sight":"The gaze recedes",label);
-            Line(w/2-155,h*.74f+34,310*watcher.Exposure,4);
-        }
-        if(combat.Threat is {Alive:true} enemy && enemy.windup>0)
-        {
-            GUI.color=new Color(.06f,.02f,.014f,.85f);
-            Line(w/2-142,h*.66f,284,36);
-            GUI.color=new Color(1,.76f,.47f);
-            GUI.Label(new Rect(w/2-142,h*.66f,284,32),enemy.data.Title+"   /   "+combat.Warning,label);
-            Line(w/2-142,h*.66f+33,284*enemy.tell,3);
-        }
-        GUI.color=new Color(.01f,.02f,.04f,.64f);
-        Line(w/2-394,h-82,788,64);
-        GUI.color=new Color(.94f,.82f,.62f);
-        if(Charging) Line(w/2-Charge*120,h-52,Charge*240,2);
-        if(journal.Prompt!=null)
-            GUI.Label(new Rect(0,h-124,w,32),"E    Collect    /    "+journal.Prompt,label);
-        else if(transform.position.z>-8 && Time.time<15)
-            GUI.Label(new Rect(0,h-113,w,28),"The Marches   /   Exit through the south gate behind you",label);
-        label.fontSize=17;
-        GUI.Label(new Rect(0,h-80,w,30),SpellLabel,label);
-        label.fontSize=14;
-        props.hunt.Readout(w,h,label);
-        GUI.color=new Color(.89f,.88f,.81f);
-        GUI.Label(new Rect(0,h-52,w,30),"G  Spells    |    Wheel  Cycle    |    Q  Blade    |    Shift  Run    |    Space  Dodge    |    R  Reset    |    Tab  Journal    |    F8  Archive",label);
+        if(archive?.Open==true){archive.Draw(w,h);return;}
+        DrawInterface(w,h);
+        if(testing)painted++;
     }
 }

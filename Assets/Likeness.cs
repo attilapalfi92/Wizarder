@@ -1,4 +1,5 @@
 using UnityEngine;
+using static UnityEngine.Mathf;
 
 // Only a complete private pack replaces the bundled character. It shares
 // the head pivot and all locomotion/casting animation with the stock rig.
@@ -6,12 +7,19 @@ internal sealed class Likeness
 {
     readonly Material skin;
     readonly int lid=Shader.PropertyToID("_Blink");
+    readonly int jawFrame=Shader.PropertyToID("_JawFrame");
     float lastBlink;
-    readonly MeshFilter filter,fibres;
+    readonly SkinnedMeshRenderer filter;
+    readonly MeshFilter fibres;
+    readonly MeshRenderer whiskers;
     readonly Mesh field,portrait,crop,groom;
+    internal Material Skin=>skin;
+    internal Material Hair { get; }
 
     internal static Likeness Mount(Transform joint)
     {
+        if(Application.isBatchMode && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-stockHead")>=0)
+            return null;
         const string folder="PortraitLocal/";
         var face=Resources.Load<Mesh>(folder+"Sitting");
         if(!face)return null;
@@ -22,20 +30,112 @@ internal sealed class Likeness
             Debug.LogWarning("Incomplete portrait pack, using the default wizard.");
             return null;
         }
+        // Fit all parts as a unit before registering the shoulder attachment.
+        joint.localScale=Vector3.one*.901f;
         return new Likeness(joint,field,face,pigment);
+    }
+
+    // The nape curves into the base of the skull, then flares into the
+    // trapezius. The two oblique ridges start under the ears and converge
+    // towards the breastbone. Dimensions are local metres before head scale.
+    static Vector3 Neck(float a,float y)
+    {
+        static float Bump(float x)=>Exp(-x*x);
+        float side=Abs(a),front=Cos(a);
+        float baseWidth=SmoothStep(0,1,InverseLerp(.031f,-.094f,y));
+        float upper=SmoothStep(0,1,InverseLerp(.007f,.079f,y));
+        float width=.058f+.036f*baseWidth+.006f*upper;
+        float back=-.095f-.038f*baseWidth-.009f*upper;
+        float throat=.019f+.002f*Bump((y+.016f)*39)+.005f*baseWidth;
+        float axis=(back+throat)*.5f;
+        float band=side-(1.21f+5.82f*y);
+        float ridge=.0057f*Bump(band/.223f)-.0032f*Bump((band-.302f)/.19f);
+        float groove=.003f*Bump((PI-side)/.24f);
+        float larynx=.0042f*Bump(side/.24f)*Bump(53*(y+.028f));
+        float hollow=.0026f*Bump(side/.32f)*Bump(62*(y+.055f));
+        float r=ridge-groove+larynx-hollow;
+        return new(-(width+r)*Sin(a),y,axis+front*((throat-back)*.5f+r));
+    }
+
+    static Vector3 NeckNormal(float a,float height)
+    {
+        var y=Neck(a,height+.0005f)-Neck(a,height-.0005f);
+        var arc=Neck(a+.005f,height)-Neck(a-.005f,height);
+        // Millimetre-sized differences have a cross product below
+        // Vector3.normalized's epsilon in metres.
+        return Vector3.Cross(y.normalized,arc.normalized).normalized;
+    }
+
+    static Mesh Fit(Mesh source,Transform head,bool fitted)
+    {
+        // Read-only imported resources are also used in the Archive. Bind a
+        // runtime copy once per detail level and never rewrite the source.
+        var mesh=fitted?Object.Instantiate(source):WizardArt.StockHead(source);
+        var points=mesh.vertices;
+        var normals=mesh.normals;
+        var uv=mesh.uv2;
+        var weights=new BoneWeight[points.Length];
+        for(int i=0;i<points.Length;i++)
+        {
+            var p=points[i];
+            float baseWeight=0;
+            if(fitted)
+            {
+                // Separate UV island in the portrait atlas, shared by both LODs.
+                if(uv[i].x>.5f && uv[i].y<.184f)
+                {
+                    float a=((2048*uv[i].x-1040)/494-1)*PI;
+                    points[i]=Neck(a,p.y);
+                    normals[i]=NeckNormal(a,p.y);
+                    baseWeight=SmoothStep(0,1,InverseLerp(.052f,-.033f,p.y));
+                }
+            }
+            else if(p.y<.064f)
+            {
+                // The stock face and neck share topology. Leave the jaw and
+                // hairline rigid and restore the taper under the jaw.
+                float w=SmoothStep(0,1,InverseLerp(.056f,-.024f,p.y))*
+                        SmoothStep(0,1,InverseLerp(.036f,.013f,p.z));
+                float a=Atan2(-p.x,p.z+.032f);
+                var neck=Neck(a,p.y);
+                points[i]=Vector3.Lerp(p,neck,w);
+                normals[i]=Vector3.Lerp(normals[i],NeckNormal(a,p.y),w).normalized;
+                baseWeight=w;
+            }
+            weights[i]=new BoneWeight{boneIndex0=0,weight0=1-baseWeight,boneIndex1=1,weight1=baseWeight};
+        }
+        mesh.vertices=points;
+        mesh.normals=normals;
+        // The skinner bakes root scale into POSITION. Keep the measured
+        // orbital and neck coordinates for the eyelid and pigment shaders.
+        if(fitted)mesh.SetUVs(2,points);
+        mesh.bindposes=new[]{Matrix4x4.identity,head.parent.worldToLocalMatrix*head.localToWorldMatrix};
+        mesh.boneWeights=weights;
+        return mesh;
+    }
+
+    internal static SkinnedMeshRenderer BindHead(GameObject subject,Mesh mesh,Material skin,bool fitted=false)
+    {
+        var head=subject.transform.parent;
+        var renderer=subject.AddComponent<SkinnedMeshRenderer>();
+        renderer.sharedMesh=Fit(mesh,head,fitted);
+        renderer.sharedMaterial=skin;
+        renderer.rootBone=head;
+        renderer.bones=new[]{head,head.parent};
+        renderer.localBounds=new Bounds(new Vector3(0,.083f,0),Vector3.one*.51f);
+        renderer.forceMatrixRecalculationPerRender=true;
+        return renderer;
     }
 
     Likeness(Transform joint,Mesh field,Mesh portrait,Texture2D pigment)
     {
-        this.field=field;
-        this.portrait=portrait;
         var subject=new GameObject("Fitted portrait");
         subject.transform.SetParent(joint,false);
-        filter=subject.AddComponent<MeshFilter>();
-        filter.sharedMesh=field;
         skin=new Material(Resources.Load<Shader>("Likeness"));
         skin.SetTexture("_Pigment",pigment);
-        subject.AddComponent<MeshRenderer>().sharedMaterial=skin;
+        filter=BindHead(subject,field,skin,true);
+        this.field=filter.sharedMesh;
+        this.portrait=Fit(portrait,joint,true);
         crop=Resources.Load<Mesh>("PortraitLocal/Crop");
         groom=Resources.Load<Mesh>("PortraitLocal/Groom");
         if(!crop || !groom)return;
@@ -44,8 +144,17 @@ internal sealed class Likeness
         fibres=hair.AddComponent<MeshFilter>();
         fibres.sharedMesh=crop;
         var renderer=hair.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial=new Material(Resources.Load<Shader>("Groom"));
+        renderer.sharedMaterial=Hair=new Material(Resources.Load<Shader>("Groom"));
         renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        // The portrait groom ends at the jaw line. A few shorter strands
+        // on its downward-facing return soften the edge against the throat.
+        var beard=new GameObject("Chin whiskers");
+        beard.transform.SetParent(joint,false);
+        beard.AddComponent<MeshFilter>().sharedMesh=WizardArt.Hair(this.portrait,true,true);
+        whiskers=beard.AddComponent<MeshRenderer>();
+        whiskers.sharedMaterial=Hair;
+        whiskers.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        whiskers.enabled=false;
     }
 
     // Quick close, short rest, slower opening. The archive pauses game
@@ -57,18 +166,22 @@ internal sealed class Likeness
         lastBlink=amount;
     }
 
-    internal void Detail(bool near)
+    internal static float BlinkWeight(bool near)
     {
-        if(near && !Application.isBatchMode)
-        {
-            float t=Time.unscaledTime;
-            float pulse=Mathf.Repeat(t+.31f*Mathf.Sin(t*1.04f),4.12f);
-            Blink(Mathf.SmoothStep(0,1,Mathf.Min(pulse/.068f,(.212f-pulse)/.122f)));
-        }
-        else Blink(0);
+        if(!near || Application.isBatchMode)return 0;
+        float t=Time.unscaledTime;
+        float pulse=Repeat(t+.31f*Sin(t*1.04f),4.12f);
+        return SmoothStep(0,1,Min(pulse/.068f,(.212f-pulse)/.122f));
+    }
+
+    internal void Detail(bool near,Transform head)
+    {
+        skin.SetMatrix(jawFrame,head.worldToLocalMatrix);
+        Blink(BlinkWeight(near));
         Mesh mesh=near?portrait:field;
         if(filter.sharedMesh==mesh)return;
         filter.sharedMesh=mesh;
         if(fibres)fibres.sharedMesh=near?groom:crop;
+        if(whiskers)whiskers.enabled=near;
     }
 }

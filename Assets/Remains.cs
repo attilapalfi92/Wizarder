@@ -1,7 +1,9 @@
 using UnityEngine;
 using static UnityEngine.Random;
+using static CreatureArt.Species;
 
-// A bounded pool of physical limbs, flesh and coiled entrails. No fracture-time mesh baking.
+// A bounded pool of physical limbs and fragments. The special fragments
+// reuse the same joint materials as the host. No fracture-time mesh baking.
 internal sealed class Remains
 {
     sealed class Piece
@@ -23,6 +25,7 @@ internal sealed class Remains
     readonly Piece[] pool=new Piece[88];
     readonly Material blood=new Material(Resources.Load<Shader>("Bestiary"));
     readonly Mesh[] tissue=new Mesh[5];
+    readonly Mesh[][] fragments=new Mesh[CreatureArt.Catalog.Length][];
     readonly Transform[] stains=new Transform[24];
     int oldest,nextStain;
     internal int Active=>System.Array.FindAll(pool,p=>p.body.gameObject.activeSelf).Length;
@@ -49,6 +52,8 @@ internal sealed class Remains
         }
         blood.SetTexture("_Detail",Resources.Load<Texture2D>("Library/Husk"));
         blood.SetTexture("_Skin",Resources.Load<Texture2D>("Library/brown_leather"));
+        foreach(var species in new[]{Pilgrim,Forester,Warden,Jackal,Ram})
+            fragments[(int)species]=CreatureArt.Fragments(species);
         var flesh=new Color(.31f,.011f,.014f,.87f);
         var red=new Color(.115f,.0012f,.003f,.63f);
         for(int j=0;j<tissue.Length;j++)
@@ -118,7 +123,14 @@ internal sealed class Remains
         var b=source.bounds;
         float span=Vector3.Dot(b.extents,new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z)));
         if(Mathf.Abs(plane.GetDistanceToPoint(b.center))>=span)return;
-        var (lo,hi)=MeshCut.Divide(source,plane,0,new Color(.38f,.013f,.017f,.89f));
+        Color core=m.species switch
+        {
+            Pilgrim=>new(.43f,.31f,.19f,.27f),
+            Forester=>new(.252f,.146f,.071f,.31f),
+            Warden=>new(.61f,.33f,.087f,.85f),
+            _=>new(.38f,.013f,.017f,.89f)
+        };
+        var (lo,hi)=MeshCut.Divide(source,plane,0,core);
         if(!lo || !hi){if(lo)Object.Destroy(lo);if(hi)Object.Destroy(hi);return;}
         var mat=torso.GetComponent<Renderer>().sharedMaterial;
         void Half(Mesh part,float side)
@@ -130,9 +142,16 @@ internal sealed class Remains
         Half(lo,-1);Half(hi,1);
     }
 
+    internal void Drop(Hunt.Mob mob,Vector3 dir)
+    {
+        var crest=mob.regalia;
+        Toss(crest.GetComponent<MeshFilter>().sharedMesh,crest.sharedMaterial,crest.transform.position,
+            crest.transform.rotation,mob.data.Size,mob.drift,dir*1.43f+Vector3.up*3.2f);
+    }
     public void Scatter(Hunt.Mob mob,Vector3 dir)
     {
         var center=mob.Center;
+        if(mob.regalia && mob.regalia.enabled)Drop(mob,dir);
         foreach(var r in mob.render)
         {
             if(r.gameObject.name is "Body" or "Corneas" or "Brine" or "Tongue")continue;
@@ -140,12 +159,22 @@ internal sealed class Remains
             Toss(mesh,r.sharedMaterial,r.transform.position,r.transform.rotation,mob.data.Size,
                 mob.drift,dir*1.6f+insideUnitSphere*3.2f+Vector3.up*1.6f);
         }
+        var bits=fragments[(int)mob.species];
+        bool dry=mob.species is Pilgrim or Warden or Forester;
+        var hide=mob.render[0].sharedMaterial;
         for(int k=0;k<19;k++)
         {
             var speed=insideUnitSphere;
+            if(dry || bits!=null && k%2==0)
+            {
+                Toss(bits[k%bits.Length],hide,center+speed*.34f,rotation,mob.data.Size*Range(.64f,1.29f),
+                    mob.drift,dir*1.4f+speed*4.2f+Vector3.up*2.3f);
+                continue;
+            }
             Toss(tissue[k<3?k:Range(3,5)],blood,center+speed*.34f,rotation,k<6?Range(.79f,1.3f):Range(.18f,.49f),
                 mob.drift,dir*1.4f+speed*4.2f+Vector3.up*2.3f);
         }
+        if(dry)return;
         var stain=stains[nextStain++%stains.Length];
         if(Physics.Raycast(center,Vector3.down,out var hit,12,1))
         {

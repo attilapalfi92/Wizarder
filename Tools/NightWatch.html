@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wizarder | The Mercy of Distance</title>
+<title>Wizarder · The road to the Last Lens</title>
 <style>
 :root{color-scheme:dark;background:#070d14;color:#efe6d9;font:16px system-ui;--brass:#deb87e;--rule:#30343a}
 *{box-sizing:border-box}body{margin:0;padding:3vh 4vw}main{max-width:1540px;margin:auto}
@@ -25,7 +25,7 @@ p{margin:0;font-size:.94rem;line-height:1.5;color:#adbdcd}.controls{font-variant
 @media(max-width:730px){body{padding:20px}header,nav,footer{gap:.8rem}#stage{height:59vw;min-height:190px}footer{margin-bottom:1.3rem}}
 </style>
 <main>
-<header><strong>WIZARDER</strong><nav aria-label="Studies"></nav><a href="Movement.html">Play the stride loops ↗</a></header>
+<header><strong>WIZARDER</strong><nav aria-label="Studies"></nav><a href="Movement.html">Play the movements ↗</a><a href="Marches.html">Explore the Marches ↗</a></header>
 <div id="stage">
 <a id="source" title="Open full resolution"><img id="frame" alt=""></a>
 <p hidden id="missing">This view needs a local capture from the Windows player. See README.md for the check commands.</p>
@@ -38,6 +38,29 @@ p{margin:0;font-size:.94rem;line-height:1.5;color:#adbdcd}.controls{font-variant
 </main>
 <script>
 const sets={
+  Journey:[
+    ['Interface/Opening','The Marches of Orra','Four sigils beneath the northern sky. The game opens in the High Court.'],
+    ['Interface/Beginning','At the gate','Aurel knows one spell. Aim at the Bone pilgrim and click to launch Springbolt.'],
+    ['Interface/First','A second school','Collect the floats with E. Fight along the south road for the first point.'],
+    ['Interface/Studies','The four schools','G   ·   Pick either path in a school. Its two branches meet at a master spell.'],
+    ['Interface/Starfall','Learning Starfall','Select a distant art to see its prerequisites and the total cost of reaching it.'],
+    ['Interface/Ranks','Power and speed','Invest points in the wizard to improve every spell. Later ranks cost more.'],
+    ['Interface/Quick','A custom rotation','In G, select a spell and press a number. Shift + number includes a slot in your cycle.'],
+    ['Interface/Queue','In the middle of a cast','Choose a new art while the first gesture finishes. Click again to queue it.'],
+    ['Interface/Wheel','Two rings','Hold right mouse, aim at a spell and release. Move back to the centre to cancel.'],
+    ['Interface/Pairs','Six reactions','G, then C   ·   Pick a pairing to track its wayside bell.'],
+    ['Chime0','The first chime','Land water and fire on the bronze in either order.'],
+    ['Interface/Map','Across the Marches','M   ·   Track a guardian or travel between lit hearths outside combat.'],
+    ['Interface/Waypoint','Choose a route','Right-click the terrain on the map to mark a destination. Backspace clears the mark.'],
+    ['EastLamp','A signal in the snow','Cast beneath either signal tower. Each one remembers the last school it saw.'],
+    ['SignalAurora','Two colours in the sky','Try fire in one tower and gravity in the other. Look back from across the pass.'],
+    ['Interface/Fallen','A fallen wizard','R   ·   Return to the last hearth with your progress intact.'],
+    ['LensPlume','Starfall at the summit','Keep the Keeper in the impact circle as the meteor falls.'],
+    ['LensDuel','The Keeper of the Lens','Space   ·   Dodge through the returning wave. Watch for the second beam.'],
+    ['Interface/Lens','The Last Lens','Pass the Keeper and press E under the Lens. You can return for the other guardians.'],
+    ['Interface/AscendMap','The ascended hunts','After alignment, open M and press V. Both hunts keep their own guardian record.'],
+    ['SecondSky','The second sky','Finish the ascended journey and align the Lens once more.']
+  ],
   Sky:[
     ['Oculus','The dark pass','F4   ·   From the ridge, watch the star field bend over the disk.'],
     ['Meridian','The southern meridian','F5   ·   Face south and lift the camera about 30 degrees.'],
@@ -53,13 +76,71 @@ const sets={
     ['Sitting0','The fitted portrait','P   ·   Inspect the face in the Archive.'],
     ['Sitting36','Three-quarter view','Check the eye line, chin and collar.'],
     ['Sitting90','Profile','Follow the neck into the folds of the coat.'],
-    ['Gesture','Casting','Hold the left mouse button in the Archive.'],
+    ['NeckAngles','Head and shoulders','View the jaw, neck and collar across the full range of the turn.'],
+    ['RunningTurn','From a sprint into a dodge','Turn to cast across the running line, bound to the right, regain the sprint and brake.'],
+    ['OffAxisSprint','Crossing the stride','Follow the leading knee as Aurel runs across the view and turns to cast.'],
+    ['SpringCadence','Springbolt','Repeated clicks alternate between two strokes. The lower two rows show the rear view.'],
+    ['LanceCadence','Ember Lance','Compare the elbow and the open palm as the second lance gathers.'],
+    ['BladePhrase','Vesper Blade','A four-cut sequence, one cut per row.'],
+    ['Gesture','Casting','V   ·   Change the spell in the Archive. Right-click to play it or hold the left button to study a pose.'],
     ['FieldHair','Field detail','The field uses the lighter head and hair meshes.'],
     ['ShoulderRun','Casting at speed','The staff tracks the cast while the stride follows travel.']
   ],
   Creatures:[
-    ['Preview/TheWitness','The Witness','F8 then A from Aurel   ·   Inspect the nineteen eyes.'],
-    ['Preview/WitnessRoad','The road to the sun court','F4 twice   ·   Break the sightline or hit the eye mass.']
+    ['FrontPilgrim','Bone pilgrim','The first opponent on the road from the gate.'],
+    ['FrontHusk','Gallows husk','A torn coat exposes the ribs and the broken rope.'],
+    ['PatrolGuard','Pilgrim guard','A single frontal blow knocks the shield free.'],
+    ['PatrolLantern','Lantern husk','An injured lamp bearer calls nearby undead.']
+  ],
+  Guardians:[
+    ['Guardian0','The Sexton','Level 5   ·   Follow the broken bell arch above the shoulder stones.'],
+    ['PatrolKnell','Funeral knell','Dodge through the moving ring when the fists land.'],
+    ['WildMaw','Sluice Maw','Level 8   ·   The jaws lift before the hooked tongue strikes.'],
+    ['PatrolSurgeTell','Water intake','The vanes draw in water before the surge.'],
+    ['PatrolSurge','Sluice surge','Step out of the channel before the crest reaches you.'],
+    ['Guardian2','Mother of Reeds','Level 12   ·   Three clusters of glowing spores hang above the reeds.'],
+    ['PatrolMortar','Spore mortar','The outer shots close the gaps to either side at half health.'],
+    ['Guardian3','The Hollow Forester','Level 13   ·   Red leaves cover the forked crown.'],
+    ['PatrolFurrow','Thorn furrow','Move between the advancing rows of roots.'],
+    ['WildWitness','The Witness','Level 16   ·   Break the sightline or interrupt the eye mass.'],
+    ['PatrolIrisTell','The open eye','The outer lid marks the full reach of the strike.'],
+    ['PatrolIris','Closing eye','Move towards the Witness or back away as the inner lids close.'],
+    ['WildAugur','Salt Augur','Level 21   ·   Stay inside the eye of the tide.'],
+    ['PatrolUndertideTell','Inward pull','Read the arrows as the shell rolls over.'],
+    ['PatrolUndertide','Undertide','Dodge out through the edge as the tide closes around you.'],
+    ['Guardian6','Glassjaw','Level 25   ·   Look for two long obsidian fangs.'],
+    ['PatrolFangs','Glass fangs','The fan widens to five lanes below half health.'],
+    ['Guardian7','The White Crown','Level 26   ·   A circlet of crystal crosses the brow.'],
+    ['PatrolCrownfallTell','Hanging ice','Move sideways across the line of icicles.'],
+    ['PatrolCrownfall','Crownfall','At half health the row grows to five crowns.'],
+    ['PatrolBreath','Rime breath','Leave the cone before the leading edge arrives.'],
+    ['Guardian8','Old Avalanche','Level 32   ·   A second pair of horns rises above the first.'],
+    ['PatrolSnowslideTell','Snow channel','The lowered horns mark a wide path down the pass.'],
+    ['PatrolSnowslide','Snowslide','Dodge into the bank of snow as it reaches you.'],
+    ['PatrolAvalanche','Avalanche','Both horns drop as ice races out from the hooves.'],
+    ['PatrolStarsTell','Keeper of the Lens','Level 38   ·   The astronomer lifts both hands to call the stars.'],
+    ['PatrolStars','Falling stars','Leave the circles before the streaks reach the floor.'],
+    ['PatrolMeridian','Meridian sweep','At half health a second ray sweeps in the opposite direction.'],
+    ['PatrolNova','Eclipse tide','A returning ring travels inward at half health.']
+  ],
+  Casting:[
+    ['19','Springbolt','Water   ·   Click once per bolt. A second click during a gesture queues the next shot.'],
+    ['17','Ember Lance','Fire   ·   Scatter embers on contact. Follow a water spell to scald the target.'],
+    ['21','Razorwind','Wind   ·   Slice through a line of enemies. Cover stops the crescent.'],
+    ['20','Orbit','Gravity   ·   Draw a group together for a follow-up.'],
+    ['22','Bitter Rain','Water   ·   Slow the pack with successive volleys of ice.'],
+    ['23','Furnace Brand','Fire   ·   Place a trap where an enemy is about to step.'],
+    ['24','Thunderclap','Wind   ·   Drive a cone of air through a crowd.'],
+    ['18','Starfall','Gravity   ·   Drop a meteor. A roof can intercept it.']
+  ].map(([id,title,line])=>['Weave'+id+'Impact',title,line,id]),
+  Reactions:[
+    ['WeavePair0','Scald','Water + fire   ·   Steam drives enemies away.'],
+    ['WeavePair1','Whiteout','Water + wind   ·   A freezing squall scatters ice and slows the pack.'],
+    ['WeavePair2','Undertow','Water + gravity   ·   A whirlpool pulls enemies toward the centre.'],
+    ['WeavePair3','Firestorm','Fire + wind   ·   A rising column pulls foes into three pulses of fire.'],
+    ['WeavePair4','Red Star','Fire + gravity   ·   A dense core of embers erupts after a delay.'],
+    ['WeavePair5','Upheaval','Wind + gravity   ·   Foes rise and slam into the ground.'],
+    ['WeaveFour','Four schools in sequence','Hit the same enemy or area within 4.2 seconds of each contact.']
   ],
   Grimoire:[
     ['8','Black Hole','9   ·   Pull a crowd into orbit, then collapse the lens.'],
@@ -76,7 +157,7 @@ const sets={
     ['15','Ashen Pilgrims','Ctrl 5   ·   Click to release nine moths that track prey.'],
     ['16','The Drowned Bell','Ctrl 6   ·   Enclose the group in water before dropping them.'],
     ['2','Rime Swarm','3   ·   A flash sends fine crystals through the impact.']
-  ].map(([id,title,caption])=>['Preview/Art'+id,title,caption,id]),
+  ].map(([id,title,caption])=>['Art'+id,title,caption,id]),
   Originals:[
     ['RealityFracture','Reality Fracture','1   ·   Release to split a line through the courtyard.'],
     ['FireHeld','Cinder Halo','2   ·   Hold until the disc forms.'],
@@ -86,19 +167,37 @@ const sets={
   ]
 };
 for(const [id,title,detail,attack,place] of [
-  ['Witness','The Witness','The eyes continue around the back of the skull.','The nerve bundles sweep inward.','F4 twice   ·   Tower road'],
-  ['Augur','Salt Augur','Look under the spiral for a beak with three blades.','Dodge through the salt tide or shelter near its center.','F7   ·   Observatory causeway'],
+  ['Pilgrim','Bone pilgrim','Look between the ribs and along the cord at its wrist.','Wait for the blade to rise and step aside.','Proving ground   ·   Southern downs'],
+  ['Husk','Gallows husk','A noose pulls its head to one side.','One arm reaches ahead of the other.','Proving ground   ·   Western Graves'],
+  ['Mire','Fen bellower','A web stretches between each pair of toes.','The throat contracts when the spore leaves its mouth.','Lanternglass Fen'],
+  ['Forester','Ashwood walker','A flame glows behind the ribs.','Follow the arc of both hands into the ground.','Firwood'],
+  ['Jackal','Glass jackal','Watch the glints in the glass over its eyes.','It sinks onto its haunches before leaping.','Saffron Sea'],
+  ['Ram','Rime ibex','Ridges follow the curl of the horns.','It throws its head back to draw breath.','Saint’s Meadow'],
+  ['Warden','Keeper of the Lens','The lens and brass rings turn independently.','Track the opening of the metal flight feathers.','Starfall'],
+  ['Witness','The Witness','The eyes continue around the back of the skull.','The nerve bundles sweep inward.','Proving ground   ·   F4 twice for the tower road'],
+  ['Augur','Salt Augur','Look under the spiral for a beak with three blades.','Dodge through the salt tide or shelter near its center.','Proving ground   ·   F7 for the observatory causeway'],
   ['Maw','Sluice Maw','The jaws hold interlocking combs.','Step sideways to evade the tongue.','Eastern valley   ·   North of the aqueduct']
 ]){
   for(const [pose,label] of [['Front','Front'],['Detail',detail],['Rear','Rear'],['Walk','Approach'],['Brace','Windup'],['Strike',attack],['Wild',place]])
-    sets.Creatures.push(['Preview/'+pose+id,title,label])
+    if(pose!=='Front'||!['Pilgrim','Husk'].includes(id))sets.Creatures.push([pose+id,title,label])
 }
+sets.Creatures.push(['Preview/TheWitness','The Witness','F8 then D ten times from Aurel   ·   Inspect the nineteen eyes.'])
+sets.Creatures.push(['Preview/WitnessRoad','The road to the sun court','Proving ground   ·   F4 twice to visit the road.'])
 sets.Creatures.push(['HuntLineup','The silent choir','The original seven species at full detail.'])
 for(const [id,title] of Object.entries({Hart:'Palehart',Weaver:'Crypt weaver',Drake:'Bell drake',Colossus:'Cairn keeper',Tusk:'Briar tusk',Scourge:'Iron scourge',Mourner:'Veiled mourner'})){
   for(const [pose,label] of [['Walk','Approach'],['Brace','Windup'],['Strike','Attack']])
     sets.Creatures.push([pose+id,title,label+'   ·   Use the arrows to step between poses.'])
 }
 const el=s=>document.querySelector(s), name=file=>'../Logs/'+file+'.png'
+function alternative(file) {
+  if(file.startsWith('Interface/'))return ''
+  return name(file.startsWith('Preview/')?file.slice(8):'Preview/'+file)
+}
+function show(file) {
+  const frame=el('#frame')
+  frame.dataset.fallback=alternative(file)
+  el('#source').href=frame.src=name(file)
+}
 let section, index=0, earlier=false
 function button(parent,label,action){
   const b=document.createElement('button')
@@ -113,25 +212,23 @@ function display(i,old=false){
   const phases=el('#phases')
   phases.replaceChildren()
   if(id){
-    const choices=id==='Draw' ? [['Draw','Draw'],...[0,1,2,3].map(i=>['Cut'+i,'Cut '+(i+1)])]
+    const choices=section==='Casting' ? [['Gather','Gather'],['Flight','Release'],['Impact','Impact']]
+      : id==='Draw' ? [['Draw','Draw'],...[0,1,2,3].map(i=>['Cut'+i,'Cut '+(i+1)])]
       : [...(id==='15'?[]:[[id+'Held','Charge']]),[id,'Cast'],...(id==='5'?[['WaterProfile','Side view']]:[]),id==='7'?['Turn','Steer']:[id+'After','After']]
     for(const [code,label] of choices){
       const b=button(phases,label,()=>{
-        const src=name('Preview/Art'+code)
-        el('#source').href=src
-        el('#frame').src=src
+        show(section==='Casting'?'Weave'+id+code:'Art'+code)
         for(const c of phases.children)c.setAttribute('aria-pressed',c===b)
       })
-      b.setAttribute('aria-pressed',code===id)
+      b.setAttribute('aria-pressed',section==='Casting'?code==='Impact':code===id)
     }
   }
   const path=name((old?'FinalPortrait/':'')+file)
   el('h1').textContent=title
   el('#detail').textContent=old?'Earlier Windows capture   ·   Before the proportion pass.':line
   el('#count').textContent=(index+1)+' / '+views.length
-  el('#source').href=path
   el('#frame').alt=title
-  el('#frame').src=path
+  show((old?'FinalPortrait/':'')+file)
   const compare=el('#compare')
   compare.hidden=true
   if(section==='Aurel' && file!=='ShoulderRun'){
@@ -152,13 +249,25 @@ function select(key){
   sets[key].forEach(([file,title,line],j)=>{
     const b=button(strip,title+' · '+line,()=>display(j))
     b.setAttribute('aria-label',b.title)
-    const thumb=new Image();thumb.src=name(file);thumb.alt=title
+    const thumb=new Image()
+    thumb.loading='lazy';thumb.decoding='async';thumb.alt=title
+    const fallback=alternative(file)
+    if(fallback)thumb.onerror=()=>{thumb.onerror=null;thumb.src=fallback}
+    thumb.src=name(file)
     b.replaceChildren(thumb)
   })
   display(0)
 }
 el('#frame').onload=()=>{el('#missing').hidden=true;el('#source').hidden=false}
-el('#frame').onerror=()=>{el('#missing').hidden=false;el('#source').hidden=true}
+el('#frame').onerror=()=>{
+  const frame=el('#frame'), fallback=frame.dataset.fallback
+  if(fallback){
+    frame.dataset.fallback=''
+    el('#source').href=frame.src=fallback
+    return
+  }
+  el('#missing').hidden=false;el('#source').hidden=true
+}
 el('#prev').onclick=()=>display(index-1)
 el('#next').onclick=()=>display(index+1)
 el('#compare').onclick=()=>display(index,!earlier)
@@ -166,6 +275,6 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();display(index+(e.key==='ArrowLeft'?-1:1))}
 })
 Object.keys(sets).forEach(key=>button(el('nav'),key,()=>select(key)))
-select('Grimoire')
+select('Journey')
 </script>
 </html>

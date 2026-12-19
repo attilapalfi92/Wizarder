@@ -1,10 +1,16 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// Prefabs are assembled once per species. Instances share all meshes and materials.
+// The shared catalogue stores only definitions and pigment values. The
+// hunt owns each species' prefabs, meshes and materials.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal static partial class CreatureArt
 {
-    internal enum Species { Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Maw, Augur, Witness }
+    internal enum Species
+    {
+        Hart, Weaver, Drake, Colossus, Tusk, Scourge, Mourner, Maw, Augur, Witness,
+        Pilgrim, Husk, Mire, Forester, Jackal, Ram, Warden
+    }
     internal const int CommonSpecies=(int)Species.Maw;
     internal sealed class Definition
     {
@@ -24,7 +30,14 @@ internal static partial class CreatureArt
         new("Veiled mourner",88,1.17f,1,1.95f,.41f,"quatrefoil_jacquard_fabric"),
         new("Sluice Maw",149,1.23f,1,1.32f,.69f,"brown_leather"),
         new("Salt Augur",113,1.41f,1,1.85f,.78f,"mossy_sandstone"),
-        new("The Witness",164,.82f,1,2.79f,.34f,"mud_cracked_dry_03")
+        new("The Witness",164,.82f,1,2.79f,.34f,"mud_cracked_dry_03"),
+        new("Bone pilgrim",59,1.38f,1,1.69f,.31f,"mossy_sandstone"),
+        new("Gallows husk",82,1.06f,1.03f,1.61f,.34f,"brown_leather"),
+        new("Fen bellower",114,1.27f,1.12f,1.38f,.62f,"lichen_rock"),
+        new("Ashwood walker",134,1.55f,1.12f,2.41f,.43f,"lichen_rock"),
+        new("Glass jackal",95,2.61f,1.16f,1.04f,.47f,"mossy_sandstone"),
+        new("Rime ibex",149,1.72f,1.27f,1.51f,.57f,"brown_leather"),
+        new("Keeper of the Lens",224,1.46f,1.42f,2.78f,.61f,"rusty_painted_metal")
     };
     static readonly Color bone=new(.55f,.426f,.273f,.28f),claw=new(.069f,.04f,.028f,.61f),
         fur=new(.119f,.059f,.038f,.21f),ash=new(.12f,.139f,.156f,.54f),
@@ -137,7 +150,12 @@ internal static partial class CreatureArt
             part.ShadeFolds();
             part.Mount(root.transform,at,mat,name);
         }
-        if(kind==Species.Witness)neck=Watchman(root.transform,mat,body,face);
+        if(kind is Species.Pilgrim or Species.Husk)neck=Penitent(kind,root.transform,mat,body,face);
+        else if(kind==Species.Mire)neck=Bellower(root.transform,mat,body,face,Limb);
+        else if(kind==Species.Forester)neck=WalkerTree(root.transform,mat,body,face);
+        else if(kind is Species.Jackal or Species.Ram)neck=HighlandsBeast(kind,root.transform,mat,body,face,Limb);
+        else if(kind==Species.Warden)neck=Astronomer(root.transform,mat,body,face,Limb);
+        else if(kind==Species.Witness)neck=Watchman(root.transform,mat,body,face);
         else if(kind==Species.Maw)neck=Sluice(root.transform,mat,body,face,Limb);
         else if(kind==Species.Augur)neck=Augur(body,face,Limb);
         else if(kind==Species.Hart || kind==Species.Tusk || flyer)
@@ -410,6 +428,12 @@ internal static partial class CreatureArt
         if(kind==Species.Maw)
         {
             hurt.direction=2;hurt.height=2.41f;hurt.center=new(0,.705f,.034f);
+        }
+        if(kind is Species.Jackal or Species.Ram)
+        {
+            bool ram=kind==Species.Ram;
+            hurt.direction=2;hurt.height=ram?2.07f:1.91f;
+            hurt.center=new(0,ram?.937f:.741f,.087f);
         }
         if(kind==Species.Witness)
         {

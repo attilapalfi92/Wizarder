@@ -3,7 +3,7 @@ using UnityEngine;
 
 internal sealed partial class Masonry
 {
-    void Relics(Material stone,Breakables props)
+    Marches Relics(Material stone,Breakables props)
     {
         var parent=new GameObject("Abbey precinct").transform;
         var library=new Dictionary<string,(Mesh geometry,Material finish)>();
@@ -87,6 +87,6 @@ internal sealed partial class Masonry
         props.Add(Place("Lantern",new(-6.15f,1.10f,-1.7f),1f,13),barrel,6);
         lanterns[2]=new(-6.15f,1.34f,-1.7f,0);
         props.SetLights(lanterns);
-        new Marches(stone,props,Place);
+        return new Marches(stone,props,Place);
     }
 }

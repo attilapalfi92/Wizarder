@@ -22,6 +22,13 @@ Two production lessons shaped this pass. The [V&A exhibition material on the Cle
 | Sluice Maw | An eyeless amphibian spreads two orange fans | Each jaw carries a comb. The gaps admit a hooked tongue. |
 | Salt Augur | A coiled shell floats above the sand | The siphon has a three-part beak, two curling feelers and twin trains of ink. |
 | The Witness | A swollen head sways on two narrow legs | Nineteen eyes blink on different beats. The long nerves at the temples reach for movement. |
+| Bone pilgrim | A skeleton with one shoulder plate and a rusted cleaver | A frayed cord winds around the wrist. The empty hand swings wide to balance the raised blade. |
+| Gallows husk | A hanged prisoner shambles in a torn coat | The noose pulls the head to one side. Exposed ribs show through the folds. |
+| Fen bellower | A bed of rushes walks on four webbed feet | The mottled throat swells before it spits. Cattails bend back as it exhales. |
+| Ashwood walker | A forked tree carries a carved mask | Embers shine through the split chest. Fresh shoots grow from both wrists. |
+| Glass jackal | A low hunting animal wears a ridge of black glass | Ember lines cross its muzzle and back. It drops onto its haunches before the pounce. |
+| Rime ibex | Ice hangs from a pair of ridged horns | A bronze bell swings below the beard. The head rises to draw breath. |
+| Keeper of the Lens | A winged figure hovers beneath the observatory | Two moving brass rings share a pivot with the astronomer's last eye. |
 
 Aurel wears the courtyard’s compass as a sign of his order. Its intact geometry and clear blue stones are a reminder of what the creatures’ broken crowns might once have meant.
 
@@ -44,7 +51,7 @@ The Archive, approaches and native close-ups are saved under `Logs/Study*.png`, 
 
 ## Movement and contact
 
-`BeastRig.cs` binds each moving limb once for each mesh detail level. The bones share a single renderer per limb. `BeastMotion.cs` advances the gait from displacement and turning, holds supporting feet in world space and solves knees against the local ground. The turntable uses the same joint poses with a stationary return stroke. Breathing and head movements continue through the windup.
+`BeastRig.cs` binds each moving limb once for each mesh detail level. Both levels share the same bones. Only one renderer per limb draws at a time. `BeastMotion.cs` advances the gait from displacement and turning, holds supporting feet in world space and solves knees against the local ground. The turntable uses the same joint poses with a stationary return stroke. Breathing and head movements continue through the windup.
 
 - Watch the Palehart lower its antlers and the Briar Tusk lift its snout. Their rushes extend the stride into a bound. Look for level hooves on landing.
 - Watch the Weaver tuck its legs in flight. The Scourge braces on eight feet and swings its mouth along with the vulnerable tail.
@@ -53,28 +60,65 @@ The Archive, approaches and native close-ups are saved under `Logs/Study*.png`, 
 
 Run the Windows player with `-batchmode -beastCheck` to measure planted ankle motion and foot clearance on a straight three-metre track and inspect the transition from windup to attack. The player saves `Logs/Walk*.png`, `Logs/Brace*.png` and `Logs/Strike*.png`. Use `-flightCheck` for the free flight path and `-combatCheck` for hit timing. In play, check sharp turns, uneven slopes and interrupted attacks separately.
 
+## Hunting in the Marches
+
+The journey has 221 placed enemies, including ten guardians. The chart suggests one route through the guardians. You can take the western fen or the eastern forest first, reach the desert by either bank, then follow the mountain road or leave the trail. At the gate, a level-one Bone pilgrim has 59 HP. The Gallows husk farther down the road has 82. Step sideways when the cleaver rises or the husk draws both hands back.
+
+From level three, watch for two kinds of equipment among the undead. A Pilgrim guard can stop part of one frontal blow before its shield breaks loose. Cast from the flank or wait until it lifts the cleaver. A wounded Lantern husk raises its lamp, drawing any exposed pilgrims and husks within 18 m. Watch for the sparks around their heads as they answer. An intact wall blocks the call. Nearby footfalls follow the supporting leg and stir the water in the fen.
+
+| Level | Guardian | Territory | What to watch |
+| ---: | --- | --- | --- |
+| 5 | The Sexton | Western Graves | A broken bell arch rises over its shoulders. At range, dodge through the ring of stone after the hammer blow. Up close, leave the slam radius. |
+| 8 | Sluice Maw | Amber Vale | Step outside the paired turquoise lines as the vanes draw in water. At close quarters the Maw lashes its tongue instead. |
+| 12 | Mother of Reeds | Lanternglass Fen | Look above the rushes for three crimson fungi. Leave the marked patch before the spores land. At half health the next volley covers three patches. |
+| 13 | The Hollow Forester | Firwood | Red leaves fill its crown. Step clear of the two warning lines. Below half health, root strikes fork into three lanes. |
+| 16 | The Witness | Dark Pass | A red eye closes on the ground. Step towards the Witness or back away across its short axis. Stone breaks the sightline. |
+| 21 | Salt Augur | Sun Court | Watch the shell. Up close a wave moves outwards. At a distance the arrows point inwards and the tide closes around you. Dodge across the approaching edge. |
+| 25 | Glassjaw | Saffron Sea | Long obsidian fangs frame its snout. Move between the glass volleys at range and dodge the pounce at close quarters. |
+| 26 | The White Crown | Saint's Meadow | The crown tips sideways before a row of icicles appears over the snow. Move across the row. At close range step out of the breath cone. |
+| 32 | Old Avalanche | Crown Pass | The low horns push a broad bank of snow down the slope. Leave the channel or dodge through the front. A stamp of the hooves sends ice in every direction. |
+| 38 | Keeper of the Lens | Starfall | Leave the falling star circles, dodge across the sweeping beam, then cross the expanding tide. At half health, watch for the second beam and the inward wave. |
+
+The first nine guardians notice you at 20 m. An opening shot can draw a reply from up to 39 m away. Wounding one of them cuts any remaining hearth protection to one second. A well-timed stagger can interrupt an early warning. Once the mark settles, the attack keeps its timing through frost and pulls. Dodge, change course or put solid cover between you and the guardian.
+
+Beyond the opening fields, look for a lookout beside a patrolling companion. An unhurt Fen bellower, Ashwood walker, Glass jackal or Rime ibex can answer an attack on its companion once from up to 28 m away. Watch for sparks above its head and a single patch of spores, line of thorns, glass fang or ice spike. Wound the lookout first or separate the pair with cover. A distant blast can also bring a guardian off its usual patrol. It still has to close the distance before attacking.
+
+After a chase, enemies can retreat and mend. Up to two levels above the wizard, ordinary enemies still take full damage and full control effects. Larger gaps increase damage taken by the wizard and reduce knockback, freeze, stun and lift. A guardian can break free of a sustained pull. Defeated guardians remain dead after a rest or a return to the same save. The second sky has its own victories. Its guardians can open with their stronger patterns even at full health.
+
+From three levels above Aurel, creatures begin aiming their ranged attacks ahead of his stride. At six levels above, a straight sprint can take him directly into the strike. Watch for a brief brightening of the warning on the ground. The aim holds from that moment, giving you time to change direction or dodge.
+
+Press **F9** for the separate 73-creature proving ground. It has a fully unlocked spellbook, practice travel shortcuts and no incoming attacks. Press **F9** again to return to the journey. **F8** opens the Archive in either mode. It shows each species' base HP. Field health also depends on level and guardian status.
+
+On a creature's page, press **V** to cycle through its alternate forms if available. Press **RMB** to preview its attack pose. The bar fills during the warning and drains as the creature follows through. Try it several times on Old Avalanche or the Keeper of the Lens to see the sequence. The Archive plays the same timings on a separate model while the field is paused.
+
+On Aurel’s page, press **V** to change the spell and **RMB** to play its casting gesture. Hold **LMB** to examine a pose or press **P** to switch to the portrait.
+
 ## Three solitary encounters
 
-Each has a single patrol in the 73-creature field. Their three Archive studies follow the Veiled Mourner. From Aurel's page, tap **A** once for the Witness, twice for the Augur or three times for the Maw. Hold **LMB** to see them move and use the wheel to study the joints. **F9** disables attacks in the field.
+Each has one patrol in each mode. Their Archive studies follow the Veiled Mourner. From Aurel's page, tap **D** eight times for the Maw, nine times for the Augur or ten times for the Witness. Hold **LMB** to see them move and use the wheel to study the joints. The figures below describe their base attributes.
 
 ### The Witness
 
 The tower watch sent an armless clerk to count the eyes that each watchman had surrendered. On the road he still pauses to make his tally. Two bundles of exposed nerves drag past an open cage of ribs. He walks on the points of eight black nibs. Turn the study around to see how far the eyes spread across the back of the skull.
 
-Press **F4 twice** from the courtyard. The Witness patrols near (8.4, −204), with 164 HP and a base pace of 0.82 m/s. A clear forward sightline within 16 m builds exposure over 4.17 seconds. At full exposure the bell sounds, Aurel loses 31 HP and the eyes close for 3.2 seconds. Strike the moving eye mass to interrupt its gaze, or step behind stone to drain a full bar in under two seconds. Close in and it sweeps both nerve bundles forward for 18 damage. Move sideways as they spread.
+In practice, press **F4 twice** from the courtyard. The Witness patrols near (8.4, −204), with 164 base HP and a pace of 0.82 m/s. In the journey, a clear forward sightline within 16 m builds exposure over 4.17 seconds. At full exposure the bell sounds, Aurel loses 31 HP and the eyes close for 3.2 seconds. Strike the moving eye mass to interrupt its gaze, or step behind stone to drain a full bar in under two seconds. Close in and it sweeps both nerve bundles forward for 18 base damage. Move sideways as they spread.
 
 ### Sluice Maw
 
 Follow the eastern valley to the north side of the aqueduct, near (37, −111). Look for the orange vanes. Rows of sound pits replace the eyes. The broad rear legs fold under the flanks, then the webbed toes spread to take the weight. The upper plate lifts and the lower comb drops as it braces for a strike.
 
-The Maw has 149 HP and a base pace of 1.23 m/s. It commits to a line during the 0.94-second warning. Step sideways before the barbed tongue reaches you. Its tip extends to about 6.25 m and deals 23 damage on the outward stroke.
+The Maw has 149 base HP and a pace of 1.23 m/s. It commits to a line during the 0.94-second warning. Step sideways before the barbed tongue reaches you. Its tip extends to about 6.25 m and deals 23 base damage on the outward stroke.
 
 ### Salt Augur
 
-Press **F7** and face the observatory. The Augur hangs above the causeway near (−1.7, −292). Follow the spiral inward from the last open chamber to the worn center. The spines grow shorter with each turn. Its feelers curl forward while the longer strands trail behind.
+In practice, press **F7** and face the observatory. The Augur hangs above the causeway near (−1.7, −292). Follow the spiral inward from the last open chamber to the worn center. The spines grow shorter with each turn. Its feelers curl forward while the longer strands trail behind.
 
-The Augur has 113 HP and a base pace of 1.41 m/s. As the shell rolls to one side, the animal rises and draws in its feelers. The salt tide travels out in every direction from 1.43 to 9.1 m. Stay within a metre of the center, move beyond the edge or dodge through it. Each wave can hit once for 20 damage.
+The Augur has 113 base HP and a pace of 1.41 m/s. As the shell rolls to one side, the animal rises and draws in its feelers. The salt tide travels out in every direction from 1.43 to 9.1 m. Stay within a metre of the center, move beyond the edge or dodge through it. Each wave can hit once for 20 base damage.
 
 ### Checks
 
-Run `-batchmode -beastCheck -lowImpact` for the ten turntable studies, ankle and release measurements, and additional views of the three solitary creatures. Look in `Logs/Preview` for `Front`, `Rear`, `Detail` and `Wild` followed by `Maw`, `Augur` or `Witness`, or open the Creatures tab in the [local viewer](Tools/NightWatch.html). The check also visits both detail ranges. Run `-combatCheck` for the committed tongue line and swept rear arc of the tide, and `-nightCheck` for sight, cover, interruption and reset.
+Run `-batchmode -beastCheck` for 17 turntable studies, ankle and release measurements, and visits to both detail ranges. Look in `Logs` for `Front`, `Rear`, `Detail` and `Wild` followed by the species ID, or open the Creatures tab in the [local viewer](Tools/NightWatch.html). Use `-lowImpact` for smaller images under `Logs/Preview`. Run `-combatCheck` for the committed tongue line and swept rear arc of the tide, and `-nightCheck` for sight, cover, interruption and reset.
+
+Run `-batchmode -patrolCheck` to test campaign spawn clearance, road coverage, guardian health ordering, level resistance and the starter attack. The first nine guardians each face sustained fire at 29 m, a timed dodge and an intact wall in both hunts. Inspect `Logs/Guardian*.png` for silhouettes and `Logs/Patrol*.png` for warnings, attacks and terrain contact.
+
+The same check exercises the four lookout responses and samples pursuit after a 99 m blast. A level-one wizard sprints from Sun Court, Crown Pass and Starfall with and without a hearth blessing, then tries a timed roll on the two high roads. A pursuing pilgrim takes the open arch and circles a solid aqueduct pier at 24 and 60 updates per second. The check measures dodge distance at 24, 60 and 144 updates per second and under irregular frame times.

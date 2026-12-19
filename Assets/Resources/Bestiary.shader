@@ -97,7 +97,9 @@ Shader "Wizarder/Bestiary"
        float3 edge=float3(.37,.49,.61)*(.79+.52*stage);
        float key=saturate(dot(n,l)*.89+.11);
        float wrap=saturate(.16+.84*dot(n,back));
-       float3 c=albedo*(lit*key*shade+FireLight(i.p)+sky*(.71+.43*n.y)+edge*wrap);
+       float3 flash=FireLight(i.p);
+       flash/=1+.108*max(flash.r,max(flash.g,flash.b));
+       float3 c=albedo*(lit*key*shade+flash+sky*(.71+.43*n.y)+edge*wrap);
        // Dry bone has broad, broken reflections. Saliva and corneas keep sharp highlights.
        float rim=1-saturate(abs(dot(n,v)));
        float polish=saturate(.08+.67*wet+resin*.22+(scab.y-.5)*.53);
@@ -107,11 +109,31 @@ Shader "Wizarder/Bestiary"
        float spec=(.014+.63*polish*polish)*(.31+grain.y*1.16)*(.39+.87*stain);
        c+=spec*(lit*glint*shade+edge*second*1.57);
        c+=edge*rim*rim*(.034+.18*polish)*wrap*(.23+scab.y);
+       if(i.tint.a>1.15)
+       {
+           float3 reflection=reflect(-v,base);
+           float light=saturate(reflection.y*.83+.32);
+           float obsidian=smoothstep(1.351,1.4,i.tint.a);
+           float3 glass=lerp(float3(.005,.013,.024),sky+edge*.57,light);
+           float glimmer=pow(saturate(dot(l,reflection)),77);
+           float seam=smoothstep(.944,.989,cos(dot(i.q,float3(47,82,53))+.41*sin(i.q.z*263)+
+               .98*sin(i.q.x*76+.38*sin(i.q.y*177))));
+           float3 vein=lerp(float3(.24,.83,1.21),float3(1,.19,.022),obsidian);
+           c*=lerp(.85,.28,obsidian);
+           c+=glass*(.041+.73*rim*rim)*lerp(float3(.57,.88,1.14),float3(.28,.41,.49),obsidian);
+           c+=lit*glimmer+vein*(.038+.31*seam)*(.39+.61*stain);
+       }
        c*=lerp(.08,1,contact);
-       if(i.tint.r>1.5)c=i.tint.rgb*(.14+.33*pat);
-       c=lerp(c,float3(.44,.74,.89)*(.41+pat+rim),_Frost*.75);
-       c+=float3(.92,.105,.025)*_Wound;
-       float fog=1-exp(-max(0,range-9)*lerp(.029,.0095,day));
+       float marked=_Ascended*(1-stage);
+       c+=float3(.048,.211,.16)*marked*rim*rim*(.16+.84*wrap)*(.31+.69*pat);
+       if(i.tint.r>1.5)c=lerp(i.tint.rgb,float3(.47,3.13,2.35),marked*.86)*(.14+.33*pat);
+       // Frost gathers along ridges. Repeated hits leave the engraved
+       // armour, mouth and attack poses readable inside a bright burst.
+       float crystals=smoothstep(.36,.84,pat*.51+rim*.38+saturate(n.y)*.25+.16*grain.r);
+       c*=lerp(1,float3(.69,.91,1.08),_Frost);
+       c+=float3(.115,.253,.343)*_Frost*(.07+.93*crystals)*(.53+.47*contact);
+       c+=float3(.73,.088,.017)*_Wound*(.066+.36*rim*rim+.22*pat+.07*key);
+       float fog=RoadMist(_WorldSpaceCameraPos,i.p,range,day);
        return float4(lerp(c,Horizon(_WorldSpaceCameraPos),fog),1);
    }
    ENDHLSL

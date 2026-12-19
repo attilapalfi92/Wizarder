@@ -77,19 +77,30 @@ internal sealed partial class Wizard
 
     static void Gorget(Shape coat)
     {
+        // Reserve a cloth material index for the folds directly beneath
+        // the jaw. The turntable lights these with a wider penumbra.
+        var scarf=ocean;
+        scarf.a=.21f;
         // A bias-cut inner wrap rolls in towards the neck. Pull its leading
         // edge down under the chin so the beard clears it as the head turns.
-        Vector3 Lining(float u,float t,float extra)
+        float Roll(float u,float t)
+        {
+            float a=u*Tau;
+            float crest=.872f+.008f*Sin(2*a+.1f)+.004f*Cos(5*a);
+            return Bell((t-crest)*24)*(.58f+.42f*Cos(a));
+        }
+        Vector3 Lining(float u,float t,float extra,bool folded=true)
         {
             float a=u*Tau,front=Cos(a);
             float crease=Sin(4*PI*t+1.26f*Sin(a)+.53f*Cos(3*a));
             float lip=Smooth((t-.81f)/.19f);
             float r=.129f-.043f*Smooth(t)-.044f*lip+.0035f*crease+extra;
-            float neck=.538f-.017f*front+.006f*Sin(a*2);
-            return new(r*Sin(a),Lerp(.421f,neck,t)-.006f*lip,r*front+.002f);
+            float neck=.531f-.029f*front+.004f*Sin(a*2);
+            float rise=folded?.0085f*Roll(u,t):0;
+            return new(r*Sin(a),Lerp(.421f,neck,t)-.006f*lip+rise,r*front+.005f);
         }
-        coat.Surface(72,31,true,(u,t)=>Lining(u,t,0),ocean,
-            (u,t)=>.41f+.27f*Sin(4*PI*t+1.26f*Sin(u*Tau)+.53f*Cos(3*u*Tau))+.14f*t);
+        coat.Surface(72,42,true,(u,t)=>Lining(u,t,0),scarf,
+            (u,t)=>.41f+.27f*Sin(4*PI*t+1.26f*Sin(u*Tau)+.53f*Cos(3*u*Tau))+.14f*t+.31f*Roll(u,t));
         coat.Seam(u=>Lining(u,.766f,.001f),72,.0014f,trim);
 
         // Three graduated folds of dyed silk roll around the neck, with
@@ -97,13 +108,19 @@ internal sealed partial class Wizard
         Vector3 Wrap(float u,float t,float extra)
         {
             float a=u*Tau,front=Cos(a),slope=Sin(PI*t);
-            float high=.538f-.039f*front-.021f*Cos(2*a);
+            float high=.535f-.056f*front-.009f*Cos(2*a);
             float low=.376f-.077f*Pow(Abs(front),3)-.014f*front;
             float r=.098f+.082f*t+.023f*slope+.007f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
             return new(Sin(a)*r,Lerp(high,low,t)+.009f*Sin(a*3+t),front*r*(.98f-.117f*t));
         }
         coat.Surface(76,33,true,(u,t)=>Wrap(u,t,0),ocean,
             (u,t)=>.69f+.24f*Sin(6*PI*t-.72f*Sin(u*Tau*3))+.127f*Cos(u*54+2*t));
+        // Continue the upper rim into the lining, closing the gap at the nape.
+        coat.Surface(76,12,true,(u,t)=>{
+            var edge=Wrap(u,0,0);
+            var inside=Lining(u,.91f,-.004f,false);
+            return Vector3.Lerp(edge,inside,t)+Vector3.up*(Sin(PI*t)*(.006f-.021f*t));
+        },scarf,(u,t)=>.65f-.49f*t+.09f*Sin(u*46+3*t),true);
         foreach(float t in new[]{.032f,.092f,.771f,.927f,.985f})
             coat.Seam(u=>Wrap(u,t,.003f),76,t>.98f?.004f:.002f,t>.9f?sun:trim);
         var clasp=Wrap(0,.94f,.008f);
@@ -118,8 +135,8 @@ internal sealed partial class Wizard
         var m=new Shape();
         for(int s=-1;s<=1;s+=2)
         {
-            Vector3 Band(float t,float h=0)=>new(s*.083f*Sin(1.52f*t),
-                .163f+.028f*Sin(t*2.67f)+h,.086f*Cos(1.52f*t)+.003f);
+            Vector3 Band(float t,float h=0)=>new(s*(.076f*Sin(1.58f*t)-.009f*Smooth((t-.78f)/.22f)),
+                .163f+.022f*Sin(t*2.67f)+h,.085f*Cos(1.57f*t)+.004f);
             m.Seam(t=>Band(t),32,.0034f,trim,8);
             m.Seam(t=>Band(t,.008f*Sin(t*PI)),32,.0016f,sun);
             for(int j=0;j<6;j++)
@@ -127,7 +144,7 @@ internal sealed partial class Wizard
                 float t=.089f*j;
                 m.Seam(u=>Band(t+.089f*u,.005f*Sin(PI*u)),10,.0011f,sun);
             }
-            m.Curve(Band(.021f),new(.023f*s,.174f,.089f),new(.026f*s,.2f,.089f),
+            m.Curve(Band(.021f),new(.023f*s,.174f,.086f),new(.026f*s,.2f,.078f),
                 .0035f,.0002f,gold,11);
             m.Curve(Band(.011f),new(.019f*s,.16f,.09f),new(.024f*s,.172f,.087f),
                 .0021f,.0001f,sun,9);

@@ -148,7 +148,9 @@ Shader "Wizarder/Starlight"
 
    float3 totality(float3 ray,float3 mist,float cloud)
    {
-       float3 sun = normalize(float3(.24,.32,-1));
+       // At the solar approach the lower limb clears the new Crown ridge.
+       // Leave enough sky above it to see the corona from the level road.
+       float3 sun = normalize(float3(.24,.437,-1));
        float d = length(ray-sun);
        float3 sky = lerp(mist,float3(.065,.042,.101),saturate(ray.y*1.72))*(.62+cloud*.81);
        float2 radial = (ray.xy - sun.xy)/max(.01,d);
@@ -158,6 +160,42 @@ Shader "Wizarder/Starlight"
        sky += float3(1,.29,.043)*halo;
        sky += float3(1,.48,.091)*3.7*exp(-rim*(195-43*streamers));
        return lerp(float3(.008,.004,.012),sky,smoothstep(.083,.086,d));
+   }
+
+   // One edge-on orbital plane through the world. Work in a local frame
+   // on the unit sphere so the arcs do not slide when the camera turns.
+   float3 afterglow(float3 ray,float day,float cloud)
+   {
+       float3 axis=normalize(float3(-.27,.91,.386));
+       float3 west=normalize(cross(float3(0,0,1),axis));
+       float3 pole=cross(west,axis);
+       float h=dot(axis,ray);
+       float3 color=0;
+       [branch] if(abs(h)<.33)
+       {
+           float2 l=float2(dot(ray,west),dot(ray,pole));
+           float2 q=l*14 + _Time.y*float2(.016,-.027);
+           float dust=.56*grain(q+5*h)+.29*grain(2.44*q+21*h)+.15*grain(5.39*q+42*h);
+           float wave=.037*(dust-.5);
+           float width=abs(h-wave);
+           float filaments=.39+.61*grain(l*173+_Time.y*.064);
+           float volume=exp(-11*width)*filaments*pow(saturate(dust*1.6),2);
+           float3 cloudLight=lerp(float3(.55,.22,.79),float3(.09,.84,.75),smoothstep(-.07,.073,h+.066*wave));
+           color=cloudLight*volume*.44;
+           float rim=abs(h+.0025);
+           float lanes=.85*exp(-rim*460)+.25*exp(-abs(h+.021)*655)+.34*exp(-abs(h-.029)*557);
+           color+=float3(.46,.94,.89)*(.087*exp(-41*rim)+lanes*(.37+.73*dust));
+           [unroll] for(int j=0;j<4;j++)
+           {
+               float a=1.47+j*1.56 + _Time.y*(.014+.003*j);
+               float2 difference=l-float2(cos(a),sin(a));
+               float d2=dot(difference,difference)+h*h;
+               float3 beacon=lerp(float3(.43,1,.91),float3(1,.68,.25),j%2);
+               color+=beacon*(.000097/(.000031+d2)+.46*exp(-95*d2));
+           }
+           color*=lerp(1,1.26,day)*(1-.68*smoothstep(.39,.86,cloud))*(1-smoothstep(.18,.33,abs(h)));
+       }
+       return color;
    }
 
    float4 frag(V i):SV_Target
@@ -195,9 +233,36 @@ Shader "Wizarder/Starlight"
            sky = lerp(sky,azure,day);
        }
        [branch] if (eclipse>0) sky = lerp(sky,totality(ray,mist,cloud),eclipse);
+       float fen=FenMist(eye),high=Highlands(eye);
+       sky=lerp(sky,lerp(mist,float3(.018,.054,.042),elevation)*(.65+.59*cloud),.84*fen);
+       [branch] if(high>0)
+       {
+           float dusk=StarsEnd(eye);
+           float2 wind=ray.xz/max(.22,.12+ray.y)*float2(4.5,5.6)+_Time.y*float2(.012,-.009);
+           float front=.43*grain(wind)+.26*grain(wind*2.13)+.17*grain(wind*5.37);
+           front+=.09*grain(wind*12.53)+.05*grain(wind*24.93);
+           float cloudBank=smoothstep(.53,.73,lerp(front,cloud,.19))*smoothstep(0,.32,elevation);
+           float3 clear=lerp(mist,float3(.035,.18,.424),sqrt(elevation));
+           float glow=length(ray-normalize(float3(-.84,.24,.39)));
+           clear+=float3(.98,.7,.38)*(.022/(.009+glow*glow)+5*(1-smoothstep(.019,.021,glow)));
+           float brightness=.54+.62*grain(wind+float2(-.084,.16));
+           clear=lerp(clear,float3(1,.97,.93)*brightness,cloudBank*.89);
+           float3 ribbon=lerp(float3(.049,.685,.538),float3(.181,.177,.731),cloud);
+           // Each signal colours its own side of the summit aurora.
+           float east=smoothstep(-.34,.34,ray.x+.09*sin(_Time.y*.11+ray.z*8));
+           float4 lamp=lerp(_WestLamp,_EastLamp,east);
+           float3 glowTint=lamp.rgb*(1.08+.42*cloud);
+           ribbon=lerp(ribbon,glowTint/max(.001,lamp.w),.84*lamp.w);
+           float arch=ray.y-.58-.13*sin(ray.x*4+_Time.y*.074)-.11*grain(ray.xz*5);
+           float fold=grain(ray.xz*float2(62,8)+_Time.y*.031);
+           float veil=exp(-abs(arch)*lerp(4,18,step(arch,0)))*(.047+.27*fold);
+           sky=lerp(sky,lerp(clear,sky+ribbon*veil,dusk),high);
+       }
+       [branch] if(_Ascended>.5)sky+=afterglow(ray,day,cloud);
        float3 cloudDir = normalize(_StormAt.xyz+float3(0,9,0)-eye);
        float thunder = _Thunder*(.19+cloud*cloud)*(.52+3.7*pow(saturate(dot(ray,cloudDir)),6));
        sky = lerp(mist,sky,smoothstep(-.005,.16,ray.y));
+       sky=lerp(sky,mist,fen*(1-smoothstep(.38,.88,ray.y)));
        return float4(sky + float3(.26,.32,.71)*thunder,1);
    }
    ENDHLSL

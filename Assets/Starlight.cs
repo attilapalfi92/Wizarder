@@ -13,7 +13,9 @@ internal static class Starlight
         sky.SetVector("_Observatory", new Vector4(Sin(latitude), Cos(latitude), siderealHours / 24, 0));
         sky.SetTexture("_Stars", Resources.Load<Texture2D>("starmap_2020_4k"));
         sky.SetTexture("_Orbits", Orbits());
-        sky.SetTexture("_Turbulence", Turbulence());
+        var clouds=Turbulence();
+        sky.SetTexture("_Turbulence",clouds);
+        Shader.SetGlobalTexture("_DriftNoise",clouds);
         return sky;
     }
 

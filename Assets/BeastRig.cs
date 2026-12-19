@@ -8,7 +8,8 @@ using static CreatureArt;
 internal static class BeastRig
 {
     internal static Transform Mount(Shape limb,Transform root,Vector3 socket,Material material,
-                                    string part,Species species,Vector3 knee=default,Vector3 foot=default)
+                                    string part,Species species,Vector3 knee=default,Vector3 foot=default,
+                                    int rigidFrom=int.MaxValue)
     {
         Transform Bone(Transform parent,string name,Vector3 offset)
         {
@@ -20,7 +21,7 @@ internal static class BeastRig
         bool leg=part=="Leg",tail=part=="Tail";
         bool point=leg && (species==Species.Weaver || species==Species.Scourge);
         float side=Sign(socket.x);
-        if(!leg && !tail)
+        if(!leg && !tail && knee==default)
         {
             bool ghost=species==Species.Mourner;
             knee=ghost?new(.097f*side,-.416f,-.088f):new(.252f*side,-.452f,-.088f);
@@ -47,6 +48,13 @@ internal static class BeastRig
         float radius=point?.051f:tail?.118f:species==Species.Colossus?.086f:.042f;
         for(int j=0;j<points.Length;j++)
         {
+            // Hands and held equipment can extend back above the wrist.
+            // Bind them by emission order so blades never fold at the elbow.
+            if(j>=rigidFrom)
+            {
+                weights[j]=new BoneWeight{boneIndex0=2,weight0=1};
+                continue;
+            }
             var v=points[j];
             int a=0;
             float offset=Vector3.Dot(v-knee,axis);

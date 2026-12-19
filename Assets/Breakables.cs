@@ -5,6 +5,7 @@ using Object=UnityEngine.Object;
 internal sealed class Breakables
 {
     public readonly Hunt hunt=new();
+    internal Reactions reactions;
     public readonly Structures buildings=new();
     public const float Reach=30, HalfWidth=1.9f;
     internal sealed class Part

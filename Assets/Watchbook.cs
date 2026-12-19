@@ -35,6 +35,23 @@ internal sealed class Watchbook
     Leaf near;
     GUIStyle heading,copy,small;
     internal int Count {get;private set;}
+    internal int[] Entries()
+    {
+        var result=new int[Count];
+        for(int i=0;i<Count;i++)result[i]=System.Array.IndexOf(pages,collected[i]);
+        return result;
+    }
+    internal void Restore(int[] entries)
+    {
+        Reset();
+        foreach(int index in entries)
+        {
+            if(index<0 || index>=pages.Length || pages[index].found)continue;
+            pages[index].found=true;
+            collected[Count++]=pages[index];
+        }
+        page=Max(0,Count-1);
+    }
     internal bool Open;
     internal string Prompt=>near?.title;
 

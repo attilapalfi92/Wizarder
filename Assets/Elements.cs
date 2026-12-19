@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using static UnityEngine.Mathf;
 
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class Elements
 {
     public readonly struct Profile
@@ -16,8 +17,8 @@ internal sealed class Elements
         }
     }
     public static readonly Profile[] Book={
-        new("Rime Swarm","Rime",.16f,62,26,new(.16f,1.35f,2.45f)),
-        new("Forked Sky","Storm",.29f,51,38,new(.83f,.57f,2.68f))
+        new("Rime Swarm","Rime",.16f,62,SpellDamage.Rime,new(.16f,1.35f,2.45f)),
+        new("Forked Sky","Storm",.29f,51,SpellDamage.Sky,new(.83f,.57f,2.68f))
     };
     sealed class Shot
     {
@@ -43,7 +44,7 @@ internal sealed class Elements
     float began,rate,power;
     int kind,sequence;
     public bool Charging{get;private set;}
-    public float Charge=>Charging?Clamp01((Time.unscaledTime-began)*rate/Book[kind].time):0;
+    public float Charge=>Charging?Clamp01((SpellClock.Now-began)*rate/Book[kind].time):0;
     internal bool Dim;
     public float Kick{get;private set;}
     public Elements(Transform eye,Breakables props)
@@ -56,7 +57,7 @@ internal sealed class Elements
     Shot Acquire()
     {
         foreach(var s in slots)
-            if(s.struck && Time.unscaledTime-s.impact>Lifetime(s) && !s.source.isPlaying)return s;
+            if(s.struck && SpellClock.Now-s.impact>Lifetime(s) && !s.source.isPlaying)return s;
         var slot=new Shot{source=eye.gameObject.AddComponent<AudioSource>()};
         slot.source.playOnAwake=false;
         slots.Add(slot);
@@ -65,7 +66,7 @@ internal sealed class Elements
     public void Begin(int slot,float strength=1,float speed=1)
     {
         rate=speed;power=strength;
-        kind=slot;began=Time.unscaledTime;Charging=true;
+        kind=slot;began=SpellClock.Now;Charging=true;
     }
     public void Cancel()=>Charging=false;
     public void Release(Ray ray,Vector3 hand)
@@ -76,7 +77,7 @@ internal sealed class Elements
         if(!launch)return;
         var s=Acquire();
         s.power=power;s.kind=kind;s.dir=ray.direction;s.start=s.at=ray.origin;s.staff=hand;
-        s.born=Time.unscaledTime;s.struck=false;s.distance=0;s.count=0;
+        s.born=SpellClock.Now;s.struck=false;s.distance=0;s.count=0;
         s.seed=++sequence*701;
         s.source.clip=voices[kind];
         s.source.pitch=Random.Range(.94f,1.045f);
@@ -99,7 +100,7 @@ internal sealed class Elements
     }
     void Strike(Shot s,RaycastHit hit)
     {
-        s.struck=true;s.impact=Time.unscaledTime;
+        s.struck=true;s.impact=SpellClock.Now;
         var target=hit.collider;
         s.contact=target!=null;
         s.solid=s.contact && target.gameObject.layer!=12;
@@ -112,11 +113,15 @@ internal sealed class Elements
         if(s.kind==0)
         {
             hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir,1.85f);
+            props.reactions.Touch(Grimoire.Rime,s.at+s.normal*.06f,s.power,hunt.Owner(target));
             s.source.PlayOneShot(shatter,.86f);
             return;
         }
         var primary=hunt.Owner(target);
-        if(!hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir))return;
+        bool direct=hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir);
+        int stroke=props.reactions.Stroke();
+        props.reactions.Touch(Grimoire.Sky,s.at+s.normal*.06f,s.power,primary,cast:stroke);
+        if(!direct)return;
         Hunt.Mob previous=null;
         int n=Physics.OverlapSphereNonAlloc(s.at,8,nearby,1<<12);
         for(int i=0;i<n && s.count<s.jumps.Length;i++)
@@ -126,10 +131,11 @@ internal sealed class Elements
             if(owner==null || owner==primary || owner==previous)continue;
             var center=mob.bounds.center;
             if(Physics.Linecast(s.at,center,Physics.DefaultRaycastLayers & ~(1<<12)))continue;
-            if(hunt.Hit(mob,RoundToInt(s.power*24),(center-s.at).normalized))
+            if(hunt.Hit(mob,RoundToInt(s.power*SpellDamage.Arc),(center-s.at).normalized))
             {
                 previous=owner;
                 s.jumps[s.count++]=center;
+                props.reactions.Touch(Grimoire.Sky,center,s.power,owner,cast:stroke);
             }
         }
     }
@@ -169,7 +175,7 @@ internal sealed class Elements
 
     public void Tick(Vector3 hand)
     {
-        float now=Time.unscaledTime,best=0,flash=0;
+        float now=SpellClock.Now,best=0,flash=0;
         Kick=0;
         Vector3 pos=Vector3.zero;Color tint=Color.black;
         if(Charging)

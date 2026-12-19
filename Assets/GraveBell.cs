@@ -16,7 +16,7 @@ internal sealed class GraveBell
     internal bool Complete{get;private set;}
     internal Vector3 Door=>threshold;
     internal Vector3 Shrine=>altar;
-    internal bool Unlocked=>!keeper.Alive || !west.obj.activeSelf;
+    internal bool Unlocked=>Complete || !keeper.Alive || !west.obj.activeSelf;
     static Vector3 Floor(float x,float z)=>new(x,Marches.Height(x,z),z);
 
     internal GraveBell(Breakables props,Material stone)
@@ -103,6 +103,12 @@ internal sealed class GraveBell
         lift=0;entered=Complete=false;
         grille.position=threshold;flame.SetActive(false);
     }
+    internal void RestoreShrine()
+    {
+        lift=1;Complete=entered=true;
+        grille.position=threshold-Vector3.up*5.25f;
+        flame.SetActive(false);
+    }
     internal void Tick(Vector3 player,Combat combat,float dt)
     {
         if(!entered && Vector3.Distance(player,threshold)<46)
@@ -129,6 +135,6 @@ internal sealed class GraveBell
         if(Vector3.Distance(player,threshold)>49)return null;
         if(Complete)return "The Silent Choir   /   Shrine restored";
         if(Unlocked)return Open?"Approach the ember   /   "+RoundToInt(Vector3.Distance(player,altar))+" m":"The choir gate is opening";
-        return "Defeat the Keeper or fell the west tower";
+        return "Defeat "+keeper.Title+" or fell the west tower";
     }
 }

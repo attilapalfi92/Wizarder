@@ -17,7 +17,7 @@ internal sealed class Vesper
     readonly List<Breakables.Part> one=new(1);
     readonly Vector3[] ends=new Vector3[36],bases=new Vector3[36];
     readonly float[] times=new float[36];
-    int count,buffer;
+    int count,buffer,stroke;
     float started=-30,period=.31f,power,oldU,breakAt=-20;
     Vector3 lastDir,lastGrip,point,spray,streak;
     bool blood,joined;
@@ -29,7 +29,7 @@ internal sealed class Vesper
         (Linking?1:SmoothStep(0,1,(1-Progress)/.31f));
     internal int Step {get;private set;}
     internal int Swings {get;private set;}
-    internal float Progress=>Clamp01((Time.unscaledTime-started)/period);
+    internal float Progress=>Clamp01((SpellClock.Now-started)/period);
     internal bool Busy {get;private set;}
     internal float Kick {get;private set;}
     internal static float Bank(int step)=>step switch {0=>18,1=>-27,2=>-8,_=>65};
@@ -42,10 +42,11 @@ internal sealed class Vesper
     internal void Press(Spellcraft stats)
     {
         if(Busy){buffer=Min(3,buffer+1);return;}
-        Step=Time.unscaledTime-started<period*2.34f?(Step+1)%4:0;
+        Step=SpellClock.Now-started<period*2.34f?(Step+1)%4:0;
         Busy=true;joined=false;Swings++;
         power=stats.Strength;
-        started=Time.unscaledTime;
+        stroke=world.reactions.Stroke();
+        started=SpellClock.Now;
         period=(Step switch {0=>.34f,1=>.31f,2=>.32f,_=>.44f})/stats.Rate;
         touched.Clear();parts.Clear();parts.AddRange(world.Targets());
         oldU=-1;count=0;
@@ -71,9 +72,10 @@ internal sealed class Vesper
             var at=hit.distance<.001f?grip:hit.point;
             var plane=new Plane(normal,at);
             Vector3 push=(dir*.64f+edge*(Step==1 || Step==3?1:-1)).normalized;
+            world.reactions.Touch(Grimoire.Blade,at-dir*.045f,power,mob,cast:stroke);
             if(mob!=null)
             {
-                if(!world.hunt.Hit(target,RoundToInt(power*(Step switch {0=>54,1=>56,2=>69,_=>116})),push))continue;
+                if(!world.hunt.Hit(target,RoundToInt(power*SpellDamage.Blade(Step)),push))continue;
                 if(!mob.Alive)world.hunt.Sever(mob,plane,push);
             }
             else if(!world.buildings.Score(hit,dir,edge))
@@ -104,9 +106,9 @@ internal sealed class Vesper
                 if(!cut)continue;
             }
             point=at;spray=push;streak=Step==1 || Step==3?edge:-edge;blood=mob!=null;
-            if(Time.unscaledTime-breakAt>.07f)
+            if(SpellClock.Now-breakAt>.07f)
                 audio.Play(blood?WorldAudio.Cue.Chitin:WorldAudio.Cue.StoneBlow,at,.78f,Step==3?.69f:1.28f);
-            breakAt=Time.unscaledTime;
+            breakAt=SpellClock.Now;
         }
     }
     // Subdivide the rotation, including frames straddling the hit interval.
@@ -172,13 +174,13 @@ internal sealed class Vesper
     void Fan(Vector3 tip,Vector3 end)
     {
         int k=count%ends.Length;
-        ends[k]=end;bases[k]=tip;times[k]=Time.unscaledTime;
+        ends[k]=end;bases[k]=tip;times[k]=SpellClock.Now;
         count++;
         for(int i=1;i<Min(count,ends.Length);i++)
         {
             int prev=(k+ends.Length-1)%ends.Length;
-            float age=(Time.unscaledTime-times[k])/(period*.58f);
-            float next=(Time.unscaledTime-times[prev])/(period*.58f);
+            float age=(SpellClock.Now-times[k])/(period*.58f);
+            float next=(SpellClock.Now-times[prev])/(period*.58f);
             if(age>=1)break;
             // Interpolate rotations, never chord the two blade tips. This
             // matters when the fastest slash takes only three rendered frames.
@@ -221,7 +223,7 @@ internal sealed class Vesper
                 if(buffer>0){buffer--;Press(stats);joined=true;}
             }
         }
-        float age=Time.unscaledTime-breakAt;
+        float age=SpellClock.Now-breakAt;
         Kick=.61f*Exp(-age*17);
         if(age<.5f)
         {

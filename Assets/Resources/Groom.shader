@@ -15,6 +15,7 @@ Shader "Wizarder/Groom"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
+   float4 _Sway;
    struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 axis:TEXCOORD1; float3 n:TEXCOORD2; float2 dye:TEXCOORD3; float2 coverage:TEXCOORD4;};
    V vert(float3 p:POSITION,float3 axis:NORMAL,float2 dye:TEXCOORD1)
    {
@@ -23,8 +24,12 @@ Shader "Wizarder/Groom"
        float width=(floor(abs(dye.y))-.5)*.00002775;
        dye.y=frac(abs(dye.y))/.99;
        float wind=smoothstep(.17,.235,p.y)*dye.y*dye.y;
-       p.x+=.0014*wind*sin(2.4*_Time.y+31*p.z);
-       p.y+=.0008*wind*sin(3.6*_Time.y+13*p.x);
+       // Lift the tips a few millimetres in the slipstream. The roots,
+       // sideburns and whiskers stay registered to their skin positions.
+       p.x+=wind*(.045*_Sway.x+.0014*sin(2.4*_Time.y+31*p.z));
+       p.y+=wind*(.012*abs(_Sway.y)+.0008*sin(3.6*_Time.y+13*p.x));
+       p.z+=wind*.045*_Sway.y;
+       axis.xz+=wind*.64*_Sway.xy;
        o.p=TransformObjectToWorld(p);
        float3 n=float3(p.x*1.19,(p.y-(dye.x>=1?.055:.144))*1.28,p.z+.016);
        o.n=TransformObjectToWorldNormal(normalize(n));

@@ -10,11 +10,16 @@ internal sealed class Spellcraft
     internal float Strength=>Power*.01f;
     internal float Rate=>Speed*.01f;
 
+    internal void Set(int power,int speed)
+    {
+        Power=Mathf.Clamp(power,50,200);
+        Speed=Mathf.Clamp(speed,50,160);
+    }
+
     internal void Adjust(int power,int speed)
     {
-        Power=Mathf.Clamp(Power+power,50,200);
         // At 160% a set of three fracture slots still covers the suspension tail.
-        Speed=Mathf.Clamp(Speed+speed,50,160);
+        Set(Power+power,Speed+speed);
     }
 
     internal void Read(Keyboard keys)

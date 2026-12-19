@@ -13,6 +13,12 @@ internal sealed class Archive
     readonly Material sky,backdrop;
     readonly Transform dais;
     readonly Hunt.Mob[] studies=new Hunt.Mob[CreatureArt.Catalog.Length];
+    readonly System.Collections.Generic.Dictionary<Renderer,Renderer> outfits=new();
+    readonly GUIContent caption=new();
+    string category,statistics,preview;
+    int variant=-1;
+    bool hasVariants;
+    float elapsed;
     readonly string[] notes={
         "The compass on his coat points to the court he served. It has been turning for years.",
         "A veil hangs from the antlers. When the hart listens, the seam in its skull opens wide.",
@@ -24,7 +30,14 @@ internal sealed class Archive
         "Two hands pray for you. The other two are already measuring your shroud.",
         "The sluice keepers fed it by ringing a brass key against the stones. Now it answers the sound of wet boots.",
         "Each winter the sea fell a little farther from the observatory. Its tide still comes in, one white circle at a time.",
-        "Nineteen watchmen gave an eye apiece. They sent the clerk down the road to count them. He is still walking."
+        "Nineteen watchmen gave an eye apiece. They sent the clerk down the road to count them. He is still walking.",
+        "A cord tied round the wrist let one pilgrim find another in the dark. The cord has long since broken.",
+        "On the morning of the flood, the court left its prisoners hanging. A few came down by themselves.",
+        "The fen grows taller every time it sings. Fresh reeds bloom where its voice falls.",
+        "The forester carves a new mask each winter. The old ones put down roots wherever it walks.",
+        "When the sand caught fire, the pack ran towards the light. A ridge of black glass marks the survivors.",
+        "On clear mornings you can hear the bells across the pass. The flock has outlived every shepherd.",
+        "The last astronomer turned the lens towards the court. Now the stars come down to look for themselves."
     };
     bool closeUp;
     void FramePortrait(bool enabled)
@@ -74,33 +87,105 @@ internal sealed class Archive
     void Hide()
     {
         if(index>0)studies[index-1].root.gameObject.SetActive(false);
+        else mage.EndStudy();
         mage.Pose(stage,0,0,10,false,0,0);
     }
     internal Hunt.Mob Subject=>index>0?studies[index-1]:null;
+    int NextVariant(int current)
+    {
+        for(int i=current+1;i<hunt.Variants.Count;i++)
+            if(hunt.Variants[i].kind==Subject.species)return i;
+        return -1;
+    }
+    void Dress(int choice)
+    {
+        var m=Subject;
+        if(m.regalia)m.regalia.enabled=false;
+        m.regalia=null;
+        m.Title=m.data.Title;m.Level=1;m.Elite=false;
+        m.hp=m.MaxHP;
+        m.windup=m.attack=m.tell=m.strikePhase=0;
+        m.art=default;
+        preview=null;
+        variant=choice;
+        if(choice>=0)
+        {
+            var item=hunt.Variants[choice];
+            if(!outfits.TryGetValue(item.kit,out var copy))
+            {
+                // The ornament has the same mesh and material as the field
+                // kit, with an independent socket and renderer state.
+                copy=m.species is CreatureArt.Species.Pilgrim or CreatureArt.Species.Husk?
+                    CreatureArt.Equipment(m,item.kit):
+                    Object.Instantiate(item.kit,m.root.Find(item.kit.transform.parent.name),false);
+                copy.gameObject.layer=copy.transform.parent.gameObject.layer;
+                copy.SetPropertyBlock(null);
+                outfits.Add(item.kit,copy);
+            }
+            copy.enabled=true;
+            m.regalia=copy;
+            m.Title=item.title;m.Level=item.level;m.Elite=item.elite;
+        }
+        caption.text=m.Title;
+        category=(index+1).ToString("D2")+(m.Elite?"     /     GUARDIAN":"     /     BESTIARY");
+        statistics=m.Elite?"Level "+m.Level+"      /      "+m.data.Title:
+            m.data.Health+" base HP      /      "+m.data.Pace.ToString("0.00")+" m/s";
+    }
+    internal void CycleVariant()
+    {
+        if(!hasVariants)return;
+        Dress(NextVariant(variant));
+        Pose(false);
+    }
+    internal void PlayStrike(float seconds)
+    {
+        elapsed=seconds;
+        preview=Combat.Preview(Subject,elapsed);
+    }
     public void Show(int page)
     {
         Hide();
         index=(page+studies.Length+1)%(studies.Length+1);
         FramePortrait(false);
         zoom=1;turn=index==0?15:27;height=0;
+        hasVariants=false;preview=null;
         if(index>0)
         {
             var sample=studies[index-1]??=hunt.Instance((CreatureArt.Species)(index-1));
             sample.hitbox.enabled=false;
             if(sample.mouth)sample.mouth.enabled=false;
             sample.root.gameObject.SetActive(true);
+            hasVariants=NextVariant(-1)>=0;
+            Dress(-1);
         }
+        else {category="01     /     HUMAN";caption.text="Aurel";statistics="Court sorcerer";}
         Pose(false);
     }
     public void Browse(Keyboard keys,Mouse mouse)
     {
         if(keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame)Show(index-1);
         if(keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame)Show(index+1);
-        if(keys.rKey.wasPressedThisFrame)Show(index);
-        if(index==0 && keys.pKey.wasPressedThisFrame)
+        if(keys.rKey.wasPressedThisFrame)
         {
-            FramePortrait(!closeUp);
-            zoom=1;turn=0;height=0;
+            int keep=variant;
+            Show(index);
+            if(index>0 && keep>=0)Dress(keep);
+        }
+        if(index==0)
+        {
+            if(keys.vKey.wasPressedThisFrame)mage.NextStudy();
+            if(mouse.rightButton.wasPressedThisFrame)mage.PlayStudy();
+            if(keys.pKey.wasPressedThisFrame)
+            {
+                FramePortrait(!closeUp);
+                zoom=1;turn=0;height=0;
+            }
+        }
+        else
+        {
+            if(keys.vKey.wasPressedThisFrame)CycleVariant();
+            if(mouse.rightButton.wasPressedThisFrame)PlayStrike(0);
+            else if(preview!=null)PlayStrike(elapsed+Time.unscaledDeltaTime);
         }
         var delta=mouse.delta.ReadValue();
         turn+=delta.x*.22f;
@@ -117,17 +202,20 @@ internal sealed class Archive
     void Pose(bool action)
     {
         float span=2.76f,center=1.09f;
-        if(index==0) mage.Pose(stage,turn,action?1:0,10,true,0,0);
+        if(index==0)mage.PoseStudy(stage,turn,action);
         else
         {
             var m=studies[index-1];
             var species=m.species;
             bool fly=species==CreatureArt.Species.Drake;
-            float offset=fly || species==CreatureArt.Species.Augur?.94f:species==CreatureArt.Species.Mourner?.14f:0;
-            m.root.SetPositionAndRotation(stage+Vector3.up*offset,Quaternion.Euler(0,turn,0));
+            float offset=fly || species==CreatureArt.Species.Augur?.94f:species==CreatureArt.Species.Mourner?.14f:
+                species==CreatureArt.Species.Warden?.34f:0;
+            float leap=preview!=null && !m.art.Live && species is CreatureArt.Species.Weaver or CreatureArt.Species.Jackal?
+                (species==CreatureArt.Species.Jackal?.53f:.68f)*Sin(m.strikePhase*PI):0;
+            m.root.SetPositionAndRotation(stage+Vector3.up*(offset+leap),Quaternion.Euler(0,turn,0));
             if(fly)m.flight.Preview(m,Time.unscaledDeltaTime,action);
             else if(action)m.stride+=Time.unscaledDeltaTime*m.data.Pace*BeastMotion.Cadence(species);
-            m.attention=MoveTowards(m.attention,action?1:0,Time.unscaledDeltaTime*2.4f);
+            m.attention=MoveTowards(m.attention,action || preview!=null?1:0,Time.unscaledDeltaTime*2.4f);
             hunt.Animate(m,action);
             center=m.data.Size*m.data.Height*.5f+offset;
             span=Max(2.86f,center*2.75f);
@@ -140,7 +228,20 @@ internal sealed class Archive
             if(species==CreatureArt.Species.Augur){center=1.59f;span=3.91f;}
             if(species==CreatureArt.Species.Tusk){center=.9f;span=3.28f;}
             if(species==CreatureArt.Species.Scourge){center=1.51f;span=4.66f;}
+            if(species==CreatureArt.Species.Pilgrim){center=.956f;span=2.52f;}
+            if(species==CreatureArt.Species.Husk){center=.92f;span=2.38f;}
+            if(species==CreatureArt.Species.Mire){center=1.05f;span=3.42f;}
+            if(species==CreatureArt.Species.Forester){center=1.69f;span=4.39f;}
+            if(species==CreatureArt.Species.Jackal){center=.91f;span=3.11f;}
+            if(species==CreatureArt.Species.Ram){center=1.25f;span=3.61f;}
+            if(species==CreatureArt.Species.Warden){center=2.46f;span=6.57f;}
             if(fly){center=2.22f;span=4.82f;}
+            if(m.Elite){center*=1.09f;span*=1.13f;}
+            if(preview!=null && species==CreatureArt.Species.Maw)
+            {
+                float widen=m.windup>0?SmoothStep(0,1,m.tell):1-SmoothStep(0,1,InverseLerp(.52f,1,m.strikePhase));
+                span+=5.24f*widen;
+            }
             span*=Max(1,1.51f/camera.aspect);
         }
         if(closeUp)
@@ -168,15 +269,39 @@ internal sealed class Archive
             type.fontSize=size;GUI.color=tint;
             GUI.Label(new Rect(left,y,width,tall),text,type);
         }
-        var meta=index==0?null:studies[index-1].data;
         Text(42,14,gold,"W I Z A R D E R      /      A R C H I V E");
-        Text(top-42,14,gold,index==0?"01     /     HUMAN":(index+1).ToString("D2")+"     /     BESTIARY");
-        Text(top,Min(34,(int)(width*.116f)),white,meta?.Title??"Aurel",47);
+        Text(top-42,14,gold,category);
+        int size=Min(34,(int)(width*.116f));
+        type.fontSize=size;
+        var measured=type.CalcSize(caption).x;
+        Text(top,Min(size,FloorToInt(size*(width-7)/Max(1,measured))),white,caption.text,47);
         GUI.color=new Color(.67f,.491f,.287f,.68f);
         GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);
-        Text(top+75,16,gold,index==0?"Court sorcerer":meta.Health+" HP      /      "+meta.Pace.ToString("0.00")+" m/s");
+        Text(top+75,16,gold,statistics);
         Text(top+109,16,grey,notes[index],100);
-        if(index==0)Text(h-181,15,white,closeUp?"P      Full figure":"P      Portrait");
+        void Timing(float row,string title,float phase,bool releasing)
+        {
+            Text(row,17,gold,title);
+            if(phase<0)return;
+            GUI.color=new Color(.29f,.245f,.186f);
+            GUI.DrawTexture(new Rect(left+4,row+34,width*.78f,2),Texture2D.whiteTexture);
+            GUI.color=releasing?white:gold;
+            GUI.DrawTexture(new Rect(left+4,row+34,width*.78f*phase,2),Texture2D.whiteTexture);
+        }
+        if(index==0)
+        {
+            Timing(h-292,mage.StudyName,mage.StudyProgress,false);
+            Text(h-237,15,white,"V      Change spell");
+            Text(h-209,15,white,"RMB      Preview cast");
+            Text(h-181,15,white,closeUp?"P      Full figure":"P      Portrait");
+        }
+        else
+        {
+            var m=Subject;
+            if(preview!=null)Timing(h-264,preview,m.windup>0?m.tell:1-m.strikePhase,m.attack>0);
+            if(hasVariants)Text(h-209,15,white,"V      Change form");
+            Text(h-181,15,white,"RMB      Preview attack");
+        }
         Text(h-153,15,white,"A   /   D      Browse");
         Text(h-123,15,grey,"Mouse      Rotate and pan");
         Text(h-95,15,grey,"Wheel      Zoom");

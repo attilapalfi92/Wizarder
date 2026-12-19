@@ -5,19 +5,20 @@ using static UnityEngine.Mathf;
 internal sealed class Votive
 {
     const int Cover=Physics.DefaultRaycastLayers & ~(1<<12);
-    const int Clutch=9;
+    const int Clutch=SpellDamage.Brood;
     const float Tau=2*PI;
     static readonly Color flame=new(2.7f,.48f,.034f),aqua=new(.084f,.79f,1.26f),pearl=new(.74f,1.15f,1.41f);
     static readonly Vector3 up=Vector3.up;
     static Vector3 Radial(float t)=>new(Cos(t),0,Sin(t));
     readonly Hunt hunt;
+    readonly Reactions reactions;
     readonly WorldAudio audio;
     readonly SpellMesh light,surface;
     sealed class Moth
     {
         internal Vector3 at,dir,goal;
         internal readonly Vector3[] path=new Vector3[12];
-        internal int step,id;
+        internal int step,id,stroke;
         internal float previous;
         internal Hunt.Mob prey;
         internal float power,born,hit;
@@ -28,7 +29,7 @@ internal sealed class Votive
         internal readonly List<Hunt.Mob> trapped=new();
         internal Vector3 basePoint;
         internal float born,power;
-        internal bool live,popped;
+        internal bool live,popped,marked;
     }
     readonly List<Moth> swarm=new();
     readonly List<Bell> bells=new();
@@ -40,7 +41,7 @@ internal sealed class Votive
     internal float Kick {get;private set;}
     internal Votive(Transform eye,Breakables props,WorldAudio audio)
     {
-        hunt=props.hunt;this.audio=audio;
+        hunt=props.hunt;this.audio=audio;reactions=props.reactions;
         light=new SpellMesh("Arc",eye);surface=new SpellMesh("Vesper",eye);
     }
     static Vector3 Mark(Ray ray,float range)
@@ -61,7 +62,7 @@ internal sealed class Votive
     }
     internal void Cast(int kind,Ray ray,Vector3 feet,Vector3 tip,float power)
     {
-        float now=Time.unscaledTime;
+        float now=SpellClock.Now;
         if(kind==Grimoire.Moths)
         {
             visible.Clear();
@@ -77,11 +78,12 @@ internal sealed class Votive
                 if(!Physics.Linecast(ray.origin,m.Center,Cover))visible.Add(m);
             }
             var goal=Mark(ray,37);
+            int cast=reactions.Stroke();
             for(int j=0;j<Clutch;j++)
             {
                 var s=swarm.Find(a=>!a.live);
                 if(s==null)swarm.Add(s=new Moth());
-                s.live=true;s.id=j;s.power=power;s.step=0;s.hit=-1;s.goal=goal;
+                s.live=true;s.id=j;s.power=power;s.step=0;s.hit=-1;s.goal=goal;s.stroke=cast;
                 s.previous=s.born=now+j*.027f;
                 s.at=Physics.Linecast(ray.origin,tip,Cover)?ray.origin:tip;
                 var side=Vector3.Cross(up,ray.direction).normalized;
@@ -93,6 +95,7 @@ internal sealed class Votive
         var b=bells.Find(a=>!a.live);
         if(b==null)bells.Add(b=new Bell());
         b.basePoint=Basin(ray);b.born=now;b.power=power;b.live=true;b.popped=false;b.trapped.Clear();
+        b.marked=false;
     }
 
     void Wing(Vector3 at,Vector3 dir,float time,float size)
@@ -138,7 +141,8 @@ internal sealed class Votive
             if(Physics.SphereCast(s.at,.073f,s.dir,out var h,travel))
             {
                 s.at=h.point;s.hit=now;
-                hunt.Hit(h.collider,RoundToInt(11*s.power),s.dir);
+                hunt.Hit(h.collider,RoundToInt(SpellDamage.Moths*s.power),s.dir);
+                reactions.Touch(Grimoire.Moths,s.at+h.normal*.055f,s.power,hunt.Owner(h.collider),cast:s.stroke);
                 if(h.rigidbody && !h.rigidbody.isKinematic)Debris.Strike(h.rigidbody,h.point,s.dir*.92f);
                 if(s.id%3==0)audio.Play(WorldAudio.Cue.Chitin,s.at,.45f,1.32f+.05f*s.id);
             }
@@ -201,27 +205,32 @@ internal sealed class Votive
         var center=at+up*(1.28f+rise*1.34f);
         if(t>=.18f && !b.popped)
         {
+            if(!b.marked)
+            {
+                reactions.Touch(Grimoire.Bell,center,b.power,area:3);
+                b.marked=true;
+            }
             if(t<.46f)
                 for(int i=0;i<hunt.Count;i++)
                 {
                     var m=hunt.At(i);
                     if(!m.Alive || !m.root.gameObject.activeSelf || b.trapped.Contains(m) ||
                        (m.Center-center).sqrMagnitude>8.41f || Physics.Linecast(at+up*.53f,m.Center,Cover))continue;
-                    b.trapped.Add(m);hunt.Hit(m.hitbox,RoundToInt(18*b.power),up,.48f);
+                    b.trapped.Add(m);hunt.Hit(m.hitbox,RoundToInt(SpellDamage.Bell*b.power),up,.48f);
                 }
             foreach(var m in b.trapped)
             {
                 if(!m.Alive)continue;
                 if(t<Pop)
                 {
-                    m.stun=Max(m.stun,.19f);
+                    m.Restrain(.19f);
                     m.Lift(Clamp((center.y-m.Center.y)*5+.41f,-3,4.2f));
-                    m.drift=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(center-m.Center,up)*2.8f,4);
+                    m.drift=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(center-m.Center,up)*2.8f,4)*m.ControlFactor;
                 }
                 else
                 {
                     m.Lift(-13);
-                    hunt.Hit(m.hitbox,RoundToInt(81*b.power),Vector3.down);
+                    hunt.Hit(m.hitbox,RoundToInt(SpellDamage.Burst*b.power),Vector3.down);
                 }
             }
             if(t>=Pop)
@@ -276,7 +285,7 @@ internal sealed class Votive
     }
     internal void Tick(int holding,float charge,Ray ray,Vector3 feet,Vector3 tip)
     {
-        float t=Time.unscaledTime;
+        float t=SpellClock.Now;
         intensity=Kick=0;
         if(holding==Grimoire.Bell)
         {

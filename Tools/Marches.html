@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wizarder · The Marches</title>
+<style>
+:root{color-scheme:dark;--iron:#324040;--gold:#e3c08b;--muted:#adbbb8;color:#efe7d5;background:#0c1215;font:15px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -12%,#1c302d 0,transparent 56%);min-height:100vh}
+main{width:min(96vw,1860px);margin:auto;padding:2.3vh 1.6vw}
+button,a{border:0;background:none;color:var(--muted);font:inherit;padding:0;cursor:pointer;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+a:hover,button:hover,button[aria-pressed=true]{color:var(--gold)}
+[hidden]{display:none!important}
+header,footer,.heading,.location,.walk,nav{display:flex;gap:1rem;align-items:center;justify-content:space-between}
+header{padding-bottom:2vh;border-bottom:1px solid var(--iron)}
+header div{font:1.25rem Georgia,serif;letter-spacing:.034em}
+header strong,small,.location{color:var(--gold);font:normal .78rem system-ui;letter-spacing:.17em;text-transform:uppercase}
+header strong{margin-right:1.5em}nav{font-size:.88rem}
+.atlas{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,24vw,435px);gap:2vw;margin-top:2.5vh}
+#scene{aspect-ratio:8/5;position:relative;background:#081013;outline:1px solid var(--iron);display:grid;place-items:center}
+#scene>a,#scene img,#wipe{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+#wipe{clip-path:inset(0 0 0 var(--divider,50%));pointer-events:none}
+#bar{position:absolute;top:0;bottom:0;left:var(--divider,50%);border-left:1px solid var(--gold);pointer-events:none}
+#missing{max-width:28em;text-align:center;padding:2em;line-height:1.7}
+.heading{margin-top:1.7vh;flex-wrap:wrap}h1{font:normal clamp(24px,2.24vw,42px) Georgia,serif;margin:0}
+.walk button{padding:.45rem .8rem;border:1px solid var(--iron);font-size:1.22rem;line-height:1}
+#number{font-size:.86rem;font-variant-numeric:tabular-nums;color:var(--gold)}
+p{color:var(--muted);line-height:1.5;margin:.52rem 0}
+.location{margin-bottom:.9rem}
+#map{position:relative;aspect-ratio:1;border:1px solid var(--iron);background:#101619}
+#map img{display:block;width:100%;height:100%}
+#sight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#map:after{content:"";position:absolute;inset:0;background-image:linear-gradient(#e9d5a60c 1px,transparent 1px),linear-gradient(90deg,#e9d5a60c 1px,transparent 1px);background-size:12.5% 12.5%;pointer-events:none}
+.pin{position:absolute;min-width:22px;min-height:22px;width:6.7%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#0e191bef;font-size:.79rem;border:1px solid #b69f7b;color:#f3e5cc}
+.pin:hover,.pin[aria-pressed=true]{color:#0b1517;background:var(--gold);box-shadow:0 0 0 3px #0d191c,0 0 0 4px #e3c08b88;z-index:1}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:.54rem;margin-top:1.06rem}
+#places button{font-size:.9rem;display:flex;align-items:center;text-align:left;gap:.52rem}
+#places button span{font-variant-numeric:tabular-nums;color:#98876d;font-size:.75rem}
+#sound{border-top:1px solid var(--iron);margin-top:1.47rem;padding-top:1.1rem}
+#sound label{color:var(--muted);font-size:.92rem}
+#sound small{margin-right:1rem}
+#ambience{display:block;width:100%;height:39px;margin-top:.71rem}
+#frames{display:flex;gap:11px;margin-top:1.4vh;flex-wrap:wrap}
+#frames button{text-align:left;font-size:.83rem}
+#frames img{display:block;aspect-ratio:8/5;object-fit:cover;width:clamp(82px,8vw,132px);margin-bottom:.38rem;opacity:.73}
+#frames button[aria-pressed=true] img,#frames button:hover img{outline:1px solid var(--gold);opacity:1}
+#compare{display:flex;align-items:center;gap:1rem;color:var(--gold);font-size:.9rem;margin:1rem 0}
+#split{flex:1;accent-color:var(--gold)}
+footer{border-top:1px solid var(--iron);color:var(--muted);margin-top:1.7rem;padding-top:1rem;font-size:.86rem}
+@media(max-width:1000px){.atlas{grid-template-columns:1fr;gap:1.5em}aside{display:grid;grid-template-columns:1fr 1fr;gap:1em}.location{grid-column:span 2;margin:0}
+#places{margin:0}#sound{grid-column:span 2;margin-top:.27rem}header,footer{flex-wrap:wrap}#scene{margin-top:.55rem}main{width:96vw}}
+@media(max-width:630px){main{width:95vw}header,footer,nav,.walk,.heading{gap:.67em}.atlas{margin-top:1em}
+aside{grid-template-columns:1fr}.location,#sound{grid-column:auto}#places{gap:.86rem}.walk button{padding:.29rem .47rem}.walk{gap:.42rem}
+#number{font-size:.8rem}#map{width:min(98%,400px);margin:auto}#frames{gap:.49rem}}
+</style>
+<main>
+<header><div><strong>Wizarder</strong>The Marches</div>
+<nav><a href="NightWatch.html">The night watch</a><a href="Movement.html">Movement</a><a id="full">Full resolution ↗</a></nav></header>
+<div class="atlas">
+<section>
+ <div id="scene">
+  <p id="missing" hidden>Generate this view with the Windows player’s <code id="command">-batchmode -realmCheck</code> option.</p>
+  <a id="link"><img id="picture" alt=""></a>
+  <img id="wipe" hidden alt="The aligned Lens"><span id="bar" hidden></span>
+ </div>
+ <label id="compare" hidden>Before<input id="split" type="range" min="0" max="100" value="50" aria-label="Compare the Lens before and after alignment">Aligned</label>
+ <div class="heading"><h1 aria-live="polite"></h1><div class="walk">
+  <button id="back" aria-label="Previous view">←</button><span id="number"></span><button id="next" aria-label="Next view">→</button>
+ </div></div>
+ <p id="caption" aria-live="polite"></p><div id="frames" aria-label="Nearby views"></div>
+</section>
+<aside>
+ <div class="location"><span>Orra · field guide</span><span>↑ North</span></div>
+ <div id="map" role="group" aria-label="Choose a region">
+  <img id="relief" alt="Terrain, water and paths of the Marches">
+  <svg id="sight" viewBox="0 0 718 718" aria-hidden="true">
+   <g id="bearing" stroke="#ffe2a8" fill="#ffe2a8">
+    <path d="M0 0 L-49 -52 A71.4 71.4 0 0 1 49 -52 Z" fill-opacity=".26" stroke-opacity=".7" stroke-width="1.8"/>
+    <path d="M-9 -51 L0 -66 9 -51 0 -56 Z" stroke="#131a1b" stroke-width="1.5"/>
+    <circle r="7" stroke="#161911" stroke-width="3"/>
+   </g>
+  </svg>
+ </div>
+ <div id="places"></div>
+ <div id="sound">
+  <label for="ambience"><small>Listen</small><span id="bed"></span></label>
+  <audio id="ambience" preload="none" controls loop aria-labelledby="bed"></audio>
+ </div>
+</aside>
+</div>
+<footer><span>Use the arrow keys or select a place on the chart.</span><span id="source">Windows player · shoulder camera</span></footer>
+</main>
+<script>
+const zones=[
+ ['Orra Downs',0,-19,
+  ['Downs','South gate','A single spell, a road under starlight and a skeleton with a blade. Follow the cross trail west to the graves or east into Amber Vale.',1,-24,187]],
+ ['Western Graves',-58,-71,
+  ['Graves','Headstones','The Sexton guards the burial ground. A broken tower can bring down its neighbour.',-38,-51,225]],
+ ['Amber Vale',58,-86,
+  ['Vale','Aqueduct','Walk below the aqueduct. Its piers carry the arches overhead.',51,-89,176]],
+ ['Lanternglass Fen',-194,-107,
+  ['Fen','Towpath','Keep to the raised banks or wade out into the shallows. Look for lanterns above the cypress trees.',-179,-94,234],
+  ['Pool','Flooded inlet','Water reflects the shore. A footfall sends ripples through the lily pads.',-187,-110,211],
+  ['Scald','Boiling water','Aim Ember Lance into the shallows. The pool supplies the water for Scald, a cloud of steam that staggers nearby enemies.',-187,-110,188],
+  ['FenWater','Drowned bell','The tilted spire marks the far side of the territory of the Mother of Reeds.',-205,-116,262]],
+ ['Firwood',191,-99,
+  ['Grove','Silver firs','The road disappears into the lower branches. A severed trunk carries its crown to the ground.',171,-89,126],
+  ['Firwood','Copper branches','Votive lights hang from the arch beyond the Hollow Forester.',201,-108,109]],
+ ['Dark Pass',-18,-185,
+  ['Abyss','The rift','The stars bend around a dark opening above the southern pass.',-42,-186,200]],
+ ['Sun Court',0,-315,
+  ['Censers','Processional','Sparks lift from the braziers along the avenue. A gust bends the flames. A cut through the stone stand puts them out.',-4.1,-276,197],
+  ['Court','Totality','A second sky opens over the old sandstone observatory.',0,-281,166],
+  ['HighVerge','Fossil gallery','Look back from the shoulder south of Sun Court. An immense rib cage lies half buried in the sand between the columns and the firs.',24,-420,18]],
+ ['Saffron Sea',-205,-358,
+  ['Desert','Red cliffs','The lee of the dunes hides the first approach to the obelisks.',-169,-341,236],
+  ['Dunes','Sun cradle','A stone wheel sinks into the sand at the foot of the twin monuments.',-232,-380,221]],
+ ["Saint’s Meadow",184,-348,
+  ['Meadow','First light','The eastern trail winds down through the wildflowers to a long view of the Crown Range.',163,-325,140],
+  ['Alps','Rose window','The remains of an alpine chapel frame the snow line. Look up between the copper roofs.',205,-379,138]],
+ ['West Signal',-255,-491,
+  ['WestSignal','Broken crescent','Climb the spur above the dunes. Stand beneath the hanging lantern and cast a spell to light the west signal and earn experience.',-233,-448,207]],
+ ['East Signal',244,-515,
+  ['EastSignal','Sighting wheel','East of the pass, an intact wheel stands above a vaulted signal house. The route runs straight into the chamber.',212,-488,120],
+  ['Chime','Water echo','A Springbolt lights the vault blue. The brass bell still rings after the water has settled.',237,-508,135],
+  ['EastLamp','Fire in the glass','Try a fire spell beneath the lantern. The glass turns red and holds its colour when you rest at a hearth.',244,-491,180]],
+ ['Crown Pass',108,-495,
+  ['Ascent','Tree line','Follow the last silver firs past the exposed granite shoulders.',132,-474,202],
+  ['Pass','East sentinel','Beyond the sentinel, the high paths from the desert and meadow meet.',100,-519,232]],
+ ['Starfall',8,-562,
+  ['Starfall','The saddle','The last camp overlooks the snowy approach to the Keeper of the Lens.',5,-565,192],
+  ['SignalAurora','Aurora','The two lanterns paint the sky above the Keeper. Here the eastern tower holds fire and the western tower holds gravity.',-12,-591,180],
+  ['Tracks','Bootprints','The planted foot leaves an impression in the snow as the wizard breaks into a sprint.',-12,-632,334]],
+ ['The Last Lens',-12,-648,
+  ['Table','Sighting table','A scale set into the terrace points to the four arms of the observatory.',-10,-640,195],
+  ['Lookout','The cornice','Walk past the table to the edge of the glacier. Look north through the turning rings to see the valley below the four towers.',-11,-677,2],
+  ['Lens','Before alignment','The suspended circles turn independently over the small instrument on the floor.',-12,-618,180],
+  ['Aligned','After alignment','Move the divider to compare the dormant mechanism with the four sighting rings in register.',-12,-618,180]]
+]
+const views=zones.flatMap(([place,x,z,...photos],zone)=>photos.map(([id,label,note,px,pz,yaw])=>({id,label,note,place,zone,px,pz,yaw})))
+const $=id=>document.getElementById(id)
+const fromSignals=id=>id==='SignalAurora'||id==='EastLamp'
+const path=(id,small=false)=>'../Logs/'+(small?'Preview/':'')+(fromSignals(id)?'':'Realm')+id+'.png'
+const beds=[
+  ['Cirque','Wind across the range'],['Boughs','Calls above the firs'],
+  ['Pond','Water and reed frogs'],['Scour','Blowing sand']
+]
+const sounds=[0,0,1,2,1,0,3,3,0,0,0,0,0,0]
+let currentBed=-1
+function listen(zone){
+  if(currentBed===sounds[zone])return
+  currentBed=sounds[zone]
+  const [id,title]=beds[currentBed],audio=$('ambience')
+  const resume=audio.paused===false
+  $('bed').textContent=title
+  audio.src='../Assets/Resources/Audio/'+id+'.wav'
+  if(resume)audio.play().catch(()=>{})
+}
+function read(img,id,ok=()=>{},missing=()=>{}){
+  img.hidden=true
+  img.onload=()=>{img.hidden=false;ok(img)}
+  img.onerror=()=>{img.onerror=()=>{img.hidden=true;missing()};img.src=path(id,true)}
+  img.src=path(id)
+}
+read($('relief'),'Chart')
+let active=0
+const buttons=[]
+zones.forEach(([place,x,z],zone)=>{
+  let tag=String(zone+1).padStart(2,'0')
+  let marker=document.createElement('button'),choice=document.createElement('button')
+  marker.className='pin'
+  marker.textContent=zone+1
+  marker.style.left=((x+359)*100/718)+'%'
+  marker.style.top=((22-z)*100/718)+'%'
+  marker.title=place
+  marker.setAttribute('aria-label',place)
+  choice.innerHTML='<span>'+tag+'</span>'+place
+  marker.onclick=choice.onclick=()=>visit(views.findIndex(v=>v.zone===zone))
+  $('map').append(marker)
+  $('places').append(choice)
+  buttons.push([marker,choice])
+})
+function compare(on){
+  $('wipe').hidden=$('bar').hidden=$('compare').hidden=!on
+}
+function visit(index){
+  active=(index+views.length)%views.length
+  const view=views[active]
+  const facing=['N','NE','E','SE','S','SW','W','NW'][Math.round(view.yaw/45)%8]
+  $('bearing').setAttribute('transform','translate('+(359+view.px)+' '+(22-view.pz)+') rotate('+view.yaw+')')
+  listen(view.zone)
+  if(location.hash!=='#'+view.id)location.replace('#'+view.id)
+  $('number').textContent=(active+1)+' / '+views.length
+  document.querySelector('h1').textContent=view.place
+  $('caption').textContent=view.note
+  $('command').textContent=fromSignals(view.id)?'-batchmode -signalCheck':'-batchmode -realmCheck'
+  $('missing').hidden=true
+  $('link').hidden=false
+  $('full').hidden=false
+  compare(false)
+  $('picture').alt=view.place+' · '+view.label
+  read($('picture'),view.id==='Aligned'?'Lens':view.id,img=>{
+    if(view.id!=='Aligned'||$('compare').hidden)$('full').href=$('link').href=img.src
+    $('source').textContent='Windows player · '+img.naturalWidth+' × '+img.naturalHeight+' · Facing '+facing
+  },()=>{$('missing').hidden=false;$('link').hidden=$('full').hidden=true})
+  if(view.id==='Aligned'){
+    read($('wipe'),'Aligned',img=>{
+      if(views[active]!==view){img.hidden=true;return}
+      compare(true)
+      $('full').href=$('link').href=img.src
+    })
+  }
+  buttons.forEach((pair,i)=>pair.forEach(b=>b.setAttribute('aria-pressed',i===view.zone)))
+  $('frames').replaceChildren()
+  views.forEach(({zone,id,label},i)=>{
+    if(zone!==view.zone)return
+    let button=document.createElement('button')
+    const thumb=document.createElement('img')
+    thumb.alt=''
+    read(thumb,id)
+    button.setAttribute('aria-pressed',i===active)
+    button.append(thumb,label)
+    button.onclick=()=>visit(i)
+    $('frames').append(button)
+  })
+}
+$('split').oninput=()=>{$('scene').style.setProperty('--divider',$('split').value+'%')}
+$('back').onclick=()=>visit(active-1)
+$('next').onclick=()=>visit(active+1)
+window.addEventListener('keydown',e=>{
+  if(e.target===$('split')||e.target===$('ambience')||e.altKey||e.ctrlKey||e.metaKey)return
+  const next={ArrowLeft:active-1,ArrowRight:active+1,Home:0,End:views.length-1}[e.key]
+  if(!Number.isInteger(next))return
+  e.preventDefault()
+  visit(next)
+})
+window.addEventListener('hashchange',()=>{
+  const at=views.findIndex(v=>'#'+v.id===location.hash)
+  if(at>=0&&at!==active)visit(at)
+})
+let initial=views.findIndex(v=>v.id===location.hash.slice(1))
+visit(initial<0?views.findIndex(v=>v.id==='Meadow'):initial)
+</script>
+</html>
