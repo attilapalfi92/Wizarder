@@ -43,6 +43,7 @@ internal sealed partial class Archive
     void FramePortrait(bool enabled)
     {
         closeUp=enabled;
+        camera.fieldOfView=enabled?16:36;
         mage.StaffVisible=!enabled;
     }
     int index;
@@ -248,9 +249,12 @@ internal sealed partial class Archive
         }
         if(closeUp)
         {
-            span=.39f*Max(1,1.25f/camera.aspect)/zoom;
+            span=.366f*Max(1,1.25f/camera.aspect)/zoom;
             var focus=mage.PortraitCenter+new Vector3(0,height*span,0);
-            float range=span/(2*Tan(camera.fieldOfView*Deg2Rad*.5f))+.05f;
+            // Keep a portrait distance, even when zooming in to study
+            // the eyes. Changing focal length preserves the projection.
+            const float range=1.41f;
+            camera.fieldOfView=2*Atan(span/(2*range))*Rad2Deg;
             camera.transform.SetPositionAndRotation(focus+Vector3.forward*range,Quaternion.Euler(0,180-Atan(.186f*camera.aspect*Tan(camera.fieldOfView*Deg2Rad*.5f))*Rad2Deg,0));
             return;
         }

@@ -90,6 +90,7 @@ internal sealed partial class Archive
     internal void ReviewObject(ReviewStudy[] items,int i)
     {
         if(!ObjectOpen)Hide();
+        FramePortrait(false);
         ClearModel();
         catalogue=items;
         objectIndex=(i+items.Length)%items.Length;

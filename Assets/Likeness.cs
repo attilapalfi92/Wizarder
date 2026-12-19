@@ -42,11 +42,11 @@ internal sealed class Likeness
     {
         static float Bump(float x)=>Exp(-x*x);
         float side=Abs(a),front=Cos(a);
-        float baseWidth=SmoothStep(0,1,InverseLerp(.031f,-.094f,y));
-        float upper=SmoothStep(0,1,InverseLerp(.007f,.079f,y));
-        float width=.058f+.036f*baseWidth+.006f*upper;
-        float back=-.095f-.038f*baseWidth-.009f*upper;
-        float throat=.019f+.002f*Bump((y+.016f)*39)+.005f*baseWidth;
+        float baseWidth=SmoothStep(0,1,InverseLerp(.003f,-.09f,y));
+        float upper=SmoothStep(0,1,InverseLerp(.009f,.084f,y));
+        float width=.0555f+.033f*baseWidth+.0041f*upper;
+        float back=-.094f-.036f*baseWidth-.008f*upper;
+        float throat=.017f+.002f*Bump((y+.016f)*39)+.005f*baseWidth;
         float axis=(back+throat)*.5f;
         float band=side-(1.21f+5.82f*y);
         float ridge=.0057f*Bump(band/.223f)-.0032f*Bump((band-.302f)/.19f);
@@ -75,6 +75,8 @@ internal sealed class Likeness
         var normals=mesh.normals;
         var uv=mesh.uv2;
         var weights=new BoneWeight[points.Length];
+        var pigment=fitted?(Vector3[])points.Clone():null;
+        if(fitted)PortraitAnatomy.Face(points,normals,uv);
         for(int i=0;i<points.Length;i++)
         {
             var p=points[i];
@@ -85,7 +87,7 @@ internal sealed class Likeness
                 if(uv[i].x>.5f && uv[i].y<.184f)
                 {
                     float a=((2048*uv[i].x-1040)/494-1)*PI;
-                    points[i]=Neck(a,p.y);
+                    pigment[i]=points[i]=Neck(a,p.y);
                     normals[i]=NeckNormal(a,p.y);
                     baseWeight=SmoothStep(0,1,InverseLerp(.052f,-.033f,p.y));
                 }
@@ -108,7 +110,8 @@ internal sealed class Likeness
         mesh.normals=normals;
         // The skinner bakes root scale into POSITION. Keep the measured
         // orbital and neck coordinates for the eyelid and pigment shaders.
-        if(fitted)mesh.SetUVs(2,points);
+        if(fitted)mesh.SetUVs(2,pigment);
+        mesh.RecalculateBounds();
         mesh.bindposes=new[]{Matrix4x4.identity,head.parent.worldToLocalMatrix*head.localToWorldMatrix};
         mesh.boneWeights=weights;
         return mesh;
@@ -136,8 +139,8 @@ internal sealed class Likeness
         filter=BindHead(subject,field,skin,true);
         this.field=filter.sharedMesh;
         this.portrait=Fit(portrait,joint,true);
-        crop=Resources.Load<Mesh>("PortraitLocal/Crop");
-        groom=Resources.Load<Mesh>("PortraitLocal/Groom");
+        crop=PortraitAnatomy.Hair(Resources.Load<Mesh>("PortraitLocal/Crop"),false);
+        groom=PortraitAnatomy.Hair(Resources.Load<Mesh>("PortraitLocal/Groom"),true);
         if(!crop || !groom)return;
         var hair=new GameObject("Sweep and beard");
         hair.transform.SetParent(joint,false);

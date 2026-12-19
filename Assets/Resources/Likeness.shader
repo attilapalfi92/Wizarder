@@ -50,7 +50,7 @@ Shader "Wizarder/Likeness"
        float rim=lerp(crease,3+20*span,t);
        float fold=smoothstep(crease-18,crease+2,y);
        float coverage=1-smoothstep(rim-1,rim+2,y);
-       float3 lid=float3(.503,.271,.198)*(.73+.24*span+.13*smoothstep(crease,rim+1,y));
+       float3 lid=float3(.428,.209,.149)*(.73+.24*span+.13*smoothstep(crease,rim+1,y));
        float shade=exp(-abs(y-rim+2)*.19);
        lid*=1-.38*shade;
        float3 wet=lerp(pigment,lid,fold*coverage);
@@ -184,7 +184,7 @@ Shader "Wizarder/Likeness"
        if(_Blink>0 && socket>.014)
            base=Blink(base,Orbit(q),_Blink);
        float skin=smoothstep(.065,.41,base.r);
-       light=lerp(light,fill+.78*key,.55*socket);
+       light=lerp(light,fill+.78*key,.55*socket*(1-.95*_Blink));
        // Cool shadows still carry a little red from scattering under the skin.
        base*=lerp(1,float3(1.047,.982,1.01),skin);
        float3 c=base*(light+float3(.12,.054,.036)*(1-nl)*skin);
