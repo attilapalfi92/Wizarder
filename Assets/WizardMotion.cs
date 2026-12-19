@@ -76,7 +76,9 @@ internal sealed partial class Wizard
             }
             weights[n]=w;
         }
+        if(i==1)OpenGlove(mesh);
         BindSkin(mesh,elbow,elbow,bones,weights,new Bounds(Vector3.down*.21f,Vector3.one*.54f));
+        if(i==1)restGlove=elbow.GetComponent<SkinnedMeshRenderer>();
     }
 
     void BindCoat()
@@ -120,7 +122,9 @@ internal sealed partial class Wizard
                 boneIndex2=3+side,weight2=drape*(1-front)*(1-tail),
                 boneIndex3=5+side,weight3=drape*(1-front)*tail};
         }
+        SeatedTrain(mesh);
         BindSkin(mesh,skirt,root,bones,weights,new Bounds(Vector3.up*.9f,new Vector3(2.08f,1.88f,2.08f)));
+        restCoat=skirt.GetComponent<SkinnedMeshRenderer>();
     }
 
     void Drape(float settle)

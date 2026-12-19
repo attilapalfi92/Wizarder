@@ -40,6 +40,8 @@ internal sealed partial class Wizard
     internal Vector3 Shaft=>focus.forward;
     public void ResetPose()
     {
+        Meditation=0;
+        LeaveLotus();
         studyTime=-1;studyReleases=0;
         Cut=-1;CutProgress=AttackWeight=0;JoinedCut=false;
         previousStroke=default;ClearThread();
@@ -52,7 +54,7 @@ internal sealed partial class Wizard
     {
         get
         {
-            if(gait.fall>.1f)return -1;
+            if(Meditation>0 || gait.fall>.1f)return -1;
             if(bound.active)return bound.phase<.82f?-1:bound.lead;
             if(gait.settling)
             {
@@ -433,6 +435,11 @@ internal sealed partial class Wizard
 
     public void Pose(Vector3 at,float yaw,float charge,float elapsed,bool visible,int spell,float pitch,Transform eye=null,int released=-1)
     {
+        if(lotusActive)
+        {
+            if(Meditation<=0)LeaveLotus();
+            else focus.localPosition=Vector3.down*Palm;
+        }
         root.gameObject.SetActive(visible);
         if(!visible && eye==null){ClearThread();return;}
         bool near=eye==null || (eye.position-head.position).sqrMagnitude<1.7f;
@@ -598,6 +605,12 @@ internal sealed partial class Wizard
         pointer.localRotation=Quaternion.Euler(-5*point,0,Lerp(46*close,-9,point));
         pointerTip.localRotation=Quaternion.Euler(0,0,Lerp(29*close,-3,point));
         thumb.localRotation=Quaternion.Euler(19*close-7*point,-21*close,9*close);
+        if(Meditation>0)
+        {
+            Lotus(near,eye!=null);
+            ClearThread();
+            return;
+        }
         Trace(cue,motionStep,visible?eye:null);
     }
 }
