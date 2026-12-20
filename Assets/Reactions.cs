@@ -35,12 +35,12 @@ internal sealed partial class Reactions
         }
     }
     internal static readonly Pair[] Pairs={
-        new(Water,Fire,"Scald",4.6f,"Steam erupts, staggering a crowd and driving it away.",47),
-        new(Water,Wind,"Whiteout",4.3f,"A freezing squall slows the pack for 3.4 seconds.",36),
-        new(Water,Gravity,"Undertow",5.6f,"A whirlpool drags enemies to its centre and chills them.",10,4,.23f),
-        new(Fire,Wind,"Firestorm",4.4f,"A column of fire burns three times as it spins enemies inward.",21,3,.35f),
-        new(Fire,Gravity,"Red Star",4.9f,"Embers draw foes in, then explode after half a second.",12,2,.54f,66),
-        new(Wind,Gravity,"Upheaval",4.7f,"A pressure wave lifts foes and slams them back down.",21,2,.63f,35)
+        new(Water,Fire,"Scald",4.6f,"Steam staggers enemies and drives them back. The heat can crack thick ice.",47),
+        new(Water,Wind,"Whiteout",4.3f,"A squall slows foes for 3.4 seconds and shatters glass.",36),
+        new(Water,Gravity,"Undertow",5.6f,"A whirlpool chills foes and pulls them in. The current tears at timber and leaves.",10,4,.23f),
+        new(Fire,Wind,"Firestorm",4.4f,"Fire pulls foes inward and burns three times. It sets wood and leaves alight.",21,3,.35f),
+        new(Fire,Gravity,"Red Star",4.9f,"Embers draw foes in, then explode after half a second. The blast shatters ice and glass.",12,2,.54f,66),
+        new(Wind,Gravity,"Upheaval",4.7f,"A wave lifts foes and slams them down. The impact can split rock and masonry.",21,2,.63f,35)
     };
     internal static int Match(int a,int b)
     {
@@ -57,13 +57,51 @@ internal sealed partial class Reactions
         internal Hunt.Mob target;
         internal int school,schools,stroke;
         internal float time,power;
-        internal Vector3 point;
+        internal Vector3 point,normal;
+        internal Collider surface;
         internal bool live;
+        Transform carrier;
+        Mesh shape;
+        Vector3 local,localNormal;
+
+        // A rune struck into a moving door, a barrel or a drawbridge
+        // travels with the wood. A destroyed or recycled carrier leaves
+        // the rune at its last point in space, like a defeated creature.
+        internal void Bind(Collider hit,Vector3 face)
+        {
+            normal=face;
+            surface=hit;
+            carrier=null;
+            shape=null;
+            if(!hit || !hit.enabled || !hit.gameObject.activeInHierarchy)return;
+            carrier=hit.transform;
+            if(hit is MeshCollider mesh)shape=mesh.sharedMesh;
+            local=carrier.InverseTransformPoint(point);
+            localNormal=carrier.localToWorldMatrix.transpose.MultiplyVector(face);
+        }
+        internal void Clear()
+        {
+            live=false;
+            target=null;
+            surface=null;
+            carrier=null;
+            shape=null;
+        }
         internal Vector3 At
         {
             get
             {
                 if(target!=null && target.Alive)point=target.Center;
+                else if(carrier)
+                {
+                    if(!surface || !surface.enabled || !surface.gameObject.activeInHierarchy ||
+                        surface is MeshCollider mesh && mesh.sharedMesh!=shape)Bind(null,normal);
+                    else
+                    {
+                        point=carrier.TransformPoint(local);
+                        normal=carrier.worldToLocalMatrix.transpose.MultiplyVector(localNormal).normalized;
+                    }
+                }
                 return point;
             }
         }
@@ -102,7 +140,21 @@ internal sealed partial class Reactions
     static bool Blocked(Vector3 a,Vector3 b)=>
         Physics.Linecast(a,b,Scenery,QueryTriggerInteraction.Ignore);
 
-    internal void Touch(int spell,Vector3 point,float power,Hunt.Mob mob=null,float area=0,int cast=0)
+    // A shallow moulding or an icicle can rise between two marks on
+    // the same side of one surface. In that case try a path across the
+    // relief. Check all three legs. A wall must still keep a mark on the
+    // inside separate from one outside, even on a shared collider.
+    internal static bool Connected(Vector3 a,Vector3 b,Collider first,Collider second,
+        Vector3 fromNormal,Vector3 toNormal)
+    {
+        if(!Physics.Linecast(a,b,out var hit,Scenery,QueryTriggerInteraction.Ignore))return true;
+        if(!first || first!=second || hit.collider!=first || Vector3.Dot(fromNormal,toNormal)<.08f)return false;
+        var lift=(fromNormal+toNormal).normalized*.307f;
+        return !Blocked(a,a+lift) && !Blocked(b,b+lift) && !Blocked(a+lift,b+lift);
+    }
+
+    internal void Touch(int spell,Vector3 point,float power,Hunt.Mob mob=null,float area=0,int cast=0,
+        Collider surface=null,Vector3 normal=default)
     {
         if(!Enabled)return;
         if(cast==0)cast=Stroke();
@@ -118,8 +170,10 @@ internal sealed partial class Reactions
             if(!mark.live || now-mark.time>Lifetime)continue;
             bool attached=mob!=null && mark.target==mob;
             float range=Max(3.15f,area);
-            float d=attached?0:(mark.At-point).sqrMagnitude;
-            if(!attached && (d>range*range || Blocked(point,mark.At)))continue;
+            Vector3 other=attached?point:mark.At;
+            float d=(other-point).sqrMagnitude;
+            if(!attached && (d>range*range || !Connected(point,other,
+                surface,mark.surface,normal,mark.normal)))continue;
             if(mark.stroke==cast)
             {
                 // An expanding ring may reach another rune after initially
@@ -169,6 +223,7 @@ internal sealed partial class Reactions
         best.school=school;best.schools=mask;best.live=true;best.power=power;
         best.point=point;best.time=now;best.stroke=cast;
         best.target=mob??(best.target is {Alive:true}?best.target:null);
+        best.Bind(best.target==null?surface:null,normal);
     }
 
     internal static int Depth(int mask)
@@ -191,6 +246,7 @@ internal sealed partial class Reactions
     }
     void Pulse(Burst b)
     {
+        using var sample=FieldAllocations.Pulse(b.id);
         var pair=Pairs[b.id];
         float radius=pair.range+(b.depth-2)*.58f;
         int pulse=b.pulse++;
@@ -232,7 +288,7 @@ internal sealed partial class Reactions
         // Scenery shares pulse timings and the depth bonus of the chain.
         bool pull=b.id is Tide or Spiral || b.id==Nova && pulse==0;
         var thrust=b.id==Rift && pulse>0?Vector3.down:Vector3.up*.74f;
-        world?.Burst(b.at,thrust,radius,new SpellLoad(-1,damage),inward:pull);
+        world?.Burst(b.at,thrust,radius,new SpellLoad(-1,damage,reaction:b.id),inward:pull);
     }
     internal void Tick()
     {
@@ -241,7 +297,7 @@ internal sealed partial class Reactions
         {
             if(!mark.live)continue;
             float age=Time.time-mark.time;
-            if(age>=Lifetime){mark.live=false;mark.target=null;continue;}
+            if(age>=Lifetime){mark.Clear();continue;}
             DrawMark(mark,age);
         }
         foreach(var b in bursts)
@@ -250,14 +306,14 @@ internal sealed partial class Reactions
             b.age+=Time.deltaTime;
             while(b.age>=Pairs[b.id].Due(b.pulse))Pulse(b);
             if(b.age>=1.57f){b.live=false;continue;}
-            DrawBurst(b);
+            using(FieldAllocations.Burst(b.id))DrawBurst(b);
         }
         Flush();
     }
     void Flush(){light.Flush();ice.Flush();veil.Flush();}
     internal void Clear()
     {
-        foreach(var mark in marks){mark.live=false;mark.target=null;}
+        foreach(var mark in marks){mark.Clear();}
         foreach(var b in bursts)b.live=false;
         Events=0;
         Flush();

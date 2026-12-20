@@ -6,7 +6,7 @@ using static HuntingArt.Form;
 // and its damage test. Sweep the interval even at a low frame rate.
 internal partial struct HuntingArt
 {
-    internal bool Signature=>form is Refrain or Whirlpool or Arpeggio or Glassburst or Growth or Scales;
+    internal bool Signature=>form is Refrain or Whirlpool or Arpeggio or Glassburst or Growth or Scales or Blackfeather;
     internal Vector3 Across=>Vector3.Cross(Vector3.up,heading);
     internal int Bells=>harder?7:5;
     internal float BellRadius=>harder?1.98f:1.74f;
@@ -64,6 +64,15 @@ internal partial struct HuntingArt
 
     internal void Voice(WorldAudio audio,float previous,float phase)
     {
+        if(form==Blackfeather)
+        {
+            if(previous<SweepStart && phase>=SweepStart)
+            {
+                audio.Play(WorldAudio.Cue.Rustle,launch,.94f,1.22f);
+                audio.Play(WorldAudio.Cue.Chitin,launch,.76f,harder?1.32f:1.07f);
+            }
+            return;
+        }
         if(form==Growth)
         {
             for(int i=0;i<Rings;i++)

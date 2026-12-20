@@ -5,6 +5,8 @@ using Fabric=SpellLoad.Material;
 
 internal static partial class Eastreach
 {
+    // The inlet pier stops short of the wheel's stationary axle bearing.
+    internal static float LiftPierZ(int i)=>i==2?21.08f:8.08f+i*6.96f;
     sealed partial class Builder
     {
         partial void Lifts()
@@ -213,14 +215,39 @@ internal static partial class Eastreach
             Gutter(cross-1.51f,cross+1.51f,1.243f,1.243f,true);
             Gutter(cross+1.51f,21.17f,1.143f,1.143f);
             flume.Block(Bed(0,.627f,NoriaDrive.Inlet),new(6,.61f,.213f),Bone);
-            for(int i=0;i<3;i++)
-            {
-                float z=8.08f+i*6.96f;
-                flume.Block(new(0,-7.97f,z),new(2.59f,15.34f,2.01f),Brick,.57f);
-                foreach(int s in new[]{-1,1})
-                    flume.Rib(new(0,-4.03f,z),new(0,-.33f,z+s*3.14f),.69f,.432f,Ochre,8);
-            }
             var tray=Install(flume,NoriaDrive.Flume,at+U*10.03f,face,6,tower);
+            var piers=new Section[3];
+            for(int i=0;i<piers.Length;i++)
+            {
+                float z=LiftPierZ(i);
+                var basePoint=at+face*F*z;
+                // One deep rigid body for the bank and the trough would
+                // eject both dry feet when the buried course was severed.
+                // Bed each pier just below its own nine ground samples.
+                float lowest=float.PositiveInfinity,highest=float.NegativeInfinity;
+                for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)
+                {
+                    var here=basePoint+face*new Vector3(a*1.32f,0,b*1.03f);
+                    float floor=Marches.Height(here.x,here.z)-at.y;
+                    lowest=Min(lowest,floor);highest=Max(highest,floor);
+                }
+                float foot=lowest-.217f,crown=10.03f+Bed(0,-.405f,NoriaDrive.Axle-z).y;
+                var pier=new Masonry();
+                pier.Block(U*((foot+crown)*.5f),new(2.59f,crown-foot,2.01f),Brick,.626f);
+                float shoe=highest+.22f;
+                pier.Block(U*((foot+shoe)*.5f),new(2.638f,shoe-foot,2.062f),Clay,.956f);
+                pier.Block(U*shoe,new(2.58f,.146f,2.04f),Bone,.986f);
+                pier.Block(U*(crown-.486f),new(2.32f,.442f,1.91f),Ochre,1.147f);
+                pier.Block(U*(crown-.226f),new(2.66f,.094f,1.968f),Turquoise);
+                pier.Block(U*(crown-.103f),new(2.77f,.195f,2.051f),Bone);
+                foreach(int s in new[]{-1,1})
+                {
+                    float reach=s*(i==2 && s>0?2.16f:2.77f);
+                    pier.Rib(U*(crown-3.39f),new(0,crown+reach*NoriaDrive.Pitch-.252f,reach),.69f,.432f,Ochre,8);
+                }
+                piers[i]=Install(pier,NoriaDrive.Pier,basePoint,face,5);
+            }
+            props.buildings.CarryBetween(tray,2,piers);
             NoriaDrive.Fit(assembly,tray,bearings[0],props);
             KeeperStair(at,face,tray);
         }

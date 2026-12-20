@@ -43,6 +43,33 @@ void SnowFaces(float3 p,float3 geometric,float3 rockUV,float3 du,float3 dv,
     }
 }
 
+// A pair of iron runners creases the crust. Past the straight section
+// beneath each hull the grooves arc back and disappear in windblown snow.
+// A ground scar replaces these lines with the cut material as usual.
+void RunnerPair(float2 relative,float2 trail,float halfAxle,float turn,
+                float powder,float grit,float amount,inout float3 drift,inout float3 n)
+{
+    float lengthwise=dot(relative,trail);
+    float2 lateral=float2(trail.y,-trail.x);
+    float tail=max(0,lengthwise-4.4);
+    float curve=tail*tail*turn;
+    float x=dot(relative,lateral)-curve;
+    float axis=abs(x)-halfAxle;
+    float scuff=axis+.103*(grit-.5)+.066*(powder-.5)+.006*sin(lengthwise*19.47);
+    float width=abs(scuff);
+    float wear=(1-smoothstep(9.5,24.5,lengthwise+2.7*powder))*smoothstep(-4,-1.4,lengthwise);
+    float reveal=wear*amount*saturate(.93+.37*powder-.38*grit);
+    float ice=(1-smoothstep(.145,.246,width))*reveal;
+    float rim=(1-smoothstep(.067,.225,abs(width-.293)))*reveal;
+    float gouge=1-smoothstep(.008,.034,abs(abs(axis)-.097));
+    float slab=.92+.19*grit-.22*gouge;
+    drift=lerp(drift,drift*float3(.44,.587,.72)*slab,ice);
+    drift+=float3(.149,.135,.119)*rim;
+    float wall=smoothstep(.082,.179,width)*(1-smoothstep(.201,.297,width));
+    float2 slope=sign(x*scuff)*normalize(lateral-trail*(2*tail*turn));
+    n=normalize(n+float3(slope.x,0,slope.y)*(.264*wall*reveal-.102*rim));
+}
+
 // A polished footpath crosses the wind ridges in the loose snow. Warp
 // its banks in metres and let the crust break at the shoulders. Depth
 // and contact marks continue to use the actual surface beneath it.
@@ -74,5 +101,12 @@ void WindCrust(float3 p,float d,float roadCoordinate,float weather,float chips,
         float ridge=cos(flow)*(.04+.11*aeolian)*(1-trail);
         float2 bump=ridge*float2(.822,.569)+detail*(.079+.26*trail);
         n=normalize(n+float3(bump.x,0,bump.y)*reach);
+        [branch] if(abs(p.x-840)<54 && abs(p.z+1815)<31 && d<88)
+        {
+            float visible=reach*(1-smoothstep(43,88,d));
+            RunnerPair(p.xz-float2(839,-1826),float2(0,1),2.235,.0189,powder,grain,visible,drift,n);
+            RunnerPair(p.xz-float2(820,-1808),float2(-.965926,.258819),1.37,.013,powder,grain,visible,drift,n);
+            RunnerPair(p.xz-float2(864,-1809),float2(.93358,.358368),1.37,.0212,powder,grain,visible,drift,n);
+        }
     }
 }

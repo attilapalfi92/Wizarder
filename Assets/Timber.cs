@@ -303,7 +303,8 @@ internal sealed partial class Marches
         float rotation=Range(0f,360f);
         // Reserve space for the spread of the boughs as well as the trunk.
         // Take the angle before culling to leave the rest of the grove fixed.
-        if(WaysideBells.Reserve(x,z,2.9f+2.2f*size))return;
+        if(WaysideBells.Reserve(x,z,2.9f+2.2f*size) ||
+            Rookery.Reserve(x,z,2.92f) || RoadDistance(x,z)<4.16f)return;
         var stem=new GameObject(tree.trunk.name){layer=14};
         stem.transform.SetParent(root,false);
         stem.transform.SetPositionAndRotation(At(x,z,-.21f),Quaternion.Euler(0,rotation,0));
@@ -326,7 +327,7 @@ internal sealed partial class Marches
 
     static bool TreeGap(float x,float z)
     {
-        if(Reserved(x,z,2.3f) || RoadDistance(x,z)<4.16f)return true;
+        if(Reserved(x,z,2.3f,false) || PlantingRoad(x,z)<4.16f)return true;
         if(Abs(x+250)<14 && Abs(z+126)<22 || Abs(x-234)<14 && Abs(z+130)<14)return true;
         if(Abs(x-236)<18 && Abs(z+393)<22 || Abs(x-76)<16 && Abs(z+541)<18)return true;
         // Keep the view from the meadow to the eastern chain open.

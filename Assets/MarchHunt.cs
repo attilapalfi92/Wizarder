@@ -38,7 +38,7 @@ internal sealed partial class Hunt
         }
         return travel.normalized;
     }
-    internal static float AlertDistance(Mob m)=>m.species==Warden?27:m.Elite?20:
+    internal static float AlertDistance(Mob m)=>m.Legacy==Rook?12.9f:m.species==Warden?27:m.Elite?20:
         9.75f+.52f*Min(10,m.Level)+Min(4,m.Gap);
 
     // A player directly behind a pillar attracts the pursuer back across
@@ -84,7 +84,7 @@ internal sealed partial class Hunt
         // The dungeon guardians alternate their own motif with an
         // ordinary attack. Budget for a full return of the motif below
         // half health during a four-root combo at the local level.
-        else if(m.Legacy>=0)minimum*=m.Legacy switch {Kiln=>3.58f,Barrow=>2.78f,Measures=>2.81f,_=>1.8f};
+        else if(m.Legacy>=0)minimum*=m.Legacy switch {Kiln=>3.58f,Barrow=>2.78f,Measures=>2.81f,Rook=>1,_=>1.8f};
         if(m.Ascended)minimum+=1850+64*tier;
         return RoundToInt(Max(minimum,health*(1.7f+.022f*m.Level)));
     }
@@ -207,6 +207,10 @@ internal sealed partial class Hunt
                 float radius=i==0?0:7.25f;
                 var m=Spawn(group[i],x+radius*Cos(a),z+radius*Sin(a));
                 m.Level=level;
+                // Even from outside the post house a patrol can hear
+                // someone on the gallery. Check the actual floor and
+                // sightline before it decides to pursue them.
+                m.layered=Rookery.Reserve(m.home.x,m.home.z,18);
                 if(level>=8 && m.species is Mire or Forester or Jackal or Ram)sentry??=m;
                 if(level<3)continue;
                 if(m.species==Pilgrim && m.Id%2==1)
@@ -373,7 +377,7 @@ internal sealed partial class Hunt
         const int cover=Physics.DefaultRaycastLayers & ~(1<<12);
         foreach(var m in pack)
         {
-            if(m==bearer || !m.Alive || m.species is not (Pilgrim or Husk) ||
+            if(m==bearer || !m.Alive || m.Elite || m.species is not (Pilgrim or Husk) ||
                 (m.Center-bearer.Center).sqrMagnitude>18*18 ||
                 Physics.Linecast(m.Center,bearer.Center,cover,QueryTriggerInteraction.Ignore))continue;
             m.pursuit=Max(m.pursuit,9.1f);

@@ -394,6 +394,15 @@ internal static partial class CreatureArt
             "Arm",kind,elbow,wrist,hand);
     }
 
+    // Share the chipped cutting edge with the glint in the counterstroke.
+    static Vector3 CleaverFace(float u,float t)
+    {
+        float nick=.018f*Gauss((t-.59f)*63)+.014f*Gauss((t-.77f)*49)+.006f*Sin(91*t);
+        float w=Lerp(.043f,.098f,t)*SmoothStep(0,1,(1-t)*4);
+        return new Vector3(.009f*Sin(PI*u),.091f*t*t+w*(u*2-1)+nick*(1-u),.111f+.684f*t);
+    }
+    internal static Vector3 CleaverEdge(float t)=>new Vector3(-.014f,-.068f,.024f)+CleaverFace(0,t);
+
     static void Cleaver(Shape m,Vector3 at)
     {
         var bevel=new Color(.417f,.447f,.431f,.79f);
@@ -408,12 +417,7 @@ internal static partial class CreatureArt
             m.Seam(t=>at+new Vector3(.019f*Sin(Tau*t),.019f*Cos(Tau*t),z+.008f*t),11,.0041f,cord,4);
         }
         // A long weighted belly, chipped bevel and raised central ridge.
-        Vector3 Blade(float u,float t)
-        {
-            float nick=.018f*Gauss((t-.59f)*63)+.014f*Gauss((t-.77f)*49)+.006f*Sin(91*t);
-            float w=Lerp(.043f,.098f,t)*SmoothStep(0,1,(1-t)*4);
-            return at+new Vector3(.009f*Sin(PI*u),.091f*t*t+w*(u*2-1)+nick*(1-u),.111f+.684f*t);
-        }
+        Vector3 Blade(float u,float t)=>at+CleaverFace(u,t);
         for(int s=-1;s<=1;s+=2)
         {
             m.Surface(8,53,false,(u,t)=>Vector3.Scale(Blade(u,t)-at,new(s,1,1))+at,

@@ -22,6 +22,8 @@ internal static partial class FarSouth
         if(Abs(x)>1008-r || z>-680-r || z< -2024+r || (z> -1352-r && Abs(x)>336-r))return true;
         if(!turf && Marches.RoadDistance(x,z)<6.42f+r)return true;
         if(BlueFault.Inside(x,z,r))return true;
+        if(HighPass.ConvoyReserve(x,z,r))return true;
+        if(KiteStair.Reserve(x,z,r))return true;
         if(Nearby(x,z,new(123,-1940),18+r))return true;
         if(Abs(x)<166+r && Abs(z+1057)<163+r)
         {
@@ -97,6 +99,7 @@ internal static partial class FarSouth
         yield return "Black Orchard";
         timer.Start();
         hills.Treeline();
+        hills.KiteBluffs();
         timer.Stop();
         int first=parent.childCount;
         yield return "Glassmere shore";

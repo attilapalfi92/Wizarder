@@ -9,12 +9,14 @@ public sealed partial class Courtyard
 {
     static void PaceCheck(Hunt hunt,Action<bool,string> check)
     {
-        int[] enemies=new int[MaxLevel+1];
+        int[] enemies=new int[MaxLevel+1],guardians=new int[MaxLevel+1];
         for(int i=0;i<hunt.Count;i++)
         {
             var m=hunt.At(i);
-            if(!m.Elite)enemies[m.Level]++;
+            if(m.Elite)guardians[m.Level]++;else enemies[m.Level]++;
         }
+        Debug.Log($"Pace population per level {string.Join(",",Array.ConvertAll(enemies,n=>n.ToString()),1,38)}");
+        Debug.Log($"Pace guardians per level {string.Join(",",Array.ConvertAll(guardians,n=>n.ToString()),1,38)}");
         check(7*Reward(1,1,false)<Threshold(1) && 8*Reward(1,1,false)>=Threshold(1),
             "first point costs eight ordinary level-one opponents");
         bool curve=true;

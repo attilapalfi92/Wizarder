@@ -8,10 +8,16 @@ internal sealed partial class Breakables
     internal Reactions reactions;
     internal Paving paving;
     internal List<Stone> monuments;
-    internal System.Action<Vector3,float,float> onEarthImpact;
+    internal System.Func<Vector3,float,float,Marches.SoilCut> onEarthImpact;
     internal event System.Action BeforeReset;
+    // Contact location and audible radius, in metres.
+    internal event System.Action<Vector3,float> Disturbed;
     public readonly Structures buildings;
-    public Breakables(){buildings=new Structures(this);}
+    public Breakables()
+    {
+        buildings=new Structures(this);
+        Disturbed+=hunt.HearImpact;
+    }
     public const float Reach=30, HalfWidth=1.9f;
     internal sealed class Part
     {
@@ -300,6 +306,7 @@ internal sealed partial class Breakables
         if(p.original && p.tree)Marches.daylight?.Fell(p);
         p.obj.SetActive(false);
         if(p.original) return;
+        RetireWear(p.obj);
         byShape.Remove(p.shape);
         if(p.crown)byShape.Remove(p.crown);
         Debris.ReleaseMesh(p.obj,p.mesh,p.ownsMesh);
@@ -350,7 +357,10 @@ internal sealed partial class Breakables
         go.transform.localScale=original.lossyScale;
         go.transform.SetParent(original.parent,true);
         go.AddComponent<MeshFilter>().sharedMesh=mesh;
-        go.AddComponent<MeshRenderer>().sharedMaterial=source.obj.GetComponent<MeshRenderer>().sharedMaterial;
+        var parent=source.obj.GetComponent<MeshRenderer>();
+        var face=go.AddComponent<MeshRenderer>();
+        face.sharedMaterial=parent.sharedMaterial;
+        CarryWear(parent,face,mesh.bounds);
         return Add(go,null,-1,false,source.cuts+1,source.ashSize,material:source.material);
     }
     // Replace a rooted object without duplicating its unmodified mesh.

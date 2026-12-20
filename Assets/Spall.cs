@@ -4,7 +4,7 @@ using Surface=SpellLoad.Material;
 
 // Loose chips show that even a weak hit is wearing the block down. One
 // emitter for every surface. Larger pieces use the actual cut mesh.
-internal sealed class Spall
+internal sealed partial class Spall
 {
     readonly ParticleSystem dust;
     FallenLeaves leaves;
@@ -114,7 +114,7 @@ internal sealed class Spall
     }
     internal void Clear()
     {
-        dust.Clear();leaves?.Clear();sounded=-1;bursts=boughs=0;
+        dust.Clear();vapour?.Clear();leaves?.Clear();sounded=-1;bursts=boughs=0;
     }
 
     // A spray keeps some sideways speed when it parts from a turning

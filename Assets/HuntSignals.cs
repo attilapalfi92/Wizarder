@@ -124,6 +124,7 @@ internal sealed partial class HuntSignals
         if(!art.Ring && charge>=HuntingArt.Commit)
             brightness+=.57f*(1-SmoothStep(0,1,(charge-HuntingArt.Commit)/.22f));
         var p=m.head.TransformPoint(new Vector3(0,0,.27f));
+        if(art.form==Form.Blackfeather && m.quill)p=m.quill.transform.TransformPoint(.014f,-.076f,-.242f);
         if(art.Live && m.windup>0)
         {
             Color c=art.form switch
@@ -155,6 +156,8 @@ internal sealed partial class HuntSignals
             case Form.Glassburst: Glassburst(m,t,brightness,charge);break;
             case Form.Growth: RaiseAsh(art,t,brightness,charge);break;
             case Form.Scales: Balance(art,t,brightness,charge);break;
+            case Form.Blackfeather: InkVolley(art,t,brightness,charge,p);break;
+            case Form.None when m.Legacy==Hunt.Rook: Counterstroke(m.cleaver,t,charge);break;
         }
     }
 

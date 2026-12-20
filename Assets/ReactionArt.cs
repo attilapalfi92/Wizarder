@@ -16,7 +16,9 @@ internal sealed partial class Reactions
     {
         Vector3 p=m.At;
         bool following=m.target is {Alive:true};
-        if(!following)p+=Up*.086f;
+        var axis=following || m.normal.sqrMagnitude<.5f?Up:m.normal;
+        var plane=Quaternion.FromToRotation(Up,axis);
+        if(!following)p+=axis*.086f;
         float remaining=Clamp01(1-age/Lifetime);
         float radius=following?Min(1.32f,m.target.hitbox.bounds.extents.x+.25f):.68f;
         float amount=SmoothStep(0,1,age*5)*Min(1,remaining*6);
@@ -28,7 +30,7 @@ internal sealed partial class Reactions
             {
                 float t=k/18f;
                 float angle=age*2.24f+t*2.74f*remaining+PI*i;
-                var q=p+Ring(angle)*radius+Up*(following?.16f*Sin(angle*2+age*3):.022f*Sin(angle*4));
+                var q=p+(plane*Ring(angle))*radius+axis*(following?.16f*Sin(angle*2+age*3):.022f*Sin(angle*4));
                 if(k>0)light.Line(last,q,.045f,tint*(amount*t*.71f));
                 last=q;
             }

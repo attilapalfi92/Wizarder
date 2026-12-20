@@ -68,6 +68,11 @@ internal static class PortraitAnatomy
         // alae, shorten the tip without flattening the nasolabial fold.
         if(z>19 && y>14 && y<167)
         {
+            // Relax the inner brow a millimetre above the static expression.
+            // Keep the eyelid margins and the fitted eye sockets in place.
+            float arch=Fall((side-21)/19)*Fall((y-148)/9.7f)*Ease(45,70,z);
+            tall+=1.07f*arch;
+            depth-=.51f*arch;
             float nose=Fall((p.x-1)/15.5f)*Ease(52,79,z);
             float tip=Fall((y-84)/17);
             depth-=nose*(2.44f*tip+3.71f*Fall((y-112)/36)+.69f*Fall((y-89)/8.3f));
@@ -114,6 +119,9 @@ internal static class PortraitAnatomy
         float goatee=Ease(31,-10,y)*Ease(0,39,z);
         tall+=7.1f*underside*Ease(51,8,z)+goatee*(3.7f*Ease(17,52,side)-3.1f*Fall((z-51)/23));
         x-=Sign(p.x)*goatee*Ease(16,59,side)*2.73f;
+        // Set the solid crest inside the whiskers. The ends now form
+        // the silhouette at the chin instead of an opaque circular rim.
+        tall+=goatee*(1.43f+.41f*Sin(.27f*x+.13f*z))*Ease(63,33,side);
         depth-=underside*1.22f;
         // Round the far edge of the cheek into the short sideburn.
         x+=Sign(p.x)*1.63f*temple*Fall((y-51)/27)*Ease(-22,14,z);

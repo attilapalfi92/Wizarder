@@ -170,7 +170,8 @@ internal sealed partial class Breakables
         return changed;
     }
 
-    internal void CutGrowth(Vector3 from,Vector3 to,float radius,SpellLoad load,bool soil=false,float thickness=-1)
+    internal void CutGrowth(Vector3 from,Vector3 to,float radius,SpellLoad load,bool soil=false,float thickness=-1,
+        float looseSoil=0)
     {
         if(!soil)
         {
@@ -190,7 +191,9 @@ internal sealed partial class Breakables
         if(thickness<0)thickness=radius;
         var span=to-from;
         float inv=span.sqrMagnitude>.00001f?1/span.sqrMagnitude:0;
-        var fringe=Vector3.one*(radius+(soil?2.85f:1.05f));
+        // The outside fringe only removes roots over newly lowered soil.
+        // Direct scorch, splash and stem damage keep their spell radius.
+        var fringe=Vector3.one*(Max(radius,looseSoil)+(soil?2.85f:1.05f));
         var lo=Patch(Vector3.Min(from,to)-fringe);
         var hi=Patch(Vector3.Max(from,to)+fringe);
         bool rustle=false,crunch=false;

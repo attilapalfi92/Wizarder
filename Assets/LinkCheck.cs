@@ -83,11 +83,52 @@ public sealed partial class Courtyard
         Span(w[6],13);Span(w[9],0,1);Walk(12,14," via Gorge Bridge");
         To(fires[24]);Span(s[22],0,6);To(HighPass.TrailHead);Walk(24,HighPass.Camp);
         To(fires[HighPass.Camp]);To(HighPass.TrailHead);Span(s[22],7);Walk(HighPass.Camp,27);
-        for(int i=0;i<approaches.Length;i++)
+        // Sweep both shoulders as well as the centre line. Close to a
+        // fork, a guide can look accurate at the vertices and still
+        // double back or snap sideways between them.
+        void CheckForks(Vector3[] track,string start)
         {
-            var row=approaches[i];
-            var site=plans[row.building];
-            var course=RoadTo(i);
+            Vector3 Shoulder(int k,int side)
+            {
+                int first=Mathf.Max(k-1,0),last=Mathf.Min(k+1,track.Length-1);
+                return track[k]+Vector3.Cross(Vector3.up,track[last]-track[first]).normalized*(side*.94f);
+            }
+            bool steady=true;
+            float largest=0;
+            int samples=0;
+            for(int side=-1;side<=1;side++)
+            {
+                Vector3 previous=default;
+                int remaining=int.MaxValue;
+                for(int k=1;k<track.Length;k++)
+                {
+                    var a=Shoulder(k-1,side);var b=Shoulder(k,side);
+                    int count=Mathf.Max(1,Mathf.CeilToInt(Vector3.Distance(a,b)/.35f));
+                    for(int j=0;j<count;j++)
+                    {
+                        var pos=Vector3.Lerp(a,b,j/(float)count);
+                        pos.y=Marches.Height(pos.x,pos.z);
+                        float direct=Vector3.Distance(pos,track[^1]);
+                        if(direct<4)continue;
+                        if(!GuideToGate(pos,out var lead,out int left,out var label))
+                        {
+                            steady&=direct<7;
+                            lead=track[^1];left=Mathf.RoundToInt(direct);
+                        }
+                        else steady&=label==Rookery.Title;
+                        var bearing=lead-pos;
+                        bearing.y=0;
+                        if(j!=0 || k>1)largest=Mathf.Max(largest,Vector3.Angle(previous,bearing));
+                        steady&=Vector3.Dot(bearing,b-a)>0 && left-1<=remaining;
+                        remaining=left;previous=bearing;samples++;
+                    }
+                }
+            }
+            Check(steady && largest<18 && samples>400,
+                $"post road from {start}, {samples} forward bearings, largest turn {largest:F2} degrees");
+        }
+        void Approach(ApproachRoad course,DungeonSurvey.Building site,string from)
+        {
             var track=course.path;
             var end=new Vector2(track[^1].x,track[^1].z);
             float start=routeMetres;
@@ -118,6 +159,7 @@ public sealed partial class Courtyard
                 !GuideToGate(track[0]+Vector3.up*30,out _,out _,out _) &&
                 !GuideToGate(track[^1],out _,out _,out _),
                 $"{site.title} compass follows {guided} samples, worst heading {worst:F2} degrees, last {last} m");
+            if(site.legacy==Hunt.Rook)CheckForks(track,from);
             Track(0);
             Check(!GuideToGate(track[0],out _,out _,out _),"clearing pin restores free bearing");
             bool there=WalkRoute(site.title,track);
@@ -125,9 +167,17 @@ public sealed partial class Courtyard
             float length=.5f*(routeMetres-start);
             Check(there && back && (end-site.Entrance).sqrMagnitude<.25f &&
                 Mathf.Abs(length-course.metres)<Mathf.Max(4,length*.04f),
-                $"walk from {Hearthfires.Name(row.camp)} to {site.title} and return. Chart {course.metres} m, walked {length:F1} m one way");
+                $"walk from {from} to {site.title} and return. Chart {course.metres} m, walked {length:F1} m one way");
             legs++;
         }
+        for(int i=0;i<approaches.Length;i++)
+        {
+            var row=approaches[i];
+            Approach(RoadTo(i),plans[row.building],Hearthfires.Name(row.camp));
+        }
+        Check(Vector3.Distance(Turf.path[0],new(0,0,-6.35f))<.05f &&
+            Turf.path[6]==OnPath(o[0][5]),"first steps lead from the starting court to the turf sign");
+        Approach(Turf,plans[Hunt.Rook],Hearthfires.Name(-1));
         Check(!dial.Broken && !seat.Broken && dial.obj.activeInHierarchy && seat.obj.activeInHierarchy,
             "crossing leaves the instrument standing");
         float gap=0;

@@ -79,18 +79,22 @@ internal sealed class JourneyFiles
     }
     internal bool Write(Journey data,int slot=-1)
     {
+        using var save=FieldAllocations.In(FieldAllocations.Area.Save);
         if(slot<0)slot=Slot;
         if(slot<0 || slot>=Count || data==null || data.practice || !data.Valid())return false;
         string file=FileName(slot);
         try
         {
             bool exists=File.Exists(file);
-            bool healthy=ReadOne(exists?file:file+".bak",out bool preserve)!=null;
+            bool healthy,preserve;
+            using(FieldAllocations.In(FieldAllocations.Area.ReadBack))
+                healthy=ReadOne(exists?file:file+".bak",out preserve)!=null;
             if(preserve)
             {
                 Problem="Cannot replace a newer or inaccessible save.";
                 return false;
             }
+            using var commit=FieldAllocations.In(FieldAllocations.Area.Commit);
             File.WriteAllText(file+".next",JsonUtility.ToJson(data,true));
             if(exists)
             {

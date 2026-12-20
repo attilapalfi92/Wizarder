@@ -44,6 +44,8 @@ internal sealed partial class Hunt
     // gallery respawns its guards on the nearest remaining floor beneath it.
     static Vector3 Floor(Mob m,Vector3 p)
     {
+        m.earthRevision=Marches.EarthRevision;
+        m.lostSoil=false;
         m.footing=m.layered?Support(p,p.y):Marches.Height(p.x,p.z);
         p.y=m.footing+Hover(m);
         return p;
@@ -52,12 +54,14 @@ internal sealed partial class Hunt
     {
         float next=m.layered?Support(p,m.footing):Marches.Height(p.x,p.z);
         float delta=m.footing-next;
+        float? oldSupport=null;
         if(voluntary && m.layered && delta>1.16f && !m.Airborne)
         {
             // Stay off a ledge when pacing. A broken floor, a committed
             // charge or a spell impulse can still send a guard over it.
             Vector3 old=m.root.position;
             float previous=Support(old,m.footing);
+            oldSupport=previous;
             if(m.footing-previous<.49f)
             {
                 p=old;
@@ -66,11 +70,36 @@ internal sealed partial class Hunt
                 m.angle+=dt*3;
             }
         }
-        if(m.layered && (delta>.49f || m.Airborne))
+        // A walker on earth only needs a second sample after excavation.
+        // A spirit on a bridge can also lose a floor without a terrain
+        // edit. Check the old position to distinguish that from stepping
+        // off a high ledge during a lunge or while being pushed.
+        float hover=Hover(m),glide=0;
+        bool dug=m.earthRevision!=Marches.EarthRevision;
+        if(dug)m.earthRevision=Marches.EarthRevision;
+        if(!m.lostSoil && delta>.098f && (dug || m.layered && delta>.49f) &&
+            (!m.layered || hover>0) && m.flight==null && !InYard(p))
+        {
+            var old=m.root.position;
+            float prior=m.layered?oldSupport??Support(old,m.footing):Marches.Height(old.x,old.z);
+            if(m.footing-prior>.098f)m.lostSoil=true;
+        }
+        if(m.lostSoil && hover>0)
+        {
+            // Transfer all remaining height into free fall if the enemy
+            // is hit mid-glide. An upward impulse or a downward slam then
+            // starts from the visible body, never from the empty floor.
+            float gap=Max(0,m.root.position.y-hover-next);
+            if(m.HoverInterrupted)m.altitude=gap;
+            else glide=Max(0,gap-4.8f*dt);
+            m.lostSoil=glide>0;
+        }
+        else if(m.lostSoil || m.layered && (delta>.49f || m.Airborne))
             m.altitude=Max(0,m.altitude+delta);
         m.footing=next;
         m.Fall(dt,mask);
-        p.y=next+Hover(m)+m.altitude;
+        if(m.lostSoil && hover==0 && !m.Airborne)m.lostSoil=false;
+        p.y=next+hover+m.altitude+glide;
         return p;
     }
 
@@ -80,6 +109,8 @@ internal sealed partial class Hunt
         Clamp(Support(p,m.footing),m.footing-.39f,m.footing+.38f):
         Marches.Height(p.x,p.z);
     internal static bool LayeredRegion(Vector3 p)=>
+        Rookery.Contains(p) ||
+        KiteStair.Inside(p.x,p.z) || HighPass.ConvoyReserve(p.x,p.z,4) ||
         (p.x>=-779 && p.x<=-664 && p.z>=-524 && p.z<=-394) ||
         (p.x>=682 && p.x<=792 && p.z>=-518 && p.z<=-421) ||
         (p.x>=856 && p.x<=895 && p.z>=-338 && p.z<=-292) ||

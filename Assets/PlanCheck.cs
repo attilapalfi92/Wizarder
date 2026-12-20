@@ -22,15 +22,16 @@ public sealed partial class Courtyard
         }
         yield return player.Tap(Key.M);
         yield return player.Tap(Key.L);
-        Check(planOpen && panel==Overlay.Chart && survey.site==plans[0],"open the Kilns from Orra");
+        Check(planOpen && panel==Overlay.Chart && survey.site==plans[Hunt.Rook] && survey.deck==1,
+            "open the nearest gate on its entrance floor in Orra");
         yield return player.Tap(Key.L);
         yield return player.Frame(at:Plot(plans[0].Entrance),left:true);yield return player.Frame();
         Check(planOpen && survey.site==plans[0],"open the Kilns from the gate marker");
         yield return player.Tap(Key.Escape);
         Vector3[] crossing={LanternKilns.P(0,LanternKilns.Gallery,30.5f),HangingAbbey.P(9,HangingAbbey.Top,106),SunkenCrown.P(0,16,86),
-            Dawnwatch.P(0,10.08f,Dawnwatch.SpanAt),HeartwoodBarrow.Ring(1),Cistern.P(14,Cistern.Crown,50)};
+            Dawnwatch.P(0,10.08f,Dawnwatch.SpanAt),HeartwoodBarrow.Ring(1),Cistern.P(14,Cistern.Crown,50),Rookery.Crossing};
         // Leave Dawnwatch last to check the saved bridge pin after reload.
-        foreach(int region in new[]{0,1,2,Hunt.Barrow,Hunt.Measures,3})
+        foreach(int region in new[]{0,1,2,Hunt.Barrow,Hunt.Measures,Hunt.Rook,3})
         {
             var site=plans[region];
             yield return player.Click(ChartTab(site.province));
@@ -48,8 +49,12 @@ public sealed partial class Courtyard
                 yield return player.Click(PlanTab(1,2));
                 Check(planOpen && survey.site==site,"second tab");
             }
-            else yield return player.Click(planButton);
-            Check(planOpen && survey.site==site && survey.deck==site.ground,"open "+site.title);
+            else
+            {
+                yield return player.Click(planButton);
+                if(planOpen && survey.site!=site)yield return player.Click(PlanTab(0,PlanCount()));
+            }
+            Check(planOpen && survey.site==site && survey.deck==site.Arrival,"open "+site.title);
             if(!planOpen)continue;
             yield return player.Click(planGate);
             Check(!planOpen && game.pin==Journey.Waypoint && TrackedAt(site.Entrance) &&
@@ -91,6 +96,7 @@ public sealed partial class Courtyard
                 yield return player.Frame();
                 Check(planOpen && survey.deck==route.to,"use stairs");
             }
+            if(region==Hunt.Rook)yield return RookPlan(player,Check);
             yield return player.Click(Storey(0));
             Vector3 centre=crossing[region];
             var at=OnPlan(centre);
@@ -131,6 +137,7 @@ public sealed partial class Courtyard
                 if(!Paused)yield return player.Tap(Key.M);
                 yield return player.Click(ChartTab(region));
                 yield return player.Tap(Key.L);
+                if(planOpen && survey.site!=site)yield return player.Click(PlanTab(0,PlanCount()));
                 yield return player.Click(Storey(0));
                 Check(planOpen && survey.Clear(site.UV(centre)) && intact.Equals(survey.Sample(centre)),
                     "restored bridge redrawn");

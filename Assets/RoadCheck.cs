@@ -167,8 +167,11 @@ public sealed partial class Courtyard
         for(int j=path.Length-2;j>=4;j--)
             yield return Run(path[j].x,path[j].y,1.12f,checkBend:true);
         yield return Run(-16,-49,3);
+        int banked=game.xp;
         yield return Fight(hunt.At(20),true);
         Verify(!hunt.At(20).Alive && (game.reactions&1)!=0,"alternate right and left clicks to scald a returning foe");
+        int expected=Studies.Reward(hunt.At(20).Level,game.Potential,false);
+        Verify(lastReward==75 && game.xp-banked==(expected*75+50)/100,"one return since meditation pays three quarters");
         yield return Sit(60);
         Verify(files.Read(files.Slot) is Journey saved && saved.Knows(Lance) && saved.camp==0 &&
             saved.level==game.level && saved.slain==game.slain,"run persists to isolated save");

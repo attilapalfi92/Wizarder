@@ -7,6 +7,7 @@ internal sealed class Pyre
     readonly Transform eye;
     readonly Breakables props;
     readonly List<Stone> pieces;
+    readonly Debris.Shock shock=new();
     readonly AudioSource kindle,launch,burst;
     readonly Transform plume;
     readonly Material fire;
@@ -249,7 +250,7 @@ internal sealed class Pyre
         }
         if(!solid)return;
         const float radius=4.5f;
-        var loose=Physics.OverlapSphere(position,radius);
+        shock.Gather(position,radius);
         props.hunt.Blast(position,direction,power);
         props.reactions.Touch(Grimoire.Halo,position,power,area:3.75f);
         props.Burst(position,direction,3.75f,new SpellLoad(Grimoire.Halo,SpellDamage.Halo,power),splitStones:false);
@@ -261,7 +262,7 @@ internal sealed class Pyre
             var split=(Vector3.up+.45f*right).normalized;
             if(s.Shatter(split,direction*6.8f+Vector3.up*.68f,pieces,contact))pieces.RemoveAt(i);
         }
-        Debris.Shock(loose,position,direction,radius);
+        shock.Apply(position,direction,radius);
     }
     void Burn(float age)
     {

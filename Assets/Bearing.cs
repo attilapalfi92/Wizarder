@@ -9,6 +9,105 @@ internal sealed partial class Structures
     readonly List<int> bearingTriangles=new();
 
     readonly Dictionary<Section,Vector3> legCuts=new();
+    readonly Dictionary<Section,Plane> splitBases=new();
+
+    // Only a released upper arcade can leave a pair of independent
+    // stumps. Require an open vertical slice through the surviving mesh
+    // as well. An intact arch or a low, continuous plinth stays one load.
+    void TrackFeet(Section s,Mesh lower,Vector3 axis)
+    {
+        if(!lower)return;
+        var b=lower.bounds;
+        float half=Vector3.Dot(b.extents,axis);
+        float mid=Vector3.Dot(b.center,axis);
+        if(half<.71f)return;
+        float step=half*.016f;
+        float first=mid-step*15;
+        uint occupied=BearingBands(lower,first,step,.047f,axis);
+        for(int k=0;k<31;k++)
+        {
+            int band=(k&1)==0?15-k/2:16+k/2;
+            if((occupied&(1u<<band))!=0)continue;
+            splitBases[s]=new Plane(axis,-first-step*band);
+            return;
+        }
+    }
+
+    internal bool SeparateFeet(Section s,out Plane facing)
+    {
+        facing=default;
+        if(splitBases.Count==0 || !splitBases.TryGetValue(s,out var local))return false;
+        var t=s.obj.transform;
+        var normal=t.worldToLocalMatrix.transpose.MultiplyVector(local.normal).normalized;
+        facing=new Plane(normal,t.TransformPoint(-local.distance*local.normal));
+        return true;
+    }
+
+    internal void LoseFoot(Section s,bool positive,Vector3 point)
+    {
+        if(s.Broken || !s.obj.activeInHierarchy || !splitBases.Remove(s,out var cut))return;
+        // More strikes could have changed the surviving shape between
+        // release and excavation. Revalidate before partitioning it.
+        var source=s.filter.sharedMesh;
+        if((BearingBands(source,-cut.distance,.01f,.024f,cut.normal)&1u)!=0)return;
+        var (a,b)=MeshCut.Divide(source,cut);
+        if(!a || !b)
+        {
+            if(a)Object.Destroy(a);
+            if(b)Object.Destroy(b);
+            return;
+        }
+        var standing=positive?a:b;
+        var falling=positive?b:a;
+        s.filter.sharedMesh=standing;
+        s.collider.sharedMesh=standing;
+        if(source!=s.original)Object.Destroy(source);
+        lampPlanes[0]=positive?cut.flipped:cut;
+        CutLamps(s,1);
+        Revision++;
+        Loose(s,falling,point,Vector3.zero,true);
+    }
+
+    // A heavy blow reduces the foot of a stone support to grit and one
+    // low corner of the actual course. The surviving wedge is bounded
+    // by its own cut faces, even on a taper, a split arch or a hillside.
+    // Retain the same two-body budget as a panel breaking in halves.
+    void CrushCourse(Section s,Mesh mesh,Vector3 point,Vector3 wave,Color raw)
+    {
+        var b=mesh.bounds;
+        var t=s.obj.transform;
+        var contact=t.InverseTransformPoint(point)-b.center;
+        var seed=Vector3Int.RoundToInt(point*23);
+        uint bits=unchecked((uint)(seed.x*97171^seed.y*31649^seed.z*40213))|1u;
+        float Unit()
+        {
+            bits^=bits<<13;bits^=bits>>17;bits^=bits<<5;
+            return (bits&65535)/65535f;
+        }
+        // Vary the upper fracture but limit its tilt on a long parapet
+        // so one end of it cannot remain planted inside the terrain.
+        float height=Min(b.size.y*(.51f+.09f*Unit()),3.2f);
+        float Tilt(float span)=>(Unit()-.5f)*Min(.34f,height*.58f/Max(span,.01f));
+        var axis=new Vector3(Tilt(b.size.x),1,Tilt(b.size.z)).normalized;
+        var cut=new Plane(axis,new Vector3(b.center.x,b.min.y+height,b.center.z));
+        var (lower,upper)=MeshCut.Divide(mesh,cut,cutColor:raw);
+        if(lower)
+        {
+            float Lean(float side)=>(side<0?1:-1)*(.26f+.36f*Unit());
+            var tilt=new Vector3(Lean(contact.x),1,Lean(contact.z));
+            var normal=tilt.normalized;
+            lower.GetVertices(bearingPoints);
+            float floor=float.PositiveInfinity;
+            foreach(var p in bearingPoints)floor=Min(floor,Vector3.Dot(p,normal));
+            float depth=Min(.31f+.18f*Unit(),height*.59f);
+            var plane=new Plane(normal,-floor-normal.y*depth);
+            var (corner,crushed)=MeshCut.Divide(lower,plane,cutColor:raw);
+            Object.Destroy(lower);
+            if(crushed)Object.Destroy(crushed);
+            if(corner)Loose(s,corner,point,wave*.29f,true);
+        }
+        Loose(s,upper,point,wave,true);
+    }
 
     // Project the indexed triangles on to a stack of possible breaks.
     // Even a single intact leg of a paired arch can span every plane.
@@ -143,7 +242,7 @@ internal sealed partial class Structures
     // so the archway does not acquire a convex barrier across its width.
     bool DropBearing(Section s,Mesh source,Mesh standing,Mesh plug,Vector3 point,Vector3 wave,Color tint)
     {
-        if(!Severed(s,source,standing,plug,out var divide))return false;
+        if(!Severed(s,source,standing,plug,out var divide) || BuriedFoot(s,standing,divide))return false;
         legCuts.Remove(s);
         var (baseMesh,crown)=MeshCut.Divide(standing,divide,cutColor:tint);
         if(!crown)
@@ -178,6 +277,7 @@ internal sealed partial class Structures
         if(Max(size.x,size.z)>2.7f*Min(size.x,size.z))
         {
             var axis=size.x>size.z?Vector3.right:Vector3.forward;
+            TrackFeet(s,baseMesh,axis);
             var cross=new Plane(axis,crown.bounds.center);
             var (left,right)=MeshCut.Divide(crown,cross,cutColor:tint);
             Object.Destroy(crown);
@@ -186,7 +286,7 @@ internal sealed partial class Structures
         }
         else Release(crown);
         BurstDust(point,wave,Debris.Volume(size,s.obj.transform)*410);
-        foreach(var next in s.above)Collapse(next,point,Vector3.zero);
+        DropLoads(s,point);
         return true;
     }
 }

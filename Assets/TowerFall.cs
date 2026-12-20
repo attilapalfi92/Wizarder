@@ -12,9 +12,9 @@ internal sealed partial class Structures
     internal int SecondaryHits {get;private set;}
     internal int ReleasedBlocks {get;private set;}
 
-    Mesh[] Prepare(Mesh source)
+    Mesh[] Prepare(Mesh source,bool transient=false)
     {
-        if(patterns.TryGetValue(source,out var shared))return shared;
+        if(!transient && patterns.TryGetValue(source,out var shared))return shared;
         var pieces=new List<Mesh>();
         // Longitudinal joints alternate between courses. Split the long,
         // tapered roof horizontally before cutting the wider lower courses.
@@ -47,16 +47,21 @@ internal sealed partial class Structures
             Continue(low,count/2);
             Continue(high,count-count/2);
         }
-        int rows=Mathf.Clamp(Mathf.CeilToInt(source.bounds.size.y/2.55f),2,12);
-        Split(source,rows,rows<=2?3:2,2);
-        return patterns[source]=pieces.ToArray();
+        int rows=transient?Mathf.Clamp(Mathf.CeilToInt(source.bounds.size.y/4.5f),2,4):
+            Mathf.Clamp(Mathf.CeilToInt(source.bounds.size.y/2.55f),2,12);
+        Split(source,rows,!transient && rows<=2?3:2,2);
+        var result=pieces.ToArray();
+        if(!transient)patterns[source]=result;
+        return result;
     }
 
     // Keep the cut, windowed facade for character and spell queries. Heavy
     // rubble bears on the inner masonry instead of solving against every
     // cornice, window bar and triangle along the entire fall.
     const int MasonryLayer=13;
-    static float CoreWidth(string name)=>name switch {"Tower"=>.53f,"Spire"=>.45f,_=>.84f};
+    static float CoreWidth(string name)=>name switch {
+        "Tower"=>.53f,"Spire" or Rookery.SpireName=>.45f,
+        Rookery.Drum=>.55f,Rookery.LoftName=>.57f,_=>.84f};
     void BearingCore(Section s)
     {
         s.collider.excludeLayers=1<<MasonryLayer;
@@ -126,12 +131,15 @@ internal sealed partial class Structures
         var block=blocks[cursor];
         cursor=(cursor+1)%blocks.Length;
         block.obj.SetActive(false);
+        owner.RetireWear(block.obj);
         var t=block.obj.transform;
         t.SetPositionAndRotation(pose.position,pose.rotation);
         t.localScale=pose.lossyScale;
         block.filter.sharedMesh=cell;
-        block.renderer.sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
         var bounds=cell.bounds;
+        var shell=pose.GetComponent<MeshRenderer>();
+        block.renderer.sharedMaterial=shell.sharedMaterial;
+        owner.CarryWear(shell,block.renderer,bounds);
         block.box.center=bounds.center;
         block.box.size=Vector3.Max(Vector3.one*.055f,bounds.size*.86f);
         var body=block.body;
@@ -154,7 +162,8 @@ internal sealed partial class Structures
 
     static float Density(Section s)=>s.obj.name switch
     {
-        "Spire"=>195, "Belfry"=>380, "Watchtower"=>520, _=>710
+        "Spire" or Rookery.SpireName=>195, "Belfry"=>380, "Watchtower"=>520,
+        Rookery.LoftName=>283, Rookery.Drum=>604, _=>710
     };
 
     static void Weigh(Section s)
@@ -239,6 +248,7 @@ internal sealed partial class Structures
         material=SpellLoad.Material.Stone;
         if(tipping.Count==0 || !tipping.TryGetValue(col,out var part))return false;
         material=part.floor.material;
+        owner.Score(col.gameObject,at,load,load.Burning && material!=SpellLoad.Material.Glass);
         part.wear+=load.Against(material);
         tipping[col]=part;
         var fall=part.fall;
@@ -285,7 +295,10 @@ internal sealed partial class Structures
             pose.localScale=original.lossyScale;
             var mesh=s.filter.sharedMesh;
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
+            var front=original.GetComponent<MeshRenderer>();
+            var face=go.AddComponent<MeshRenderer>();
+            face.sharedMaterial=front.sharedMaterial;
+            owner.CarryWear(front,face,mesh.bounds);
             var b=mesh.bounds;
             var box=go.AddComponent<BoxCollider>();
             box.sharedMaterial=Debris.Stone;
@@ -294,7 +307,8 @@ internal sealed partial class Structures
             // base trim intersects the flanking buttresses in the level kit.
             float width=CoreWidth(s.obj.name);
             box.size=Vector3.Scale(b.size,new Vector3(width,.97f,width));
-            for(int k=0;k<s.mass.Length;k++)
+            if(s.cells==null)mass+=Debris.Volume(s.original.bounds.size,original)*Density(s);
+            else for(int k=0;k<s.mass.Length;k++)
                 if((s.missing&(1UL<<k))==0)mass+=s.mass[k];
             if(s==foot)
             {
@@ -307,8 +321,11 @@ internal sealed partial class Structures
             fall.floors.Add((s,pose));
             tipping.Add(box,(fall,s,0));
             foreach(var next in s.above)
-                if(next.cells==null)Collapse(next,point,Vector3.zero);
-                else Add(next);
+            {
+                if(sharedLoads.TryGetValue(next,out var shared) && shared.StandingAfter(s))continue;
+                if(next.cells!=null || next.obj.name is Rookery.LoftName or Rookery.SpireName)Add(next);
+                else Collapse(next,point,Vector3.zero);
+            }
         }
         Add(foot);
         var body=fall.body=root.AddComponent<Rigidbody>();
@@ -352,6 +369,7 @@ internal sealed partial class Structures
     internal void Tick()
     {
         frame++;
+        ExpireContacts();
         if(clearing.Count!=0)UpdateClearance();
         // Coalesce simultaneous contacts on the same wall. Secondary
         // impacts cannot recursively fracture a whole street in one frame.
@@ -403,6 +421,7 @@ internal sealed partial class Structures
                 if(d<best){closest=k;best=d;}
             }
             var (section,pose)=fall.floors[closest];
+            if(section.cells==null)SplitFallenFloor(section);
             var previousCenter=body.worldCenterOfMass;
             float remaining=body.mass;
             for(int k=0;k<section.cells.Length;k++)
@@ -414,6 +433,7 @@ internal sealed partial class Structures
             }
             tipping.Remove(pose.GetComponent<BoxCollider>());
             fall.struck=null;fall.pressure=0;
+            owner.RetireWear(pose.gameObject);
             pose.gameObject.SetActive(false);
             fall.floors.RemoveAt(closest);
             if(fall.floors.Count==0)
@@ -445,6 +465,7 @@ internal sealed partial class Structures
         ResidualKg=0;
         impacts.Clear();
         foreach(var block in blocks)block?.obj.SetActive(false);
+        ClearFallenFloors();
         cursor=ReleasedBlocks=SecondaryHits=0;
     }
 }

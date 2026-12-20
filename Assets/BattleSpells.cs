@@ -41,7 +41,10 @@ internal sealed partial class BattleSpells
         this.eye=eye;this.props=props;this.audio=audio;props.paving??=paving;this.stones=stones;
         hunt=props.hunt;reactions=props.reactions;
         arc=new SpellMesh("Arc",eye,true);frost=new SpellMesh("Rime",eye);
-        skin=new SpellMesh("StarIron",eye);
+        // Reserve the thirteen tumbling rocks and a second falling star.
+        // Avoid resizing four buffers on the first impact frame.
+        skin=new SpellMesh("StarIron",eye,vertices:14*(StarSides+1)*(StarRows+1),
+            triangles:14*2*StarSides*StarRows);
     }
 
     // The reticle can aim at a creature, cliff or hillside. No target lock
@@ -122,6 +125,7 @@ internal sealed partial class BattleSpells
     }
     void StrikeSurface(Shot s,Collider surface,Vector3 point,Vector3 normal)
     {
+        using var contact=FieldAllocations.In(FieldAllocations.Area.Impact);
         var mob=hunt.Owner(surface);
         s.at=point;s.normal=normal;s.impact=s.age;s.hit=true;
         Contact=s.at;
@@ -139,10 +143,15 @@ internal sealed partial class BattleSpells
         }
         else if(surface.attachedRigidbody is Rigidbody body && !body.isKinematic)
             Debris.Strike(body,s.at,s.dir*(s.art==Lance?3.6f:1.86f));
+        // Resolve the wave against what the bolt struck. Cutting first
+        // leaves a loose plug between the rune and its surface, which
+        // would shield the very wall carrying the rune from the blast.
+        using(FieldAllocations.In(FieldAllocations.Area.Contact))
+            reactions.Touch(s.art,origin,s.power,mob,s.art==Orbit?3.8f:0,s.stroke,mob==null?surface:null,normal);
         if(mob==null && s.art!=Orbit)
             props.Focus(surface,s.at,s.dir,new(s.art,s.art switch {
                 Lance=>SpellDamage.Lance,Razor=>SpellDamage.Razor,_=>SpellDamage.Spring},s.power));
-        reactions.Touch(s.art,origin,s.power,mob,s.art==Orbit?3.8f:0,s.stroke);
+        using var sound=FieldAllocations.In(FieldAllocations.Area.Audio);
         audio.Play(s.art switch {
             Spring=>WorldAudio.Cue.StepGrass,Lance=>WorldAudio.Cue.StoneBlow,
             Razor=>WorldAudio.Cue.WingAir,_=>WorldAudio.Cue.ChoirBell},s.at,.61f,
@@ -204,9 +213,21 @@ internal sealed partial class BattleSpells
         float travel=hit?h.distance:step;
         float energy=s.art switch {Lance=>SpellDamage.Lance,Razor=>SpellDamage.Razor,
             Orbit=>SpellDamage.Orbit,_=>SpellDamage.Spring};
-        props.CutGrowth(s.at,s.at+s.dir*travel,s.art==Razor?.67f:radius,new(s.art,energy,s.power));
+        using(FieldAllocations.In(FieldAllocations.Area.Sweep))
+            props.CutGrowth(s.at,s.at+s.dir*travel,s.art==Razor?.67f:radius,new(s.art,energy,s.power));
         s.distance+=travel;
-        if(hit)StrikeSurface(s,h.collider,h.point,h.normal);
+        if(hit)
+        {
+            // At a shallow groove a swept sphere can touch the lip first.
+            // Its reported normal points back at the sphere centre rather
+            // than out of the plank. Seat the rune on the actual face when
+            // the centre line hits the same patch of the same collider.
+            if(h.collider is MeshCollider && Vector3.Dot(h.normal,s.dir)<-.90f &&
+                h.collider.Raycast(new Ray(s.at,s.dir),out var faceHit,travel+radius+.016f) &&
+                Vector3.Dot(faceHit.normal,s.dir)<-.98f &&
+                (faceHit.point-h.point).sqrMagnitude<.042f*.042f)h=faceHit;
+            StrikeSurface(s,h.collider,h.point,h.normal);
+        }
         else
         {
             s.at=s.start+s.dir*s.distance;
@@ -284,7 +305,7 @@ internal sealed partial class BattleSpells
             props.Burst(s.start,s.dir,WaveRange,new(Thunder,SpellDamage.Thunder,s.power),cone:.74f,ground:false);
             if(Physics.Raycast(s.start,s.dir,out var h,WaveRange,Cover,Ignore))
             {
-                reactions.Touch(s.art,h.point+h.normal*.11f,s.power,cast:s.stroke);
+                reactions.Touch(s.art,h.point+h.normal*.11f,s.power,cast:s.stroke,surface:h.collider,normal:h.normal);
                 MoveLoose(h.point+h.normal*.3f,4,5);
             }
         }
@@ -296,6 +317,7 @@ internal sealed partial class BattleSpells
         foreach(var s in shots)
         {
             if(!s.live)continue;
+            using var projectile=FieldAllocations.Shot(s.art);
             s.age+=Time.deltaTime;
             if(!s.Ended)
             {
@@ -311,7 +333,7 @@ internal sealed partial class BattleSpells
             if(s.Ended && s.After>(s.art switch {Meteor=>2f,Brand=>1.1f,Thunder=>.37f,_=>.61f}))s.live=false;
             if(!s.live)continue;
             Active++;
-            Draw(s);
+            using(FieldAllocations.Draw(s.art))Draw(s);
         }
         Flush();
     }

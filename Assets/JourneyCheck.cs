@@ -10,6 +10,83 @@ public sealed partial class Courtyard
     static string TestSlot(string id)=>Path.GetFullPath(Path.Combine(Application.dataPath,
         "../../../Logs/JourneyTests",id+"-"+System.Guid.NewGuid().ToString("N")));
 
+    // Freeze the indices and JSON of a journey from before the Rookery.
+    // Constructing this through Journey would hide any renamed fields.
+    bool BeforeRookery()
+    {
+        var path=TestSlot("old-hunts");
+        var storage=new JourneyFiles(path);
+        const string previous=@"{
+            ""version"":1, ""level"":42, ""xp"":421, ""power"":3, ""speed"":2,
+            ""known"":655360, ""selected"":17, ""slots"":[19,-1,-1,-1,-1,-1,-1,-1,-1,17],
+            ""boundCycle"":true, ""loop"":513, ""camp"":27, ""kindled"":536870911,
+            ""victories"":65535, ""ascendedVictories"":32768, ""slain"":348,
+            ""pin"":100, ""pinX"":-178, ""pinZ"":-1208, ""pinFloor"":0,
+            ""eastSignal"":1, ""westSignal"":3, ""otherHearth"":15,
+            ""finds"":1048575, ""highFinds"":524288, ""ascended"":false,
+            ""finished"":true, ""relics"":[0], ""dimLightning"":true
+        }";
+        File.WriteAllText(Path.Combine(path,"journey-1.json"),previous);
+        var old=storage.Read(0);
+        bool BuildIntact(Journey g)=>g!=null && g.level==42 && g.xp==421 && g.power==3 &&
+            g.speed==2 && g.selected==Lance && g.slots[9]==Lance && g.slots[0]==Spring &&
+            g.boundCycle && g.InLoop(0) && g.InLoop(9) && g.slain==348 && g.dimLightning &&
+            g.eastSignal==1 && g.westSignal==3 && g.relics.Length==1 && g.relics[0]==0;
+        if(!BuildIntact(old) || old.ascended || old.camp!=27 || old.pin!=Journey.Waypoint ||
+            old.pinX!=-178 || old.pinZ!=-1208 || old.kindled!=536870911)return false;
+        var letter=treasures.sites[20];
+        int post=Hunt.LegacyBit(Hunt.Rook);
+        if(post!=16 || letter.name!="The last letter" || letter.Taken(old) || old.Victory(post))return false;
+        for(int i=0;i<16;i++)if(!old.Victory(i))return false;
+        for(int i=0;i<20;i++)if(!treasures.sites[i].Taken(old))return false;
+        old.victories|=1<<post;
+        old.finds|=1<<letter.id;
+        if(!old.SwitchHunts() || old.camp!=14 || !storage.Write(old))return false;
+        var next=new JourneyFiles(path).Read(0);
+        if(!BuildIntact(next) || !next.ascended || next.camp!=14 || next.otherHearth!=28 ||
+            !next.Victory(Hunt.LegacyBit(Hunt.Measures)) || !treasures.sites[19].Taken(next) ||
+            letter.Taken(next) || next.Victory(post) || next.highFinds!=524288 ||
+            next.ascendedVictories!=32768 || !next.SwitchHunts())return false;
+        return next.camp==27 && next.otherHearth==15 && next.Victory(post) && letter.Taken(next) &&
+            next.victories==131071 && next.finds==2097151 && next.Valid();
+    }
+
+    static bool Returns(Hunt hunt)
+    {
+        // Compare two starters after reloading, same road after a rest,
+        // a fresh post, a guardian, and the length of a full patrol.
+        var run=new Journey();
+        var file=new JourneyFiles(TestSlot("foes"));
+        var a=hunt.At(10);var b=hunt.At(11);
+        var posts=new System.Collections.Generic.HashSet<int>();
+        for(int i=0;i<hunt.Count;i++)
+            if(!hunt.At(i).Elite && !posts.Add(run.PostKey(hunt.At(i).home)))return false;
+        int RewardAt(Hunt.Mob who,int expected)
+        {
+            int value=run.DefeatXP(who,out int pc);
+            return pc==expected?value:-1;
+        }
+        if(RewardAt(a,100)!=45 || RewardAt(b,100)!=45 || !file.Write(run))return false;
+        run=file.Read(file.Slot);
+        if(run==null || RewardAt(a,75)!=34 || RewardAt(a,50)!=23 || RewardAt(a,25)!=11)return false;
+        int before=run.recentFoes[0];
+        if(RewardAt(hunt.Elites[0],100)<=45 || run.recentFoes[0]!=before)return false;
+        run.Meditate();
+        if(RewardAt(a,25)!=11)return false;
+        int n=0;
+        for(int i=12;i<hunt.Count && n<Journey.Memory;i++)
+        {
+            var mob=hunt.At(i);
+            if(mob.Elite)continue;
+            if(RewardAt(mob,100)<=0)return false;
+            n++;
+        }
+        if(n!=Journey.Memory || RewardAt(a,100)!=45)return false;
+        run.ascended=true;
+        if(RewardAt(a,100)!=45)return false;
+        return !new Journey{recentFoes=new int[Journey.Memory+1]}.Valid();
+    }
+
     IEnumerator JourneyCheck()
     {
         yield return null;
@@ -126,6 +203,8 @@ public sealed partial class Courtyard
 
         StartJourney(TestSlot("play"),false);
         var hunt=props.hunt;
+        Check(Returns(hunt),"repeat kills taper, fresh patrols restore full returns and saving keeps the history");
+        Check(BeforeRookery(),"both pre-Rookery hunts keep their independent guardians, finds, spells and camps across a save");
         Check(hunt.Count>175 && hunt.Elites.Length==10 && hunt.PlayerLevel==1 && Selected==Spring,"campaign population and loadout");
         Check(!game.practice && !combat.Sandbox && journal.Prompt!=null,"campaign enabled without practice benefits");
         Choose(Fracture);

@@ -60,6 +60,13 @@ public sealed partial class Courtyard
             "the chipped ledge becomes a standing block with a trackable footprint");
         if(block!=null)
         {
+            var chip=world.LastLoose;
+            check(chip && chip.name=="Fallen Exposed stone" &&
+                Painted(block.obj,out var stain,out _) && Painted(chip.gameObject,out var carried,out _) &&
+                (stain-carried).sqrMagnitude<.0001f &&
+                (chip.transform.TransformPoint(carried)-lip).sqrMagnitude<.0001f &&
+                (block.obj.transform.TransformPoint(stain)-lip).sqrMagnitude<.0001f,
+                "the rotated, scaled block and its plug retain the lip mark after changing origin");
             revision=world.Revision;
             world.Damage(block,lip,inward,Vector3.zero,block.capacity);
             check(block.Broken && !block.obj.activeSelf && !other.loose && world.Revision>revision,

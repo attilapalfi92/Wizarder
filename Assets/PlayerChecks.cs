@@ -20,27 +20,33 @@ public sealed partial class Courtyard
         // next player input. Capture the intervening frame's camera work
         // on the main thread. Pacing, GPU and driver waits may overlap it.
         double cameraBegan;
+        FieldAllocations.Scope cameraAllocations;
         float cameraMs,stepMs;
         readonly System.Collections.Generic.List<float> fieldTimes=new(4096),cameraTimes=new(4096);
         void CameraStarts(ScriptableRenderContext context,Camera camera)
         {
-            if(camera.transform==world.transform)cameraBegan=Time.realtimeSinceStartupAsDouble;
+            if(camera.transform!=world.transform)return;
+            cameraAllocations=FieldAllocations.In(FieldAllocations.Area.Camera);
+            cameraBegan=Time.realtimeSinceStartupAsDouble;
         }
         void CameraEnds(ScriptableRenderContext context,Camera camera)
         {
             if(cameraBegan==0 || camera.transform!=world.transform)return;
             cameraMs+=(float)((Time.realtimeSinceStartupAsDouble-cameraBegan)*1000);
+            cameraAllocations.Dispose();
             cameraBegan=0;
         }
         internal void Drive(Keyboard keys,Mouse mouse)
         {
             double start=Time.realtimeSinceStartupAsDouble;
-            world.HandleInput(keys,mouse);
+            using(world.Paused || world.journal.Open?default:FieldAllocations.In(FieldAllocations.Area.Input))
+                world.HandleInput(keys,mouse);
             stepMs+=(float)((Time.realtimeSinceStartupAsDouble-start)*1000);
         }
         internal FieldFrames(Courtyard owner)
         {
             world=owner;
+            FieldAllocations.Begin();
             RenderPipelineManager.beginCameraRendering+=CameraStarts;
             RenderPipelineManager.endCameraRendering+=CameraEnds;
             lastCollection=System.GC.CollectionCount(0);
@@ -49,6 +55,7 @@ public sealed partial class Courtyard
         int excluded;
         internal void Tick(bool paused=false)
         {
+            FieldAllocations.Tick(paused);
             double now=Time.realtimeSinceStartupAsDouble;
             if(paused)excluded++;
             else if(previous>0)
@@ -67,6 +74,7 @@ public sealed partial class Courtyard
         {
             RenderPipelineManager.beginCameraRendering-=CameraStarts;
             RenderPipelineManager.endCameraRendering-=CameraEnds;
+            FieldAllocations.Report();
             int n=times.Count,slow=0;
             if(n==0)return false;
             float ms=0;
@@ -113,6 +121,15 @@ public sealed partial class Courtyard
                 case "-spellCheck":return Run(SpellCheck());
                 case "-physicsCheck":return Run(PhysicsCheck());
                 case "-ruinCheck":return Run(RuinCheck());
+                case "-runeCheck":return Run(RuneCheck(),60);
+                case "-floorGuideCheck":
+                    Application.runInBackground=true;
+                    return Run(FloorGuideCheck(),60,!Application.isBatchMode);
+                case "-routeCheck":
+                    Application.runInBackground=true;
+                    return Run(RouteCheck(),60,!Application.isBatchMode);
+                case "-foundationCheck":return Run(FoundationCheck(),60);
+                case "-stoneCheck":return Run(StoneCheck(),60);
                 case "-resetCheck":return Run(ResetCheck());
                 case "-tourCheck":return Run(TourCheck(),45);
                 case "-ridgeCheck":return Run(TourCheck(true),45);
@@ -127,11 +144,15 @@ public sealed partial class Courtyard
                     return Run(RoadCheck(),0,!Application.isBatchMode);
                 case "-fenCheck":return Run(TourCheck(kilns:true),60);
                 case "-barrowWalk":return Run(TourCheck(expedition:Hunt.Barrow),60);
+                case "-rookWalk":return Run(TourCheck(expedition:Hunt.Rook),60);
                 case "-cisternWalk":return Run(TourCheck(expedition:Hunt.Measures),60);
                 case "-controlCheck":return Run(ControlCheck(),60);
                 case "-yardCheck":
                     Application.runInBackground=true;
                     return Run(YardCheck(),60,!Application.isBatchMode);
+                case "-motionStudyCheck":
+                    Application.runInBackground=true;
+                    return Run(MotionStudyCheck(),60,!Application.isBatchMode);
                 case "-interfaceCheck":return Run(InterfaceCheck(),0,true);
                 case "-journeyCheck":return Run(JourneyCheck(),45);
                 case "-reactionCheck":return Run(ReactionCheck(),60);
@@ -158,9 +179,13 @@ public sealed partial class Courtyard
                 case "-cisternCheck":return Run(CisternCheck(),0);
                 case "-timberCheck":return Run(TimberCheck(),0);
                 case "-faultCheck":return Run(FaultCheck(),0);
+                case "-kiteCheck":return Run(KiteCheck(),0);
                 case "-refugeCheck":
                     Application.runInBackground=true;
                     return Run(RefugeCheck(),60,!Application.isBatchMode);
+                case "-convoyCheck":return Run(ConvoyCheck(),60);
+                case "-rookCheck":return Run(RookCheck(),0);
+                case "-liftCheck":return Run(LiftCheck(),0);
                 case "-ridgeSurvey":return Run(RidgeSurvey(),0);
                 case "-alpineCheck":return Run(AlpineCheck(),60);
                 case "-caravanCheck":return Run(CaravanCheck(),60);
@@ -173,6 +198,7 @@ public sealed partial class Courtyard
                 case "-kilnDuel":return Run(LegacyDuel(Hunt.Kiln),60);
                 case "-barrowDuel":return Run(LegacyDuel(Hunt.Barrow),60);
                 case "-cisternDuel":return Run(LegacyDuel(Hunt.Measures),60);
+                case "-rookDuel":return Run(LegacyDuel(Hunt.Rook),60);
                 case "-waterCheck":return Run(WaterCheck(),60);
                 case "-weatheringCheck":return Run(WeatheringCheck(),0);
                 case "-bearingCheck":return Run(BearingCheck(),0);

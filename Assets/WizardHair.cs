@@ -105,7 +105,7 @@ internal static partial class WizardArt
             {
                 var q=p[i];
                 float side=Ramp(.018f,.063f,Abs(q.x));
-                float line=.003f+.021f*side;
+                float line=.006f+.024f*side;
                 float growth=Ramp(line+.025f,line-.012f,q.y)*Ramp(.011f-.021f*side,.024f-.023f*side,q.z);
                 mask[i]=new Vector2(0,mask[i].y<.184f?0:growth*Ramp(.092f,.076f,q.z));
             }
@@ -140,17 +140,29 @@ internal static partial class WizardArt
             float width=(portrait?.00033f:.00067f)*(.6f+.72f*R())*(beard?.67f:1);
             float bend=(beard?.0023f:.004f+.005f*arc)*(.4f+.9f*R());
             float drift=(beard?.0015f:.006f)*Signed();
+            float phase=0,twist=0,group=0;
             if(jawEdge)
             {
-                float chin=Ramp(.03f,.069f,root.z);
-                length*=.43f+chin*(.31f+.31f*R());
-                bend*=.47f+.35f*chin;
-                drift*=.91f+.73f*chin;
-                axis=(axis+normal*(.25f*chin)).normalized;
+                // Comb neighbouring fibres in small tufts. The shorter
+                // growth returns behind the jaw. The longer chin whiskers
+                // fall in front of it, curling independently at the ends.
+                float chin=Ramp(.017f,.061f,root.z)*Ramp(.056f,.027f,Abs(root.x));
+                float field=447*root.x+187*root.z+1.41f*Sin(496*root.z-29*root.y);
+                group=Sin(field+.83f*Cos(root.y*468));
+                float fold=Cos(field*.753f-root.y*319);
+                length*=(.461f+chin*(.428f+.47f*R()))*(1+.179f*group);
+                width*=.81f+.32f*R();
+                bend*=.48f+.37f*chin+.12f*fold;
+                drift*=.831f+.66f*chin;
+                phase=field+Signed()*1.44f;
+                twist=7.43f+3.96f*R();
+                var lay=new Vector3(.285f*group-.08f*side,-.07f,.16f*fold-.23f*chin);
+                axis=(axis+normal*(.09f+.146f*chin)+lay).normalized;
                 cross=Vector3.Cross(axis,normal);
             }
             float tint=R();
-            int steps=jawEdge?7:portrait?(beard?4:7):(beard?2:3);
+            if(jawEdge)tint=tint>.957f?.901f+.098f*R():Clamp01(.069f+.847f*tint+.107f*group);
+            int steps=jawEdge?8:portrait?(beard?4:7):(beard?2:3);
             float radius=jawEdge?.11f:beard?.041f:.093f;
             int first=points.Count;
             for(int j=0;j<=steps;j++)
@@ -160,10 +172,17 @@ internal static partial class WizardArt
                 float lift=radius*(Cos(a)-1)+bend*Sin(PI*t)+.0003f;
                 // Give longer whiskers a small bend and return. Each root
                 // keeps its normal, including the ones just under the chin.
-                float curl=jawEdge?.71f*Sin(t*8.74f)*t:0;
+                float curl=jawEdge?.563f*Sin(t*twist+phase)*t:0;
+                if(jawEdge)lift+=.00059f*t*Sin(t*twist*.814f+phase);
                 var pos=root+axis*(radius*Sin(a))+normal*lift+cross*(drift*(t*t+curl));
                 var dir=axis*(length*Cos(a))+normal*(PI*bend*Cos(PI*t)-length*Sin(a))+cross*(2*drift*t);
-                if(jawEdge)dir+=cross*(drift*.71f*(Sin(t*8.74f)+8.74f*t*Cos(t*8.74f)));
+                if(jawEdge)
+                {
+                    float u=t*twist;
+                    dir+=cross*(drift*.563f*(Sin(u+phase)+u*Cos(u+phase)));
+                    u*=.814f;
+                    dir+=normal*(.00059f*(Sin(u+phase)+u*Cos(u+phase)));
+                }
                 dir.Normalize();
                 for(int sideIndex=-1;sideIndex<=1;sideIndex+=2)
                 {
@@ -184,7 +203,7 @@ internal static partial class WizardArt
             var density=(mask[a]+mask[b]+mask[c])/3;
             if(density.x+density.y<.04f)continue;
             float area=Vector3.Cross(p[b]-p[a],p[c]-p[a]).magnitude*.5f;
-            float count=area*(density.x*71000+density.y*(jawEdge?279000:143000))*(portrait?1:.19f);
+            float count=area*(density.x*71000+density.y*(jawEdge?394000:143000))*(portrait?1:.19f);
             int strands=FloorToInt(count+R());
             for(int j=0;j<strands;j++)
             {
@@ -211,7 +230,7 @@ internal static partial class WizardArt
             {
                 var c=color[i];
                 float diameter=1+Floor(Abs(c.b)/.00002775f);
-                dye[i]=new Vector2(1.14f+.655f*c.g,Sign(c.b)*(diameter+.99f*c.r));
+                dye[i]=new Vector2(1.081f+.83f*c.g,Sign(c.b)*(diameter+.99f*c.r));
             }
             hair.SetUVs(1,dye);
         }

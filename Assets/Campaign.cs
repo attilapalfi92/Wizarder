@@ -19,6 +19,7 @@ public sealed partial class Courtyard
     int pairFocus;
     bool playing,dirty;
     float writeAt,returnHeld,lastCombat=-50,entered,levelAt=-50,noticeAt=-50,comboAt=-50,xpAt=-50;
+    int lastReward=100;
     int gained,combo=-1,comboDepth,focusStudy,goalIndex,chartIndex=-1,slotFocus,menuFocus;
     string notice,region;
     float regionAt;
@@ -188,12 +189,13 @@ public sealed partial class Courtyard
         BeginReset();
         props.hunt.SetCampaign(true,game.level,game.ascended);
     }
-    void Earn(int amount)
+    void Earn(int amount,int share=100)
     {
         if(game.practice || amount<=0 || game.Mastered)return;
         int credit=game.Earn(amount);
         if(credit==0)return;
-        gained=credit+(Since(xpAt)<1.5f?gained:0);xpAt=Time.time;
+        gained=credit+(lastReward==share && Since(xpAt)<1.5f?gained:0);
+        lastReward=share;xpAt=Time.time;
         SaveSoon();
     }
     void Wounded(Hunt.Mob m,int amount)
@@ -217,7 +219,8 @@ public sealed partial class Courtyard
             FindGoal();
         }
         game.slain++;
-        Earn(Reward(m.Level,game.Potential,m.Elite));
+        int award=game.DefeatXP(m,out int share);
+        Earn(award,share);
         SaveSoon();
     }
     void Reaction(int id,int depth)
@@ -265,6 +268,7 @@ public sealed partial class Courtyard
         if(index<0)return Vector3.zero;
         if(index==Journey.Waypoint)
         {
+            if(TrackedAt(KiteStair.Map))return KiteDestination;
             var site=PinBuilding();
             return new(game.pinX,site!=null?site.Height(game.pinFloor-1):Marches.Height(game.pinX,game.pinZ),game.pinZ);
         }

@@ -44,6 +44,7 @@ internal sealed partial class Marches
     internal static string Region(float x,float z)
     {
         if(z>North)return "High Court of Orra";
+        if(Rookery.Reserve(x,z))return Rookery.Title;
         if(!InCourtlands(x,z))
         {
             if(z>=-1352 && x<CoreWest)return Westreach.Region(x,z);
@@ -90,6 +91,8 @@ internal sealed partial class Marches
         }
         var upper=Traverse(0);
         var lower=Traverse(1);
+        var spur=(Vector2[])Rookery.Spur.Clone();
+        spur[0]=axis[5];
         return new Vector2[][] {
             axis.ToArray(),upper,lower,
             new Vector2[]{upper[0],new(-135,-72),new(-155,-83),new(-175,-84),new(-192,-98),
@@ -121,7 +124,8 @@ internal sealed partial class Marches
             // The undertaker's path skirts the first row of headstones.
             // Leave a visible route to the first hearth between the crags.
             new Vector2[]{axis[9],new(-10,-44),new(-15,-45),new(-16,-49),new(-12,-56),
-                new(-11,-66),upper[25],upper[23],CourtHearths[0]}
+                new(-11,-66),upper[25],upper[23],CourtHearths[0]},
+            Rookery.GateRoad,Rookery.Retreat,spur
         };
     }
 }

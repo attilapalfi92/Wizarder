@@ -14,6 +14,9 @@ public sealed partial class Courtyard
         internal readonly float extent;
         internal readonly int metres;
         readonly float[] mileage;
+        readonly bool followTerrain;
+        readonly bool[] elevated;
+        bool Earth(int leg)=>followTerrain && (elevated==null || !elevated[leg]);
         internal static ApproachRoad ToDungeon(int building,int camp)
         {
             var nodes=new List<Vector3>();
@@ -47,8 +50,18 @@ public sealed partial class Courtyard
             }
             return new ApproachRoad(nodes.ToArray());
         }
-        internal ApproachRoad(Vector3[] knots)
+        internal static ApproachRoad FromHome()
         {
+            var roads=Marches.Trails;
+            var path=new List<Vector3>{OnPath(CampPosition(-1))};
+            for(int j=0;j<=5;j++)path.Add(OnPath(roads[0][j]));
+            for(int j=1;j<roads[19].Length;j++)path.Add(OnPath(roads[19][j]));
+            return new ApproachRoad(path.ToArray());
+        }
+        internal ApproachRoad(Vector3[] knots,bool followTerrain=true,bool[] elevated=null)
+        {
+            this.followTerrain=followTerrain;
+            this.elevated=elevated;
             path=knots;
             mileage=new float[knots.Length];
             Vector2 low=new(path[0].x,path[0].z),high=low;
@@ -60,10 +73,13 @@ public sealed partial class Courtyard
                 low=Vector2.Min(low,point);high=Vector2.Max(high,point);
                 int samples=Max(1,CeilToInt(Vector3.Distance(a,b)*.5f));
                 var prev=a;
+                bool earth=Earth(i);
                 for(int j=1;j<=samples;j++)
                 {
                     var p=Vector3.Lerp(a,b,j/(float)samples);
-                    if(j<samples)p.y=Marches.Height(p.x,p.z);
+                    // A surveyed viaduct stays above the gully. Its
+                    // bends include both stair landings and the deck.
+                    if(earth && j<samples)p.y=Marches.Height(p.x,p.z);
                     length+=Vector3.Distance(prev,p);prev=p;
                 }
                 mileage[i]=length;
@@ -73,15 +89,21 @@ public sealed partial class Courtyard
             extent=Max(264,121+1.24f*Max(high.x-low.x,(high.y-low.y)/chartRatio));
         }
 
+        internal int Between(int a,int b)=>RoundToInt(Abs(mileage[a]-mileage[b]));
+
         // Project onto the nearest segment including the grade. A lower
         // switchback must not attract a player on the cliff above it.
         // Aim a few metres beyond the projection so the bearing turns
         // with the traveller instead of flipping when they pass a post.
-        internal bool Guide(Vector3 feet,out Vector3 lead,out int metresLeft)
+        internal bool Guide(Vector3 feet,out Vector3 lead,out int metresLeft,int destination=-1)
+            =>Bearing(feet,out lead,out metresLeft,out _,destination);
+        internal bool Bearing(Vector3 feet,out Vector3 lead,out int metresLeft,out float best,int destination=-1,
+            float range=12)
         {
-            lead=path[^1];
+            if(destination<0)destination=path.Length-1;
+            lead=path[destination];
             metresLeft=0;
-            float best=12*12;
+            best=range*range;
             int leg=0;
             float distance=0;
             var here=new Vector2(feet.x,feet.z);
@@ -94,7 +116,7 @@ public sealed partial class Courtyard
                 float square=(start+along*t-here).sqrMagnitude;
                 if(square>=best)continue;
                 var p=Vector3.Lerp(a,b,t);
-                float drop=feet.y-Marches.Height(p.x,p.z);
+                float drop=feet.y-(Earth(i)?Marches.Height(p.x,p.z):p.y);
                 square+=drop*drop;
                 if(square>=best)continue;
                 best=square;
@@ -102,29 +124,59 @@ public sealed partial class Courtyard
                 distance=Lerp(mileage[i-1],mileage[i],t);
             }
             if(leg==0)return false;
-            // The final few steps use the exact gate pin and the normal
-            // arrival radius. Leave freely to take a cross-country line.
-            float remaining=mileage[^1]-distance;
+            // A pin can be at an intermediate bend. Approach it from
+            // either side, handing the last few steps to the exact pin.
+            float remaining=Abs(mileage[destination]-distance);
             if(remaining<6)return false;
-            float seek=distance+Lerp(8.4f,3.2f,InverseLerp(1,10,Sqrt(best)));
+            float seek=MoveTowards(distance,mileage[destination],Lerp(8.4f,3.2f,InverseLerp(1,10,Sqrt(best))));
             while(leg+1<path.Length && mileage[leg]<seek)leg++;
+            while(leg>1 && mileage[leg-1]>seek)leg--;
             lead=Vector3.Lerp(path[leg-1],path[leg],InverseLerp(mileage[leg-1],mileage[leg],seek));
+            if(elevated!=null && Earth(leg))lead.y=Marches.Height(lead.x,lead.z);
             // Replace the part of the road up to the lead with the
             // approach to it. Only add distance for a return to the path.
-            float join=Max(0,Vector3.Distance(feet,lead)-Min(remaining,seek-distance));
+            float join=Max(0,Vector3.Distance(feet,lead)-Abs(seek-distance));
             metresLeft=RoundToInt(remaining+join);
             return true;
         }
+    }
+    ApproachRoad turf;
+    ApproachRoad Turf=>turf??=ApproachRoad.FromHome();
+    // Amber Vale is the listed approach. From the home gate a second
+    // road reaches the same entrance, joining at the last common bend.
+    // Blend across the shoulders where the two readings are equally
+    // close. Both centre lines preserve their exact bends and mileage.
+    bool GuideRookery(ApproachRoad main,Vector3 feet,out Vector3 lead,out int metres)
+    {
+        bool valley=main.Bearing(feet,out lead,out metres,out float first);
+        bool home=Turf.Bearing(feet,out var via,out int remaining,out float second);
+        if(!home && second<=first || !valley && first<=second)
+        {
+            lead=Rookery.Gate;metres=0;
+            return false;
+        }
+        if(!home)return true;
+        if(!valley){lead=via;metres=remaining;return true;}
+        float weight=SmoothStep(0,1,InverseLerp(-2.5f,2.5f,Sqrt(first)-Sqrt(second)));
+        lead=Vector3.Lerp(lead,via,weight);
+        metres=RoundToInt(Lerp(metres,remaining,weight));
+        return true;
     }
     bool GuideToGate(Vector3 feet,out Vector3 lead,out int metres,out string title)
     {
         if(game.pin==Journey.Waypoint && game.pinFloor==0)
         {
+            if(TrackedAt(KiteStair.Map) || TrackedAt(KiteStair.Low[3]) || TrackedAt(KiteStair.Low[^3]))
+            {
+                title=PinName();
+                return GuideKite(feet,out lead,out metres);
+            }
             for(int i=0;i<approaches.Length;i++)
             {
                 var place=plans[approaches[i].building];
                 if(!TrackedAt(place.Entrance))continue;
                 title=place.title;
+                if(place.legacy==Hunt.Rook)return GuideRookery(RoadTo(i),feet,out lead,out metres);
                 return RoadTo(i).Guide(feet,out lead,out metres);
             }
         }

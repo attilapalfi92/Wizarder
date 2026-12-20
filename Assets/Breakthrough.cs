@@ -5,6 +5,14 @@ using Matter=SpellLoad.Material;
 
 internal sealed partial class Masonry
 {
+    // Fracture rims have their own reusable scratch geometry. Uploading
+    // the output mesh copies these channels, including the stamp on each face.
+    internal void ClearFlakes()
+    {
+        const int bound=168*4*3;
+        vertices.Clear();indices.Clear();colors.Clear();data.Clear();
+        if(vertices.Capacity<bound)vertices.Capacity=indices.Capacity=colors.Capacity=data.Capacity=bound;
+    }
     // Each little arris needs a flat normal. Four consecutive triangles
     // turn from the dressed face to the raw material exposed in the hole.
     internal void Flake(Vector3 a,Vector3 b,Vector3 c,Vector3 face,Color colour,float tag)
@@ -53,10 +61,12 @@ internal sealed partial class Structures
     }
     sealed class Breach
     {
-        readonly List<Vector3> points=new();
-        readonly List<Vector2> tags=new();
-        readonly List<int> indices=new();
-        readonly List<Color> colors=new();
+        readonly List<Vector3> points=new(8192);
+        readonly List<Vector2> tags=new(4096);
+        readonly List<int> indices=new(12288);
+        readonly List<Color> colors=new(8192);
+        readonly Masonry lips=new();
+        internal Breach()=>lips.ClearFlakes();
         readonly Plane[] sides=new Plane[8];
         uint grain;
         float RandomUnit()
@@ -71,6 +81,7 @@ internal sealed partial class Structures
         // trims and prefer nearby stone to the rest of the same building.
         internal Color Core(Mesh source,Vector3 contact,Section s)
         {
+            using var sample=FieldAllocations.In(FieldAllocations.Area.CoreTint);
             source.GetVertices(points);
             source.GetColors(colors);
             bool deposit=s.obj.GetComponent<MeshRenderer>()?.sharedMaterial?.shader?.name=="Wizarder/Outcrop";
@@ -132,12 +143,13 @@ internal sealed partial class Structures
         // windows and between the bars of a railing. No extra draw call.
         internal Mesh Chips(Mesh plug,Transform t,float grow,float stamp,Color core)
         {
+            using var sample=FieldAllocations.In(FieldAllocations.Area.Chips);
             plug.GetVertices(points);
             plug.GetTriangles(indices,0);
             plug.GetUVs(0,tags);
             var local=t.worldToLocalMatrix;
             var world=t.localToWorldMatrix;
-            var lips=new Masonry();
+            lips.ClearFlakes();
             int budget=168;
             void Edge(Vector3 a,Vector3 b,Vector3 face)
             {

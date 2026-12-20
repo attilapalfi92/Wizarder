@@ -277,6 +277,8 @@ public sealed partial class Courtyard
             Contact(p.x,p.z);
         }
         Verify(Marches.SharedVerge(),"restored verge");
+        yield return CheckCraterEscapes(Verify);
+        CheckFallingGuard(Verify);
         Debug.Log("Earth check "+(ok?"passed":"FAILED"));
         Application.Quit(ok?0:1);
     }

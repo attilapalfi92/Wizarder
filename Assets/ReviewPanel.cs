@@ -10,7 +10,7 @@ public sealed partial class Courtyard
 {
     static Rect YardTab(int tab)=>new(439+tab*167,23,158,40);
     static readonly Rect yardLighting=new(945,23,126,40);
-    static readonly Rect showHead=new(966,155,193,32);
+    static readonly Rect showHead=new(993,155,164,32),showMotion=new(812,155,166,32);
     static Rect YardSkill(int col,int row)=>new(32+col*286,220+row*51,276,45);
     Rect YardEntry(int local)=>reviewTab==1?new(32+local%4*286,126+local/4*51,277,45):
         new(32+local%3*381,126+local/3*46,371,41);
@@ -40,6 +40,7 @@ public sealed partial class Courtyard
         }
         if(reviewTab==0)
         {
+            if(press && showMotion.Contains(p)){StudyExhibit(3,0);return;}
             if(press && showHead.Contains(p)){StudyExhibit(0,0);return;}
             for(int i=0;i<5;i++)
                 if(press && YardLevel(i).Contains(p)){LevelInYard(LevelPreset(i));return;}
@@ -112,7 +113,8 @@ public sealed partial class Courtyard
             ui.Button(YardStep(i,true),"+",false,true,Gold,23);
         }
         for(int i=0;i<5;i++)ui.Button(YardLevel(i),LevelPreset(i).ToString(),game.level==LevelPreset(i),true,Gold,14);
-        ui.Type(382,156,575,"Level suggests stats. Adjust each separately. Shift for larger steps.",15,Muted,MiddleCenter);
+        ui.Type(365,156,419,"Shift changes five levels or stat steps at once.",15,Muted,MiddleCenter);
+        ui.Button(showMotion,"Study movement",false,true,Glow,15);
         ui.Button(showHead,"Inspect portrait",false,true,Gold,15);
         void Skill(Rect r,int id)
         {

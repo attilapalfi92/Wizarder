@@ -122,7 +122,9 @@ public sealed partial class Courtyard
         var up=Vector3.up;
         Vector3 Bed(float d)=>hub-d*pump.Face+up*(NoriaDrive.Head-
             NoriaDrive.Pitch*(d-NoriaDrive.Inlet)-NoriaDrive.TrayDepth);
-        var bed=Bed(11.61f);
+        // Preserve the 2.31 metre gap between the impact and the guard
+        // when the guard's starting point moves along the watercourse.
+        var bed=Bed(NoriaDrive.Axle-Eastreach.LiftZ-2.31f);
         var rail=Bed(16.41f)+1.14f*pump.Right+up*.463f;
         bool InWater()=>WaterContact.Probe(bed,.13f,.15f,out _);
         check(InWater() && !WaterContact.Probe(rail,.025f,.15f,out _) &&
@@ -143,7 +145,7 @@ public sealed partial class Courtyard
             // A guard in the flume is near enough for steam but clear
             // of the shot. A dry direct hit cannot reach that guard.
             victim.hp=20000;
-            victim.root.SetPositionAndRotation(Bed(13.92f),Quaternion.LookRotation(pump.Face));
+            victim.root.SetPositionAndRotation(victim.home,Quaternion.LookRotation(pump.Face));
             victim.root.gameObject.SetActive(true);
             hunt.Animate(victim,false);
             Physics.SyncTransforms();

@@ -142,9 +142,9 @@ internal sealed class Remains
         Half(lo,-1);Half(hi,1);
     }
 
-    internal void Drop(Hunt.Mob mob,Vector3 dir)
+    internal void Drop(Hunt.Mob mob,Vector3 dir,Renderer crest=null)
     {
-        var crest=mob.regalia;
+        if(!crest)crest=mob.regalia;
         Toss(crest.GetComponent<MeshFilter>().sharedMesh,crest.sharedMaterial,crest.transform.position,
             crest.transform.rotation,mob.data.Size,mob.drift,dir*1.43f+Vector3.up*3.2f);
     }
@@ -152,6 +152,7 @@ internal sealed class Remains
     {
         var center=mob.Center;
         if(mob.regalia && mob.regalia.enabled)Drop(mob,dir);
+        if(mob.quill && mob.quill.enabled)Drop(mob,dir,mob.quill);
         foreach(var r in mob.render)
         {
             if(r.gameObject.name is "Body" or "Corneas" or "Brine" or "Tongue")continue;

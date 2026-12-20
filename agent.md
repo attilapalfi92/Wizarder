@@ -10,16 +10,16 @@ Keep the Windows courtyard as a resettable proving ground. Test changes to a pro
 
 ## Windows field checks • 20 December 2026
 
-The opening run used eight kills to cross the first threshold with Springbolt. Meditation at Western Graves granted level 2, restored the patrols and let the wizard buy Ember Lance. The Keeper took one point of damage from a level 1 shot. A separate trained level 38 wizard defeated it in 13.7 seconds with 45 casts, 44 reactions and three dodges. The pilot uses synthetic inputs and knows the attack timings.
+The opening run used eight kills to cross the first threshold with Springbolt. Meditation at Western Graves granted level 2, restored the patrols and let the wizard buy Ember Lance. The Keeper took one point of damage from a level 1 shot. A separate trained level 38 wizard defeated it in 13.2 seconds with 44 casts, 43 reactions and three dodges. The pilot uses synthetic inputs and knows the attack timings.
 
 The Direct3D 11 window on Intel Arc reported 1680 × 1050 at full render scale with the HUD and a 60 FPS cap. These short samples exclude menus and loading. Read the Late entries in each log alongside the cast and collection counts.
 
 | Scene | Measured frames | Average FPS | 95th percentile | Slowest | Over 33.34 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Opening road | 2,447 | 59.2 | 19.27 ms | 75.01 ms | 1 |
-| Keeper | 821 | 59.8 | 17.43 ms | 36.57 ms | 1 |
+| Opening road | 2,468 | 59.4 | 18.81 ms | 45.94 ms | 1 |
+| Keeper | 789 | 59.8 | 17.44 ms | 36.52 ms | 1 |
 
-The slowest opening frame coincided with a garbage collection. The measured field step was 2.92 ms and camera submission took 2.10 ms. The outlier in the Keeper fight included a 20.28 ms camera submission. Check several runs before drawing conclusions about a stall.
+The slowest opening frame coincided with a garbage collection and included a 34.92 ms impact. The outlier in the Keeper fight included a 20.72 ms camera submission. On this Mono player the per-thread allocation counter read zero even during calibration. Managed figures report positive changes in used heap size. The nested measurements overlap and should be read separately. Check several runs before drawing conclusions about a stall.
 
 Use `-regionBench` for separate 1920 × 1200 offscreen samples. Use the individual dungeon checks with `-linkCheck` for the connecting roads. The road check and the level 38 duel are independent. Test the yard after adding new scenery, including a sealed or broken example where appropriate. Check both the registry and the miniature's actual geometry with `-breakAudit`.
 

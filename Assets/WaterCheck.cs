@@ -26,14 +26,17 @@ public sealed partial class Courtyard
         // A cold first frame may spend most of a fixed wait in loading
         // before LateUpdate advances the projectile. Photograph the same
         // point in each crest's life, timed from actual contact.
-        int limit=Time.frameCount+90;
-        float deadline=Time.unscaledTime+1.08f;
+        int fired=Time.frameCount;
+        // unscaledTime belongs to the frame's start. A route survey and
+        // its readbacks can run for seconds before this shot is released.
+        // Count only frames actually available to the projectile.
+        double deadline=Time.realtimeSinceStartupAsDouble+1.08;
         do
         {
             yield return null;
             if(battle.WaterHitAge(spell)>=.14f)yield break;
-        }while(Time.frameCount<limit && Time.unscaledTime<deadline);
-        check(false,$"water shot {spell} missed its impact window at {p:F2}, hit age {battle.WaterHitAge(spell):F3}");
+        }while(Time.frameCount-fired<90 && (Time.frameCount-fired<16 || Time.realtimeSinceStartupAsDouble<deadline));
+        check(false,$"water shot {spell} missed its impact window at {p:F2} after {Time.frameCount-fired} updates, hit age {battle.WaterHitAge(spell):F3}");
     }
 
     // Use the actual player renderer. Compare the centre of the same
@@ -276,6 +279,28 @@ public sealed partial class Courtyard
             Check(Depth(p)==0 && Abs(Bed(p).y-p.y)<.001f && Count()==0,"restored bank and cleared wave pool");
         }
         Check(basin,"selected a dry bank in the fen");
+
+        // Compare the exact pre-impact queries of Cinder Halo and
+        // Tidebreaker against their old allocating equivalents. Expand
+        // into the stair tower to exercise a saturated buffer, then repeat
+        // a smaller hit to check that no neighbours leaked into it.
+        var station=Eastreach.LiftWatch;
+        Enter(new(station.x,station.z));
+        var shock=new Debris.Shock();
+        int halo=Physics.OverlapSphere(station,4.5f).Length;
+        int tide=Physics.OverlapSphere(station,3.5f,Physics.DefaultRaycastLayers,ignore).Length;
+        float radius=36;
+        int dense=Physics.OverlapSphere(station,radius).Length;
+        if(dense<97){radius=112;dense=Physics.OverlapSphere(station,radius).Length;}
+        bool complete=shock.Gather(station,4.5f)==halo && shock.Gather(station,radius)==dense;
+        long before=System.GC.GetTotalMemory(false);
+        for(int i=0;i<8;i++)
+        {
+            complete&=shock.Gather(station,3.5f,Physics.DefaultRaycastLayers,ignore)==tide;
+            complete&=shock.Gather(station,4.5f)==halo;
+        }
+        long delta=System.GC.GetTotalMemory(false)-before;
+        Check(complete && dense>96,$"shock contacts Halo {halo}, Tidebreaker {tide}, dense {dense}, 16 warm probes heap change {delta} bytes");
 
         // Compare equal-energy cold and burning marks in the same light.
         Enter(new(480,-208));

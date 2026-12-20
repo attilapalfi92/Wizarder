@@ -33,6 +33,26 @@ public sealed partial class Courtyard
             yield break;
         }
         var channel=drive.channel;
+        var piers=new Part[3];
+        float shallowest=float.PositiveInfinity,deepest=0;
+        for(int i=0;i<piers.Length;i++)
+        {
+            var pier=piers[i]=world.Find(NoriaDrive.Pier,LiftPoint(0,0,LiftPierZ(i)));
+            if(pier==null || !pier.above.Contains(channel))
+            {
+                check(false,$"missing pier {i+1} or support");yield break;
+            }
+            var t=pier.obj.transform;
+            for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)
+            {
+                var corner=t.TransformPoint(a*1.32f,pier.original.bounds.min.y,b*1.03f);
+                float depth=Marches.Height(corner.x,corner.z)-corner.y;
+                shallowest=Min(shallowest,depth);
+                deepest=Max(deepest,depth);
+            }
+        }
+        check(shallowest>.15f && deepest<2.97f,
+            $"keeper 27 pier sockets embedded {shallowest:F3}–{deepest:F3} m below local grade");
         var start=routeMetres;
         var x=LiftX;
         var z=LiftZ;
@@ -90,7 +110,11 @@ public sealed partial class Courtyard
                 i<48?P(x,high,4.108f+(i-27.5f)*StepRun):
                 P(x+1.42f+(i-47.5f)*StepRun,high,z);
             if(!Physics.Raycast(top+up*.282f,Vector3.down,out var ground,.472f,1<<11) ||
-                ground.collider!=(i<28?stair:landing).collider || Abs(ground.point.y-top.y)>.02f)continue;
+                ground.collider!=(i<28?stair:landing).collider || Abs(ground.point.y-top.y)>.02f)
+            {
+                Debug.Log($"Keeper tread {i+1}, expected {top:F3}, found {ground.collider} at {ground.point:F3}");
+                continue;
+            }
             largest=Max(largest,ground.point.y-previous);
             previous=ground.point.y;steps++;
         }
@@ -104,6 +128,9 @@ public sealed partial class Courtyard
         Look("Road",road,P(x,4.3f,1));
         Look("Climb",flight[3],P(x,9.55f,12.12f));
         Look("Seal",LiftApproach,LiftPrize+up*1.36f);
+        var vista=P(-24.7f,17.82f,26.11f);
+        transform.SetPositionAndRotation(vista,Quaternion.LookRotation(P(-2.6f,8.11f,10.52f)-vista));
+        Capture("JadeKeeperWalk",tick:false);
         int clear=0,views=0;
         float nearest=9;
         foreach(var p in flight)
@@ -131,6 +158,20 @@ public sealed partial class Courtyard
             drive.Delivering,"keeper seal opens independently of the roof, watch and waterworks");
 
         ResetCourt();Away(true);
+        // Include the whole patrol envelope at rest, before the guard
+        // can take a step away from a projecting lip of the flume.
+        bool RoomForWatch()
+        {
+            float radius=watch.data.Radius*watch.data.Size;
+            var feet=watch.root.position;
+            var low=feet+up*(radius+.2f);
+            var high=feet+up*Max(radius+.2f,watch.data.Height*watch.data.Size-radius);
+            var nearby=Physics.OverlapCapsule(low,high,radius,Physics.DefaultRaycastLayers & ~(1<<12),
+                QueryTriggerInteraction.Ignore);
+            if(nearby.Length>0)Debug.Log($"Keeper {feet:F3}, width {radius*2:F3} m meets {nearby[0].name}");
+            return nearby.Length==0 && (feet-watch.home).sqrMagnitude<.001f;
+        }
+        check(RoomForWatch(),"keeper starts clear of the channel rails");
         hunt.Tick(road,null,.001f);
         Physics.SyncTransforms();
         var beneath=Soil(watch.home);
@@ -154,12 +195,33 @@ public sealed partial class Courtyard
         hunt.Tick(station,null,.001f);
         Look("Pier",station,P(0,3.17f,8.08f));
         float highFoot=watch.footing;
-        var target=P(0,0,8.08f);
-        target.y=station.y+1.69f;
-        bool cut=Shoot(channel,station+up*1.69f,target,meteor);
+        bool HitPier(int i,Vector3 from)
+        {
+            var target=P(0,0,LiftPierZ(i));
+            target.y=from.y+1.69f;
+            return Shoot(piers[i],from+up*1.69f,target,meteor);
+        }
+        var previousTrace=world.traceContact;
+        world.traceContact=gallery;
+        bool firstPier=HitPier(0,station);
+        bool clean=firstPier && piers[0].Broken && !channel.Broken && !gallery.Broken && !item.vessel.Broken;
+        yield return new WaitForSeconds(.87f);
+        world.traceContact=previousTrace;
+        Physics.SyncTransforms();
+        drive.ShowFlow();
+        bool bed=Physics.Raycast(LiftWatch+up*.24f,Vector3.down,out var path,.51f,1<<11) &&
+            path.collider==channel.collider;
+        check(clean && !piers[1].Broken && !piers[2].Broken && !channel.Broken && !gallery.Broken &&
+            !item.vessel.Broken && !seal.Broken && !roof.Broken && drive.Delivering && bed,
+            $"keeper first pier falls, two piers hold the flowing channel and prize. Clean loss={clean}, "+
+            $"bed={bed}, flow={drive.Delivering}, pier damage={piers[0].damage}/{piers[1].damage}/{piers[2].damage}, "+
+            $"channel={channel.damage}, gallery={gallery.damage}, roof={roof.damage}, seal={seal.damage}, case={item.vessel.damage}");
+        Look("Held",At(9.46f,5.94f),P(0,5.32f,12.12f));
+        station=bank[4];
+        bool cut=HitPier(1,station);
         Physics.SyncTransforms();
         hunt.Tick(station,null,.016f);
-        check(cut && channel.Broken && !drive.Delivering && drive.Drawing && !stair.Broken &&
+        check(cut && piers[1].Broken && !piers[2].Broken && channel.Broken && !drive.Delivering && drive.Drawing && !stair.Broken &&
             !landing.Broken && gallery.Broken && roof.Broken && seal.Broken && item.vessel.Broken &&
             watch.Airborne && Abs(watch.root.position.y-highFoot)<.1f,
             $"keeper bearing loss, tray={channel.Broken}, balcony={gallery.Broken}, case={item.vessel.Broken}, fall={watch.Airborne}");
@@ -168,7 +230,18 @@ public sealed partial class Courtyard
             $"keeper landed from {highFoot:F2} on {watch.footing:F2}, bank={beneath.y:F2}");
         yield return new WaitForSeconds(1.73f);
         Physics.SyncTransforms();
-        Look("Ruin",At(10.84f,10.59f),Soil(item.point)+up*1.05f);
+        // The gallery can land across either bank. Start the photograph
+        // from a reachable, unobstructed spot beside the real wreckage.
+        bool outlook=false;
+        foreach(var spot in new[]{At(13.1f,13.65f),At(15.26f,9.76f),At(12.58f,5.3f),At(15.33f,17.22f)})
+        {
+            if(Physics.CheckCapsule(spot+up*.54f,spot+up*1.83f,.411f,RidgeMask))continue;
+            Look("Ruin",spot,P(0,2.1f,15.04f));
+            if(Physics.CheckSphere(transform.position,.127f,RidgeMask))continue;
+            outlook=true;
+            break;
+        }
+        check(outlook,"keeper ruin visible from an open bank");
         Away(false);
         // Falling cornices can settle over the coffer. Break only loose
         // fragments along the real pickup corridor with targeted impacts.
@@ -206,8 +279,23 @@ public sealed partial class Courtyard
         check(WalkRoute("Keeper exit",bank,true),"keeper returns to road after collapse");
         ResetCourt();Away(true);
         treasures.Tick(LiftApproach,game);
-        check(!channel.Broken && drive.Delivering && !gallery.Broken && !seal.Broken && !item.vessel.Broken &&
+        check(RoomForWatch(),"keeper returns to a clear crossing after a fall");
+        check(!piers[0].Broken && !piers[1].Broken && !piers[2].Broken &&
+            !channel.Broken && drive.Delivering && !gallery.Broken && !seal.Broken && !item.vessel.Broken &&
             !item.fragment.gameObject.activeSelf && Abs(watch.footing-highFoot)<.055f,
             $"keeper reset restores high patrol and supports, prize stays claimed. Walked {routeMetres-start:F1} m");
+
+        // Undercut the bank beside the plinth after reset. This path goes
+        // through the terrain's loss-of-footing rules, not the pier collider.
+        var edge=At(1.57f,LiftPierZ(0));
+        bool dug=props.GroundImpact(edge,3.58f,meteor);
+        Marches.ApplyCraters();Physics.SyncTransforms();
+        float sinking=edge.y-Marches.Height(edge.x,edge.z);
+        check(dug && sinking>.45f && piers[0].Broken && !piers[1].Broken && !piers[2].Broken &&
+            !channel.Broken && drive.Delivering && !gallery.Broken,
+            $"keeper plinth undermined by {sinking:F2} m, two surviving legs hold after reset");
+        ResetCourt();Away(true);
+        check(!piers[0].Broken && Abs(Marches.Height(edge.x,edge.z)-edge.y)<.019f &&
+            drive.Delivering,"keeper returns to firm soil");
     }
 }

@@ -17,6 +17,8 @@ internal static partial class FarSouth
     internal static string Region(float x,float z)
     {
         if((HighPass.CampSite-new Vector2(x,z)).sqrMagnitude<23*23)return HighPass.Haven;
+        if(HighPass.ConvoyReserve(x,z,9))return HighPass.Fleet;
+        if(KiteStair.Inside(x,z))return KiteStair.Title;
         if(BlueFault.Inside(x,z))return BlueFault.Title;
         if(z>-1352)return Names[z>-967+37*Sin(.015f*x)?0:1];
         if(z< -1840+64*Cos(.006f*x) && Abs(x)<255)return Names[7];

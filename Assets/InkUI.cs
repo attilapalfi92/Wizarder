@@ -4,7 +4,7 @@ using static UnityEngine.TextAnchor;
 
 // All geometry uses the same logical units for paint and hit testing.
 // Desktop fonts are resolved locally. No font files are redistributed.
-internal sealed class InkUI
+internal sealed partial class InkUI
 {
     internal static readonly Color Gold=new(.94f,.764f,.46f),Paper=new(.97f,.933f,.834f),
         Muted=new(.678f,.742f,.764f),Copper=new(.64f,.49f,.31f),Ash=new(.43f,.488f,.51f),
@@ -13,6 +13,25 @@ internal sealed class InkUI
     internal readonly Insignia pen=new();
     readonly GUIStyle text;
     readonly GUIContent measure=new();
+    // GUI.Label's string overload appends a zero-width space on every
+    // draw. Reuse the content for both shadow and face, including on the
+    // next repaint. Long journal passages never enter the short-label cache.
+    const int ShortLabel=116,LabelSlots=128;
+    readonly GUIContent[] recent=new GUIContent[LabelSlots];
+    readonly System.Collections.Generic.Dictionary<string,GUIContent> captions=new(LabelSlots,System.StringComparer.Ordinal);
+    int oldest;
+    GUIContent Caption(string s)
+    {
+        if(s.Length>ShortLabel)return null;
+        if(captions.TryGetValue(s,out var content))return content;
+        content=recent[oldest];
+        if(content==null)recent[oldest]=content=new GUIContent();
+        else captions.Remove(content.text);
+        oldest=(oldest+1)%LabelSlots;
+        content.text=s;
+        captions.Add(s,content);
+        return content;
+    }
     readonly Font heading,body;
     internal Vector2 pointer;
     internal InkUI()
@@ -22,6 +41,31 @@ internal sealed class InkUI
         text=new GUIStyle(GUI.skin.label){alignment=MiddleCenter,clipping=TextClipping.Clip,richText=false};
         text.normal.textColor=Color.white;
         text.padding=new RectOffset(0,0,0,0);
+    }
+    // The first damage numbers, mark forecast and chain title can all
+    // arrive on one hit. Let TextCore resolve their glyphs in small
+    // batches during existing arrival frames. No hidden draw or wait.
+    int prepared;
+    internal void PrepareFieldText()
+    {
+        if(prepared>=10)return;
+        const string digits="0123456789";
+        const string letters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        const string reactions="Scald Whiteout Undertow Firestorm Red Star Upheaval";
+        int size=13+prepared++;
+        text.font=size<=16?body:heading;
+        text.fontSize=size==22?24:size;
+        text.wordWrap=false;
+        measure.text=size switch {
+            13=>digits+" / HP · Next +% "+reactions,
+            14=>digits+" + XP",
+            15 or 16=>digits+" / · "+letters,
+            17=>letters+" /",
+            18 or 21=>digits+" ◆ "+letters,
+            19=>reactions+" ×34",
+            _=>digits
+        };
+        text.CalcSize(measure);
     }
     internal static Color A(Color color,float alpha){color.a=alpha;return color;}
     internal static Rect Around(Vector2 p,float d)=>new(p.x-d*.5f,p.y-d*.5f,d,d);
@@ -58,16 +102,17 @@ internal sealed class InkUI
     internal void Say(Rect r,string s,int size,Color ink,TextAnchor alignment=MiddleCenter,bool serif=false,bool wrap=false,bool shadow=false)
     {
         if(string.IsNullOrEmpty(s) || ink.a<=.002f)return;
+        var content=Caption(s);
         text.font=serif?heading:body;text.fontSize=size;
         text.alignment=alignment;text.wordWrap=wrap;
         if(shadow)
         {
             GUI.color=new Color(.005f,.008f,.02f,ink.a*.96f);
             var lower=r;lower.y+=1.2f;lower.x+=.86f;
-            GUI.Label(lower,s,text);
+            if(content!=null)GUI.Label(lower,content,text);else GUI.Label(lower,s,text);
         }
         GUI.color=QualitySettings.activeColorSpace==ColorSpace.Linear?ink.gamma:ink;
-        GUI.Label(r,s,text);
+        if(content!=null)GUI.Label(r,content,text);else GUI.Label(r,s,text);
     }
     internal float TitleWidth(string title,int size)
     {

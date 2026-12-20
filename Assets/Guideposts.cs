@@ -22,7 +22,8 @@ internal sealed partial class Marches
             label=name;origin=new(a.x,a.z);bend=new(b.x,b.z);bypass=false;
         }
         internal Color Enamel=>bypass?new(.007f,.195f,.073f):label switch {
-            "Hanging Abbey" or "Sunken Crown" or "Dawnwatch" or "Lantern Kilns" or "The Barrow" or "The Cistern"=>new(.194f,.021f,.023f),
+            "Hanging Abbey" or "Sunken Crown" or "Dawnwatch" or "Lantern Kilns" or "The Barrow" or
+                "The Cistern" or Rookery.Title=>new(.194f,.021f,.023f),
             "Western Graves" or "Lanternglass" or "Westreach" or "Hartwood" or "High Timber" or
             "Riven Gorge" or "White Stair" or "Stag's Rise" or "Gorge Bridge" or "West Signal"=>new(.014f,.094f,.081f),
             "Amber Vale" or "Eastreach" or "Firwood" or "Ember Wash" or "Salt Gardens" or
@@ -97,8 +98,17 @@ internal sealed partial class Marches
             new GuideArm[]{new("Lost Caravan",s[14],1,2),new("Pale Choir",s[20],0,1),new("Ivory Steps",s[14],1,0)},
             new GuideArm[]{new("Cinder Stair",s[6],3,2),new("Windharp Vale",s[8],^1,^2),new("Black Orchard",s[6],3,4)},
             // The two ice shelves share the same first and last leg.
-            new GuideArm[]{new("Dawnwatch",s[22],5,6),new("Blue Fault",BlueFault.Low,^1,^2),new("Windharp Vale",s[22],5,4)},
-            new GuideArm[]{new("Blue Fault",BlueFault.Low,0,1),new("Storm Glacier",s[16],9,8),new("Black Orchard",s[16],9,10)}
+            new GuideArm[]{new("Blue Fault",BlueFault.Low,^1,^2),new("Dawnwatch",s[22],5,6),new("Windharp Vale",s[22],5,4)},
+            new GuideArm[]{new("Blue Fault",BlueFault.Low,0,1),new("Storm Glacier",s[16],9,8),new("Black Orchard",s[16],9,10)},
+            // Keep a full level between the two stair names from either
+            // approach. Foreshortening otherwise hides their arrowheads.
+            new GuideArm[]{new("Kite Stair",KiteStair.Low,0,1),new("Black Orchard",s[6],2,3),new("Cinder Stair",s[6],2,1)},
+            new GuideArm[]{new("Kite Stair",KiteStair.Low,^1,^2),new("Windharp Vale",s[3],6,5),new("Cinder Stair",s[3],6,7)},
+            // The post road leaves Amber Vale and returns by Firwood.
+            // The little turf spur starts in sight of the home gate.
+            new GuideArm[]{new(Rookery.Title,o[17],1,2),new("Firwood",o[1],42,43),new("Western Graves",o[1],42,41)},
+            new GuideArm[]{new(Rookery.Title,o[18],5,4),new("Amber Vale",o[4],2,1),new("Firwood",o[18],5,6)},
+            new GuideArm[]{new(Rookery.Title,o[19],0,1),new("High Court",o[0],5,4),new("Dark Pass",o[0],5,6)}
         };
     }
     internal static bool SignClear(Vector2 at)
@@ -121,6 +131,7 @@ internal sealed partial class Marches
         float best=float.MaxValue;
         float baseY=Height(junction.x,junction.y);
         bool glacier=System.Array.Exists(arms,arm=>arm.label=="Blue Fault");
+        bool firstSpur=arms[0].label==Rookery.Title && junction.x<20;
         Vector2? camp=null;
         foreach(var fire in Hearths)if((fire-junction).sqrMagnitude<10*10){camp=fire;break;}
         // Four intersecting lanes leave a narrow angle from which all
@@ -131,6 +142,9 @@ internal sealed partial class Marches
         {
             float a=i*(2*PI/directions)+ring*.236f;
             Vector2 at=junction+new Vector2(Cos(a),Sin(a))*(5.9f+.94f*ring);
+            // The pilgrim's sightline and the walk past the western
+            // stones must stay clear from the very first spell.
+            if(firstSpur && at.x<6.45f)continue;
             if(!SignClear(at))continue;
             float y=Height(at.x,at.y);
             Vector3 root=new(at.x,y,at.y);
@@ -229,6 +243,12 @@ internal sealed partial class Marches
 
 internal sealed partial class ReviewObjects
 {
+    static void PostHouseSign(Annex a)
+    {
+        a.Group("Post house fingerpost",-6.5f,337,Rookery.GateRoad[1],195,1,15,
+            GuideCarver.Upright,GuideCarver.Finger);
+    }
+
     static void GuideAnnex(Annex a)
     {
         // The canal junction includes a green arch and plain enamel.

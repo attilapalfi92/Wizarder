@@ -193,30 +193,15 @@ internal sealed partial class Marches
         if((x&1)==0 && (z&1)==0)Frontier.y[FarIndex(x,z)]=h;
     }
     internal static float ExcavationRadius(float radius,float force)=>Clamp(radius*1.35f+force*.002f,2.65f,8.75f);
-    static void Excavate(Vector3 p,float radius,float force)
+    static readonly SoilCut soilCut=new();
+    static SoilCut Excavate(Vector3 p,float radius,float force)
     {
         float size=ExcavationRadius(radius,force);
         float depth=Clamp(.34f+(force-102)*.0042f,.34f,size*.4f);
-        int fromX=Max((int)West+2,FloorToInt(p.x-size));
-        int fromZ=Max((int)South+2,FloorToInt(p.z-size));
-        int toX=Min((int)East-2,CeilToInt(p.x+size));
-        int toZ=Min((int)North-2,CeilToInt(p.z+size));
-        for(int z=fromZ;z<=toZ;z++)
-        for(int x=fromX;x<=toX;x++)
-        {
-            if(!InCourtlands(x,z) && ((x|z)&1)!=0)continue;
-            float dx=x-p.x,dz=z-p.z;
-            float r=Sqrt(dx*dx+dz*dz)/size;
-            if(r>=1)continue;
-            int key=SoilKey(x,z);
-            float h=Height(x,z);
-            if(!originalSoil.TryGetValue(key,out float start))originalSoil[key]=start=h;
-            float wall=Blend(1,.12f,r);
-            float groove=.91f+.18f*PerlinNoise(x*.7f,z*.8f);
-            float limit=x>CoreEast?Eastreach.ExcavationFloor(x,z,start):Glassmere.ExcavationFloor(x,z,start);
-            if(InFen(x,z) && start<=Waterline+2)limit=Max(limit,Min(start,Waterline-1.28f));
-            GroundSample(x,z,Max(limit,h-depth*wall*groove));
-        }
+        return soilCut.Survey(p,size,depth);
+    }
+    static void JoinCrater(int fromX,int fromZ,int toX,int toZ)
+    {
         // The shared boundary has a midpoint only on the one-metre side.
         void Join(int x,int z,int u,int v)
         {
@@ -230,7 +215,7 @@ internal sealed partial class Marches
         if(Max(Abs(fromX),Abs(toX))>=CoreEast)
             for(int z=fromZ-1;z<=toZ+1;z++)
                 if((z&1)!=0 && z>CoreSouth && z<North && fromX*toX>0 &&
-                    Min(Abs(fromX),Abs(toX))<=CoreEast)Join((int)(Sign(p.x)*CoreEast),z,0,1);
+                    Min(Abs(fromX),Abs(toX))<=CoreEast)Join((int)(Sign(fromX)*CoreEast),z,0,1);
         foreach(var tile in groundTiles)
             if(tile.Touches(fromX-3,fromZ-3,toX+3,toZ+3)){rebuild.Add(tile);excavated.Add(tile);}
     }

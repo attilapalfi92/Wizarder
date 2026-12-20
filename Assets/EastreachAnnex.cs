@@ -51,7 +51,7 @@ internal sealed partial class ReviewObjects
         a.Sample("Date palm",8,84,"Date palm",.98f);
         a.Sample("Doum palm",20,132,"Doum palm",.84f);
         NoriaDrive.FitStudy(a.Group("Noria and windcatcher",17,84,sites[2],-58,.247f,80,
-            "Windcatcher","Windcatcher shutters",NoriaDrive.Bearing,NoriaDrive.Wheel,NoriaDrive.Flume,
+            "Windcatcher","Windcatcher shutters",NoriaDrive.Bearing,NoriaDrive.Wheel,NoriaDrive.Flume,NoriaDrive.Pier,
             Eastreach.LiftSteps,Eastreach.LiftTurn,Eastreach.LiftGallery,Eastreach.LiftCase,Eastreach.LiftSeal));
         a.Group("Salt Gardens",26,84,sites[4],-14,.236f,"Salt colonnade","Spring arch","Lime steps");
         a.Group("Water calendar",37,84,sites[5],-104,.337f,"Solstice plinth","Calendar ring","Calendar needle");

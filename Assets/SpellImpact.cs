@@ -19,6 +19,26 @@ internal sealed partial class Breakables
     GroundScars scars;
     internal int DamagedPatches=>scars?.Count??0;
     internal int SurfaceHits {get;private set;}
+    // A burst can touch a wall, splinters and the soil under the same
+    // stone in a single frame. Emit one disturbance at that position.
+    readonly (Vector3 at,float radius)[] noises=new (Vector3,float)[12];
+    int noiseFrame,noiseCount;
+    void Disturb(Vector3 point,SpellLoad load)
+    {
+        if(load.energy<=0)return;
+        if(noiseFrame!=Time.frameCount){noiseFrame=Time.frameCount;noiseCount=0;}
+        float radius=Clamp(4.6f+.54f*Sqrt(load.energy),5,14);
+        for(int i=0;i<noiseCount;i++)
+        {
+            if((noises[i].at-point).sqrMagnitude>1.56f*1.56f)continue;
+            if(noises[i].radius>=.9f*radius)return;
+            noises[i]=(point,radius);
+            Disturbed?.Invoke(point,radius);
+            return;
+        }
+        if(noiseCount<noises.Length)noises[noiseCount++]=(point,radius);
+        Disturbed?.Invoke(point,radius);
+    }
     static Vector2Int Patch(Vector3 p)=>new(FloorToInt(p.x/12),FloorToInt(p.z/12));
 
     // Sweeping arts only need colliders that touch their travelling front.
@@ -41,13 +61,14 @@ internal sealed partial class Breakables
     internal void Stress(Vector3 point,Vector3 dir,Surface material,SpellLoad load,GameObject obj=null)
     {
         SurfaceHits++;
+        if(material!=Surface.Leaves)Disturb(point,load);
         (spall??=new Spall()).Emit(point,dir,material,load.energy,reactions?.audio);
         Score(obj,point,load,load.Burning && material!=Surface.Glass);
     }
 
     bool Wear(Part part,Vector3 point,Vector3 dir,SpellLoad load)
     {
-        Stress(point,dir,part.material,load,part.original?part.obj:null);
+        Stress(point,dir,part.material,load,part.obj);
         if(part.tree && part.crown && part.obj.transform.InverseTransformPoint(point).y>
             (part.ashSize>0?4.05f*part.ashSize:CrownHeight))
         {
@@ -116,8 +137,10 @@ internal sealed partial class Breakables
                         Vector3 edge=default,bool area=false)
     {
         if(!target || !target.gameObject.activeInHierarchy || load.energy<=0)return false;
+        using var strike=FieldAllocations.Focus(target,point,area);
         if(byShape.TryGetValue(target,out var part))
         {
+            using var prop=FieldAllocations.In(FieldAllocations.Area.Prop);
             if(!Wear(part,point,dir,load))return true;
             single.Clear();single.Add(part);
             Strike(point,dir,Vector3.right,point.y,dir*(5*load.Push),single,blast:true,direct:true);
@@ -125,14 +148,16 @@ internal sealed partial class Breakables
         }
         if(buildings.Resolve(target,out var wall))
         {
+            using var stone=FieldAllocations.In(FieldAllocations.Area.Stone);
             buildings.Wear(wall,point,dir,edge,load);
             return true;
         }
-        if(buildings.Grind(target,point,dir,edge,load,out var material) || paving?.Grind(target,load)==true)
-        {
-            Stress(point,dir,material,load);
-            return true;
-        }
+        using(FieldAllocations.In(FieldAllocations.Area.Loose))
+            if(buildings.Grind(target,point,dir,edge,load,out var material) || paving?.Grind(target,load)==true)
+            {
+                Stress(point,dir,material,load);
+                return true;
+            }
         if(Monument(target,point,dir,load))return true;
         if(area)return false;
         if(target.name=="Paving")
@@ -155,6 +180,7 @@ internal sealed partial class Breakables
 
     internal bool GroundImpact(Vector3 center,float radius,SpellLoad load)
     {
+        using var ground=FieldAllocations.In(FieldAllocations.Area.Ground);
         if(center.z>Marches.North)return StudyImpact(center,radius,load);
         if(center.z<Marches.South || center.x<Marches.West || center.x>Marches.East)return false;
         float height=Marches.Height(center.x,center.z);
@@ -163,12 +189,15 @@ internal sealed partial class Breakables
         var impact=center;
         center.y=height;
         var atGround=load.At(clearance/(radius+.24f));
+        Disturb(center,atGround);
         float force=atGround.Against(Surface.Stone);
+        float looseSoil=0;
         if(force>=102 && load.spell!=Grimoire.Crown && onEarthImpact!=null)
-            radius=Max(radius,Undermine(center,Clamp(radius,1.27f,4.7f),force));
+            radius=Max(radius,Undermine(center,Clamp(radius,1.27f,4.7f),force,out looseSoil));
         WaterImpact(impact,radius,atGround);
-        (scars??=new GroundScars()).Mark(center,radius,atGround);
-        CutGrowth(center,center,Max(.82f,radius),atGround,soil:true);
+        using(FieldAllocations.In(FieldAllocations.Area.Scars))
+            (scars??=new GroundScars()).Mark(center,radius,atGround);
+        CutGrowth(center,center,Max(.82f,radius),atGround,soil:true,looseSoil:looseSoil);
         return true;
     }
 
@@ -270,6 +299,7 @@ internal sealed partial class Breakables
 
     void ResetImpacts()
     {
+        noiseCount=0;
         ClearWater();
         affected.Clear();treeContacts.Clear();pulse.Clear();single.Clear();stoneWear.Clear();spall?.Clear();SurfaceHits=0;
         if(scars?.Count>0)scars.Clear();

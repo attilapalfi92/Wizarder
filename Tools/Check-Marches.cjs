@@ -12,7 +12,7 @@ const {zones,regions,views,sounds,beds,comparisons,wrap,relative,regionOf}=data
 assert.equal(regions.length,4)
 assert.equal(zones.length,sounds.length)
 assert.equal(new Set(views.map(v=>v.id)).size,views.length,'duplicate capture')
-assert.equal(views.filter(v=>v.id.startsWith('Interface/Plan')).length,17)
+assert.equal(views.filter(v=>v.id.startsWith('Interface/Plan')).length,19)
 const sizes=new Map()
 function png(id){
   const names=[false,true].map(small=>file(data.path(id,small)))

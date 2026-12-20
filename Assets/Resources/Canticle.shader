@@ -79,6 +79,19 @@ Shader "Wizarder/Canticle"
            return float4(lerp(float3(.004,.038,.103),float3(.018,.186,.241),sand),
                alpha*trail*(.63+.29*grain));
        }
+       if(i.uv.z>3.5)
+       {
+           // The vane on the ground points in the direction of flight.
+           // Dark ink remains legible on yellow dirt, a hot gilt keyline
+           // holds the same edge against the shadows inside the post house.
+           float shaft=1-smoothstep(.012,.096,abs(x));
+           float vane=abs(frac(7*y+.19*abs(x)-time*2.6)-.5);
+           float fleck=1-smoothstep(.012,.064,vane);
+           float edge=smoothstep(.89,.98,abs(x));
+           float3 paper=lerp(float3(.012,.01,.021),float3(.184,.02,.021),grain);
+           paper+=float3(1.47,.37,.061)*(.73*edge+(.29+.24*heat)*(shaft+fleck));
+           return float4(paper,alpha*(.66+.27*grain+.14*edge));
+       }
        // A curling sheet with a crest of broken foam. Its normal comes
        // from the animated mesh. Current flows along the arc towards shore.
        float3 n=normalize(cross(ddy(i.p),ddx(i.p)));

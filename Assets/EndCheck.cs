@@ -9,6 +9,31 @@ using static Grimoire;
 // including physical releases. It cannot modify damage, actors or progression.
 public sealed partial class Courtyard
 {
+    // Buffer transitions, not formatted strings, during the timing run.
+    // A stalled third pattern can otherwise look like a skipped attack.
+    enum LensPhase { Ready, Approach, Recovery, Warn, Locked, Attack, Held, Dead }
+    readonly struct LensBeat
+    {
+        internal readonly LensPhase phase;
+        internal readonly HuntingArt.Form form;
+        internal readonly float when,range,wait,stun,ice,altitude;
+        internal readonly int hp;
+        internal readonly bool first;
+        internal LensBeat(Hunt.Mob m,Vector3 player,float time,int seen)
+        {
+            var offset=player-m.root.position;
+            offset.y=0;
+            range=offset.magnitude;
+            when=time;hp=m.hp;stun=m.stun;ice=m.ice;altitude=m.altitude;
+            wait=m.attack>0?m.attack:m.windup>0?m.windup:m.cooldown;
+            form=m.attack>0 || m.windup>0?m.art.form:m.art.Upcoming(m,range);
+            first=m.attack>0 && (seen&(1<<(int)form))==0;
+            phase=!m.Alive?LensPhase.Dead:m.stun>0?LensPhase.Held:m.attack>0?LensPhase.Attack:
+                m.windup>0?m.Committed?LensPhase.Locked:LensPhase.Warn:m.cooldown>0?
+                LensPhase.Recovery:range>21?LensPhase.Approach:LensPhase.Ready;
+        }
+    }
+
     sealed class Pilot : System.IDisposable
     {
         readonly Courtyard c;
@@ -129,28 +154,40 @@ public sealed partial class Courtyard
         for(int i=0;i<7;i++)yield return pilot.Play(keeper.Center);
         // Lead with a meteor, then rotate the four roots. Keep the
         // reticle on the moving target and dodge during the locked tell.
+        var beats=new LensBeat[192];
+        int used=0,patterns=0;
         float start=Time.time;
+        void Trace()
+        {
+            var beat=new LensBeat(keeper,Player,Time.time-start,patterns);
+            if(beat.first)patterns|=1<<(int)beat.form;
+            if(used>=beats.Length)return;
+            if(used>0 && !beat.first)
+            {
+                var lastBeat=beats[used-1];
+                if(lastBeat.phase==beat.phase && lastBeat.form==beat.form && beat.when-lastBeat.when<.72f)return;
+            }
+            beats[used++]=beat;
+        }
+        Trace();
         FieldFrames timing=pilot.timing=window?new FieldFrames(this):null;
         int before=painted;
         timing?.Tick();
         do
         {
             yield return pilot.Play(keeper.Center,true,Key.Digit0);
+            Trace();
             timing?.Tick();
         }
         while(Time.time<start+1.05f);
         yield return pilot.Play(keeper.Center);
         timing?.Tick();
-        int cycle=0,patterns=0;
+        int cycle=0;
         float clickAt=0;
         bool up=true,phase=false,plume=false;
         while(!combat.Dead && keeper.Alive && Time.time<start+38)
         {
-            if(keeper.attack>0 && (patterns&(1<<(int)keeper.art.form))==0)
-            {
-                patterns|=1<<(int)keeper.art.form;
-                Debug.Log($"Lens {keeper.art.form} launched at {Time.time-start:F2}s, {keeper.hp}/{keeper.MaxHP} hp");
-            }
+            Trace();
             bool dodge=keeper.attack>0 && !keeper.connected && combat.DodgeReady>=1 &&
                 keeper.art.Contains(keeper.strikePhase,keeper.strikePhase+.139f,Player);
             bool tap=!dodge && !combat.Dodging && up && Time.time>=clickAt && castQueue.Count==0;
@@ -173,6 +210,13 @@ public sealed partial class Courtyard
         }
         pilot.timing=null;
         if(window)Verify(timing.Report(painted-before),"visible HUD measured during the duel");
+        Trace();
+        for(int j=0;j<used;j++)
+        {
+            var beat=beats[j];
+            if(beat.first)Debug.Log($"Lens {beat.form} launched at {beat.when:F2}s, {beat.hp}/{keeper.MaxHP} hp");
+            Debug.Log($"Lens beat {beat.when:F2}s {beat.form} {beat.phase}, HP {beat.hp}, range {beat.range:F2}, left {beat.wait:F2} stun {beat.stun:F3} ice {beat.ice:F3} altitude {beat.altitude:F2}");
+        }
         int full=(1<<(int)HuntingArt.Form.Stars)|(1<<(int)HuntingArt.Form.Meridian)|(1<<(int)HuntingArt.Form.Nova);
         Verify((patterns&full)==full && pilot.Dodges>0,$"all three attacks released, pattern bits={patterns}");
         Verify(!combat.Dead && !keeper.Alive && game.Victory(last) && Defeated==1 &&

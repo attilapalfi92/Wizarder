@@ -78,6 +78,7 @@ internal sealed partial class Structures
         RestoreLamps();
         RewindTrees();
         rubble.Clear();
+        awaiting.Clear();
         LastLoose=null;
         lastBreak=-1;
         recuts=0;
@@ -90,6 +91,8 @@ internal sealed partial class Structures
     {
         Revision++;
         legCuts.Clear();
+        splitBases.Clear();
+        foreach(var load in sharedLoads.Values)load.Reset();
         RestoreBeds();
         if(refugeBell)refugeBell.Still();
         if(studyBell)studyBell.Still();
@@ -116,6 +119,7 @@ internal sealed partial class Structures
         if(!obj) return;
         bool timber=timberBodies.Remove(obj,out var branch);
         rubble.Remove(timber?branch:obj.GetComponent<Collider>());
+        owner.RetireWear(obj);
         obj.SetActive(false);
         // A felled timber borrows the exact standing mesh until reset.
         if(!timber)Debris.ReleaseMesh(obj,obj.GetComponent<MeshFilter>().sharedMesh);
@@ -149,7 +153,7 @@ internal sealed partial class Structures
         int units=Mathf.FloorToInt(s.wear/resistance);
         if(units==0)return;
         s.wear-=units*resistance;
-        Damage(s,point,direction,edge,units,load.Push);
+        Damage(s,point,direction,edge,units,load.Push,thaw:s.material==SpellLoad.Material.Ice && load.Thaws);
     }
 
     internal bool Score(RaycastHit hit,Vector3 dir,Vector3 edge,SpellLoad? load=null)
@@ -183,6 +187,7 @@ internal sealed partial class Structures
         bool punched=false,float inheritedClearance=0)
     {
         if(!mesh) return;
+        using var fragmentSample=FieldAllocations.In(FieldAllocations.Area.Fragment);
         while(fallen.Count>=38) Recycle();
         var obj=new GameObject("Fallen "+s.obj.name);
         var t=parent?parent.transform:s.obj.transform;
@@ -195,7 +200,10 @@ internal sealed partial class Structures
             if(ancestor.TryGetComponent<StructureContact>(out _))branch=ancestor.parent;
         obj.transform.SetParent(branch,true);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-        obj.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
+        var source=t.GetComponent<MeshRenderer>();
+        var surface=obj.AddComponent<MeshRenderer>();
+        surface.sharedMaterial=source.sharedMaterial;
+        owner.CarryWear(source,surface,mesh.bounds);
         Collider hull;
         if(s.obj.name=="Buttress")
         {
@@ -241,16 +249,17 @@ internal sealed partial class Structures
         Track(hull,s,parent?1:0,punched,large,inheritedClearance);
         fallen.Enqueue(obj);
     }
-    void Collapse(Section s,Vector3 point,Vector3 wave,bool rootReleased=false)
+    void Collapse(Section s,Vector3 point,Vector3 wave,bool rootReleased=false,bool thaw=false)
     {
         if(!s.obj.activeSelf) return;
         if(!rootReleased && s.timber && Fell(s,point,wave))return;
+        if(splitBases.Count!=0)splitBases.Remove(s);
         if(s.obj.name=="Planting bed")owner.ScatterPlants(s);
         Revision++;
         s.damage=s.capacity;
         s.obj.SetActive(false);
         var mesh=s.filter.sharedMesh;
-        if(mesh)
+        if(mesh && !(thaw && Thaw(s,mesh,point,wave)))
         {
             // A failed bearing course crushes into rubble, leaving a real
             // gap. Unsupported sections above it shear and fall under gravity.
@@ -269,37 +278,25 @@ internal sealed partial class Structures
                 Loose(s,first,point,wave,true);
                 Loose(s,second,point,wave,true);
             }
-            else if(wave.sqrMagnitude>0 && b.size.y>1.2f)
+            else if(wave.sqrMagnitude>0 && b.size.y>1.2f &&
+                s.material is SpellLoad.Material.Stone or SpellLoad.Material.Rock)
             {
-                var level=b.min.y+Mathf.Min(b.size.y*.57f,3.2f);
-                var cut=new Plane(new Vector3(.14f,1,.08f).normalized,new Vector3(b.center.x,level,b.center.z));
-                var (baseMesh,top)=MeshCut.Divide(mesh,cut,cutColor:raw);
-                if(baseMesh)
-                {
-                    var rubble=new Masonry();
-                    for(int x=-1;x<=1;x++)
-                    for(int z=-1;z<=1;z++)
-                    {
-                        var at=new Vector3(b.center.x+x*b.size.x*.29f,b.min.y+.21f,b.center.z+z*b.size.z*.29f);
-                        rubble.Block(at,new Vector3(b.size.x*.29f,.42f+.09f*(x-z),b.size.z*.29f),new Color(.28f,.26f,.24f),.59f,5,x*21+z*47);
-                    }
-                    Object.Destroy(baseMesh);
-                    Loose(s,rubble.Geometry("Crushed course"),point,Vector3.zero,true);
-                }
-                Loose(s,top,point,wave,true);
+                CrushCourse(s,mesh,point,wave,raw);
             }
             else
             {
+                // Keep both real halves of timber, ice, iron and glass.
+                // A pitched roof or a sloping rafter has no stone footing.
                 var cut=new Plane(new Vector3(1,.55f,.16f).normalized,b.center);
                 var (bottom,top)=MeshCut.Divide(mesh,cut,cutColor:raw);
                 Loose(s,bottom,point,wave,true);
                 Loose(s,top,point,wave,true);
             }
         }
-        foreach(var next in s.above) Collapse(next,point,Vector3.zero);
+        DropLoads(s,point);
     }
 
-    internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge,int amount=1,float force=1)
+    internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge,int amount=1,float force=1,bool thaw=false)
     {
         if(!s.obj.activeSelf) return;
         Revision++;
@@ -308,7 +305,7 @@ internal sealed partial class Structures
         var wave=direction*(5.2f*force);
         s.damage+=amount;
         if(s.cells!=null){DamageTower(s,point,wave,amount);return;}
-        if(s.damage>=s.capacity) {Collapse(s,point,wave);return;}
+        if(s.damage>=s.capacity) {Collapse(s,point,wave,thaw:thaw);return;}
         var t=s.obj.transform;
         bool slash=edge.sqrMagnitude>.1f;
         var depth=direction.sqrMagnitude>.01f?direction.normalized:Vector3.forward;
@@ -346,6 +343,7 @@ internal sealed partial class Structures
                 var lip=fracture.Chips(core,t,grow,stamp,raw);
                 if(lip)
                 {
+                    using var rimSample=FieldAllocations.In(FieldAllocations.Area.RimCombine);
                     var body=mesh;
                     mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
                     mesh.CombineMeshes(new[]{new CombineInstance{mesh=body},new CombineInstance{mesh=lip}},true,false);
@@ -356,14 +354,15 @@ internal sealed partial class Structures
             if(DropBearing(s,source,mesh,core,point,wave,raw))return;
             s.filter.sharedMesh=mesh;
             double bound=timing?.Elapsed.TotalMilliseconds??0;
-            s.collider.sharedMesh=mesh;
+            using(FieldAllocations.In(FieldAllocations.Area.StoneCollider))s.collider.sharedMesh=mesh;
             if(timing!=null)
                 Debug.Log($"Wood cut {s.obj.name} {s.damage}/{s.capacity}, vertices {source.vertexCount} to "+
                     $"{mesh.vertexCount}, plug {core.vertexCount}, cut and collision {timing.Elapsed.TotalMilliseconds:F2} ms, "+
                     $"prep {preparation:F2}, geometry {clipped-preparation:F2}, bind {bound-clipped:F2}, "+
                     $"collider {timing.Elapsed.TotalMilliseconds-bound:F2}");
             if(source!=s.original) Object.Destroy(source);
-            if(!Splinter(s,core,point,wave,raw,stamp))
+            if(thaw && Thaw(s,core,point,wave))Object.Destroy(core);
+            else if(!Splinter(s,core,point,wave,raw,stamp))
             {
                 Loose(s,core,point,wave,false,punched:true);
                 if(legCuts.ContainsKey(s))FreePlug(s,core,point,wave,grow*1.48f,out _);
@@ -372,7 +371,7 @@ internal sealed partial class Structures
         else if(core)
         {
             Object.Destroy(core);
-            Collapse(s,point,wave);
+            Collapse(s,point,wave,thaw:thaw);
         }
         else
         {
@@ -386,13 +385,14 @@ internal sealed partial class Structures
                 s.filter.sharedMesh=lo;
                 s.collider.sharedMesh=lo;
                 if(source!=s.original) Object.Destroy(source);
-                Loose(s,hi,point,wave,false);
+                if(thaw && Thaw(s,hi,point,wave))Object.Destroy(hi);
+                else Loose(s,hi,point,wave,false);
             }
             else
             {
                 if(lo) Object.Destroy(lo);
                 if(hi) Object.Destroy(hi);
-                Collapse(s,point,wave);
+                Collapse(s,point,wave,thaw:thaw);
             }
         }
     }

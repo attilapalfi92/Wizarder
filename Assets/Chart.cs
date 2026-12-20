@@ -15,7 +15,12 @@ public sealed partial class Courtyard
     static readonly Rect huntsButton=new(228,23,220,39);
     static Rect HearthRow(int row)=>new(653,174+31*(row+1),237,30);
     static Rect HuntRow(int i)=>new(905,174+31*i,253,30);
-    Rect ChartSite(int i)=>RightCount>12?new(905,174+26.5f*i,253,26):RightCount>11?new(905,174+28.6f*i,253,28):HuntRow(i);
+    Rect ChartSite(int i)
+    {
+        if(RightCount<=11)return HuntRow(i);
+        float step=347f/RightCount;
+        return new(905,174+step*i,253,step);
+    }
     static Rect ChartTab(int i)=>new(651+128*i,97,122,34);
     static Rect MapTool(int i)=>i switch {
         0=>new(230,97,74,34),1=>new(312,97,70,34),
@@ -95,6 +100,9 @@ public sealed partial class Courtyard
     }
     void Pin(Vector2 dest,int floor=0)
     {
+        // Time stops on the chart. A previous arrival prompt otherwise
+        // stays above the new bearing when the player places a fresh pin.
+        if(notice=="Reached your map pin")noticeAt=-50;
         game.pinX=RoundToInt(dest.x);game.pinZ=RoundToInt(dest.y);
         game.pinFloor=floor;
         game.pin=Journey.Waypoint;
@@ -106,6 +114,13 @@ public sealed partial class Courtyard
     Vector2 GateMark(DungeonSurvey.Building site)
     {
         var front=Plot(site.Entrance);
+        if(site.legacy==Hunt.Rook)
+        {
+            // At world scale the first wizard and the home hearth can
+            // cover the western gate. Move the key along the entry hall.
+            float extra=18-Vector2.Distance(front,Plot(CampPosition(-1)));
+            if(extra>0 && OnSheet(front+Vector2.right*extra,9))front.x+=extra;
+        }
         if(site.province!=3)return front;
         var inward=(Plot(site.centre)-front).normalized;
         var key=front+inward*(Glyph+7);
@@ -162,7 +177,8 @@ public sealed partial class Courtyard
         {
             var site=excursions[kind-2][index];
             if(BridgeSite(kind-2,index))
-                return site.name+"    ·    "+ChartCrossing(kind-2).Report+"    ·    Click for detours";
+                return site.name+"    ·    "+ChartCrossing(kind-2).Report+
+                    (kind==5?(TrackedAt(site.point)?"    ·    Click to untrack":"    ·    Click to track"):"    ·    Click for detours");
             return site.name+(TrackedAt(site.point)?"    ·    Click to untrack":"    ·    Click to track");
         }
         if(!Location(ui.pointer,out var dest))return "Wheel to zoom    ·    Drag to pan    ·    Right-click to pin";
@@ -205,7 +221,7 @@ public sealed partial class Courtyard
             ("Windharps",new(139,-1500)),("Ivory gate",new(584,-1492)),
             ("Storm lantern",new(-495,-1838)),("Pale Choir",new(473,-1780)),
             ("The Weighhouse",new(-358,-1517)),("Starfall Eyrie",new(-143,-1870)),
-            (BlueFault.Title,BlueFault.Mouth)}
+            (BlueFault.Title,BlueFault.Mouth),(HighPass.Fleet,HighPass.FleetMap),(KiteStair.Title,KiteStair.Map)}
     };
     bool AtChartHearth=>chartIndex<0?(Player-new Vector3(0,0,-6.35f)).sqrMagnitude<36:hearths.Near==chartIndex;
     int RightCount=>province==0?Hearthfires.Summit+1:excursions[province].Length;
@@ -248,7 +264,11 @@ public sealed partial class Courtyard
         if(x!=0)chartGuard=chartGuard<0?(goalIndex<0 || goalIndex>=total || province!=0?0:goalIndex):-1;
         if(y!=0)
         {
-            if(chartGuard>=0)chartGuard=(chartGuard+total+y)%total;
+            if(chartGuard>=0)
+            {
+                chartGuard=(chartGuard+total+y)%total;
+                if(province==3 && chartGuard==KiteIndex)ViewBridge(3,mark:false);
+            }
             else
             {
                 int count=StopCamp-FirstCamp;
@@ -423,6 +443,10 @@ public sealed partial class Courtyard
         {
             Label(-152,-116,"Lanternglass Fen");Label(207,-53,"Firwood");
             Label(-251,-27,"Lantern Kilns");
+            // Keep one line of lettering above the entrance pin at the
+            // northern edge, even on the first view from the home court.
+            int north=Max(-9,RoundToInt(Rookery.Gate.z+30*chartExtent/land.width));
+            Label(86,north,Rookery.Title);
             Label(80,-212,"Dark Pass");Label(-221,-296,"Saffron Sea");
             Label(-14,-393,"Sun Court");Label(222,-289,"Saint’s Meadow");
             Label(-37,-477,"Crown Pass");Label(-128,-577,"Starfall");
@@ -475,6 +499,7 @@ public sealed partial class Courtyard
             bool won=game.Victory(Hunt.LegacyBit(plan.legacy));
             var color=won?Glow:Gold;
             bool active=worldPage?plan==SelectedDungeon || RouteHover(plan):
+                drawnRoad>=0 && plans[approaches[drawnRoad].building]==plan ||
                 plan.province==province && province!=0 &&
                 (chartGuard==plan.landmark || ChartSite(plan.landmark).Contains(ui.pointer));
             if(hit==(6,i) || active)ui.Ring(gate,Glyph+9,color);
@@ -540,8 +565,7 @@ public sealed partial class Courtyard
         var hit=ChartHit(ui.pointer);
         DrawRelief(hit);
         Image(planButton,Texture2D.whiteTexture,A(Void,.9f));
-        string action=worldPage?(hidePlaceNames?"N    Show names":"N    Hide names"):
-            province==0?"L   Lantern Kilns":"L    Floor plans";
+        string action=worldPage?(hidePlaceNames?"N    Show names":"N    Hide names"):"L    Floor plans";
         ui.Button(planButton,action,false,true,Gold,15);
         if(worldPage){DrawRoutes(hit);return;}
         ui.Type(659,137,232,"Hearths",20,Paper,MiddleLeft,true);
@@ -579,14 +603,15 @@ public sealed partial class Courtyard
                     bool lost=ChartCrossing(province).Missing>0;
                     CrossMark(new(r.x+19,r.center.y),lost,false);
                     ui.Type(r.x+40,r.y+3,r.width-60,site.name,15,lost?Rust:Paper);
-                    ui.Type(r.xMax-28,r.y+1,25,"›",19,Gold,MiddleCenter);
+                    if(province==3 && TrackedSite(i))Diamond(new(r.xMax-12,r.center.y),7,Gold);
+                    else ui.Type(r.xMax-28,r.y+1,25,"›",19,Gold,MiddleCenter);
                     continue;
                 }
                 if(plan!=null && game.Victory(Hunt.LegacyBit(plan.legacy)))
                     ui.Type(r.x+2,r.y+3,34,"✓",15,Glow,MiddleCenter);
                 else if(plan!=null)ui.Icon(new(r.x+19,r.center.y),20,Insignia.Key,Gold);
                 else Diamond(new(r.x+19,r.center.y),6,Muted);
-                ui.Type(r.x+40,r.y+3,r.width-53,site.name,15,plan!=null?Gold:Paper);
+                ui.Say(new(r.x+40,r.y,r.width-53,r.height),site.name,15,plan!=null?Gold:Paper,MiddleLeft);
                 if(TrackedSite(i))Diamond(new(r.xMax-8,r.center.y),7,Gold);
                 continue;
             }
@@ -599,7 +624,20 @@ public sealed partial class Courtyard
             ui.Type(r.x+2,r.y+3,40,done?"✓":lens?"◇":level.ToString(),15,tint,MiddleCenter);
             ui.Type(r.x+43,r.y+3,r.width-56,lens?"The Last Lens":GoalName(i),15,done?Muted:Paper);
         }
-        if(province>0)
+        if(province==3 && ReadingDetour)
+        {
+            // The sign at each end points onward to a different hearth.
+            ui.Type(657,455,238,"Beyond the crossing",16,Gold,MiddleLeft,true);
+            void ForkName(int y,string side,string name,bool toward)
+            {
+                var ink=toward?Glow:Muted;
+                ui.Type(657,y,52,side,15,ink);
+                ui.Type(712,y,182,name,15,ink);
+            }
+            ForkName(480,"West","Black Orchard",reverseDetour);
+            ForkName(501,"East","Windharp Vale",!reverseDetour);
+        }
+        else if(province>0)
         {
             int legacy=CurrentPlan().legacy;
             bool won=game.Victory(Hunt.LegacyBit(legacy));

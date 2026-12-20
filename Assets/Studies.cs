@@ -53,7 +53,8 @@ internal static class Studies
             if(keys[(Key)((int)Key.Digit1+i)].wasPressedThisFrame)return i;
         return -1;
     }
-    internal static string KeyLabel(int slot)=>((slot+1)%10).ToString();
+    static readonly string[] digitLabels={"1","2","3","4","5","6","7","8","9","0"};
+    internal static string KeyLabel(int slot)=>digitLabels[slot];
     internal static string Title(int id)=>id switch {Power=>"Spell power",Speed=>"Casting speed",_=>Book[id].name};
     internal static int PowerValue(int rank)=>100+(rank*25+1)/2;
     internal static int SpeedValue(int rank)=>100+10*rank;
@@ -85,6 +86,34 @@ internal sealed class Journey
     // Optional cycle subset in number-row order. The flags belong to slots
     // so replacing a spell updates the combo without changing its length.
     public int loop;
+    // Use metre bins at the original post, well below the minimum
+    // spacing between patrols. New spawns may renumber subsequent IDs.
+    // Keep the two skies distinct. Zero is a slot with no opponent.
+    internal const int Memory=10;
+    public int[] recentFoes;
+    internal int PostKey(Vector3 home)
+    {
+        int x=RoundToInt(home.x)+2048,z=RoundToInt(home.z)+2048;
+        int tile=x+(z<<12)+1;
+        return ascended?-tile:tile;
+    }
+    internal int DefeatXP(Hunt.Mob mob,out int percent)
+    {
+        percent=100;
+        if(practice || Mastered)return 0;
+        int reward=Reward(mob.Level,Potential,mob.Elite);
+        if(mob.Elite)return reward;
+        if(recentFoes==null || recentFoes.Length!=Memory)recentFoes=new int[Memory];
+        int key=PostKey(mob.home);
+        for(int i=Memory-1;i>=0;i--)
+        {
+            if(recentFoes[i]==key && percent>25)percent-=25;
+            if(i>0)recentFoes[i]=recentFoes[i-1];
+        }
+        recentFoes[0]=key;
+        return Max(1,(reward*percent+50)/100);
+    }
+
     public int camp=-1,kindled,victories,reactions,slain;
     // Positive pins track a guardian or the Lens. Negative pins track bells.
     // Zero is the original automatic compass, including on older saves.
@@ -298,6 +327,7 @@ internal sealed class Journey
             eastSignal<0 || westSignal<0 || eastSignal>Paths.Length || westSignal>Paths.Length ||
             (ascended || crowned || ascendedVictories!=0 || highFinds!=0) && !finished ||
             ((finds|highFinds)&~HiddenTreasures.Mask)!=0 ||
+            recentFoes is {Length: >0 and not Memory} ||
             slain<0 || ((ascendedVictories|victories)>>(Hearthfires.Summit+Hunt.LegacyCount))!=0 ||
             (kindled>>Hearthfires.LensStop)!=0 ||
             finished && (victories&(1<<(Hearthfires.Summit-1)))==0 ||

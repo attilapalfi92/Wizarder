@@ -23,6 +23,7 @@ public sealed partial class Courtyard
         var kits=new int[4];
         var lowest=System.Array.ConvertAll(numbers,_=>80);
         var highest=new int[Hunt.LegacyCount];
+        var rook=new Hunt.Mob[Rookery.Watch.Length];
         int mismatch=0;
         for(int i=hunt.FirstOuter;i<hunt.Count;i++)
         {
@@ -34,6 +35,13 @@ public sealed partial class Courtyard
             {
                 if(plans[Hunt.Barrow].Inside(a))id=Hunt.Barrow;
                 if(plans[Hunt.Measures].Inside(a))id=Hunt.Measures;
+                if(Rookery.Contains(a))
+                {
+                    id=Hunt.Rook;
+                    int post=System.Array.IndexOf(Rookery.Watch,a);
+                    if(post>=0)rook[post]=m;
+                    else mismatch++;
+                }
                 if(!Hunt.LayeredRegion(a))mismatch++;
             }
             if(id==Hunt.Kiln && (!Hunt.LayeredRegion(a) || i<hunt.FirstPost))
@@ -51,6 +59,30 @@ public sealed partial class Courtyard
             "Heartwood watch from the roots up to the crown");
         Check(numbers[Hunt.Measures]==Cistern.Watch.Length && lowest[Hunt.Measures]==20 && highest[Hunt.Measures]==22,
             "Cistern watch from the channel up to the high stepwell");
+        Check(numbers[Hunt.Rook]==Rookery.Watch.Length && lowest[Hunt.Rook]==3 && highest[Hunt.Rook]==4,
+            "Rookery watch on both gates, the vault floor and the high gallery");
+        bool Covered(Hunt.Mob m,Vector3 player)
+        {
+            var feet=m.root.position;
+            return !Hunt.Engage(m,player,feet,(player-feet).sqrMagnitude,.016f);
+        }
+        var postmaster=hunt.Legacies[Hunt.Rook];
+        bool clear=postmaster.home==Rookery.Boss && postmaster.Level==5;
+        for(int j=0;j<rook.Length;j++)
+        {
+            var m=rook[j];
+            clear&=m!=null && m.layered && m.Level==(j<2?3:4) &&
+                (m.home-postmaster.home).sqrMagnitude>12*12 && Covered(m,postmaster.home);
+        }
+        Physics.SyncTransforms();
+        Check(clear && Covered(postmaster,Rookery.P(86,-30)) && !Covered(postmaster,Rookery.P(93,-30)),
+            "six sentries leave the arena centre clear and the Postmaster waits for the approach");
+        Check(rook[4]!=null && Covered(rook[4],Rookery.P(63,-38)) &&
+            !Covered(rook[4],Rookery.P(63,-38,Rookery.Deck)),
+            "aviary patrol sees the high walk and cannot target the underpass");
+        var behind=Rookery.P(58,-21,Marches.Height(58,-21));
+        Check(rook[2]!=null && Covered(rook[2],behind) && !Covered(rook[2],Rookery.P(65,-21)),
+            "western vault sentry needs a sightline past the partition");
         for(int k=0;k<3;k++)Check(numbers[k]>80 && highest[k]-lowest[k]>=6,
             $"province {k}: {numbers[k]} guards, level {lowest[k]} to {highest[k]}");
         for(int k=0;k<kits.Length;k++)Check(kits[k]>=3,$"{Hunt.PatrolNames[k]} worn by {kits[k]}");

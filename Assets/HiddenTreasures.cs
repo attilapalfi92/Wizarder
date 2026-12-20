@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 // can break. Its floating fragment survives, even when a platform falls.
 internal sealed class HiddenTreasures
 {
-    internal const int Count=18;
+    internal const int Count=22;
     internal const int Mask=(1<<Count)-1;
     internal sealed class Site
     {
@@ -78,6 +78,10 @@ internal sealed class HiddenTreasures
             Cistern.Secrets[0],Cistern.SecretApproaches[0]);
         Add(16,3,12,"Star in the ice",494,BlueFault.Seal,BlueFault.Prize,BlueFault.Approach);
         Add(17,2,3,"Ember of the wheel",275,Eastreach.LiftSeal,Eastreach.LiftPrize,Eastreach.LiftApproach);
+        Add(18,3,13,"The mariner’s star",539,HighPass.Door,HighPass.FleetPrize,HighPass.FleetApproach);
+        Add(19,3,14,"Star of the kite",417,KiteStair.Seal,KiteStair.Prize,KiteStair.Approach);
+        Add(20,0,1,"The last letter",112,Rookery.Seal,Rookery.Prize,Rookery.Approach);
+        Add(21,0,1,"The courier’s quill",83,Rookery.RoofDoor,Rookery.Quill,Rookery.RoofApproach);
     }
 
     // A flying shard of the case may still be passing through the prize

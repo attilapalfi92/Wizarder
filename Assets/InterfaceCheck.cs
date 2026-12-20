@@ -3,6 +3,44 @@ using System.IO;
 using UnityEngine;
 using static Grimoire;
 
+internal sealed partial class InkUI
+{
+    internal bool VerifyCaptions()
+    {
+        bool ok=true;
+        for(int i=0;i<300;i++)
+        {
+            string label="Preview "+i;
+            var content=Caption(label);
+            ok&=content!=null && content.text==label && !content.image &&
+                string.IsNullOrEmpty(content.tooltip) && ReferenceEquals(content,Caption(label));
+        }
+        ok&=captions.Count==LabelSlots && !captions.ContainsKey("Preview 0") &&
+            Caption(new string('x',ShortLabel+1))==null && Caption("Preview 0").text=="Preview 0";
+        Debug.Log($"Interface captions {ok} · 300 labels, {captions.Count} retained, no stale tooltips");
+        return ok;
+    }
+    internal bool VerifyPairCards(float power)
+    {
+        // Use the same installed font, style and page units as DrawPairs.
+        bool ok=true;
+        foreach(var pair in Reactions.Pairs)
+        {
+            text.font=body;text.fontSize=15;text.alignment=TextAnchor.UpperLeft;
+            text.wordWrap=true;
+            measure.text=pair.description;
+            float high=text.CalcHeight(measure,419);
+            text.wordWrap=false;
+            measure.text=pair.Preview(power);
+            float wide=text.CalcSize(measure).x;
+            bool fits=high>0 && high<=42 && wide>0 && wide<=252;
+            Debug.Log($"Interface pair {fits} · {pair.title} description height {high:F1}/42, damage width {wide:F1}/252");
+            ok&=fits;
+        }
+        return ok;
+    }
+}
+
 // Exercise the same IMGUI passes as the live player. The test writes to a
 // throwaway profile. Use a windowed player, as Windows skips hidden frames.
 public sealed partial class Courtyard
@@ -55,6 +93,7 @@ public sealed partial class Courtyard
             CaptureInterface(id);
         }
         yield return Picture("Beginning");
+        ok&=ui.VerifyCaptions();
         SetPanel(Overlay.Studies);
         yield return Picture("First");
         SetPanel(Overlay.Chart);
@@ -81,7 +120,19 @@ public sealed partial class Courtyard
         SetPanel(Overlay.Studies);
         focusStudy=Crown;
         yield return Picture("Studies");
-        focusStudy=Spring;
+        using(var input=new FieldInput(this))
+        {
+            var spell=StudyPoint(Spring);
+            yield return input.Frame(at:spell);
+            yield return new WaitForEndOfFrame();
+            bool hover=NodeAt(ui.pointer)==Spring && focusStudy==Crown;
+            CaptureInterface("StudyHover");
+            yield return input.Frame(at:spell,left:true);
+            yield return input.Frame(at:spell);
+            bool picked=focusStudy==Spring;
+            Debug.Log($"Interface hovered Springbolt without changing focus {hover}, selected with click {picked}");
+            ok&=hover && picked;
+        }
         yield return Picture("Quick");
         focusStudy=Moths;
         yield return Picture("Recovery");
@@ -95,6 +146,7 @@ public sealed partial class Courtyard
         game.chimes=1;
         Track(-6);pairFocus=5;
         yield return Picture("Pairs");
+        ok&=ui.VerifyPairCards(craft.Strength);
         SetPanel(Overlay.Chart);
         yield return Picture("Bells");
         Track(-6);

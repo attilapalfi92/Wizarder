@@ -53,6 +53,11 @@ internal sealed class Combat
             case HuntingArt.Form.Growth:return new("Rings of the ash",response,1.24f,1.99f,0,0,21,1.19f,WorldAudio.Cue.Throat);
             case HuntingArt.Form.Scales:return new("The last measure",response,1.19f,2.08f,0,0,22,1.34f,WorldAudio.Cue.ChoirBell);
             case HuntingArt.Form.Glassburst:return new("Glass burst",response,1.26f,1.73f,0,0,16,1.13f,WorldAudio.Cue.WingAir);
+            // The elite's level bonus brings these to 21 and 20 HP here.
+            // The blade closes 0.77 m before the authored impact at 35%.
+            case HuntingArt.Form.Blackfeather:return new("Ink volley",response,1.18f,1.23f,0,18,17,1.06f,WorldAudio.Cue.WingAir);
+            case HuntingArt.Form.None when m.Legacy==Hunt.Rook:
+                return new("Counterstroke",2.8f,.86f,.65f,3.39f,2.12f,16,1.21f,WorldAudio.Cue.Chitin);
         }
         if(m.RegionalGuardian)
         {
@@ -105,7 +110,9 @@ internal sealed class Combat
         audio.Play(WorldAudio.Cue.ChoirBell,player,.94f,.44f);
     }
     internal float Wince=>Clamp01(hurt/.58f);
-    const float DashSeconds=.32f;
+    internal const float DashSeconds=.32f;
+    internal static float DashDistance(float from,float to)=>
+        5.1f*(from-to)+9.8f*DashSeconds/PI*(Cos(PI*to/DashSeconds)-Cos(PI*from/DashSeconds));
     internal bool Dodging=>dash>0;
     internal Vector3 DashDirection=>course;
     internal float DodgePhase=>Dodging?1-Clamp01(dash/DashSeconds):-1;
@@ -157,7 +164,7 @@ internal sealed class Combat
         if(dashStart<=0 || stepSeconds<=0)return normal;
         dash=Max(0,dashStart-stepSeconds);
         float span=dashStart-dash;
-        float distance=5.1f*span+9.8f*DashSeconds/PI*(Cos(PI*dash/DashSeconds)-Cos(PI*dashStart/DashSeconds));
+        float distance=DashDistance(dashStart,dash);
         return (course*distance+normal*Max(0,stepSeconds-span))/stepSeconds;
     }
 

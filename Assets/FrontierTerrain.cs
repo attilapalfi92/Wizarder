@@ -184,6 +184,8 @@ internal sealed partial class Marches
                     h=Lerp(old,h,t);
                 }
                 if(z<=-762)h=FarSouth.Ledges(x,z,h,lane);
+                if(z< -1140 && z> -1260 && x> -264 && x< -88)
+                    h=KiteStair.Bed(x,z,h,ref road[id]);
                 if(x>=-331 && x<=-107 && z>=-1724 && z<=-1632)
                     h=BlueFault.Cut(x,z,h,ref road[id]);
                 if(z< -1850 && Abs(x-14)<65)h=Dawnwatch.Shelf(x,z,h);
@@ -225,6 +227,8 @@ internal sealed partial class Marches
             foreach(var route in group)yield return route;
         yield return BlueFault.Low;
         yield return BlueFault.High;
+        yield return KiteStair.Low;
+        yield return KiteStair.High;
         foreach(var survey in new[]{FarSouth.Roads,Cistern.Approaches})
         foreach(var route in survey)
         {

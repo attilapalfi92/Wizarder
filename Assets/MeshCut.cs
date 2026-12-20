@@ -103,6 +103,91 @@ internal static partial class MeshCut
         public readonly Half lower=new(0),upper=new(0);
         public readonly List<(Vector3 a,Vector3 b)> seams=new();
         public float[] d=System.Array.Empty<float>();
+        public readonly int[] polygon=new int[4];
+
+        // Several faces can meet at a moulding. Put every incident
+        // endpoint in one chain. A seam owns endpoints 2*i and 2*i+1.
+        struct Endpoint
+        {
+            internal int joint,next,first;
+        }
+        readonly Dictionary<Vector3Int,int> joints=new();
+        readonly List<int> loop=new();
+        Endpoint[] ends=System.Array.Empty<Endpoint>();
+        bool[] visited=System.Array.Empty<bool>();
+
+        void Link(Vector3 p,int id)
+        {
+            var key=Vector3Int.RoundToInt(p*5000);
+            if(!joints.TryGetValue(key,out int joint))
+            {
+                joint=id;
+                joints.Add(key,joint);
+                ends[joint].first=-1;
+            }
+            ends[id].joint=joint;
+            ends[id].next=ends[joint].first;
+            ends[joint].first=id;
+        }
+
+        void Visit(int id)
+        {
+            int joint=ends[id].joint;
+            int at=ends[joint].first;
+            ends[joint].first=-1;
+            while(at>=0)
+            {
+                int index=at>>1;
+                if(!visited[index])
+                {
+                    visited[index]=true;
+                    loop.Add(index);
+                }
+                at=ends[at].next;
+            }
+        }
+
+        internal void Seal(Vector3 normal,float tag,Color tint)
+        {
+            if(seams.Count==0)return;
+            if(seams.Count>visited.Length)
+            {
+                int length=Mathf.NextPowerOfTwo(seams.Count);
+                ends=new Endpoint[2*length];
+                visited=new bool[length];
+            }
+            else System.Array.Clear(visited,0,seams.Count);
+            // Prepend in reverse so centres use the original triangle order.
+            joints.Clear();
+            for(int i=seams.Count-1;i>=0;i--)
+            {
+                Link(seams[i].b,2*i+1);
+                Link(seams[i].a,2*i);
+            }
+            for(int i=0;i<seams.Count;i++)
+            {
+                if(visited[i])continue;
+                loop.Clear();
+                Visit(2*i);
+                Vector3 center=default;
+                for(int k=0;k<loop.Count;k++)
+                {
+                    int index=loop[k];
+                    var edge=seams[index];
+                    Visit(2*index);
+                    Visit(2*index+1);
+                    center+=edge.a+edge.b;
+                }
+                center/=2*loop.Count;
+                foreach(int j in loop)
+                {
+                    var edge=seams[j];
+                    lower.Cap(edge.a,edge.b,center,normal,tag,tint);
+                    upper.Cap(edge.a,edge.b,center,-normal,tag,tint);
+                }
+            }
+        }
+
         public Vertex Read(int i)=>new Vertex {p=p[i],n=n[i],tag=tag.Count==0?default:tag[i],uv=uv.Count==0?default:uv[i],color=colors[i]};
         public void Load(Mesh mesh)
         {
@@ -117,6 +202,7 @@ internal static partial class MeshCut
 
     public static (Mesh lower,Mesh upper) Divide(Mesh mesh,Plane plane,float? surface=null,Color? cutColor=null)
     {
+        using var cutSample=FieldAllocations.In(FieldAllocations.Area.Splitting);
         // Do not retain buffers for rare high cuts through whole canopies.
         var src=mesh.vertexCount>65536?new Scratch():(scratch??=new Scratch());
         src.Load(mesh);
@@ -126,7 +212,7 @@ internal static partial class MeshCut
         var upper=src.upper;
         var seams=src.seams;
         var tris=src.tris;
-        int[] poly=new int[4];
+        var poly=src.polygon;
         for(int i=0;i<tris.Count;i+=3)
         {
             int a=tris[i],b=tris[i+1],c=tris[i+2];
@@ -162,41 +248,7 @@ internal static partial class MeshCut
         }
         // Separate seam islands so that distant branches, handles and ribs
         // don't grow a solid web across the space between them.
-        var links=new Dictionary<Vector3Int,List<int>>();
-        void Link(Vector3 point,int index)
-        {
-            var key=Vector3Int.RoundToInt(point*5000);
-            if(!links.TryGetValue(key,out var group)) links[key]=group=new List<int>();
-            group.Add(index);
-        }
-        for(int i=0;i<seams.Count;i++){Link(seams[i].a,i);Link(seams[i].b,i);}
-        float capTag=surface??Time.time;
-        var visited=new bool[seams.Count];
-        var loop=new List<int>();
-        void Visit(Vector3 v)
-        {
-            foreach(int j in links[Vector3Int.RoundToInt(v*5000)])
-                if(!visited[j]) {visited[j]=true; loop.Add(j);}
-        }
-        for(int i=0;i<seams.Count;i++)
-        {
-            if(visited[i]) continue;
-            loop.Clear(); Visit(seams[i].a);
-            Vector3 center=default;
-            for(int k=0;k<loop.Count;k++)
-            {
-                var edge=seams[loop[k]];
-                Visit(edge.a); Visit(edge.b);
-                center+=edge.a+edge.b;
-            }
-            center/=2*loop.Count;
-            foreach(int j in loop)
-            {
-                var edge=seams[j];
-                lower.Cap(edge.a,edge.b,center,plane.normal,capTag,cutColor??Color.gray);
-                upper.Cap(edge.a,edge.b,center,-plane.normal,capTag,cutColor??Color.gray);
-            }
-        }
+        src.Seal(plane.normal,surface??Time.time,cutColor??Color.gray);
         return (lower.Finish(),upper.Finish());
     }
 }

@@ -35,12 +35,39 @@ internal static partial class Debris
         return Abs(s.x*s.y*s.z);
     }
 
+    // Collider creation is synchronous on the Unity thread. A burst
+    // can create dozens of hulls before the next frame. The meshes copy
+    // the final 78 support points, so retain only one set of input buffers.
+    sealed class HullBuffers
+    {
+        internal readonly List<Vector3> vertices=new(8192),points=new(78);
+        internal readonly List<int> indices=new(32768),submesh=new();
+        internal readonly int[] extremes=new int[26],proxy=new int[78];
+        internal HullBuffers()
+        {
+            for(int i=0;i<proxy.Length;i++)proxy[i]=i;
+        }
+        internal void Read(Mesh mesh)
+        {
+            mesh.GetVertices(vertices);
+            mesh.GetTriangles(indices,0);
+            for(int i=1;i<mesh.subMeshCount;i++)
+            {
+                mesh.GetTriangles(submesh,i);
+                indices.AddRange(submesh);
+            }
+            points.Clear();
+        }
+    }
+    static HullBuffers contactBuffers;
+
     // A detailed carving can exceed PhysX's convex polygon limit. Keep
     // surface triangles at the extremes in 26 directions for the contact
     // hull only. The renderer and subsequent cuts retain the original mesh.
     internal static MeshCollider Hull(GameObject obj,Mesh mesh,bool storey=false,Dictionary<Mesh,Mesh> cache=null,
         float clearance=0)
     {
+        using var hullSample=FieldAllocations.In(FieldAllocations.Area.Hull);
         var filter=obj.GetComponent<MeshFilter>();
         filter.sharedMesh=null;
         var shape=obj.AddComponent<MeshCollider>();
@@ -50,9 +77,11 @@ internal static partial class Debris
         else if(mesh.vertexCount<=120 && !storey && clearance<=0)shape.sharedMesh=mesh;
         else
         {
-            var vertices=mesh.vertices;
-            var triangles=mesh.triangles;
-            var samples=new List<Vector3>(78);
+            var buffers=contactBuffers??=new HullBuffers();
+            buffers.Read(mesh);
+            var vertices=buffers.vertices;
+            var triangles=buffers.indices;
+            var samples=buffers.points;
             var center=mesh.bounds.center;
             // Leave clearance between adjoining architectural modules.
             var scale=storey?new Vector3(.84f,.96f,.84f):Vector3.one;
@@ -66,10 +95,10 @@ internal static partial class Debris
             }
             // Indexed meshes reuse vertices heavily. Find both ends of
             // each axis together, then gather just the selected triangles.
-            var faces=System.Buffers.ArrayPool<int>.Shared.Rent(vertices.Length);
-            System.Array.Fill(faces,-1,0,vertices.Length);
-            for(int i=triangles.Length-1;i>=0;i--)faces[triangles[i]]=i-i%3;
-            var extremes=new int[26];
+            var faces=System.Buffers.ArrayPool<int>.Shared.Rent(vertices.Count);
+            System.Array.Fill(faces,-1,0,vertices.Count);
+            for(int i=triangles.Count-1;i>=0;i--)faces[triangles[i]]=i-i%3;
+            var extremes=buffers.extremes;
             int count=0;
             for(int x=0;x<=1;x++)
             for(int y=-1;y<=1;y++)
@@ -78,7 +107,7 @@ internal static partial class Debris
                 if(x==0 && (y<0 || y==0 && z<=0))continue;
                 int low=0,high=0;
                 float min=float.PositiveInfinity,max=float.NegativeInfinity;
-                for(int i=0;i<vertices.Length;i++)
+                for(int i=0;i<vertices.Count;i++)
                 {
                     if(faces[i]<0)continue;
                     var p=vertices[i];
@@ -96,11 +125,10 @@ internal static partial class Debris
                     samples.Add(center+Vector3.Scale(vertices[triangles[face+k]]-center,scale));
             }
             System.Buffers.ArrayPool<int>.Shared.Return(faces);
-            var indices=new int[samples.Count];
-            for(int i=0;i<indices.Length;i++)indices[i]=i;
+            if(vertices.Capacity>65536 || triangles.Capacity>262144)contactBuffers=null;
             var proxy=new Mesh{name="Contact hull"};
             proxy.SetVertices(samples);
-            proxy.SetTriangles(indices,0);
+            proxy.SetTriangles(buffers.proxy,0);
             shape.sharedMesh=proxy;
             if(cache!=null)cache.Add(mesh,proxy);
         }
@@ -172,19 +200,35 @@ internal static partial class Debris
 
     // Snapshot before fracturing. New fragments already receive their own
     // contact impulse and a compound body can intercept the pulse only once.
-    internal static void Shock(Collider[] nearby,Vector3 at,Vector3 direction,float radius)
+    // Each effect owns its scratch space to keep snapshots independent.
+    internal sealed class Shock
     {
-        var seen=new HashSet<Rigidbody>();
-        foreach(var col in nearby)
+        Collider[] nearby=new Collider[96];
+        readonly HashSet<Rigidbody> seen=new();
+        int count;
+        internal int Gather(Vector3 at,float radius,int layers=Physics.AllLayers,QueryTriggerInteraction triggers=QueryTriggerInteraction.UseGlobal)
         {
-            if(!col || !col.gameObject.activeInHierarchy)continue;
-            var body=col.attachedRigidbody;
-            if(!body || body.isKinematic || !seen.Add(body))continue;
-            var delta=body.worldCenterOfMass-at;
-            float falloff=Clamp01(1-delta.magnitude/radius);
-            var radial=delta.normalized;
-            float forward=Clamp01(Vector3.Dot(radial,direction)*.67f+.5f);
-            Strike(body,col.ClosestPoint(at),(direction*(5.4f*forward)+radial*3)*falloff);
+            // A full buffer can mean a truncated result in a dense ruin.
+            // Retry at twice the capacity and retain it for the next blow.
+            while((count=Physics.OverlapSphereNonAlloc(at,radius,nearby,layers,triggers))==nearby.Length)
+                nearby=new Collider[nearby.Length*2];
+            return count;
+        }
+        internal void Apply(Vector3 at,Vector3 direction,float radius)
+        {
+            for(int i=0;i<count;i++)
+            {
+                var col=nearby[i];nearby[i]=null;
+                if(!col || !col.gameObject.activeInHierarchy)continue;
+                var body=col.attachedRigidbody;
+                if(!body || body.isKinematic || !seen.Add(body))continue;
+                var delta=body.worldCenterOfMass-at;
+                float falloff=Clamp01(1-delta.magnitude/radius);
+                var radial=delta.normalized;
+                float forward=Clamp01(Vector3.Dot(radial,direction)*.67f+.5f);
+                Strike(body,col.ClosestPoint(at),(direction*(5.4f*forward)+radial*3)*falloff);
+            }
+            count=0;seen.Clear();
         }
     }
 }

@@ -114,6 +114,26 @@ public sealed partial class Courtyard
         return choice;
     }
 
+    static bool Painted(GameObject obj,out Vector4 first,out bool burn)
+    {
+        var block=new MaterialPropertyBlock();
+        obj.GetComponent<MeshRenderer>().GetPropertyBlock(block);
+        first=block.GetVector("_WearMark");
+        burn=block.GetFloat("_WearBurn")>.5f;
+        return first.w>0;
+    }
+    static bool DistantScore(GameObject obj,float x)
+    {
+        var block=new MaterialPropertyBlock();
+        obj.GetComponent<MeshRenderer>().GetPropertyBlock(block);
+        foreach(var name in new[]{"_WearMark","_WearSecond","_WearThird","_WearFourth"})
+        {
+            var v=block.GetVector(name);
+            if(v.w!=0 && Abs(v.x-x)<.11f)return true;
+        }
+        return false;
+    }
+
     internal IEnumerator WeatheringCheck()
     {
         yield return null;
@@ -253,12 +273,19 @@ public sealed partial class Courtyard
         Check(clear,$"a bolt clears the detached plug and both sides of the wall, " +
             $"blocker={obstruction.collider?.name}, fragment={world.LastLoose?.bounds.center:F2}");
         CheckRim(plate,"flat wall");
+        renderer.GetPropertyBlock(block);
+        var fresh=block.GetVector("_WearMark");
+        var free=world.LastLoose;
+        Check(free && Painted(free.gameObject,out var burn,out bool hot) && !hot &&
+            (fresh-burn).sqrMagnitude<.0001f && !DistantScore(free.gameObject,-2.54f),
+            "a punched plug carries the local chip without copying a distant burn");
         Photo("Breach",eye,site);
         CheckCavity(plate,site+Vector3.right*2.54f,Check);
         ResetCourt();
         renderer.GetPropertyBlock(block);
         Check(!renderer.HasPropertyBlock() && plate.damage==0 && plate.collider.sharedMesh==plate.original,
             "reset clears every score without replacing the original material");
+        CheckRollingScar(wall,Check);
         wall.SetActive(false);
 
         var curve=new Masonry();
@@ -287,6 +314,15 @@ public sealed partial class Courtyard
             $"loose core cleared the rounded breach, before={before:F2}, now={loose?.bounds.center:F2}");
         Photo("RoundBreach",eye,site);
         Photo("RoundRim",site+new Vector3(-1.072f,.34f,-1.86f),site+new Vector3(.76f,.21f,0));
+        bool retained=loose && Painted(loose.gameObject,out var patch,out _) &&
+            ((Vector3)patch-arc.transform.InverseTransformPoint(face.point)).sqrMagnitude<.001f;
+        Check(retained,"curved stone retains the mark in its own frame while falling");
+        if(retained)
+        {
+            var chip=loose.transform;
+            var scar=chip.TransformPoint(arc.transform.InverseTransformPoint(face.point));
+            Photo("Shard",scar+chip.TransformDirection(new(.48f,.51f,-2.52f)),scar);
+        }
         CheckCavity(bend,site+Vector3.right*.16f,Check);
         ResetCourt();
         Check(!bend.Broken && bend.filter.sharedMesh==bend.original && bend.collider.Raycast(axis,out _,6),

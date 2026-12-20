@@ -9,6 +9,8 @@ internal sealed partial class Wizard
     float studyTime=-1,studyLength;
     internal string StudyName=>Grimoire.Book[study].name;
     internal float StudyProgress=>studyTime<0?-1:Clamp01(studyTime/studyLength);
+    internal int StudySpell { get=>study;set=>study=value; }
+    internal float StudyLength=>studyLength;
     internal void EndStudy()=>ResetPose();
     internal void NextStudy()
     {
@@ -36,7 +38,7 @@ internal sealed partial class Wizard
             (cut==3?Smooth((1-progress)/.31f):1);
     }
 
-    internal void PoseStudy(Vector3 at,float yaw,bool held,float dt=-1)
+    internal void PoseStudy(Vector3 at,float yaw,bool held,float dt=-1,float rate=.73f)
     {
         if(studyTime>=0 && (held || studyTime>=studyLength))EndStudy();
         Cut=-1;
@@ -55,7 +57,7 @@ internal sealed partial class Wizard
         float t=studyTime;
         // The world is paused. Slow the clip enough to read short wrist
         // changes while still responding to mouse rotation in real time.
-        float step=.73f*Min(.066f,dt<0?Time.unscaledDeltaTime:dt);
+        float step=rate*Min(.066f,dt<0?Time.unscaledDeltaTime:dt);
         gait.dt=step;
         if(study==Grimoire.Blade)
         {

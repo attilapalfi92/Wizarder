@@ -13,7 +13,7 @@ internal sealed partial class HighPass
         Brace="Hammerbeam",Shingle="Storm shingles",Glass="Amber bullseye",Screen="Windbreak",
         Belfry="Bell lantern",Cap="Copper bell cap",Clapper="Bell tongue",
         Bell="Snowbell",Face="White star gable",Roof="Roof snow";
-    internal static readonly string[] RefugeParts={Boot,Pier,Brace,Shingle,Glass,Screen,Belfry,Cap,Clapper,Bell,Face,Roof};
+    internal static readonly string[] RefugeParts={Boot,Pier,Brace,Shingle,Glass,Screen,Belfry,Cap,Clapper,Bell,Face,Roof,Boards,Settle};
     // Append to the list so all previously kindled stops retain their bits.
     internal const int Camp=28;
     internal static readonly Vector2 CampSite=new(60,-1672),TrailHead=new(54,-1682);
@@ -59,6 +59,7 @@ internal sealed partial class HighPass
                 Canopy(side,j,q.z+shift,length,frame);
             }
         }
+        Decking();
     }
     Section Upright(Vector3 q)
     {

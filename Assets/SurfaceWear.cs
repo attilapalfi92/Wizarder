@@ -50,39 +50,53 @@ internal sealed partial class Breakables
         for(int i=1;i<marks.Length;i++)tint.SetVector(marks[i],history==null?Vector4.zero:history.local[i]);
         r.SetPropertyBlock(tint);
     }
-    void Score(GameObject obj,Vector3 point,SpellLoad load,bool burn)
+    internal void Score(GameObject obj,Vector3 point,SpellLoad load,bool burn)
     {
         if(!obj || !obj.TryGetComponent<MeshRenderer>(out var r) || !r.sharedMaterial.HasProperty(marks[0]))return;
         if(!marked.TryGetValue(r,out var history))marked.Add(r,history=new Marks(r));
         history.Strike(obj.transform,point,Clamp(.179f+.031f*Sqrt(load.energy),.21f,.82f),burn);
         Paint(r,history);
     }
-    internal void CarryWear(GameObject bank,GameObject stone)
+    // A cut section, toppled floor or recut boulder keeps the old local
+    // mesh coordinates. Whole rock banks use world-space vertices, so
+    // their first detached shard also needs a change of origin.
+    internal void CarryWear(Renderer origin,Renderer shard,Bounds hull,bool rebased=false)
     {
-        var origin=bank.GetComponent<MeshRenderer>();
-        if(!marked.TryGetValue(origin,out var history))return;
-        var r=stone.GetComponent<MeshRenderer>();
-        var next=new Marks(r);
+        if(marked.Count==0 || !marked.TryGetValue(origin,out var history))return;
+        var frame=shard.transform;
+        Marks next=null;
         int count=0;
         foreach(var v in history.local)
         {
             if(v.w==0)break;
-            var at=origin.transform.TransformPoint(v);
-            if(r.bounds.SqrDistance(at)>v.w*v.w)continue;
-            var p=r.transform.InverseTransformPoint(at);
+            var p=(Vector3)v;
+            if(rebased)p=frame.InverseTransformPoint(origin.transform.TransformPoint(p));
+            // A scar spanning the cut appears on both exposed edges.
+            // A distant shard needs neither a history nor a shader block.
+            if(frame.TransformVector(p-hull.ClosestPoint(p)).sqrMagnitude>v.w*v.w)continue;
+            next??=new Marks(shard);
             next.local[count++]=new(p.x,p.y,p.z,v.w);
         }
-        if(count==0)return;
-        marked.Add(r,next);
-        Paint(r,next);
+        if(next==null)return;
+        marked.Add(shard,next);
+        Paint(shard,next);
+    }
+    void ClearWear(Renderer r,Marks history)
+    {
+        if(!history.hadBlock)r.SetPropertyBlock(null);
+        else Paint(r,null);
+    }
+    internal void RetireWear(GameObject obj)
+    {
+        if(marked.Count!=0 && obj.TryGetComponent<MeshRenderer>(out var r) &&
+            marked.Remove(r,out var history))ClearWear(r,history);
     }
     void RestoreWear()
     {
         foreach(var (r,history) in marked)
         {
             if(!r)continue;
-            if(!history.hadBlock)r.SetPropertyBlock(null);
-            else Paint(r,null);
+            ClearWear(r,history);
         }
         marked.Clear();
     }

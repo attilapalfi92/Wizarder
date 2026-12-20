@@ -19,25 +19,39 @@ internal sealed partial class Marches
     static class Relief
     {
         internal static readonly float[] y=new float[CoreSamples*CoreSamples],road=new float[CoreSamples*CoreSamples];
+        // The east road removes trees and rocks from a short stretch of
+        // Firwood. Sample the uncut verge when choosing candidates so a
+        // cleared stone cannot change the next valley's geology.
+        internal static readonly float[] firs=new float[96*112],forestFloor=new float[96*112];
         static Relief()
         {
             System.Array.Fill(road,22*22);
             foreach(var line in Trails)
-            for(int i=1;i<line.Length;i++)
             {
-                Vector2 a=line[i-1],b=line[i],dir=b-a;
-                float inv=1/dir.sqrMagnitude;
-                int minX=Max((int)CoreWest,FloorToInt(Min(a.x,b.x))-22);
-                int maxX=Min((int)CoreEast,CeilToInt(Max(a.x,b.x))+22);
-                int minZ=Max((int)CoreSouth,FloorToInt(Min(a.y,b.y))-22);
-                int maxZ=Min((int)North,CeilToInt(Max(a.y,b.y))+22);
-                for(int z=minZ;z<=maxZ;z++)
-                for(int x=minX;x<=maxX;x++)
+                if(line==Rookery.GateRoad)
+                    for(int z=-119;z<=-8;z++)
+                    for(int x=103;x<199;x++)
+                    {
+                        int k=(z+119)*96+x-103;
+                        firs[k]=Sqrt(road[Index(x,z)]);
+                        forestFloor[k]=Elevation(x,z,firs[k]);
+                    }
+                for(int i=1;i<line.Length;i++)
                 {
-                    float t=Clamp01(((x-a.x)*dir.x+(z-a.y)*dir.y)*inv);
-                    float dx=x-a.x-t*dir.x,dz=z-a.y-t*dir.y;
-                    int id=Index(x,z);
-                    road[id]=Min(road[id],dx*dx+dz*dz);
+                    Vector2 a=line[i-1],b=line[i],dir=b-a;
+                    float inv=1/dir.sqrMagnitude;
+                    int minX=Max((int)CoreWest,FloorToInt(Min(a.x,b.x))-22);
+                    int maxX=Min((int)CoreEast,CeilToInt(Max(a.x,b.x))+22);
+                    int minZ=Max((int)CoreSouth,FloorToInt(Min(a.y,b.y))-22);
+                    int maxZ=Min((int)North,CeilToInt(Max(a.y,b.y))+22);
+                    for(int z=minZ;z<=maxZ;z++)
+                    for(int x=minX;x<=maxX;x++)
+                    {
+                        float t=Clamp01(((x-a.x)*dir.x+(z-a.y)*dir.y)*inv);
+                        float dx=x-a.x-t*dir.x,dz=z-a.y-t*dir.y;
+                        int id=Index(x,z);
+                        road[id]=Min(road[id],dx*dx+dz*dz);
+                    }
                 }
             }
             for(int z=(int)CoreSouth;z<=North;z++)
@@ -66,10 +80,19 @@ internal sealed partial class Marches
                 int i=Index(x,z);
                 y[i]=LanternKilns.Bed(x,z,y[i],road[i]);
             }
+            for(int z=-56;z<=North;z++)
+            for(int x=27;x<=142;x++)
+            {
+                int i=Index(x,z);
+                y[i]=Rookery.Bed(x,z,y[i]);
+                road[i]=Rookery.WornGround(x,z,road[i]);
+            }
         }
         static void Clearing(Vector2 p,float radius,bool offPath=false,float feather=14,float? datum=null)
         {
             int range=CeilToInt(radius+feather);
+            bool forest=p==CourtHearths[3];
+            float centre=forest?forestFloor[((int)p.y+119)*96+(int)p.x-103]:0;
             float height=datum??y[Index((int)p.x,(int)p.y)];
             if(InFen(p.x,p.y))height=Max(height,Waterline+.44f);
             for(int j=-range;j<=range;j++)
@@ -82,6 +105,12 @@ internal sealed partial class Marches
                 float level=Blend(radius+feather,radius,d)*(offPath?Blend(3,7,road[i]):1);
                 y[i]=Lerp(y[i],height+.13f*(PerlinNoise(x*.11f,z*.13f)-.5f),level);
                 if(radius<5)road[i]=Min(road[i],d*.69f);
+                if(forest)
+                {
+                    int cell=(z+119)*96+x-103;
+                    forestFloor[cell]=Lerp(forestFloor[cell],centre+.13f*(PerlinNoise(x*.11f,z*.13f)-.5f),level);
+                    firs[cell]=Min(firs[cell],d*.69f);
+                }
             }
         }
     }
@@ -97,8 +126,17 @@ internal sealed partial class Marches
     }
     public static float Height(float x,float z)=>z>North?0:InCourtlands(x,z)?Read(Relief.y,x,z):FarRead(Frontier.y,x,z);
     internal static float RoadDistance(float x,float z)=>InCourtlands(x,z)?Read(Relief.road,x,z):FarRead(Frontier.road,x,z);
-    static bool Reserved(float x,float z,float radius=0)
+    static bool InVerge(float x,float z)=>x>=103 && x<198 && z>=-119 && z<North;
+    static float OriginalVerge(float[] f,float x,float z)
     {
+        int i=FloorToInt(x),j=FloorToInt(z),k=(j+119)*96+i-103;
+        float u=x-i,v=z-j;
+        return u>=v?f[k]*(1-u)+f[k+1]*(u-v)+f[k+97]*v:f[k]*(1-v)+f[k+96]*(v-u)+f[k+97]*u;
+    }
+    static float PlantingRoad(float x,float z)=>InVerge(x,z)?OriginalVerge(Relief.firs,x,z):RoadDistance(x,z);
+    static bool Reserved(float x,float z,float radius=0,bool includeRookery=true)
+    {
+        if(includeRookery && Rookery.Reserve(x,z,radius))return true;
         if(LanternKilns.Protect(x,z,radius))return true;
         var p=new Vector2(x,z);
         foreach(var site in CourtHearths)

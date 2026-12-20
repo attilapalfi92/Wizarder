@@ -10,20 +10,24 @@ using static UnityEngine.Mathf;
 internal static partial class MeshCut
 {
     static Carver carver;
+    internal static string ShellSizes()=>carver?.State()??"released";
 
-    // Exercise the same geometry path on a single small existing object
-    // during the masonry warmup. Mono otherwise compiles it synchronously
-    // on the first impact. No output meshes or collision bodies are built.
+    // Resolve the full clip and mesh upload path once during assembly.
+    // Reuse the same three shells for the ordinary stones and facades.
     internal static void Prime(Mesh sample)
     {
         if(carver!=null)return;
         carver=new Carver();
         var face=new Plane(new Vector3(.21f,1,.37f),sample.bounds.center);
-        carver.Cut(sample,new[]{face},1,1,Color.gray,prime:true);
+        carver.Prepare();
+        var (chip,body)=carver.Cut(sample,new[]{face},1,1,Color.gray);
+        if(chip)UnityEngine.Object.Destroy(chip);
+        if(body)UnityEngine.Object.Destroy(body);
     }
 
     internal static (Mesh plug,Mesh standing) Excise(Mesh mesh,Plane[] planes,int count,float tag,Color core)
     {
+        using var cutSample=FieldAllocations.In(FieldAllocations.Area.Carving);
         var tool=carver??=new();
         var pair=tool.Cut(mesh,planes,count,tag,core);
         if(tool.Oversized)carver=null;
@@ -42,6 +46,13 @@ internal static partial class MeshCut
             internal readonly List<Face> kind=new();
             int[] map=Array.Empty<int>();
 
+            internal void Prepare(int vertices)
+            {
+                map=new int[vertices];
+                p.Capacity=n.Capacity=colours.Capacity=tags.Capacity=uv.Capacity=vertices;
+                tris.Capacity=3*vertices;
+                kind.Capacity=vertices;
+            }
             internal void Clear()
             {
                 p.Clear();n.Clear();colours.Clear();tags.Clear();uv.Clear();tris.Clear();kind.Clear();
@@ -107,9 +118,30 @@ internal static partial class MeshCut
         float[] distances=Array.Empty<float>();
         int[] masks=Array.Empty<int>();
         readonly int[] inside=new int[4],outside=new int[4];
+        internal string State()
+        {
+            static string Size(Shell s)=>$"{s.p.Count}/{s.p.Capacity} vertices, {s.tris.Count}/{s.tris.Capacity} indices, {s.kind.Count}/{s.kind.Capacity} faces";
+            return $"plug {Size(current)}, penultimate {Size(next)}, wall {Size(retained)}";
+        }
         internal bool Oversized=>distances.Length>65536 || retained.p.Capacity>65536;
 
-        internal (Mesh,Mesh) Cut(Mesh mesh,Plane[] planes,int count,float tag,Color grain,bool prime=false)
+        internal void Prepare()
+        {
+            // A roadside crag has 5,691 vertices. A cut can introduce more
+            // after the first plane. Allocate the channels together before
+            // combat so mesh lists never double repeatedly in a single hit.
+            const int common=8192;
+            current.Prepare(common);
+            next.Prepare(common);
+            // The retained shell also receives the exposed interior.
+            // On a crag the original 10k triangles survive almost intact.
+            retained.Prepare(12288);
+            distances=new float[common];masks=new int[common];
+            joints.Capacity=links.Capacity=loop.Capacity=profile.Capacity=cluster.Capacity=512;
+            shapes.Capacity=32;
+        }
+
+        internal (Mesh,Mesh) Cut(Mesh mesh,Plane[] planes,int count,float tag,Color grain)
         {
             current.Load(mesh);
             retained.Clear();
@@ -141,7 +173,6 @@ internal static partial class MeshCut
                 (current,next)=(next,current);
                 if(current.tris.Count==0)return (null,null);
             }
-            if(prime)return (null,null);
             var plug=current.Bake();
             if(retained.tris.Count==0)return (plug,null);
 

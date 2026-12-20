@@ -19,7 +19,12 @@ public sealed partial class Courtyard
                 if(i==end)break;
             }
         }
-        if(id==Hunt.Barrow)
+        if(id==Hunt.Rook)
+        {
+            Trail(enter,Rookery.GateRoad,0,Rookery.GateRoad.Length-1);
+            Trail(exit,Rookery.Retreat,0,Rookery.Retreat.Length-1);
+        }
+        else if(id==Hunt.Barrow)
         {
             var w=Westreach.Trails;
             Trail(enter,w[0],16,19);

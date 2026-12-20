@@ -76,7 +76,31 @@ Shader "Wizarder/CrownBanner"
                 float2 p=i.q.xy;
                 float aa=clamp(.58*length(fwidth(p)),.001,.062);
                 float gilding=0;
-                if(i.tag < -7.5)
+                if(i.tag < -8.5)
+                {
+                    // The northern convoy stitched a double crescent
+                    // around an eight-point star. Work in rest space so
+                    // the thread bends with the cloth and the torn edges.
+                    float2 q=float2(abs(p.x),p.y+1.88);
+                    float r=length(q);
+                    float angle=atan2(q.y,q.x+.0001);
+                    float teeth=.329+.574*pow(abs(cos(angle*4)),7);
+                    float star=stroke(r-teeth,.041,aa)+stroke(r-.237,.034,aa);
+                    float moon=stroke(r-1.183,.07,aa)+stroke(r-1.346,.021,aa);
+                    float rail=stroke(q.y-1.636,.036,aa)+stroke(q.y-1.538,.012,aa);
+                    float pennon=q.y-.19+.317*q.x-.471*sin(q.x*1.533+.39);
+                    float bars=stroke(pennon,.044,aa)+stroke(pennon+.176,.022,aa);
+                    float arrows=abs(frac(q.x*2.7)-.5)*.289;
+                    float chevron=stroke(pennon+.347-arrows,.026,aa);
+                    float wings=(bars+chevron)*smoothstep(1.296,1.434,q.x);
+                    gilding=saturate(star+moon+rail+wings);
+                    float fray=sin(p.x*17+1.87*q.y)*cos(p.y*8.76-1.21*p.x);
+                    float weave=sin(p.x*102)*sin(p.y*163)*(1-smoothstep(.003,.014,aa));
+                    dye*=.94+.079*fray+.17*weave-.29*smoothstep(2.3,7.14,-p.y);
+                    dye=lerp(dye,float3(.074,.039,.05),.64*step(r,1.14));
+                    dye=lerp(dye,float3(.968,.633,.249)*(.878+.121*fray+.114*weave),gilding);
+                }
+                else if(i.tag < -7.5)
                 {
                     // The Last Canal, woven as a sun rising out of two
                     // opposed currents. Fine thread fades before it aliases.

@@ -16,6 +16,7 @@ internal sealed class DungeonSurvey
         internal readonly Vector3[][] paths;
         internal readonly (float y,string room,string clue)[] floors;
         internal readonly int ground;
+        internal int Arrival=>Floor(paths[0][0].y);
         internal Vector2 Entrance=>new(paths[0][0].x,paths[0][0].z);
         internal Building(int province,int landmark,int legacy,string title,Vector3 centre,float span,Vector3[][] paths,
             params (float y,string room,string clue)[] floors)
@@ -33,7 +34,9 @@ internal sealed class DungeonSurvey
                 if(Abs(y-Height(i))<Abs(y-Height(k)))k=i;
             return k;
         }
-        internal bool Inside(Vector3 p)=>Abs(p.x-centre.x)<span*.47f && Abs(p.z-centre.z)<span*.47f;
+        internal bool Inside(Vector3 p)=>p.x>=Marches.West && p.x<=Marches.East &&
+            p.z>=Marches.South && p.z<=Marches.North && (legacy==Hunt.Rook?Rookery.Contains(p):
+                Abs(p.x-centre.x)<span*.47f && Abs(p.z-centre.z)<span*.47f);
         internal Vector2 UV(Vector3 p)=>new(.5f+(p.x-centre.x)/span,.5f+(p.z-centre.z)/span);
         internal Vector3 Position(Vector2 uv,int deck)=>new(centre.x+(uv.x-.5f)*span,Height(deck),centre.z+(uv.y-.5f)*span);
     }
@@ -63,14 +66,27 @@ internal sealed class DungeonSurvey
             (0,"Measuring pool","Break the red glass link to open the sluice and drop the walk above. Break the iron grille to keep both paths."),
             (Cistern.Gallery,"Measuring walk","Cross the timber span above the sluice. If the planks give way, the north arcade still reaches the court."),
             (Cistern.Crown,"Upper stepwell","The south road meets the high rim. The western switchbacks descend to the north gate."));
+        if(area==Hunt.Rook)
+        {
+            // Keep the east ramp on the sheet. The gate enters on the
+            // upper floor and the post house descends into the hillside.
+            var paths=new Vector3[Rookery.Routes.Length+1][];
+            Rookery.Routes.CopyTo(paths,0);
+            paths[^1]=Rookery.EastGate;
+            return new(0,1,Hunt.Rook,Rookery.Title,Rookery.Centre+Vector3.right*5,102,paths,
+                (0,"Dead letters","Take the north aisle to the Postmaster. The east ramp returns to the road to Firwood."),
+                (Rookery.Rise,"The aviary","Enter from the west. Break the wax seal in the room below to lower the southern bridge."));
+        }
         throw new System.ArgumentOutOfRangeException(nameof(area));
     }
 
+    const int Full=608;
     readonly int N;
+    readonly Collider[] nearby;
     readonly bool miniature;
     static readonly System.Threading.Tasks.ParallelOptions workers=new(){MaxDegreeOfParallelism=4};
     const float Slice=1.15f;
-    const byte Empty=0,Soil=1,Floor=2,Step=3,Wall=4;
+    const byte Empty=0,Soil=1,Floor=2,Step=3,Wall=4,Ledge=5;
     readonly float[] relief;
     readonly byte[] ink;
     readonly Color32[] paper;
@@ -80,25 +96,73 @@ internal sealed class DungeonSurvey
     internal Building site;
     internal int deck;
     internal int sections,triangles;
+    internal bool CarrierWalk {get;private set;}
+    internal bool Wicket {get;private set;}
     float height,below,above;
 
-    internal DungeonSurvey(bool miniature=false)
+    internal DungeonSurvey(bool miniature=false,bool probe=false)
     {
         this.miniature=miniature;
-        N=miniature?208:608;
-        relief=new float[N*N];ink=new byte[N*N];paper=new Color32[N*N];
+        N=probe?7:miniature?208:Full;
+        relief=new float[N*N];ink=new byte[N*N];
+        if(probe){nearby=new Collider[48];return;}
+        paper=new Color32[N*N];
         chart=new Texture2D(N,N,TextureFormat.RGBA32,miniature){
             name=miniature?"Map of the standing walls":"Cutaway of standing masonry",
             wrapMode=TextureWrapMode.Clamp,filterMode=miniature?FilterMode.Trilinear:FilterMode.Bilinear};
     }
 
-    internal void Draw(Building building,int level,Structures world)
+    void SetFloor(Building building,int level)
     {
         site=building;deck=level;
         height=site.Height(deck);
         float min=level==0?4.2f:(height-site.Height(level-1))*.5f+.55f;
         float max=level+1==site.floors.Length?3.42f:(site.Height(level+1)-height)*.5f+.55f;
         below=-min;above=Min(4.92f,max);
+        sections=triangles=0;
+        CarrierWalk=Wicket=false;
+    }
+    void DrawGround(int k,float wx,float wz)
+    {
+        // The Rookery reaches the northern edge. The sea-level
+        // fallback outside the world is not a walkable floor.
+        bool mapped=wx>=Marches.West && wx<=Marches.East && wz>=Marches.South && wz<=Marches.North;
+        if(site.legacy==Hunt.Rook && mapped)mapped=Rookery.Contains(new(wx,height,wz)) && Rookery.WornGround(wx,wz,1)<1;
+        float h=mapped?Marches.Height(wx,wz)-height:below-1;
+        relief[k]=h;
+        ink[k]=h<below || h>above?Empty:Abs(h)>.74f?Step:Soil;
+    }
+    // A standing floor can disappear under a pin. Use the same section
+    // cuts as the full map on a seven-pixel patch, without a texture or
+    // a full survey while playing. Debris cannot replace a lost bridge.
+    internal bool Standing(Building building,int level,Vector3 pin,Structures world)
+    {
+        SetFloor(building,level);
+        var uv=site.UV(pin);
+        float metres=site.span/Full;
+        float west=site.centre.x-site.span*.5f+((int)(uv.x*Full)-N/2)*metres;
+        float south=site.centre.z-site.span*.5f+((int)(uv.y*Full)-N/2)*metres;
+        float reach=N*metres;
+        for(int y=0;y<N;y++)
+        for(int x=0;x<N;x++)
+            DrawGround(x+y*N,west+(x+.5f)*metres,south+(y+.5f)*metres);
+        var bounds=new Bounds(new(west+reach*.5f,height+(below+above)*.5f,south+reach*.5f),
+            new(reach,above-below,reach));
+        int count=Physics.OverlapBoxNonAlloc(bounds.center,bounds.extents,nearby,Quaternion.identity,1<<11,
+            QueryTriggerInteraction.Ignore);
+        if(count==nearby.Length)
+        {
+            foreach(var item in world.Originals)DrawPart(item,bounds,west,south,metres);
+        }
+        else for(int i=0;i<count;i++)
+            if(world.Resolve(nearby[i],out var item))DrawPart(item,bounds,west,south,metres);
+        System.Array.Clear(nearby,0,count);
+        return Clear(new(.5f,.5f));
+    }
+
+    internal void Draw(Building building,int level,Structures world)
+    {
+        SetFloor(building,level);
         float metres=site.span/N;
         float west=site.centre.x-site.span*.5f,south=site.centre.z-site.span*.5f;
         if(miniature)
@@ -111,41 +175,53 @@ internal sealed class DungeonSurvey
         }
         else System.Threading.Tasks.Parallel.For(0,N,workers,y=>{
             for(int x=0;x<N;x++)
-            {
-                int k=x+y*N;
-                float h=Marches.Height(west+(x+.5f)*metres,south+(y+.5f)*metres)-height;
-                relief[k]=h;
-                ink[k]=h<below || h>above?Empty:Abs(h)>.74f?Step:Soil;
-            }
+                DrawGround(x+y*N,west+(x+.5f)*metres,south+(y+.5f)*metres);
         });
         var bounds=new Bounds(new(site.centre.x,height+(below+above)*.5f,site.centre.z),
             new(site.span,above-below,site.span));
-        sections=triangles=0;
         foreach(var item in world.Originals)
-        {
-            if(item.Broken || !item.obj || !item.obj.activeInHierarchy || !item.collider || !item.collider.enabled ||
-                !bounds.Intersects(item.collider.bounds))continue;
-            var mesh=item.collider.sharedMesh;
-            if(!mesh || !mesh.isReadable)continue;
-            var matrix=item.obj.transform.localToWorldMatrix;
-            mesh.GetVertices(points);
-            for(int j=0;j<points.Count;j++)
-            {
-                var q=matrix.MultiplyPoint3x4(points[j]);
-                points[j]=new((q.x-west)/metres-.5f,(q.z-south)/metres-.5f,q.y-height);
-            }
-            sections++;
-            for(int sub=0;sub<mesh.subMeshCount;sub++)
-            {
-                mesh.GetTriangles(faces,sub);
-                for(int j=0;j<faces.Count;j+=3)
-                    Raster(points[faces[j]],points[faces[j+1]],points[faces[j+2]]);
-            }
-        }
+            DrawPart(item,bounds,west,south,metres);
+        if(CarrierWalk)foreach(var p in Rookery.RoofRoute)
+            if(!Clear(site.UV(p))){CarrierWalk=false;break;}
         if(miniature)Stamp();
         else System.Threading.Tasks.Parallel.For(0,N,workers,Shade);
         chart.SetPixels32(paper);
         chart.Apply(miniature);
+    }
+    void DrawPart(Structures.Section item,Bounds bounds,float west,float south,float metres)
+    {
+        if(item.Broken || !item.obj || !item.obj.activeInHierarchy || !item.collider || !item.collider.enabled ||
+            !bounds.Intersects(item.collider.bounds))return;
+        bool rook=site.legacy==Hunt.Rook;
+        // The first ramp faces the home keep. Its stonework extends
+        // into the square sheet but belongs to a different building.
+        if(rook && !Rookery.Contains(item.obj.transform.position))return;
+        // A fallen vault can expose a thin supporting partition.
+        // Ink its rim, but only a surviving roof can carry a pin.
+        bool ledge=false;
+        if(rook && deck==1)
+        {
+            string name=item.obj.name;
+            ledge=name is Rookery.Wall or Rookery.Shutter or Rookery.Column;
+            if(name==Rookery.Catwalk)CarrierWalk=true;
+            if(name==Rookery.Latch)Wicket=true;
+        }
+        var mesh=item.collider.sharedMesh;
+        if(!mesh || !mesh.isReadable)return;
+        var matrix=item.obj.transform.localToWorldMatrix;
+        mesh.GetVertices(points);
+        for(int j=0;j<points.Count;j++)
+        {
+            var q=matrix.MultiplyPoint3x4(points[j]);
+            points[j]=new((q.x-west)/metres-.5f,(q.z-south)/metres-.5f,q.y-height);
+        }
+        sections++;
+        for(int sub=0;sub<mesh.subMeshCount;sub++)
+        {
+            mesh.GetTriangles(faces,sub);
+            for(int j=0;j<faces.Count;j+=3)
+                Raster(points[faces[j]],points[faces[j+1]],points[faces[j+2]],ledge);
+        }
     }
 
     static Vector3 Intersect(Vector3 p,Vector3 other)=>p+(other-p)*((Slice-p.z)/(other.z-p.z));
@@ -155,7 +231,7 @@ internal sealed class DungeonSurvey
     void Cut(Vector3 one,Vector3 two,Vector3 three)
     {
         var start=Intersect(one,two);var end=Intersect(one,three);
-        int count=Clamp(CeilToInt(Max(Abs(end.x-start.x),Abs(end.y-start.y))),1,2*N);
+        int count=Clamp(CeilToInt(Max(Abs(end.x-start.x),Abs(end.y-start.y))),1,2*(miniature?N:Full));
         for(int i=0;i<=count;i++)
         {
             var p=Vector3.LerpUnclamped(start,end,i/(float)count);
@@ -165,7 +241,7 @@ internal sealed class DungeonSurvey
             ink[k]=ink[k+1]=ink[k+N]=ink[k+N+1]=Wall;
         }
     }
-    void Raster(Vector3 a,Vector3 b,Vector3 c)
+    void Raster(Vector3 a,Vector3 b,Vector3 c,bool ledge)
     {
         float high=Max(a.z,Max(b.z,c.z)),low=Min(a.z,Min(b.z,c.z));
         if(high<below || low>above)return;
@@ -198,7 +274,7 @@ internal sealed class DungeonSurvey
             float h=a.z+t*u.z+w*v.z;
             if(h<below || h>above || ink[k]!=Empty && h<relief[k]-.035f)continue;
             relief[k]=h;
-            ink[k]=h>Slice && Abs(u.z)+Abs(v.z)<.03f?Wall:Abs(h)>.62f?Step:Floor;
+            ink[k]=ledge?Ledge:h>Slice && Abs(u.z)+Abs(v.z)<.03f?Wall:Abs(h)>.62f?Step:Floor;
         }
     }
     void Stamp()
@@ -223,7 +299,7 @@ internal sealed class DungeonSurvey
             float grain=(((k*5167 ^ x*25759 ^ (k>>3))&63)-31)*.00085f;
             float hatch=((x+y)%7<2)?.03f:0;
             Color color;
-            if(kind==Wall)color=new(.92f,.75f,.47f);
+            if(kind is Wall or Ledge)color=new(.92f,.75f,.47f);
             else if(kind==Floor)color=new(.439f,.56f,.562f);
             else if(kind==Soil)color=new(.271f,.363f,.387f);
             else if(kind==Step)color=Color.Lerp(new(.259f,.42f,.456f),new(.718f,.628f,.44f),InverseLerp(below,above,value));

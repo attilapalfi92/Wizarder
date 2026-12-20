@@ -11,6 +11,47 @@ public sealed partial class Courtyard
     Vector2 PageOffset=>new((Width-1200)*.5f,(Height-732)*.5f);
     static readonly string[] directions={"N","NE","E","SE","S","SW","W","NW"};
 
+    // Keep one value per changing readout. Keys are value types so a
+    // repaint of the same counters never boxes or formats another string.
+    sealed class Readout<T> where T:struct,System.IEquatable<T>
+    {
+        readonly System.Func<T,string> format;
+        T last;
+        string label;
+        internal Readout(System.Func<T,string> format)=>this.format=format;
+        internal string Show(T value)
+        {
+            if(label==null || !last.Equals(value)){last=value;label=format(value);}
+            return label;
+        }
+    }
+    readonly Readout<int> levelLabel=new(n=>n.ToString()),hpLabel=new(n=>n+" HP"),
+        damageLabel=new(n=>n.ToString());
+    readonly Readout<(int gain,int share)> gainLabel=new(v=>v.share==100?$"+{v.gain} XP":$"+{v.gain} XP  ·  {v.share}%");
+    readonly Readout<(int current,int next)> xpLabel=new(v=>$"{v.current} / {v.next} XP");
+    readonly Readout<(int tier,int available)> restLabel=new(v=>v.tier>0?"X    Meditate to reach level "+v.tier:
+        "X    Meditate to spend "+v.available+(v.available==1?" point":" points"));
+    readonly Readout<(string title,int level,int metres,bool road)> routeLabel=new(v=>v.road?
+        v.title+"    ·    "+v.metres+" m by road":
+        (v.level<0?"":"Lv "+v.level+"    ")+v.title+"     "+v.metres+" m");
+    readonly Readout<(string name,int level,bool elite)> targetLabel=new(v=>
+    {
+        string title=v.level<0?v.name:"Lv "+v.level+"    "+v.name;
+        return v.elite?"◆    "+title+"    ◆":title;
+    });
+    readonly Readout<(int hp,int max,int match,int depth)> healthLabel=new(v=>
+    {
+        string health=v.hp+" / "+v.max+" HP";
+        if(v.match<0)return health;
+        string bonus=v.depth==4?"  +105%":v.depth==3?"  +43%":"";
+        return health+"    ·    Next  "+Reactions.Pairs[v.match].title+bonus;
+    });
+    readonly Readout<(string name,string action)> barLabel=new(v=>v.action==null?
+        v.name+"    /    Queued":v.name+"     /     "+v.action);
+    readonly Readout<(string name,string move)> warningLabel=new(v=>v.name+"    /    "+v.move);
+    readonly Readout<(int index,int depth)> chainLabel=new(v=>v.depth>2?
+        Reactions.Pairs[v.index].title+"    ×"+v.depth:Reactions.Pairs[v.index].title);
+
     partial void DrawInterface(float w,float h)
     {
         ui??=new InkUI();
@@ -29,14 +70,17 @@ public sealed partial class Courtyard
         {
             if(combat.Wince>0)Box(0,0,w,h,new(.62f,.043f,.007f,combat.Wince*.19f));
             if(wheel.Visible)DrawWheel(w,h);
-            else DrawAim(w,h);
+            else using(FieldAllocations.In(FieldAllocations.Area.Aim))DrawAim(w,h);
             DrawWindups(w,h);
             DrawCorners(w,h);
-            DrawVitals();
+            using(FieldAllocations.In(FieldAllocations.Area.Vitals))DrawVitals();
             if(Reviewing)DrawYardLabel(w);
-            else if(!game.practice)DrawRoute(w);
-            if(!wheel.Visible)DrawMessages(w,h);
-            if(!wheel.Visible)DrawBar(w,h);
+            else if(!game.practice)using(FieldAllocations.In(FieldAllocations.Area.Route))DrawRoute(w);
+            if(!wheel.Visible)
+            {
+                using(FieldAllocations.In(FieldAllocations.Area.Messages))DrawMessages(w,h);
+                using(FieldAllocations.In(FieldAllocations.Area.Bar))DrawBar(w,h);
+            }
         }
         GUI.color=Color.white;
     }
@@ -71,9 +115,9 @@ public sealed partial class Courtyard
         ui.Disc(p,57,A(Void,.82f));
         ui.Ring(p,57,Gold);ui.Ring(p,62,A(Copper,.68f));
         if(game.practice && !Reviewing)ui.Icon(p,36,Insignia.Compass,Gold);
-        else ui.Type(p.x-27,p.y-17,54,game.level.ToString(),24,Paper,MiddleCenter,true);
+        else ui.Type(p.x-27,p.y-17,54,levelLabel.Show(game.level),24,Paper,MiddleCenter,true);
         ui.Type(91,20,181,Reviewing?"Developer yard":game.practice?combat.Sandbox?"Free casting":"Practice hunt":"Aurel",19,Paper,MiddleLeft,true,true);
-        ui.Type(252,24,65,combat.Health+" HP",13,Paper,MiddleRight,false,true);
+        ui.Type(252,24,65,hpLabel.Show(combat.Health),13,Paper,MiddleRight,false,true);
         Box(91,53,226,10,A(Void,.83f));
         Box(92,54,224*combat.Health*.01f,8,new(.74f,.189f,.12f));
         Box(92,54,224*combat.Health*.01f,2,new(.98f,.47f,.24f));
@@ -88,14 +132,13 @@ public sealed partial class Courtyard
         {
             float fraction=game.Mastered?1:Clamp01(game.xp/(float)game.ToNext);
             Box(91,79,226,4,A(Void,.83f));Box(92,80,224*fraction,2,Gold);
-            string counter=game.Mastered?"Master of the four schools":$"{game.xp} / {game.ToNext} XP";
+            string counter=game.Mastered?"Master of the four schools":xpLabel.Show((game.xp,game.ToNext));
             ui.Type(91,85,game.Mastered?226:153,counter,13,Paper,shadow:true);
-            if(!game.Mastered && Since(xpAt)<3.28f)ui.Type(218,85,98,"+"+gained+" XP",14,Gold,MiddleRight,false,true);
+            if(!game.Mastered && Since(xpAt)<3.28f)ui.Type(197,85,119,gainLabel.Show((gained,lastReward)),14,Gold,MiddleRight,false,true);
             if(game.Potential>game.level || game.Free>0)
             {
                 ui.Icon(new(37,124),19,Insignia.Point,Gold);
-                string hint=game.Potential>game.level?"X    Meditate to reach level "+game.Potential:
-                    "X    Meditate to spend "+game.Free+(game.Free==1?" point":" points");
+                string hint=restLabel.Show((game.Potential>game.level?game.Potential:0,game.Free));
                 ui.Type(55,111,286,hint,15,Gold,shadow:true);
             }
         }
@@ -117,36 +160,48 @@ public sealed partial class Courtyard
         }
         Diamond(new(mid,43),4.5f,Gold);
         bool guided=GuideToGate(Player,out var lead,out int leftToWalk,out var destination);
-        if(goalIndex>=0)
+        var stairs=FloorBearing(Player);
+        var accent=stairs.Lost?Rust:stairs.cue==StepCue.Down || guided?Glow:Gold;
+        if(stairs.Lost)StairIcon(new(mid,43),false,false);
+        else if(goalIndex>=0)
         {
-            var pos=guided?lead:GoalPoint(goalIndex);
+            var pos=stairs.Moving?stairs.lead:guided?lead:GoalPoint(goalIndex);
             float bearing=Relative(pos);
             float dx=Clamp(bearing*3.12f,-155,155);
-            var ink=guided?Glow:Gold;
             Vector2 centrePoint=new(mid+dx,43);
-            ui.Halo(centrePoint,30,A(ink,.5f));Diamond(centrePoint,7,ink);
-            Diamond(centrePoint,3,Void);
-            if(guided && Abs(bearing)>49)
+            ui.Halo(centrePoint,30,A(accent,.5f));
+            if(stairs.Moving)StairIcon(centrePoint,stairs.cue==StepCue.Up);
+            else {Diamond(centrePoint,7,accent);Diamond(centrePoint,3,Void);}
+            if((guided || stairs.Moving) && Abs(bearing)>49)
             {
-                var tip=centrePoint+Vector2.right*(Sign(dx)*14);
+                var tip=centrePoint+Vector2.right*(Sign(dx)*(stairs.Moving?22:14));
                 var tail=tip-Vector2.right*(Sign(dx)*5);
-                Line(tip,tail+Vector2.up*5,ink,2);
-                Line(tip,tail-Vector2.up*5,ink,2);
+                Line(tip,tail+Vector2.up*5,accent,2);
+                Line(tip,tail-Vector2.up*5,accent,2);
             }
         }
         float left=w-373;
         string objective=graves.Objective(Player);
         ui.Type(left,22,342,region??Marches.Region(Player.x,Player.z),21,Paper,MiddleRight,true,true);
-        string line=guided?destination+"    ·    "+leftToWalk+" m by road":GoalName(goalIndex);
-        if(!guided && goalIndex>=0)
+        string line;
+        if(stairs.Lost)line=stairs.cue==StepCue.Missing?"Pinned floor has fallen    ·    L    Move pin":
+            "Stairs lost    ·    L    Check floor plans";
+        else if(stairs.Moving)line=stairLabel.Show((stairs.cue==StepCue.Up,stairs.room,stairs.metres));
+        else if(guided)line=routeLabel.Show((destination,-1,leftToWalk,true));
+        else if(goalIndex>=0)
         {
             int metres=RoundToInt(Vector3.Distance(GoalPoint(goalIndex),Player));
-            string level=goalIndex>=Hearthfires.Summit?"":"Lv "+props.hunt.Elites[goalIndex].Level+"    ";
-            line=level+line+"     "+metres+" m";
+            int level=goalIndex>=Hearthfires.Summit?-1:props.hunt.Elites[goalIndex].Level;
+            line=routeLabel.Show((GoalName(goalIndex),level,metres,false));
         }
+        else line=GoalName(goalIndex);
         if(objective!=null && !game.restored && game.pin==0)line=objective;
-        ui.Type(left,55,342,line,15,guided?Glow:Gold,MiddleRight,false,true);
-        ui.Type(left,80,342,(game.ascended?"Ascended    ·    ":"")+"M    Map      ·      Tab    Journal",13,Paper,MiddleRight,false,true);
+        ui.Type(left,55,342,line,15,accent,MiddleRight,false,true);
+        const string shortcuts="M    Map      ·      Tab    Journal";
+        bool local=game.pinFloor>0;
+        if(!local)foreach(var site in plans)if(site.Inside(Player)){local=true;break;}
+        ui.Type(left,80,342,local && !stairs.Lost?"L    Floor plans      ·      "+shortcuts:
+            game.ascended?"Ascended    ·    "+shortcuts:shortcuts,13,Paper,MiddleRight,false,true);
     }
     void DrawAim(float w,float h)
     {
@@ -174,8 +229,9 @@ public sealed partial class Courtyard
                 ui.Type(x-121,y+30,242,steering?"Steering":"Release",14,Gold,MiddleCenter,false,true);
         }
         Hunt.Mob m=null;
-        if(Physics.Raycast(Sightline(Player+Vector3.up*1.6f),out var hit,75,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-            m=props.hunt.Owner(hit.collider);
+        using(FieldAllocations.In(FieldAllocations.Area.AimRay))
+            if(Physics.Raycast(Sightline(Player+Vector3.up*1.6f),out var hit,75,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                m=props.hunt.Owner(hit.collider);
         if(m==null && Since(hitAt)<2.7f)m=target;
         if(m==null && combat.Threat!=null)m=combat.Threat;
         if(m!=null)
@@ -183,15 +239,13 @@ public sealed partial class Courtyard
             float width=m.Elite?360:242;
             float start=x-width*.5f;
             bool danger=m.Gap>=3;
-            string title=m.Title??m.data.Title;
-            if(!game.practice || Reviewing)title="Lv "+m.Level+"    "+title;
-            if(m.Elite)title="◆    "+title+"    ◆";
+            string title=targetLabel.Show((m.Title??m.data.Title,!game.practice || Reviewing?m.Level:-1,m.Elite));
             Image(new(x-253,58,506,80),ui.pen.band,A(Void,.7f));
             ui.Type(x-232,60,464,title,m.Elite?21:18,danger?Rust:Paper,MiddleCenter,true,true);
             Box(start-1,92,width+2,8,A(Void,.93f));
             Box(start,93,width*Clamp01(m.hp/(float)Max(1,m.MaxHP)),6,danger?Rust:new(.81f,.24f,.149f));
             int school=props.reactions.On(m,out float left,out int mask);
-            string health=m.Alive?m.hp+" / "+m.MaxHP+" HP":"Slain";
+            int match=-1,depth=0;
             if(m.Alive && school>=0)
             {
                 Box(start,102,width*left,2,Studies.Ink[school]);
@@ -200,29 +254,30 @@ public sealed partial class Courtyard
                 // counts distinct schools, including ones used two hits ago.
                 int next=Studies.Attunement(Charging || blade.Busy?Selected:
                     castQueue.Count>0?castQueue.Peek():game.selected);
-                int match=Reactions.Match(school,next);
+                match=Reactions.Match(school,next);
                 if(match>=0)
                 {
-                    int depth=Reactions.Depth(mask|1<<next);
-                    string bonus=depth==4?"  +105%":depth==3?"  +43%":"";
-                    health+="    ·    Next  "+Reactions.Pairs[match].title+bonus;
+                    depth=Reactions.Depth(mask|1<<next);
                     ui.Icon(new(start+width+17,96),21,Studies.Paths[next][0],Studies.Ink[next]);
                 }
             }
-            ui.Type(x-213,106,426,health,13,Paper,MiddleCenter,false,true);
+            string health=m.Alive?healthLabel.Show((m.hp,m.MaxHP,match,depth)):"Slain";
+            using(FieldAllocations.In(FieldAllocations.Area.Forecast))
+                ui.Type(x-213,106,426,health,13,Paper,MiddleCenter,false,true);
         }
         if(Since(hitAt)<.81f)
         {
             float q=Since(hitAt)/.81f;
-            ui.Type(x+29,y-25-q*35,100,lastDamage.ToString(),20,A(Paper,1-q*q),MiddleLeft,true,true);
+            using(FieldAllocations.In(FieldAllocations.Area.DamageLabel))
+                ui.Type(x+29,y-25-q*35,100,damageLabel.Show(lastDamage),20,A(Paper,1-q*q),MiddleLeft,true,true);
         }
         if(Since(comboAt)<2.61f && combo>=0)
         {
             var pair=Reactions.Pairs[combo];
             float lift=Min(12,Since(comboAt)*36);
             Image(new(x-182,157-lift,364,51),ui.pen.band,A(Void,.64f));
-            string name=pair.title+(comboDepth>2?"    ×"+comboDepth:"");
-            ui.Type(x-122,166-lift,244,name,19,Gold,MiddleCenter,true,true);
+            using(FieldAllocations.In(FieldAllocations.Area.ChainLabel))
+                ui.Type(x-122,166-lift,244,chainLabel.Show((combo,comboDepth)),19,Gold,MiddleCenter,true,true);
             ui.Icon(new(x-111,181-lift),22,Studies.Paths[pair.a][0],Studies.Ink[pair.a]);
             ui.Icon(new(x+111,181-lift),22,Studies.Paths[pair.b][0],Studies.Ink[pair.b]);
         }
@@ -272,7 +327,7 @@ public sealed partial class Courtyard
         if(combat.Threat is not {Alive:true} enemy || enemy.windup<=0)return;
         float top=wheel.Visible?h-58:h*.655f;
         Image(new(x-228,top,456,45),ui.pen.band,A(Void,.92f));
-        ui.Type(x-217,top+4,434,enemy.Title+"    /    "+combat.Warning,16,Gold,MiddleCenter,false,true);
+        ui.Type(x-217,top+4,434,warningLabel.Show((enemy.Title,combat.Warning)),16,Gold,MiddleCenter,false,true);
         Box(x-132,top+36,264,2,A(Ash,.56f));
         Box(x-132,top+36,264*enemy.tell,2,Rust);
     }
@@ -361,10 +416,10 @@ public sealed partial class Courtyard
         string name=Book[active].name;
         if(game.selected!=active)action="Selected    "+Book[game.selected].name;
         Image(new(x-398,h-139,796,153),ui.pen.band,A(Void,.851f));
-        if(castQueue.Count==0)ui.Type(x-298,h-123,596,name+"     /     "+action,17,Paper,MiddleCenter,true,true);
+        if(castQueue.Count==0)ui.Type(x-298,h-123,596,barLabel.Show((name,action)),17,Paper,MiddleCenter,true,true);
         else
         {
-            string title=name+"    /    Queued";
+            string title=barLabel.Show((name,null));
             float span=ui.TitleWidth(title,17)+4;
             float left=x-(span+castQueue.Count*40)*.5f;
             ui.Type(left,h-123,span,title,17,Paper,MiddleLeft,true,true);
@@ -388,8 +443,9 @@ public sealed partial class Courtyard
             ui.Type(p.x-19,h-35,38,Studies.KeyLabel(i),14,chosen?Gold:Paper,MiddleCenter,false,true);
         }
         ui.Type(w-326,h-73,298,"G    Grimoire     ·     Esc    Menu",15,Paper,MiddleRight,false,true);
-        string cycle=game.boundCycle?game.loop==0?"Cycle slots":"Combo loop":"Cycle";
-        ui.Type(w-339,h-48,311,"RMB    "+cycle+"     ·     Hold for wheel",14,Gold,MiddleRight,false,true);
+        const string suffix="     ·     Hold for wheel";
+        string cycle=game.boundCycle?game.loop==0?"RMB    Cycle slots"+suffix:"RMB    Combo loop"+suffix:"RMB    Cycle"+suffix;
+        ui.Type(w-339,h-48,311,cycle,14,Gold,MiddleRight,false,true);
     }
     void DrawWheel(float w,float h)
     {

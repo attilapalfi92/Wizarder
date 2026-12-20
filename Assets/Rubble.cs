@@ -52,6 +52,33 @@ internal sealed partial class Structures
         return recoil;
     }
     internal bool IsLoose(Collider col)=>rubble.ContainsKey(col) || tipping.Count>0 && tipping.ContainsKey(col);
+    internal bool Fragment(Collider col)=>rubble.ContainsKey(col);
+
+    // A wall may be brushed by several fragments in one step. Checking
+    // the pair, rather than just the wall, avoids crediting a resting
+    // block for a separate piece's motion.
+    readonly List<(Section wall,Collider shape,float until)> awaiting=new(8);
+    internal bool PendingContacts=>awaiting.Count>0;
+    internal void AwaitImpact(Section wall,Collider shape)=>
+        awaiting.Add((wall,shape,Time.fixedTime+1.56f*Time.fixedDeltaTime));
+
+    internal bool AwaitingImpact(Section wall,Collider shape)
+    {
+        for(int i=awaiting.Count-1;i>=0;i--)
+        {
+            var pair=awaiting[i];
+            if(pair.wall!=wall || pair.shape!=shape)continue;
+            awaiting.RemoveAt(i);
+            return Time.fixedTime<=pair.until;
+        }
+        return false;
+    }
+    void ExpireContacts()
+    {
+        if(awaiting.Count==0)return;
+        float now=Time.fixedTime;
+        for(int i=awaiting.Count-1;i>=0;i--)if(now>awaiting[i].until)awaiting.RemoveAt(i);
+    }
 
     internal bool Grind(Collider col,Vector3 at,Vector3 dir,Vector3 edge,SpellLoad packet,out Surface material)
     {
@@ -59,6 +86,7 @@ internal sealed partial class Structures
         material=shard.owner.material;
         var body=col.attachedRigidbody;
         if(!body || body.isKinematic)return true;
+        owner.Score(body.gameObject,at,packet,packet.Burning && material!=Surface.Glass);
         float cost=Clamp(19+9.7f*Log10(1+body.mass),20,76);
         shard.wear+=packet.Against(material);
         if(shard.wear<cost)
@@ -119,6 +147,7 @@ internal sealed partial class Structures
         // Shared cell meshes remain owned by their original tower. Other
         // inactive meshes are released by the bounded fallen-piece queue.
         BurstDust(at,dir,body.mass);
+        owner.RetireWear(body.gameObject);
         body.gameObject.SetActive(false);
         return true;
     }

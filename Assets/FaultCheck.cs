@@ -117,7 +117,9 @@ public sealed partial class Courtyard
             bool passage=!Blocked();
             bool pinhole=!slab.collider.Raycast(ray,out _,6);
             Check(first && slab.damage==1 && pinhole,$"initial hole, full-height passage {passage}, damage {slab.damage}");
-            Look("Breach",Eye(-233,-7.13f),BlueFault.Approach+Up(1.84f));
+            yield return new WaitForSeconds(.56f);
+            Physics.SyncTransforms();
+            Look("Breach",Eye(-233,-6.48f),BlueFault.Approach+Up(2.13f));
             int hits=first?1:0;
             while(hits<4 && !slab.Broken && Bolt(1))hits++;
             Check(hits==3 && slab.Broken && !Blocked(),$"lens gives way after {hits} fire lances");

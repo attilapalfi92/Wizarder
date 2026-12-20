@@ -44,8 +44,9 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 Press **F12**, select **Developer yard** in the pause menu, or launch the player with `-developer`. The yard uses a temporary wizard. Your journey, unlocks, slots and combat record stay separate.
 
 - **Wizard** lets you adjust level, spell power and casting speed. Shift changes five steps at a time. Click a spell to toggle it or right-click to try it alone. You can also enable or disable the entire book. **Inspect portrait** opens a rotating close-up.
-- **Creatures** lists one of each of 35 creatures, including local variants and the six dungeon guardians. Attacks start off. Press **F11** to enable or stop them.
-- **Objects** lists 230 displays, including reduced models of large buildings. Individual parts and assemblies cover 520 different object types. Follow the turquoise aisle north and match the number on a tile to its entry. Aim at a nearby exhibit to see its name. Click a name in either directory to visit it or right-click for a close-up. A broken object can still be inspected.
+- **Study movement** opens a separate view of the wizard. Choose **Movement**, **Dodge** or **Cast**. Preview a turn, a stop, meditation, any of eight dodge directions or any spell, including disabled ones. Toggle a sprint to see a running dodge or cast. Drag the figure to orbit, right-drag to pan and scroll to zoom. **P** follows the face. Click the timeline to pause at any point, then press the arrow keys to move one frame at a time. **Space** pauses or plays and **Esc** returns to the same build.
+- **Creatures** lists one of each of 36 creatures, including local variants and the seven dungeon guardians. Attacks start off. Press **F11** to enable or stop them.
+- **Objects** lists 239 displays, including reduced models of large buildings. Individual parts and assemblies cover 559 different object types. Follow the turquoise aisle north and match the number on a tile to its entry. Aim at a nearby exhibit to see its name. Click a name in either directory to visit it or right-click for a close-up. A broken object can still be inspected.
 - Press **Ctrl + F** or click the search box. Try *skeleton*, *guardian*, *bedrock*, an object number or a component such as *Harp neck*. **Enter** visits the first match. **Esc** clears an active search.
 - In a close-up, **A/D** browses the creatures or objects matching your search. Move the mouse to rotate and pan, scroll to zoom or press **R** to reset the camera. On a creature, right-click to preview its attack. On an object, hold **Shift** and move the mouse vertically to tilt. Use **↑/↓** to inspect a building's parts. **Space** shows the whole model. **Esc** returns to the directory.
 - **Page Up** and **Page Down** move between matching viewing positions. **Home** takes you to the centre. **R** restores creatures and objects with your test build intact. **F9** returns you to your previous mode.
@@ -56,7 +57,7 @@ Press **F12**, select **Developer yard** in the pause menu, or launch the player
 
 XP stays with your journey through death and reloading. Press **X** on stable ground outside combat, or **E** beside a lit hearth, to meditate. Aurel sits down, regains health and converts stored XP into levels. Common foes return. Named guardian victories and damage to the landscape persist. Cancel before settling to leave everything unchanged.
 
-Each level earns one point. Spend it in **G** while seated or save points for a deeper branch. **Esc** returns to the seated view, then **X** stands up. The level cap is **75**, enough for every spell and rank. The first level costs 360 XP. Each later threshold rises by 52 XP, then by 74 after level 38. Lower-level foes pay less as you outgrow them. Named guardians pay extra. Relics, new hearths, the western shrine, six wayside bells and hidden treasures also grant XP.
+Each level earns one point. Spend it in **G** while seated or save points for a deeper branch. **Esc** returns to the seated view, then **X** stands up. The level cap is **75**, enough for every spell and rank. The first level costs 360 XP. Each later threshold rises by 52 XP, then by 74 after level 38. Lower-level foes pay less as you outgrow them. Fighting the same sentry repeatedly also pays less. Each time it appears among your last ten ordinary kills, the next award falls by a quarter, down to 25%. The XP bar shows the percentage whenever this happens. Take another road for ten ordinary kills to restore the full reward. Named guardians pay extra and never count as repeats. Relics, new hearths, the western shrine, six wayside bells and hidden treasures also grant XP.
 
 | Investment | Cost of each successive rank | Effect |
 | --- | --- | --- |
@@ -114,14 +115,14 @@ Read each branch from left to right. In a quick sequence, the spell you equip du
 
 A direct hit marks a moving enemy. An impact on terrain can mark the area instead. Hit the mark with another school **within 4.2 seconds**. Either order works. Solid obstacles block reactions. The icons beside a marked enemy's health bar show the current mark and the predicted next element.
 
-| Pair | Reaction | Result | Bell XP |
-| --- | --- | --- | ---: |
-| Water + fire | Scald | A burst of steam staggers enemies and pushes them apart. | 85 |
-| Water + wind | Whiteout | Ice splinters slow the group. | 210 |
-| Water + gravity | Undertow | A whirlpool draws targets inward and chills them. | 175 |
-| Fire + wind | Firestorm | A pillar of flame pulls enemies in and burns three times. | 150 |
-| Fire + gravity | Red Star | A collapsing core detonates after a short delay. | 306 |
-| Wind + gravity | Upheaval | Lift the group and drive it back down. | 436 |
+| Pair | Reaction | Result | Strong against | Bell XP |
+| --- | --- | --- | --- | ---: |
+| Water + fire | Scald | A burst of steam staggers enemies and pushes them apart. | Ice | 85 |
+| Water + wind | Whiteout | Ice splinters slow the group. | Glass | 210 |
+| Water + gravity | Undertow | A whirlpool draws targets inward and chills them. | Timber and leaves | 175 |
+| Fire + wind | Firestorm | A pillar of flame pulls enemies in and burns three times. | Timber and leaves | 150 |
+| Fire + gravity | Red Star | A collapsing core detonates after a short delay. | Ice and glass | 306 |
+| Wind + gravity | Upheaval | Lift the group and drive it back down. | Stone and rock | 436 |
 
 A third distinct school gives its reaction **43%** extra damage. A fourth gives **105%** extra and begins a fresh chain with the last element. Each cast can trigger one reaction. Standing water in the fen can supply the first water mark. Each bell gives its bonus once per journey. The reaction itself always remains available.
 
@@ -152,13 +153,19 @@ Beyond the High Court lies a continuous **2,016 × 2,016 m** playable landscape.
 
 There are 29 hearths plus the starting court. Walk out through the forest, fen or high passes to reach the next province. The road behind the Last Lens descends directly into the southern valleys. Mark a place on **M** and watch the bearing and distance as you travel. Fast travel requires a kindled hearth.
 
-Look for carved signposts at 39 junctions. Each arm points along the first bend of a road. Red enamel marks a dungeon route. Twin amber spires lead to the Hanging Abbey along roads that stay open if the bridge at Riven Gorge falls. Green enamel marks the **Low Road** beneath Sun Canal. If the bridge falls, follow the green arrows toward the Last Canal or back toward Glasswind Rift. Individual boards can be broken off and the post can be felled.
+Look for carved signposts at 48 junctions. Each arm points along the first bend of a road. Red enamel marks a dungeon route. Twin amber spires lead to the Hanging Abbey along roads that stay open if the bridge at Riven Gorge falls. Green enamel marks the **Low Road** beneath Sun Canal. If the bridge falls, follow the green arrows toward the Last Canal or back toward Glasswind Rift. Individual boards can be broken off and the post can be felled.
 
-**Plan a walk.** On **M**, choose **World** to compare the six legacy dungeons. The list shows guardian levels, victories and distances from your position. Select a dungeon to see the suggested starting hearth, directions and the walking distance from that hearth. **Show approach** traces the road in teal. Press **N** to hide or show place names. **Pin entrance** puts the gate on the compass. On the approach, the turquoise diamond leads around the next bend and the distance follows the road. Take your own path and the gold diamond points directly at the entrance. Viewing a route keeps your current pin and leaves your wizard in place. The arrow keys select a dungeon and an action. Press **Enter** to use the selected action.
+**Plan a walk.** On **M**, choose **World** to compare the seven legacy dungeons. The list shows guardian levels, victories and distances from your position. Select a dungeon to see the suggested starting hearth, directions and the walking distance from that hearth. **Show approach** traces the road in teal. Press **N** to hide or show place names. **Pin entrance** puts the gate on the compass. On the approach, the turquoise diamond leads around the next bend and the distance follows the road. Take your own path and the gold diamond points directly at the entrance. Viewing a route keeps your current pin and leaves your wizard in place. The arrow keys select a dungeon and an action. Press **Enter** to use the selected action.
+
+**Follow the sealed letter.** Turn east near the first skeleton on the road from Orra. A winged bronze rook marks the entrance to an old post house. The west stair runs down to the letter vault. Follow the light through the north aisle or shoot the red wax seal on the lower gate. Its counterweights draw back the shutters and lower the bridge over your head. You can also break through the shutters directly. The eastern stair leads back up to the Firwood road. Search the north aisle for **The last letter**. To find **The courier’s quill**, cross the raised gallery and turn left just before the stairs to the Postmaster. Break the gilt wicket and cross onto the slate roof. A feather marks the shutter of the pigeon loft. The quill falls into the north aisle if the roof gives way. Elemental marks travel with the bridge, so aim at the moving planks to trigger a second spell.
+
+**Cross the Kite Stair.** Find the golden bird on the ridge southwest of Glassmere. The 176 m gallery passes above the lakeside trail. A mourner patrols the crossing. If you lose the span, follow the turquoise markers along the 215 m lower route. An ibex watches the sealed entrance beneath the bird.
 
 **Cross the Blue Fault.** From Storm Glacier, follow the snow road northeast and look for blue pinnacles to the east. The lower track shelters you from the snow. Look for a brass sphere in the open shaft. A smaller star marks the ice door across the gallery. Aim at fresh ice after firing through it. To avoid falling ice, climb the exposed shelf from either end. Both paths meet the long climb from Windharp Vale to Dawnwatch.
 
 **Find Snowbell Refuge.** Follow the bronze harps around the bends on the way to Dawnwatch. On the far side of the glacier fork, look up the left bank for a copper bell tower. Press **E** to kindle the hearth in the middle of the open hall. The bell also sounds when you meditate. Breaking a window lets you fire through it. Break a central pier to bring down the belfry. The hearth still works under the open sky.
+
+**Reach the Lost Caravan.** Follow the eastern pass from Ivory Steps towards the Pale Choir. Look for red sails above the bend. The largest ice sledge has a frozen hold facing the road. Aim Springbolt and then Ember Lance at the centre of the ice. The masts, yards and stays can be broken separately.
 
 **Find a way around.** On **M**, select the bridge in Westreach or Eastreach. The map shows damage to the deck. A red cross on the world map also opens a broken crossing. **Q** and **E** compare the length and direction of each route. **B** reverses the arrows. Pin the departure fork when you are ready to leave. The map keeps your existing pin while you explore the choices.
 
@@ -176,6 +183,7 @@ In Eastreach, look for paired wheel tracks in the sand. The northern loop winds 
 
 | Province | Legacy dungeon | Guardian | Approach |
 | --- | --- | --- | --- |
+| Orra | The Rookery | The Postmaster, level 5 | Follow the red letter east from Orra or approach from Amber Vale. Watch the ground at the Postmaster’s feet and step between the ink trails. |
 | Orra | The Lantern Kilns | The Glassblower, level 9 | At the fork west of the graves, turn towards the chimneys. Follow the north towpath, climb the glass gallery or shoot the red ring to open the southern shutter. When the bubble bursts, stand between the cracks. |
 | Westreach | The Heartwood Barrow | Stag of the Ninth Ring, level 19 | Follow the red arm off the road to Stag’s Rise. Wind through the roots, cross the upper ring or skirt the tombs. A falling ash can destroy the western walk. Find the gap between rows of rising thorns. |
 | Eastreach | The Cistern of Measures | The Weigher, level 23 | Follow the low road west of Jade Wells, or enter on the high rim from the Salt Gardens. Cut the balance to open the sluice at the cost of the crossing. A direct breach leaves the walk intact. Dodge across the beam, then stay between the scales. |
@@ -183,7 +191,7 @@ In Eastreach, look for paired wheel tracks in the sand. The northern loop winds 
 | Eastreach | The Sunken Crown | Lady of the Well, level 34 | Take the bridge over Sun Canal or descend to the canyon floor. Slip through the moving gap in the wave before it closes around you. |
 | High South | Dawnwatch | The Last Harp, level 38 | Round Glassmere and follow the beacon roads up to the mountain amphitheatre. Move into a gap between the rows of ice and watch for the next volley. |
 
-All six dungeons are optional. Some doors and walls hide shorter ways through. Breaking a bridge can leave you with a longer walk. Look for **18 hidden treasures** in the provinces and dungeons. There’s one in the Kilns, five in Westreach and six each in Eastreach and the High South. Break through the cover and press **E** near the light. Smashing its vessel leaves the prize available. Each treasure pays XP once in each hunt.
+All seven dungeons are optional. Some doors and walls hide shorter ways through. Breaking a bridge can leave you with a longer walk. Look for **22 hidden treasures** in the provinces and dungeons. There are two in the Rookery, one in the Kilns, five in Westreach, six in Eastreach and eight in the High South. Break through the cover and press **E** near the light. Smashing its vessel leaves the prize available. Each treasure pays XP once in each hunt.
 
 Common enemies return when you meditate. A cleared guardian stays down for the current hunt. The blue line beneath your health refills over 0.94 seconds after a dodge. After about eight seconds without injury you gradually recover. During a windup the amber warning and ground marks show what is coming. A diving drake also announces itself with a bell. Study the 17 species, their variants and their attacks in [The silent choir](Bestiary.md).
 
@@ -254,7 +262,7 @@ The PC profile starts at native resolution with SMAA. **F1** selects 67% render 
 
 Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and four casts per sample covering shoulder targeting, fracture, fire, lightning, the courtyard, the valley and the basin. A fifth scene stresses the debris pool with seven simultaneous deaths and reports its own frame rate. The overall average includes that scene. The test synchronizes with the GPU every three rendered frames and at each scene boundary, so the final scene is timed independently. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
-Use `-batchmode -regionBench` to sample the field loop at the Court, Graves, fen, forest, wells, lake, six dungeon approaches and developer yard. The test reports the mean FPS, 95th percentile and worst three-frame group, simulation cost, active creature count and allocated memory for each visit. Use `-lowImpact` for 67% scale.
+Use `-batchmode -regionBench` to sample the field loop at the Court, Graves, fen, forest, wells, lake, seven dungeon approaches and developer yard. The test reports the mean FPS, 95th percentile and worst three-frame group, simulation cost, active creature count and allocated memory for each visit. Use `-lowImpact` for 67% scale.
 
 ## Open the project
 
@@ -300,15 +308,19 @@ From PowerShell at the project root, run the player checks below. The script lau
 
 The default checks cover progression, controls and a live run to the first hearth. **tourCheck** walks the map and fights with synthetic keyboard and mouse events inside Unity. It starts at level 1 and uses no grants, teleports or edits to the actors. **-Mastery** extends the run through the second set of hunts. The pilot knows the map and enemy positions, so its timing will differ from a first playthrough.
 
-**barrowWalk** and **cisternWalk** test a single expedition. They grant the XP for a level 19 or 23 wizard, spend the points while seated and start at the nearest hearth. From there the pilot follows the road on foot, fights the guardian, leaves by a different gate and meditates at the next hearth. **alpineCheck** crosses between the shoulders of the high roads, tests spell strength against granite and ice, and checks that opening a roof lets in snow. **faultCheck** takes both paths through the glacier, breaks each side of an arch in turn and checks the escape route. **linkCheck** walks the six suggested dungeon approaches in both directions and checks the chart distances and compass bearings.
+**motionStudyCheck** opens the wizard from the F12 controls, checks frame stepping, all eight dodge angles and the complete spell list, then returns to the original build. **kiteCheck** walks both routes under the brass bird and tests the supports. **convoyCheck** fires at the ice between the runners and tests access to the hold, separate sail cuts and mast collapse.
 
-**windowAtlas** checks the six dungeon approaches and the route traced on the map. **windowDetours** brings down the two crossings in separate tests, waits for the debris to settle, then walks the five bypasses both ways. It checks the visible routes, direction controls and pins. **caravanCheck** compares the wheel tracks to the Eastreach roads and cuts a crater across a terrain seam.
+**rookWalk**, **barrowWalk** and **cisternWalk** each test a single expedition. They grant the XP for a level 5, 19 or 23 wizard, spend the points while seated and start at the nearest hearth. From there the pilot follows the road on foot, fights the guardian, leaves by a different gate and meditates at the next hearth. **alpineCheck** crosses between the shoulders of the high roads, tests spell strength against granite and ice, and checks that opening a roof lets in snow. **faultCheck** takes both paths through the glacier, breaks each side of an arch in turn and checks the escape route. **linkCheck** walks the seven suggested dungeon approaches in both directions and checks the chart distances and compass bearings.
+
+**rookCheck** walks the stairs, vault and rooftop, breaches both seals, then checks the routes and treasures after a collapse. **runeCheck** tracks spells on a moving bridge. **foundationCheck** tests the effect of digging away part of a tower’s footing. **liftCheck** tests the working drawbridge in the field and in the yard. **rookDuel** fights the Postmaster with Springbolt alone. **stoneCheck** times 16 isolated impacts on the same roadside crag and compares the resulting meshes and colliders.
+
+**windowAtlas** checks the seven dungeon approaches and the route traced on the map. **windowDetours** brings down the two crossings in separate tests, waits for the debris to settle, then walks the five bypasses both ways. It checks the visible routes, direction controls and pins. **caravanCheck** compares the wheel tracks to the Eastreach roads and cuts a crater across a terrain seam.
 
 **bearingCheck** tests breaches in supporting columns, remaining passages and the smaller models in the yard. **timberCheck** fires at the ash and measures successive cuts. **weatheringCheck** tests intersecting passages through stone, surface marks, branches and material restoration. **breakAudit** checks object coverage and destruction in the campaign and yard separately.
 
 **-ShowInterface** adds a windowed capture pass and a 1920 × 1200 borderless road test. Both use throwaway saves and close on completion. **-Timings** measures offscreen rendering and adds the pack and courtyard benchmarks. **-LowImpact** reduces the size of supported captures. The windowed road test measures visible field frames with the HUD, excluding menus and initial warmup.
 
-For the [local viewers](Tools/NightWatch.html), use `-All -ShowInterface` and then `-Checks grimoireCheck,beastCheck,nightCheck -LowImpact`. The [regional viewer](Tools/Marches.html) combines the `realmCheck` relief with the individual route and dungeon captures. Run `node Tools/Check-Marches.cjs` to check the views and marker spacing. A fresh checkout contains the viewers and generates images locally.
+For the [local viewers](Tools/NightWatch.html), use `-All -ShowInterface` and then `-Checks grimoireCheck,beastCheck,nightCheck -LowImpact`. The [regional viewer](Tools/Marches.html) combines the `realmCheck` relief with the individual route and dungeon captures. Run `node Tools/Check-Marches.cjs` to check the views and marker spacing. `node Tools/Check-NightWatch.cjs` checks the gallery, spells and sound clips. A fresh checkout contains the viewers and generates images locally.
 
 For an individual command, use `Builds\Windows\Wizarder.exe -batchmode -force-d3d11 -journeyCheck` and substitute a check name. `-interfaceCheck` needs a visible window. `-stockHead -portraitCheck` exercises the bundled face even on a machine with a local likeness.
 

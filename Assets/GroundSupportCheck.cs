@@ -13,6 +13,22 @@ internal sealed partial class Masonry
     }
 }
 
+internal sealed partial class Structures
+{
+    internal int ScoredBlocks()
+    {
+        int count=0;
+        var paint=new MaterialPropertyBlock();
+        foreach(var block in blocks)
+        {
+            if(block==null || !block.renderer.HasPropertyBlock())continue;
+            block.renderer.GetPropertyBlock(paint);
+            if(paint.GetVector("_WearMark").w>0)count++;
+        }
+        return count;
+    }
+}
+
 // Isolate excavation from direct spell damage. The same force and scar
 // path as a Meteor impact is used, but no radial attack strikes the props.
 public sealed partial class Courtyard
@@ -249,6 +265,9 @@ public sealed partial class Courtyard
             if(!Physics.Raycast(start,Vector3.back,out var hit,.45f,1<<13) || hit.collider!=moving)return false;
             if(!props.Focus(moving,hit.point,Vector3.back,new(Grimoire.Spring,SpellDamage.Spring)))return false;
             buildings.Tick();
+            Verify(Painted(moving.gameObject,out var chip,out _) &&
+                ((Vector3)chip-moving.transform.InverseTransformPoint(hit.point)).sqrMagnitude<.001f,
+                "a tipping belfry records damage at the moving point of contact");
             if(!moving.gameObject.activeInHierarchy || !buildings.IsLoose(moving))return false;
             int initial=buildings.ReleasedBlocks;
             props.Burst(start,Vector3.back,.73f,new(Grimoire.Crush,SpellDamage.Crush),
@@ -258,8 +277,12 @@ public sealed partial class Courtyard
                 buildings.ReleasedBlocks>initial && body.mass<mass && body.gameObject.activeSelf;
         }
         Verify(StrikeStack(),"a moving belfry resists a bolt then fractures first under a strong blast");
+        int chipped=buildings.ScoredBlocks();
+        Verify(chipped>0 && chipped<buildings.ReleasedBlocks,
+            $"only nearby falling masonry is scored, {chipped}/{buildings.ReleasedBlocks} blocks");
 
         ResetCourt();
+        Verify(buildings.ScoredBlocks()==0,"reset clears pooled masonry scoring");
         Physics.SyncTransforms();
         bool restored=props.DamagedPatches==0 && buildings.FallingCount==0 &&
             tower!=null && !tower.Broken && ash!=null && ash.obj.activeInHierarchy &&

@@ -19,7 +19,7 @@ internal sealed class BeastMotion
     readonly Limb[] limbs;
     readonly bool heavy,crawl,ghost;
     readonly Renderer tide;
-    float clock,gait,run,bank,guard;
+    float clock,gait,run,bank,guard,braceSide;
     Vector3 travel;
     internal Vector3 Impact;
     internal bool Touchdown{get;private set;}
@@ -82,7 +82,7 @@ internal sealed class BeastMotion
     internal void Reset(float seed)
     {
         clock=seed;
-        gait=run=bank=0;guard=1;
+        gait=run=bank=braceSide=0;guard=1;
         travel=Vector3.forward;
         Impact=Vector3.zero;
         if(tide)tide.enabled=false;
@@ -221,7 +221,8 @@ internal sealed class BeastMotion
         float t=attack?m.strikePhase:0;
         // Wind-up flows into the first frames of the attack without popping
         // back to the bind pose. Pulse attacks connect at 35% of duration.
-        float release=SmoothStep(0,1,t/.35f);
+        bool inking=m.art.form==HuntingArt.Form.Blackfeather;
+        float release=SmoothStep(0,1,t/(inking?m.art.SweepStart:.35f));
         float warn=m.windup>0?SmoothStep(0,1,m.tell*1.31f):attack?1-release:0;
         float strike=release*(1-SmoothStep(0,1,InverseLerp(.43f,1,t)));
         // The bearer raises the lamp, calls, then drops back to its usual
@@ -253,9 +254,9 @@ internal sealed class BeastMotion
         {
             case Species.Pilgrim:
                 pivotHeight=.94f;
-                yaw+=7*Cos(phase)*weight+32*warn-39*strike;
-                roll+=-9*warn+6*strike;
-                pitch+=4+5*look-11*warn+17*strike;
+                yaw+=7*Cos(phase)*weight+(inking?-21*warn+25*strike:32*warn-39*strike);
+                roll+=inking?4*warn-7*strike:-9*warn+6*strike;
+                pitch+=4+5*look+(inking?-7*warn+15*strike:-11*warn+17*strike);
                 bob+=.038f*warn-.081f*strike;
                 shift+=.072f*strike;
                 nod=6-7*look-5*warn+12*strike+3*load;
@@ -462,6 +463,20 @@ internal sealed class BeastMotion
                 }
                 break;
         }
+        // Settle the weight over the leading foot before a defensive
+        // step. Keep the head aimed at the threat during lateral travel.
+        if(m.footwork.active || braceSide!=0)
+        {
+            braceSide=MoveTowards(braceSide,m.footwork.Lean,dt*8.7f);
+            float down=Abs(braceSide);
+            sideStep+=braceSide*(crawl?.056f:.09f);
+            bob-=down*(crawl?.04f:.075f);
+            yaw+=braceSide*14;
+            roll-=braceSide*9;
+            pitch+=down*11;
+            nod-=down*8;
+            tilt+=braceSide*5;
+        }
         var pivot=Vector3.up*pivotHeight;
         var body=Quaternion.Euler(pitch+push.z*13,yaw,roll-push.x*13);
         var offset=pivot-body*pivot+new Vector3(sideStep,bob+.011f*breath,shift)+push*.082f;
@@ -587,7 +602,31 @@ internal sealed class BeastMotion
                             -6+side*follow*(sword?14:22)+(sword?-132:21)*warn+(sword?-49:-68)*strike,
                             side*5+(sword?22:-15)*warn,
                             side*(8+2*breath)+(sword?31:-29)*warn+(sword?9:17)*strike);
-                        if(!sword && m.regalia)
+                        if(inking && sword)
+                        {
+                            // Only the cleaver attack lifts the blade.
+                            joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
+                                -6+14*follow+28*warn-11*strike,5-18*warn+16*strike,8+2*breath+18*warn+9*strike));
+                            l.hinge.localRotation=Quaternion.Euler(-17+4*trail-21*warn-7*strike,0,0);
+                            l.end.localRotation=Quaternion.Euler(49+4*breath-23*warn+2*strike,
+                                24+16*warn-15*strike,10+6*trail-15*warn-8*strike);
+                            break;
+                        }
+                        if(!sword && m.Legacy==Hunt.Rook)
+                        {
+                            // Raise the quill to the shoulder, then write
+                            // the volley forward with a flick of the wrist.
+                            // When winding up the cleaver, extend this arm
+                            // low and wide instead so the skull stays clear.
+                            joint.SetLocalPositionAndRotation(mount,body*Quaternion.Euler(
+                                -27+6*follow+(inking?-49*warn-47*strike:16*warn-12*strike),
+                                -9-(inking?12:25)*warn+12*strike,-22+(inking?9*warn+14*strike:-16*warn)));
+                            l.hinge.localRotation=Quaternion.Euler(-53+(inking?25*warn+34*strike:20*warn)+3*breath,0,-4);
+                            l.end.localRotation=Quaternion.Euler(-6+32*warn-(inking?56*strike:0),
+                                4*trail-(inking?9*warn+39*strike:47*warn),5);
+                            break;
+                        }
+                        if(!sword && m.Legacy<0 && m.regalia)
                         {
                             guard=MoveTowards(guard,m.Shield?1:0,dt*4.6f);
                             shoulder=Quaternion.Slerp(shoulder,
@@ -600,7 +639,7 @@ internal sealed class BeastMotion
                         float open=sword?1-warn-strike:0;
                         l.end.localRotation=Quaternion.Euler((sword?41:9)+4*breath-19*warn-6*strike+22*shock+8*open,
                             24*open-13*strike,side*(2+6*trail-15*warn)+8*open);
-                        if(!sword && m.regalia)
+                        if(!sword && m.Legacy<0 && m.regalia)
                         {
                             l.hinge.localRotation=Quaternion.Slerp(l.hinge.localRotation,Quaternion.Euler(-71+6*breath,0,4),guard);
                             m.regalia.transform.rotation=m.root.rotation*body*Quaternion.Euler(-7+6*breath,-14-39*warn,7*trail);

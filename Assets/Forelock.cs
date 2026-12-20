@@ -270,14 +270,16 @@ internal static class Forelock
                     if(normal.y>.46f)continue;
                     float bottom=SmoothStep(0,1,InverseLerp(.024f,-.004f,root.y));
                     float side=Sign(root.x);
-                    var lay=new Vector3(-side*(.13f+flank*.21f)+.18f*S(),-1,.08f+flank*.56f+.21f*S());
+                    float clump=Sin(root.x*532+root.y*122+root.z*217);
+                    var lay=new Vector3(-side*(.11f+flank*.24f)+.22f*S()+.186f*clump,
+                        -1,.14f+flank*.41f+.24f*S()-.216f*clump);
                     var flow=Vector3.ProjectOnPlane(lay,normal);
                     flow=(flow+normal*(.24f+.32f*bottom)).normalized;
                     var across=Vector3.Cross(flow,normal).normalized;
                     float waviness=.00042f+.00055f*R(),phase=R()*2*PI;
-                    float length=(.0062f+.0031f*bottom)*(.53f+.65f*R());
+                    float length=(.0064f+.0046f*bottom)*(.52f+.67f*R()+.119f*clump);
                     float drift=S()*.0021f;
-                    float tint=R()<.044f?.789f+.127f*R():.184f+.57f*R();
+                    float tint=R()<.067f?.817f+.137f*R():.125f+.598f*R();
                     for(int h=0;h<path.Length;h++)
                     {
                         float t=h/(float)(path.Length-1);

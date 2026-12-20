@@ -8,6 +8,7 @@ public sealed partial class Courtyard
     // The entrance and the approach hearth have different jobs. Showing
     // a road or reading its plans never overwrites the traveller's pin.
     readonly (int building,int camp,string directions)[] approaches={
+        (Hunt.Rook,1,"Follow the envelope signs north from Amber Vale. From home, turn east at the first sign. Both paths reach the west gate."),
         (0,0,"Take the road west from the graves. Follow the chimneys to the towpath along the northern wall."),
         (Hunt.Barrow,11,"Walk south from the lodge, then east through the trees. Turn at the red sign for the Barrow."),
         (Hunt.Measures,16,"Climb southwest through the palms. Turn south at the next sign and pass beneath the bronze scales."),
@@ -17,7 +18,7 @@ public sealed partial class Courtyard
     };
     bool worldPage;
     int routeChoice,routeAction;
-    static Rect RouteRow(int i)=>new(653,174+i*55,503,54);
+    static Rect RouteRow(int i)=>new(653,174+i*48,503,47);
     static Rect RouteButton(int i)=>new(656+i*169,643,160,47);
     DungeonSurvey.Building SelectedDungeon=>plans[approaches[routeChoice].building];
     bool RouteHover(DungeonSurvey.Building site)
@@ -102,13 +103,13 @@ public sealed partial class Courtyard
             var centre=new Vector2(r.x+28,r.center.y);
             ui.Ring(centre,36,A(ink,.61f));
             ui.Type(centre.x-21,centre.y-11,42,cleared?"✓":foe.Level.ToString(),16,ink,MiddleCenter,true);
-            ui.Type(r.x+58,r.y+3,318,site.title,17,selected?Gold:Paper,MiddleLeft,true);
-            ui.Type(r.x+58,r.y+27,330,foe.Title+"    ·    "+provinces[site.province],14,Muted);
+            ui.Type(r.x+58,r.y+1,318,site.title,17,selected?Gold:Paper,MiddleLeft,true);
+            ui.Type(r.x+58,r.y+23,330,foe.Title+"    ·    "+provinces[site.province],14,Muted);
             float distance=(site.Entrance-new Vector2(Player.x,Player.z)).magnitude;
             ui.Type(r.xMax-124,r.y+4,107,RoundToInt(distance)+" m",15,Paper,MiddleRight);
             bool pin=TrackedAt(site.Entrance);
-            if(pin)Diamond(new(r.xMax-89,r.y+38),7,Gold);
-            ui.Type(r.xMax-120,r.y+27,103,pin?"Pinned":site.floors.Length+" floors",14,pin?Gold:Muted,MiddleRight);
+            if(pin)Diamond(new(r.xMax-89,r.y+34),7,Gold);
+            ui.Type(r.xMax-120,r.y+23,103,pin?"Pinned":site.floors.Length+" floors",14,pin?Gold:Muted,MiddleRight);
         }
         ui.Type(1015,141,138,won+" / "+approaches.Length+" cleared",15,won==approaches.Length?Glow:Muted,MiddleRight);
         Box(653,512,503,1,A(Copper,.39f));

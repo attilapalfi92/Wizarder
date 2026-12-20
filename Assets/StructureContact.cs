@@ -15,16 +15,46 @@ internal sealed class StructureContact : MonoBehaviour
         section=wall;
     }
 
-    void OnCollisionEnter(Collision hit)
+    void OnCollisionEnter(Collision hit)=>Transfer(hit,false);
+
+    void OnCollisionStay(Collision hit)
     {
-        if(hit.contactCount==0)return;
+        // A predictive contact may be reported one simulation step
+        // before a genuine impact. Recheck only that pending pair once.
+        if(section!=null && owner.PendingContacts && owner.AwaitingImpact(section,hit.collider))Transfer(hit,true);
+    }
+
+    void Transfer(Collision hit,bool continued)
+    {
+        if(hit.contactCount==0 || !isActiveAndEnabled)return;
         var contact=hit.GetContact(0);
         var body=section!=null?hit.rigidbody:contact.thisCollider.attachedRigidbody;
         if(!body || body.isKinematic || body.mass<20)return;
+        // A recut or a same-frame restoration can retire either body
+        // between contact generation and delivery of the solver events.
+        bool live=body.gameObject.activeInHierarchy && contact.thisCollider &&
+            contact.thisCollider.enabled && hit.collider && hit.collider.enabled &&
+            hit.collider.gameObject.activeInHierarchy;
+        if(!live)return;
+        float incident=Mathf.Abs(Vector3.Dot(hit.relativeVelocity,contact.normal));
+        float transferred=hit.impulse.magnitude/body.mass;
+        // The predictive solver can report a face of a falling span
+        // brushing a pier at full travel speed with zero impulse.
+        // Only the change in momentum can fracture that pier.
+        bool shard=section!=null && owner.Fragment(hit.collider);
         // Rotating spires can have very high contact speed even when
         // their centre of mass is barely moving. Include the solver impulse.
-        float speed=Mathf.Max(Mathf.Abs(Vector3.Dot(hit.relativeVelocity,contact.normal)),
-            hit.impulse.magnitude/body.mass);
+        float speed=shard?transferred:Mathf.Max(incident,transferred);
+        if(section!=null && (owner.traceContact==section || owner.traceFamily!=null && owner.traceFamily==section.obj.name))
+        {
+            owner.traceEntries++;
+            owner.traceSolved=Mathf.Max(owner.traceSolved,transferred);
+            Debug.Log($"Bearing contact {section.obj.name} <- {body.name} at {contact.point:F2}, "+
+                $"mass={body.mass:F1} speed={hit.relativeVelocity.magnitude:F2} normal={incident:F2} "+
+                $"impulse={hit.impulse.magnitude:F1} transferred={transferred:F2} "+
+                $"energy={.5f*body.mass*speed*speed:F0} shard={shard} continued={continued} "+
+                $"centre={body.worldCenterOfMass:F2} t={Time.fixedTime:F3}");
+        }
         if(section==null)
         {
             // Debris at the pivot and low obstacles should not rupture the
@@ -41,9 +71,14 @@ internal sealed class StructureContact : MonoBehaviour
             }
             return;
         }
-        if(speed<1.5f)return;
         float energy=.5f*body.mass*speed*speed;
-        if(energy<6500 || owner.Recoil(section,hit.collider,energy))return;
+        if(speed<1.5f || energy<6500)
+        {
+            if(shard && !continued && incident>=1.5f && .5f*body.mass*incident*incident>=6500)
+                owner.AwaitImpact(section,hit.collider);
+            return;
+        }
+        if(owner.Recoil(section,hit.collider,energy))return;
         if(body.TryGetComponent<StructureContact>(out _))section.struckByTower=true;
         owner.Impact(section,contact.point,contact.normal,Mathf.Clamp(1+(int)(energy/45000),1,section.capacity));
     }

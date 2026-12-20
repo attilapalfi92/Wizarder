@@ -36,7 +36,7 @@ public sealed partial class Courtyard
         foreach(var section in buildings.Originals)
             if((section.obj.transform.position-at).sqrMagnitude<18*18 &&
                 System.Array.IndexOf(RefugeParts,section.obj.name)>=0)parts++;
-        Test(parts==44,$"{parts} separate timber, bronze, ice and stone sections");
+        Test(parts==53,$"{parts} separate timber, bronze, ice and stone sections");
         float nearest=999;
         for(int i=0;i<hunt.Count;i++)
         {
@@ -68,6 +68,8 @@ public sealed partial class Courtyard
         Look("Approach",FloorAt(-9,-19)+up*1.72f,P(0,5.4f,0));
         Look("Below",FloorAt(34,-12)+up*1.72f,P(0,4.31f,0));
         Look("Hearth",P(1.7f,1.7f,-6.91f),P(-1.1f,1.55f,1.28f));
+        Look("Before",P(-3,2.68f,-16.81f),P(0,4.31f,0));
+        Look("Floor",P(1.6f,3.87f,-3.24f),P(.15f,.54f,.12f));
         Look("Bell",P(1.44f,9.04f,-5.54f),P(0,9.62f,0));
         Look("Pass",P(1.94f,1.78f,3.44f),P(-.53f,1.8f,-5));
         Travel(at.x,at.z+2,180);
@@ -109,6 +111,13 @@ public sealed partial class Courtyard
         }
         var heavy=new SpellLoad(Grimoire.Meteor,SpellDamage.Meteor,2.3f);
         var splash=new SpellLoad(Grimoire.Spring,SpellDamage.Spring);
+        var board=buildings.Find(Boards,P(0,0,-3.5f));
+        var bench=buildings.Find(HighPass.Settle,P(3.66f,0,-1.91f));
+        Test(board!=null && bench!=null && board.material==SpellLoad.Material.Wood &&
+            Fire(board,P(-2.25f,2,-3.5f),P(-2.25f,0,-3.5f),heavy) && board.Broken &&
+            !bench.Broken && bell.Intact,"a strip of inlaid flooring breaks away beneath the eaves");
+        Restore();
+        Test(board!=null && !board.Broken && board.collider.enabled,"restored larch flooring");
         int notes=bell.Notes;
         Test(Fire(bell.shell,P(0,9.21f,-4),P(0,9.21f,0),splash) && bell.Notes>notes &&
             !bell.shell.Broken,"a light hit rings the hanging bronze");

@@ -60,9 +60,18 @@ public sealed partial class Courtyard
         Verify(slab && slab.gameObject.activeSelf,"a real collision body leaves the wall");
         if(slab)
         {
+            var centre=slab.bounds.center;
+            var local=slab.transform.InverseTransformPoint(centre);
+            Verify(Painted(slab.gameObject,out var score,out bool firstHot) && !firstHot &&
+                ((Vector3)score-Vector3.back*.46f).sqrMagnitude<.024f,
+                "the detached block carries the impact on its local front face");
             props.Focus(slab,slab.bounds.center,Vector3.right,new(Fracture,SpellDamage.Fracture));
             Verify(!slab.gameObject.activeSelf && walls.LastLoose!=slab && walls.LastLoose.attachedRigidbody,
                 "a second hit recuts the detached block");
+            Verify(!Painted(slab.gameObject,out _,out _) && walls.LastLoose &&
+                Painted(walls.LastLoose.gameObject,out var copied,out _) &&
+                ((Vector3)copied-local).sqrMagnitude<.003f,
+                "recut rubble inherits its own new mark and releases the previous body");
         }
 
         Hit(wood,Lance,SpellDamage.Lance);Hit(ore,Lance,SpellDamage.Lance);Hit(rock,Lance,SpellDamage.Lance);
@@ -109,6 +118,10 @@ public sealed partial class Courtyard
                 body.linearVelocity=body.angularVelocity=Vector3.zero;
                 body.Sleep();
                 Physics.SyncTransforms();
+                Verify(Painted(fallen.obj,out var scorch,out bool burned) && burned &&
+                    ((Vector3)scorch-oak.obj.transform.InverseTransformPoint(trunk)).sqrMagnitude<.002f &&
+                    (fallen.obj.transform.TransformPoint(scorch)-trunk).sqrMagnitude>1,
+                    "the char follows a trunk rotating onto its side");
                 yield return new WaitForFixedUpdate();
                 Physics.SyncTransforms();
                 void Pulse(string name,Collider close,Collider far,bool outside=false)
@@ -234,6 +247,8 @@ public sealed partial class Courtyard
             Closed() && lintel.obj.activeSelf && guard.obj.activeSelf && !graves.Open && (oak==null || oak.obj.activeSelf)
             && (bed==null || bed.damage==0 && bed.collider.sharedMesh==bed.original) &&
             (!floor || tile.collider.enabled),"full reset restores materials, supports, plants and colliders");
+        yield return CheckCourses(site+Vector3.up*16,Verify);
+        CheckTransfers(site+Vector3.up*28,Verify);
         Debug.Log($"Ruin check passed={ok}");
         Application.Quit(ok?0:1);
     }

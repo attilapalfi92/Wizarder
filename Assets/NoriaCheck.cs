@@ -8,8 +8,10 @@ public sealed partial class Courtyard
     bool YardNoria(bool fire)
     {
         Part yard=null,field=null;
+        var legs=new System.Collections.Generic.List<Part>(3);
         foreach(var s in props.buildings.Originals)
         {
+            if(s.obj.name==NoriaDrive.Pier && Hunt.InYard(s.obj.transform.position))legs.Add(s);
             if(s.obj.name!=NoriaDrive.Wheel)continue;
             if(Hunt.InYard(s.obj.transform.position))yard=s;else field=s;
         }
@@ -19,7 +21,20 @@ public sealed partial class Courtyard
             pump.bearing.isPlaying || pump.cup.isPlaying || axle.cup || !axle.bearing.clip ||
             axle.bearing.clip!=pump.bearing.clip ||
             yard.collider.sharedMesh!=field.original)return false;
+        if(legs.Count!=3 || axle.channel.Broken)return false;
+        foreach(var leg in legs)if(leg.Broken || !leg.above.Contains(axle.channel))return false;
         if(!fire)return true;
+        bool CutLeg(Part leg)
+        {
+            var pier=leg.obj.transform;
+            var shot=new Ray(pier.TransformPoint(5,2,0),-pier.right);
+            return leg.collider.Raycast(shot,out var face,6) &&
+                props.Focus(leg.collider,face.point,shot.direction,new(Grimoire.Meteor,SpellDamage.Meteor,3)) && leg.Broken;
+        }
+        bool held=CutLeg(legs[0]) && !axle.channel.Broken;
+        bool fallen=CutLeg(legs[1]) && axle.channel.Broken && !legs[2].Broken && !pump.channel.Broken;
+        Debug.Log($"Yard noria pier loss: one held={held}, two dropped model only={fallen}");
+        if(!held || !fallen)return false;
         var t=yard.obj.transform;
         var ray=new Ray(t.position+t.forward*1.6f,-t.forward);
         return axle.Travelled>.01f && yard.collider.Raycast(ray,out var hit,2.4f) &&
@@ -172,6 +187,7 @@ public sealed partial class Courtyard
         drive.ShowFlow();
         check(spill && tray.Broken && drive.Drawing && !drive.Delivering && drive.RotorData.z<.01f,
             "noria flume breach spills free water with the wheel intact");
+        yield return new WaitForSeconds(.56f);
         photo("Spill",P(12,4.3f,-10),P(0,4,-1));
         Restore();
         bool lost=Strike(support,P(4,0,1.87f),-across,5,meteor);

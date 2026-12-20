@@ -33,6 +33,7 @@ public sealed partial class Courtyard
             var m=hunt.At(i);
             ordered &= m.Id==i && m.Alive && m.Elite==(i<10 || m.Legacy>=0) && m.MaxHP==m.hp;
             if(m.Legacy>=0)ordered&=hunt.Legacies[m.Legacy]==m && m.regalia;
+            if(m.Legacy==Hunt.Rook)ordered&=!m.Shield && m.quill && m.quill.enabled;
             if(i<10)ordered&=hunt.Elites[i]==m &&
                 (i==0 || m.Level>hunt.At(i-1).Level && m.MaxHP>hunt.At(i-1).MaxHP);
             foreach(var camp in Marches.Hearths)
@@ -217,6 +218,73 @@ public sealed partial class Courtyard
         Check(!first.root.gameObject.activeSelf && first.ice==0 && first.stun==0 &&
             !first.retreat && first.pursuit==0 && (first.root.position-doorstep).sqrMagnitude<.01f,
             "retreat out of view returns home, frost and stun expire");
+        // Verify the actual bank as well as the isolated time-step trial.
+        // This patrol can hear the gallery but starts outside its walls.
+        hunt.Reset();
+        Hunt.Mob hart=null;
+        for(int id=10;id<hunt.Count;id++)
+        {
+            var animal=hunt.At(id);
+            if(animal.species==Kind.Hart && animal.layered &&
+                Rookery.Reserve(animal.home.x,animal.home.z,18)){hart=animal;break;}
+        }
+        Check(hart!=null,"hart on the Rookery approach");
+        if(hart!=null)
+        {
+            var origin=hart.root.position;
+            float radius=hart.data.Radius*hart.data.Size;
+            var low=origin+Vector3.up*(radius+.2f);
+            var high=origin+Vector3.up*Max(radius+.2f,hart.data.Height*hart.data.Size-radius);
+            bool exterior=!Rookery.Contains(origin) && !Physics.CheckCapsule(low,high,radius,
+                1<<11,QueryTriggerInteraction.Ignore) && Abs(origin.y-Marches.Height(origin.x,origin.z))<.04f;
+            Check(exterior,$"hart {hart.Id} at {origin:F2} stands on the outer bank, clear of the gallery");
+            // A short charge is only legitimate if a real obstacle was
+            // in the animal's path. Retain the eastward run, and exercise
+            // the opposite shoulder as well until one lane is clear.
+            bool Charge(Vector3 dir)
+            {
+                hunt.Reset();
+                for(int id=0;id<hunt.Count;id++)if(id!=hart.Id)hunt.RemoveSlain(id);
+                combat.Reset();combat.Step(2);
+                var quarry=origin+dir*6.11f;
+                quarry.y=Marches.Height(quarry.x,quarry.z);
+                bool obscured=Physics.Linecast(hart.Center,quarry+Vector3.up,out var screen,scenery,
+                    QueryTriggerInteraction.Ignore);
+                bool warned=false;
+                float error=0,expected=7.245f;
+                string obstruction=obscured?screen.collider.name:"clear";
+                for(int k=0;k<150;k++)
+                {
+                    const float tick=1f/60;
+                    var start=hart.root.position;
+                    var eye=hart.Center;
+                    float probe=hart.hitbox.radius*hart.data.Size+.08f;
+                    eye.y=Max(eye.y,start.y+probe+.48f);
+                    if((hart.attack>0 || hart.windup>0 && hart.windup<=tick) &&
+                        Physics.SphereCast(eye,probe,dir,out var hit,.75f,scenery,QueryTriggerInteraction.Ignore))
+                    {
+                        float stop=Vector3.Dot(start-origin,dir)+Max(0,hit.distance-.04f);
+                        if(stop<expected){expected=stop;obstruction=hit.collider.name;}
+                    }
+                    combat.Step(tick);
+                    hunt.Tick(quarry,combat,tick);
+                    warned|=combat.Threat==hart;
+                    var feet=hart.root.position;
+                    error=Max(error,Abs(feet.y-Marches.Height(feet.x,feet.z)));
+                    if(warned && hart.windup<=0 && hart.attack<=0)break;
+                }
+                float travel=Vector3.Dot(hart.root.position-origin,dir);
+                bool clear=!obscured && expected>=7.245f;
+                bool contact=hart.connected && combat.Health<100;
+                bool valid=obscured?!contact:warned && Abs(travel-expected)<.02f &&
+                    (clear?contact:contact==(travel>4.6f));
+                Check(valid && error<.11f,
+                    $"outer bank {dir:F2} charge {travel:F2}/{expected:F2} m, {obstruction}, warned {warned}, ground offset {error:F3} m, HP {combat.Health}");
+                return clear && contact;
+            }
+            Check(Charge(Vector3.right) || Charge(Vector3.left),
+                "a full unobstructed 7.245 m charge on the outer bank");
+        }
         hunt.Reset();
         var stage=new Vector3(0,200,0);
         var mark=stage+Vector3.forward*7;
@@ -234,6 +302,9 @@ public sealed partial class Courtyard
                 bool sidestep=run==3;
                 var target=sidestep?aim+Vector3.right*3.2f:aim;
                 m.root.SetPositionAndRotation(stage,Quaternion.identity);
+                // A hart on the Rookery route can stand on multiple levels.
+                // Move its support plane along with this isolated test stage.
+                m.footing=stage.y;
                 m.cooldown=m.windup=m.stun=m.attack=0;
                 m.ice=run==2?2:0;
                 combat.Prepare(m,aim,true,.02f);
@@ -252,7 +323,9 @@ public sealed partial class Courtyard
                     m.root.position=stage+m.course*moved+Vector3.up*leap;
                     combat.Resolve(m,target);
                 }
-                valid&=Abs(moved-distance)<.001f && (combat.Health==100)==sidestep;
+                bool hit=Abs(moved-distance)<.001f && (combat.Health==100)==sidestep;
+                if(!hit)Debug.Log($"Rush {kind} {m.Id} trial {run}, moved {moved:F4}/{distance:F4}, HP {combat.Health}, footing {m.footing:F2}");
+                valid&=hit;
             }
             m.root.gameObject.SetActive(false);
             return valid;
@@ -555,6 +628,15 @@ public sealed partial class Courtyard
                 if(study.species==Kind.Colossus)
                     studies&=study.art.form==Knell && study.Elite && study.Level==5 && study.Title==hunt.Elites[0].Title;
                 if(study.species==Kind.Jackal && study.Elite)studies&=study.art.form==Fangs;
+                if(study.Legacy==Hunt.Rook)
+                {
+                    studies&=study.art.form==Blackfeather && study.quill && !study.Shield &&
+                        study.quill.enabled && study.quill.transform.IsChildOf(study.root) &&
+                        study.quill!=hunt.Legacies[Hunt.Rook].quill;
+                    Demonstrate();
+                    studies&=study.art.form==None;
+                    if(study.quill)PostmasterPose(study,Check);
+                }
                 if(study.species==Kind.Ram && study.Level==32)
                 {
                     studies&=study.art.form==Breath;
@@ -564,11 +646,67 @@ public sealed partial class Courtyard
             }
             archive.CycleVariant();
             studies&=!study.regalia && !study.Elite && study.Title==study.data.Title;
+            studies&=!study.quill || !study.quill.enabled;
         }
         ToggleArchive();
         Check(studies && forms==8+Hunt.LegacyCount+Hunt.PatrolNames.Length && Time.timeScale==1,
             $"{forms} Archive variants, attacks and independent equipment");
         Debug.Log($"Patrol check passed={ok}");
         Application.Quit(ok?0:1);
+    }
+
+    // Run both actions through the real Archive preview. The off-hand
+    // writes the volley while the opposite hand winds up the cleaver.
+    void PostmasterPose(Hunt.Mob m,System.Action<bool,string> check)
+    {
+        var lens=GetComponent<Camera>();
+        var hand=m.cleaver;
+        if(!hand){check(false,"missing right wrist");return;}
+        float margin=1;
+        int poses=0;
+        void Fit(Vector3 p)
+        {
+            Vector3 screen=lens.WorldToViewportPoint(p);
+            margin=Min(margin,Min(Min(screen.y,1-screen.y),Min(screen.x,1-screen.x)));
+        }
+        for(int move=0;move<2;move++)
+        {
+            float highestBlade=0,highestQuill=0;
+            float faceClearance=1;
+            archive.PlayStrike(0);
+            bool inking=m.art.form==Blackfeather;
+            for(int frame=0;frame<165 && (m.windup>0 || m.attack>0);frame++)
+            {
+                if(frame>0)archive.PlayStrike(frame/60f);
+                m.attention=1;
+                props.hunt.Animate(m,false,false,1f/60);
+                var tip=m.quill.transform.TransformPoint(-.207f,-.037f,.884f);
+                var blade=hand.TransformPoint(CreatureArt.CleaverEdge(1));
+                Fit(tip);Fit(blade);
+                Fit(m.regalia.transform.TransformPoint(-1.06f,2.03f,-.51f));
+                Fit(m.regalia.transform.TransformPoint(1.06f,2.03f,-.51f));
+                poses++;
+                if(m.windup>0)
+                {
+                    highestBlade=Max(highestBlade,blade.y-m.root.position.y);
+                    highestQuill=Max(highestQuill,tip.y-m.root.position.y);
+                    if(!inking && m.tell>=.71f)
+                    {
+                        Vector2 skull=lens.WorldToViewportPoint(m.head.position);
+                        Vector2 handGrip=lens.WorldToViewportPoint(m.quill.transform.position);
+                        Vector2 line=(Vector2)lens.WorldToViewportPoint(tip)-handGrip;
+                        float t=Clamp01(Vector2.Dot(skull-handGrip,line)/Max(.00001f,line.sqrMagnitude));
+                        faceClearance=Min(faceClearance,(skull-handGrip-t*line).magnitude);
+                    }
+                }
+                if(inking && frame==65)Capture("PostmasterQuill",tick:false);
+                if(!inking && frame==44)Capture("PostmasterCleaver",tick:false);
+            }
+            check(inking==(move==0) && (inking?highestBlade<1.67f && highestQuill>2.03f:highestBlade>1.95f),
+                $"Postmaster {(inking?"volley":"melee")} blade height {highestBlade:F2}, quill {highestQuill:F2} m");
+            if(!inking)check(faceClearance>.036f && faceClearance<1,
+                $"Postmaster cleaver wind-up, skull to quill {100*faceClearance:F1}% of frame");
+        }
+        check(poses>=225 && margin>.008f,$"Postmaster Archive, {poses} poses, closest screen edge {100*margin:F1}%");
     }
 }

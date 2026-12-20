@@ -388,16 +388,16 @@ public sealed partial class Courtyard
         }
         if(crossing)
         {
-            bool west=expedition==Hunt.Barrow;
+            bool west=expedition==Hunt.Barrow,rook=expedition==Hunt.Rook;
             var boss=hunt.Legacies[expedition];
-            string tag=west?"Barrow":"Cistern";
-            int startFire=west?11:16,finish=startFire+1;
+            string tag=rook?"Rook":west?"Barrow":"Cistern";
+            int startFire=rook?1:west?11:16,finish=rook?3:startFire+1;
             var district=plans[expedition];
             Earn(CostBetween(1,boss.Level));
             yield return pilot.Play();
             yield return Study();
-            ok&=game.level==boss.Level && game.Free==0 && game.Roots==4 && game.power==5 &&
-                game.speed==(west?4:5) && !combat.Sandbox && !Meditating && game.Valid();
+            ok&=game.level==boss.Level && game.Free==0 && game.Roots==4 && game.power==(rook?1:5) &&
+                game.speed==(rook?0:west?4:5) && !combat.Sandbox && !Meditating && game.Valid();
             Report("readied for "+boss.Title);
             var startPoint=Marches.Hearths[startFire];
             Travel(startPoint.x,startPoint.y+2,180);
@@ -430,11 +430,11 @@ public sealed partial class Courtyard
                 Capture(tag+"ExpeditionGate",tick:false);
             }
             var entry=district.paths[0];
-            var leave=district.paths[west?4:1];
+            var leave=rook?Rookery.EastGate:district.paths[west?4:1];
             yield return Hike(entry,1,entry.Length-2,.79f,14);
             if(ok && boss.Alive)
             {
-                yield return Walk(boss.home+Vector3.forward*10,.83f);
+                yield return Walk(boss.home+(rook?Vector3.left:Vector3.forward)*10,.83f);
                 if(ok)yield return Duel(boss);
             }
             int flag=Hunt.LegacyBit(expedition);
@@ -446,7 +446,8 @@ public sealed partial class Courtyard
                 Capture(tag+"ExpeditionWon",tick:false);
                 yield return Walk(boss.home,1.32f);
             }
-            yield return Hike(leave,leave.Length-2,0,.81f,15);
+            if(rook)yield return Hike(leave,1,leave.Length-1,.81f,15);
+            else yield return Hike(leave,leave.Length-2,0,.81f,15);
             if(ok)
             {
                 Report("through the opposite gate");

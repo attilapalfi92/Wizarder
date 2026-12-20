@@ -157,6 +157,10 @@ internal sealed partial class Hunt
         RoadPost(new(-244,-1664),Drake,35,2,2,12,out _);
         RoadPost(new(-233,-1686),Colossus,36,2,3,12,out _);
         RoadPost(new(-270,-1679),Mourner,35,2,4,12,out _);
+        RoadPost(new(-194,-1189),Drake,31,2,4,11,out _);
+        RoadPost(new(840,-1818),Mourner,36,2,2,7,out _);
+        RoadPost(new(809,-1818),Ram,35,2,3,8,out _);
+        RoadPost(new(868,-1795),Colossus,36,2,4,9,out _);
 
         FirstPost=wilds.Count;
         void Post(Vector3 p,Species species,int level,int kit=-1)
@@ -190,6 +194,11 @@ internal sealed partial class Hunt
         for(int i=0;i<Cistern.Watch.Length;i++)
             Post(Cistern.Watch[i],stepwell[i],i<2?20:i<4?21:22,stepwell[i]==Scourge?1:stepwell[i]==Jackal?0:-1);
         Post(Eastreach.LiftWatch,Scourge,18,1);
+        Post(KiteStair.Watch[0],Mourner,31);
+        Post(KiteStair.Watch[1],Ram,30);
+        Species[] posthouse={Pilgrim,Husk,Pilgrim,Weaver,Pilgrim,Husk};
+        for(int i=0;i<Rookery.Watch.Length;i++)
+            Post(Rookery.Watch[i],posthouse[i],i<2?3:4);
         Debug.Log($"Outer provinces / {FirstPost-FirstOuter} road sentries / {wilds.Count-FirstPost} fixed posts / {wilds.Count} total");
     }
 }

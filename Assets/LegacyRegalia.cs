@@ -53,6 +53,7 @@ internal sealed partial class Hunt
                 case Kiln:Glassblower(m);break;
                 case Barrow:Stag(m);break;
                 case Measures:Weigher(m);break;
+                case Rook:Postmaster(m);break;
             }
         }
     }

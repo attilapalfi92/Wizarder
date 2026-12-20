@@ -7,11 +7,18 @@ internal readonly struct SpellLoad
 {
     internal enum Material { Leaves, Glass, Wood, Iron, Stone, Rock, Ice }
     internal readonly int spell;
-    internal bool Burning=>spell is Halo or Lance or Magma or Meteor or Crown or Brand or Moths;
+    internal bool Burning=>Reaction is Reactions.Spiral or Reactions.Nova || spell is Halo or Lance or Magma or Meteor or Crown or Brand or Moths;
+    // Violent gravity impacts still throw solid ice. Sustained heat
+    // and superheated water can take a thin section straight to vapour.
+    internal bool Thaws=>Reaction is Reactions.Steam or Reactions.Spiral ||
+        spell is Halo or Lance or Magma or Brand or Moths;
     internal readonly float energy;
-    internal SpellLoad(int art,float amount,float power=1)
+    readonly byte reaction;
+    internal int Reaction=>reaction-1;
+    internal SpellLoad(int art,float amount,float power=1,int reaction=-1)
     {
         spell=art;
+        this.reaction=(byte)(reaction+1);
         energy=Max(0,amount*power);
     }
 
@@ -29,6 +36,21 @@ internal readonly struct SpellLoad
 
     internal float Against(Material surface)
     {
+        // Preserve the actual pair through distance falloff and terrain
+        // contacts. Only environmental damage uses these material ratios.
+        if(reaction!=0)
+        {
+            float response=Reaction switch {
+                Reactions.Steam when surface==Material.Ice=>3.26f,
+                Reactions.Frost when surface==Material.Glass=>2.23f,
+                Reactions.Tide when surface is Material.Wood or Material.Leaves=>1.61f,
+                Reactions.Spiral when surface is Material.Wood or Material.Leaves=>2.09f,
+                Reactions.Nova when surface is Material.Ice or Material.Glass=>2.48f,
+                Reactions.Rift when surface is Material.Rock or Material.Stone=>1.94f,
+                _=>1
+            };
+            return energy*response;
+        }
         // Heat readily chars a wooden frame. Focused blades cut along a
         // seam. Gravity and resonance carry deeply through mineral blocks.
         // A hot spell opens glacial ice quickly. Wind can break its
@@ -61,6 +83,6 @@ internal readonly struct SpellLoad
     // Pressure decreases towards the rim. Even a glancing hit leaves a
     // small amount of wear instead of requiring a single threshold hit.
     internal SpellLoad At(float relativeDistance)=>
-        new(spell,energy*(1-.82f*SmoothStep(0,1,relativeDistance)));
+        new(spell,energy*(1-.82f*SmoothStep(0,1,relativeDistance)),reaction:Reaction);
     internal float Push=>Clamp(Sqrt(energy/88),.34f,2.35f);
 }

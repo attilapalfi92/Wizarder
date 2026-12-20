@@ -62,6 +62,7 @@ internal sealed partial class Hunt
             {
                 Hart when source.Legacy==Barrow=>(-10,4),
                 Warden when source.Legacy==Measures=>(10,4),
+                Pilgrim when source.Legacy==Rook=>(20,4),
                 Hart=>(kit?-25:-35,0),Weaver=>(-15,0),Husk=>(kit?25:-5,0),
                 Pilgrim=>(kit?15:5,0),Tusk=>(35,0),
                 Mourner when source.Legacy==Kiln=>(0,4),
@@ -87,8 +88,9 @@ internal sealed partial class Hunt
             m.root.localScale=Vector3.one*m.data.Size;
             if(!kit)return;
             var original=source.regalia;
-            m.regalia=kind is Pilgrim or Husk?Equipment(m,original):
+            m.regalia=source.Legacy<0 && kind is Pilgrim or Husk?Equipment(m,original):
                 Object.Instantiate(original,m.root.Find(original.transform.parent.name),false);
+            if(source.Legacy==Rook)FitQuill(m,source.quill);
             m.regalia.enabled=true;
             m.regalia.gameObject.layer=m.root.gameObject.layer;
             m.regalia.SetPropertyBlock(null);
@@ -127,6 +129,11 @@ internal sealed partial class Hunt
                 extraTargets++;
             }
             if(m.Elite)elites++;
+            if(m.Legacy==Rook)
+                valid&=!m.Shield && m.cleaver && m.cleaver!=Legacies[Rook].cleaver && m.cleaver.IsChildOf(m.root) &&
+                    m.quill && m.quill.enabled && m.quill.transform.parent.name=="Wrist" &&
+                    m.quill!=Legacies[Rook].quill && m.quill.GetComponent<MeshFilter>().sharedMesh==
+                    Legacies[Rook].quill.GetComponent<MeshFilter>().sharedMesh;
             if(i<Catalog.Length)
                 valid&=(int)m.species==i && m.Title==Catalog[i].Title && !m.regalia;
             else

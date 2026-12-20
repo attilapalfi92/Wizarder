@@ -47,9 +47,16 @@ public sealed partial class Courtyard
             if(Automatic(id))CastInput(false,false,true);
         }
         void Shot(string name)=>Capture("Weave"+name,tick:false);
+        var shellCapacity=battle.ShellBuffers;
+        void InspectStar(bool burst)
+        {
+            Assert(battle.VerifyStar(burst,out var detail),detail);
+            Assert(shellCapacity==battle.ShellBuffers,"Starfall buffers stayed at their initial capacity");
+        }
         foreach(int id in new[]{Spring,Lance,Orbit,Razor,Brand,Rain,Thunder,Meteor})
         {
             Stage(id==Thunder?8:13);
+            if(id==Meteor)FieldAllocations.Begin();
             int life=target.hp;
             if(!Automatic(id))
             {
@@ -68,9 +75,11 @@ public sealed partial class Courtyard
             }
             yield return Wait(id switch {Meteor=>.74f,Rain=>.5f,Thunder=>.12f,Brand=>.14f,_=>.047f});
             Shot(id+"Flight");
+            if(id==Meteor)InspectStar(false);
             Assert(Ready && battle.Released==1,Book[id].name+" fired exactly once");
             yield return Wait(id switch {Meteor=>.35f,Rain=>.49f,Orbit=>.26f,_=>.19f});
             Shot(id+"Impact");
+            if(id==Meteor){InspectStar(true);FieldAllocations.Report();}
             yield return Wait(id==Rain?1.28f:.67f);
             Assert(target.hp<life,Book[id].name+" damage "+(life-target.hp));
             if(id==Spring || id==Lance)
@@ -103,13 +112,17 @@ public sealed partial class Courtyard
         Assert(target.hp==9000-48,"power locked through flight");
         Stage();
         var roof=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        roof.GetComponent<MeshRenderer>().sharedMaterial=stone;
         roof.transform.position=target.Center+Vector3.up*4;
         roof.transform.localScale=new Vector3(10,.51f,10);
         Physics.SyncTransforms();
+        FieldAllocations.Begin();
         Press(Meteor);
         yield return Wait(1.24f,true);CastInput(false,false,true);
         yield return Wait(1.23f);
         Assert(battle.Contact.y>roof.transform.position.y && target.hp==9000,"roof intercepts meteor, hp="+target.hp);
+        InspectStar(true);
+        FieldAllocations.Report();
         Shot("Roof");roof.SetActive(false);Destroy(roof);
         for(int i=0;i<Reactions.Pairs.Length;i++)
         {
@@ -153,6 +166,7 @@ public sealed partial class Courtyard
         Assert(reactions.Events==0 && target.hp==9000,"expired water leaves no reaction");
         Stage();
         var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.GetComponent<MeshRenderer>().sharedMaterial=stone;
         wall.transform.position=target.Center-Vector3.back;
         wall.transform.localScale=new Vector3(5,5,.23f);
         Physics.SyncTransforms();

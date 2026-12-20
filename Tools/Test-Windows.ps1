@@ -3,12 +3,12 @@
 [CmdletBinding()]
 param(
     [ValidateSet('journeyCheck','controlCheck','roadCheck','ascendCheck','bellCheck','artsCheck','yardCheck','meditationCheck',
-        'reactionCheck','endCheck','wizardCheck','motionCheck','portraitCheck','headCheck','lotusCheck','stockHead',
+        'reactionCheck','endCheck','wizardCheck','motionCheck','motionStudyCheck','portraitCheck','headCheck','lotusCheck','stockHead',
         'patrolCheck','realmCheck','combatCheck','beastCheck','flightCheck','nightCheck',
-        'abbeyDuel','crownDuel','dawnDuel','fenCheck','barrowWalk','cisternWalk','kilnCheck','barrowCheck','cisternCheck','timberCheck','lampCheck','underfootCheck','alpineCheck','faultCheck','refugeCheck','ridgeSurvey','caravanCheck','kilnDuel','barrowDuel','cisternDuel','waterCheck','weatheringCheck','bearingCheck','terraceCheck','valleyCheck','linkCheck','jadeCheck',
+        'abbeyDuel','crownDuel','dawnDuel','fenCheck','barrowWalk','rookWalk','cisternWalk','kilnCheck','barrowCheck','cisternCheck','timberCheck','lampCheck','underfootCheck','alpineCheck','faultCheck','kiteCheck','refugeCheck','convoyCheck','rookCheck','liftCheck','ridgeSurvey','caravanCheck','kilnDuel','barrowDuel','cisternDuel','rookDuel','waterCheck','weatheringCheck','bearingCheck','terraceCheck','valleyCheck','linkCheck','jadeCheck',
         'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','detourCheck','planCheck','abbeyCheck','postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck',
-        'physicsCheck','ruinCheck','supportCheck','guideCheck','aimCheck','breakAudit','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
-        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','regionBench','interfaceCheck','windowRoad','windowDuel','windowPlans','windowAtlas','windowDetours')]
+        'physicsCheck','ruinCheck','stoneCheck','runeCheck','floorGuideCheck','routeCheck','foundationCheck','supportCheck','guideCheck','aimCheck','breakAudit','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
+        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','regionBench','interfaceCheck','windowRoad','windowDuel','windowPlans','windowFloors','windowRoutes','windowAtlas','windowDetours','windowMotion','windowYard','windowMeditation')]
     [string[]]$Checks = @('journeyCheck','controlCheck','roadCheck'),
     [switch]$Build,
     [switch]$All,
@@ -30,16 +30,16 @@ if (!(Test-Path -LiteralPath $player -PathType Leaf)) {
 $destination = Join-Path $project ('Logs/Checks/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 if ($All) {
-    $Checks = @('journeyCheck','controlCheck','yardCheck','meditationCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck',
+    $Checks = @('journeyCheck','controlCheck','yardCheck','meditationCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck','motionStudyCheck',
         'portraitCheck','headCheck','lotusCheck','stockHead','artCheck','realmCheck','nightCheck','combatCheck','flightCheck',
-        'beastCheck','physicsCheck','ruinCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
+        'beastCheck','physicsCheck','ruinCheck','stoneCheck','runeCheck','floorGuideCheck','routeCheck','foundationCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
         'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','detourCheck','planCheck','abbeyCheck',
         'postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck','supportCheck','guideCheck','aimCheck','breakAudit',
-        'abbeyDuel','crownDuel','dawnDuel','fenCheck','barrowWalk','cisternWalk','kilnCheck','barrowCheck','cisternCheck','timberCheck','lampCheck','underfootCheck','alpineCheck','faultCheck','refugeCheck','ridgeSurvey','caravanCheck','kilnDuel','barrowDuel','cisternDuel','waterCheck','weatheringCheck','bearingCheck','terraceCheck','valleyCheck','linkCheck','jadeCheck','bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
+        'abbeyDuel','crownDuel','dawnDuel','fenCheck','barrowWalk','rookWalk','cisternWalk','kilnCheck','barrowCheck','cisternCheck','timberCheck','lampCheck','underfootCheck','alpineCheck','faultCheck','kiteCheck','refugeCheck','convoyCheck','rookCheck','liftCheck','ridgeSurvey','caravanCheck','kilnDuel','barrowDuel','cisternDuel','rookDuel','waterCheck','weatheringCheck','bearingCheck','terraceCheck','valleyCheck','linkCheck','jadeCheck','bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
 }
 if ($Mastery -and $Checks -notcontains 'tourCheck') { $Checks += 'tourCheck' }
 if ($Timings) { $Checks += @('realmCheck','packBench','veilBench','regionBench') }
-if ($ShowInterface) { $Checks += @('interfaceCheck','windowPlans','windowAtlas','windowDetours','windowRoad','windowDuel') }
+if ($ShowInterface) { $Checks += @('interfaceCheck','windowPlans','windowFloors','windowRoutes','windowAtlas','windowDetours','windowMotion','windowYard','windowMeditation','windowRoad','windowDuel') }
 
 $results = foreach ($name in ($Checks | Select-Object -Unique)) {
     $log = Join-Path $destination "$name.log"
@@ -54,8 +54,13 @@ $results = foreach ($name in ($Checks | Select-Object -Unique)) {
         $minutes = 30
         if ($Mastery) { $options += ' -mastery'; $minutes = 90 }
     }
-    if ($name -in 'interfaceCheck','windowPlans','windowAtlas','windowDetours') {
+    if ($name -in 'interfaceCheck','windowPlans','windowFloors','windowRoutes','windowAtlas','windowDetours','windowMotion','windowYard','windowMeditation') {
         $mode = '-screen-fullscreen 0 -screen-width 1440 -screen-height 900'
+        if ($name -eq 'windowYard') { $options = '-yardCheck -screenTest' }
+        if ($name -eq 'windowMeditation') { $options = '-meditationCheck -screenTest' }
+        if ($name -eq 'windowMotion') { $options = '-motionStudyCheck -screenTest' }
+        if ($name -eq 'windowFloors') { $options = '-floorGuideCheck -screenTest' }
+        if ($name -eq 'windowRoutes') { $options = '-routeCheck -screenTest' }
         if ($name -eq 'windowPlans') { $options = '-planCheck -screenTest' }
         if ($name -eq 'windowAtlas') { $options = '-atlasCheck -screenTest' }
         if ($name -eq 'windowDetours') { $options = '-detourCheck -screenTest' }

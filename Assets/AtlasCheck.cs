@@ -78,9 +78,19 @@ public sealed partial class Courtyard
         Verify(panel==Overlay.Chart && province==0,"open map on current area");
         MapVisible();
         yield return FieldPicture("Orra");
+        yield return player.Click(ChartSite(0));
+        yield return player.Click(MapTool(0));
+        yield return player.Click(RouteButton(1));
+        yield return player.Tap(Key.L);
+        Verify(planOpen && survey.site==plans[Hunt.Rook] && game.pin==1 && goalIndex==0 &&
+            !GuideToGate(Player,out _,out _,out _),"preview post road and plans without replacing a tracked hunt");
+        yield return player.Tap(Key.L);
+        yield return player.Tap(Key.Backspace);
+        Verify(game.pin==0 && goalIndex==0 && !GuideToGate(Player,out _,out _,out _),
+            "pass the home fork without a dungeon pin");
         yield return player.Click(MapTool(0));
         yield return FieldPicture("World");
-        Verify(worldPage && SelectedDungeon==plans[0] && chartExtent==mapSpan,
+        Verify(worldPage && SelectedDungeon==plans[Hunt.Rook] && chartExtent==mapSpan,
             "show the entire map and the earliest dungeon");
         MapVisible();
         for(int i=-1;i<Marches.Hearths.Length;i++)
@@ -98,6 +108,8 @@ public sealed partial class Courtyard
             Verify(Mapped(p) && OnSheet(GateMark(plans[i]),9) && hit==(6,i) &&
                 ChartHint(hit).Contains(plans[i].title),"gate "+plans[i].title);
         }
+        Verify(Vector2.Distance(GateMark(plans[Hunt.Rook]),Plot(CampPosition(-1)))>16,
+            "first gate stands clear of the home marker");
         yield return player.Click(planButton);
         Verify(hidePlaceNames && !planOpen && worldPage,"hide place names");
         yield return player.Tap(Key.N);
@@ -109,14 +121,20 @@ public sealed partial class Courtyard
             var site=plans[way.building];
             int level=props.hunt.Legacies[site.legacy].Level;
             yield return player.Click(RouteRow(i));
-            Verify(worldPage && !planOpen && site==SelectedDungeon && level>=previous &&
+            Verify(RouteRow(i).yMax<512 && (i==0 || RouteRow(i-1).yMax<RouteRow(i).y)
+                && worldPage && !planOpen && site==SelectedDungeon && level>=previous &&
                 game.pin==0 && ProvinceOf(way.camp)==site.province,"directory "+site.title);
             seen|=1<<site.legacy;previous=level;
             yield return player.Click(RouteButton(0));
             Verify(worldPage && TrackedAt(site.Entrance) && game.Valid(),"pin "+site.title);
+            if(site.legacy==Hunt.Rook)
+                Verify(GuideToGate(Player,out var lead,out var left,out var destination) &&
+                    destination==Rookery.Title && Mathf.Abs(left-Turf.metres)<2 &&
+                    Vector3.Angle(lead-Player,Vector3.back)<3,
+                    "a fresh entrance pin leads south from home before turning east");
             yield return player.Click(MapTool(0));
             Verify(SelectedDungeon==site,"reopen on pin");
-            if(i==1)yield return FieldPicture("WorldPin");
+            if(site.legacy==Hunt.Barrow)yield return FieldPicture("WorldPin");
             if(i%2==0)yield return player.Click(RouteButton(2));
             else yield return player.Tap(Key.L);
             Verify(planOpen && survey.site==site && province==site.province,"read floor "+site.title);
@@ -133,9 +151,11 @@ public sealed partial class Courtyard
                 string detail="incorrect selection";
                 if(traced)traced=RoadInk(out detail);
                 Verify(traced,site.title+" "+detail);
-                if(i==1 || i==5)CaptureInterface("Approach"+i);
-                if(i==5)
+                if(site.legacy==Hunt.Barrow)CaptureInterface("Approach1");
+                if(site.legacy==Hunt.Rook)CaptureInterface("ApproachRook");
+                if(way.building==3)
                 {
+                    CaptureInterface("Approach5");
                     yield return player.Click(MapTool(3));
                     yield return player.Click(MapTool(3));
                     yield return new WaitForEndOfFrame();
@@ -151,7 +171,7 @@ public sealed partial class Courtyard
         yield return player.Tap(Key.DownArrow);
         yield return player.Tap(Key.RightArrow);
         yield return player.Tap(Key.Enter);
-        Verify(!worldPage && CurrentPlan()==plans[0] && chartIndex==approaches[0].camp &&
+        Verify(!worldPage && CurrentPlan()==plans[Hunt.Rook] && chartIndex==approaches[0].camp &&
             game.pin==0,"wrap keyboard selection and view approach without tracking");
         yield return player.Click(MapTool(0));
         yield return player.Click(At(Plot(CampPosition(27))));
@@ -186,6 +206,16 @@ public sealed partial class Courtyard
                 Verify(TrackedAt(BlueFault.Mouth) && PinName()==BlueFault.Title,"pin the glacier passage");
                 yield return FieldPicture("TrackFault");
                 yield return player.Tap(Key.Backspace);
+                foreach(int stop in new[]{13,14})
+                {
+                    var local=excursions[3][stop];
+                    var cell=ChartSite(stop);
+                    yield return player.Click(cell);
+                    Verify(TrackedAt(local.point) && PinName()==local.name && cell.yMax<=523,
+                        "track "+local.name+" from the southern directory");
+                    yield return FieldPicture(stop==13?"TrackConvoy":"TrackKite");
+                    yield return player.Tap(Key.Backspace);
+                }
             }
             if(PlanCount()>1)
             {
@@ -229,6 +259,7 @@ public sealed partial class Courtyard
             "pinned gate follows the turn on the Dawnwatch spine");
         yield return FieldPicture("FollowDawn");
         Track(0);
+        yield return KiteAtlas(player,Verify);
         for(int i=10;i<Marches.Hearths.Length;i++)
         {
             var p=CampPosition(i);

@@ -120,6 +120,11 @@ internal static partial class FarSouth
         watch.Start();
         var pass=new HighPass(props,parent);
         pass.Refuge();
+        pass.Convoy();
+        watch.Stop();
+        yield return KiteStair.Title;
+        watch.Start();
+        KiteStair.Populate(props,parent);
         watch.Stop();
         Debug.Log($"Southern landmarks built {props.buildings.Count-start} sections in {watch.ElapsedMilliseconds} ms");
     }

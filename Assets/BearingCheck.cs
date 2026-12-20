@@ -5,6 +5,12 @@ using static UnityEngine.Mathf;
 using Section=Structures.Section;
 using Watch=System.Diagnostics.Stopwatch;
 
+internal sealed partial class Structures
+{
+    internal Section traceContact;
+    internal string traceFamily;
+}
+
 public sealed partial class Courtyard
 {
     // Exercise the intact floor, one surviving leg and then the exact loss
@@ -171,6 +177,7 @@ public sealed partial class Courtyard
             var lane=new[]{SunkenCrown.P(-9,16,86),SunkenCrown.P(9,16,86)};
             float scale=a.obj.transform.lossyScale.y;
             const float x=4.75f;
+            world.traceContact=b;
             float first=stagger>0?3.48f:stagger<0?9.77f:6.18f;
             // A second impact cuts a larger plug in weakened masonry.
             // Keep that strike above the plinth when the slope reverses.
@@ -183,6 +190,9 @@ public sealed partial class Courtyard
                 "the real crossing works in both directions on the remaining column");
             yield return new WaitForSeconds(.47f*Sqrt(scale));
             Physics.SyncTransforms();
+            Check(Intact(b),$"{name} opposite pier isolated during first release, "+
+                $"damage {b.damage} queued {b.queuedDamage} last contact {b.point:F2} t={Time.fixedTime:F3}");
+            world.traceContact=null;
             // The working water clock sits just east of the actual arch.
             var view=model?new Vector3(-6.1f,5.61f,17.65f):new Vector3(2.88f,5.91f,-15.55f);
             var look=new Vector3(0,7.21f,0);
@@ -212,8 +222,38 @@ public sealed partial class Courtyard
             Check(high==2,$"{name} {high} independent upper sides, {chunks.Count} total pieces");
             if(model)Check(Intact(west) && Intact(east) && Intact(bridge),
                 "the F12 break leaves the campaign bridge alone");
+            Rigidbody looseFoot=null;
+            float y=0;
+            if(!model && stagger!=0)
+            {
+                float column=stagger>0?-x:x;
+                var p=a.obj.transform.TransformPoint(column,0,0);
+                p.y=Marches.Height(p.x,p.z);
+                var old=a.filter.sharedMesh;
+                bool divided=world.SeparateFeet(a,out _);
+                bool dug=props.GroundImpact(p,2.8f,new(Grimoire.Meteor,SpellDamage.Meteor,2));
+                Marches.ApplyCraters();
+                var pieces=Fragments(a);
+                looseFoot=pieces.Find(candidate=>!chunks.Contains(candidate));
+                if(looseFoot)
+                {
+                    y=looseFoot.worldCenterOfMass.y;
+                    chunks.Add(looseFoot);
+                }
+                float depth=p.y-Marches.Height(p.x,p.z);
+                Check(divided && dug && depth>.95f && looseFoot && !a.Broken && !world.SeparateFeet(a,out _) &&
+                    a.filter.sharedMesh!=old && a.collider.sharedMesh==a.filter.sharedMesh &&
+                    !Solid(a,column,.46f) && Solid(a,-column,.46f),
+                    $"{name} losing soil at {column:F2} drops only that foot, depth={depth:F2} m, "+
+                    $"divided={divided} detached={looseFoot!=null} damage={a.damage}");
+            }
             yield return new WaitForSeconds(.58f*Sqrt(scale));
             Physics.SyncTransforms();
+            if(looseFoot)
+            {
+                float fall=y-looseFoot.worldCenterOfMass.y;
+                Check(fall>.18f,$"{name} released foot falls {fall:F2} m into the crater");
+            }
             View(name+"Drop",a,view,look);
             if(!model)
             {
@@ -222,7 +262,8 @@ public sealed partial class Courtyard
             }
             ResetCourt();
             Physics.SyncTransforms();
-            Check(Intact(a) && Intact(b) && Intact(span) && Solid(a,x,last) && Solid(a,-x,first) &&
+            Check(Intact(a) && Intact(b) && Intact(span) && !world.SeparateFeet(a,out _) &&
+                Solid(a,x,last) && Solid(a,-x,first) &&
                 chunks.TrueForAll(body=>!body || !body.gameObject.activeSelf),name+" bridge and supports restored");
         }
         yield return Arcade(west,east,bridge,"Crown",false);

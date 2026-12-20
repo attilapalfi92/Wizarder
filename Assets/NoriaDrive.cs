@@ -11,7 +11,7 @@ internal sealed partial class NoriaDrive : MonoBehaviour
 {
     internal const float Radius=7.72f,Lip=.094f,Degrees=8.5f;
     internal const float Head=6.659f,Pitch=.021f,Inlet=1.18f,Axle=24.8f,TrayDepth=Head-6.472f;
-    internal const string Wheel="Tide wheel",Bearing="Noria bearing",Flume="Lift channel";
+    internal const string Wheel="Tide wheel",Bearing="Noria bearing",Flume="Lift channel",Pier="Lift pier";
     internal Part rotor,channel;
     static NoriaDrive pump,model;
     internal Rigidbody axle;

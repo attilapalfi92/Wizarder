@@ -13,6 +13,8 @@ internal sealed partial class Hunt
         internal bool Elite;
         internal int Legacy=-1,outfit=-1;
         internal float footing;
+        internal int earthRevision;
+        internal bool lostSoil;
         internal bool layered;
         internal string Title;
         internal HuntingArt art;
@@ -24,12 +26,13 @@ internal sealed partial class Hunt
         internal float assist;
         internal bool assisted;
         internal Collider obstacle;
+        internal PatrolStep footwork;
         internal float skirtSide,skirt;
         internal int steps;
         internal bool called;
         internal const float CallTime=1.12f;
         internal float call,answer;
-        internal bool Shield=>species==Species.Pilgrim && regalia && regalia.enabled;
+        internal bool Shield=>species==Species.Pilgrim && Legacy<0 && regalia && regalia.enabled;
         internal bool Lantern=>species==Species.Husk && regalia;
         internal bool retreat,watchGate;
         internal bool Reviewing=>hunt!=null && hunt.Reviewing;
@@ -48,6 +51,7 @@ internal sealed partial class Hunt
         internal float altitude;
         float verticalSpeed,hold,escape;
         internal bool Airborne=>altitude>0 || verticalSpeed>0;
+        internal bool HoverInterrupted=>altitude>0 || verticalSpeed!=0 || stun>0 || ice>0 || drift.sqrMagnitude>.01f;
         // Orbit and suspension spells renew a hold on every update. Scaling
         // their impulse alone still traps a boss forever. A resistant enemy
         // can be moved briefly before getting a chance to act again.
@@ -67,6 +71,7 @@ internal sealed partial class Hunt
         internal void ResetControl()=>hold=escape=verticalSpeed=altitude=0;
         internal void Recover(float dt)
         {
+            footwork.cooldown=Max(0,footwork.cooldown-dt);
             call=Max(0,call-dt);answer=Max(0,answer-dt);
             assist=Max(0,assist-dt);
             skirt=Max(0,skirt-dt);
@@ -87,7 +92,9 @@ internal sealed partial class Hunt
         }
         internal void Fall(float dt,int scenery)
         {
-            if(!Airborne)return;
+            // A rising bank can meet a descending body before integration.
+            // Never carry its downward speed into the next loss of footing.
+            if(!Airborne){verticalSpeed=0;return;}
             float dy=dt*(verticalSpeed-4.905f*dt);
             verticalSpeed-=9.81f*dt;
             if(dy>0)
@@ -123,6 +130,8 @@ internal sealed partial class Hunt
         internal bool distant;
         public Renderer[] render;
         internal Renderer regalia;
+        internal Renderer quill;
+        internal Transform cleaver;
         internal SkinnedMeshRenderer[] alternate;
         public string[] parts;
         public Transform[] joints;
@@ -325,6 +334,7 @@ internal sealed partial class Hunt
     }
     public void Reset()
     {
+        soundCount=0;
         Last=null;Kills=0;footGate=0;fieldAudio=null;gore.Reset();signals?.Flush();feet?.Clear();
         for(int i=0;i<pack.Count;i++)
         {
@@ -351,11 +361,13 @@ internal sealed partial class Hunt
             m.called=false;m.call=m.answer=0;
             m.distress=null;m.assisted=false;m.assist=0;
             m.obstacle=null;m.skirt=m.skirtSide=0;
+            m.footwork=default;
             if(m.regalia && !m.Elite && m.species==Species.Pilgrim)m.regalia.enabled=true;
             m.lastHit=-100;m.angle=i*2.4f;m.stride=i;
             m.root.SetPositionAndRotation(Floor(m,m.home),Quaternion.identity);
             foreach(var r in m.render)r.SetPropertyBlock(null);
             if(m.regalia)m.regalia.SetPropertyBlock(null);
+            if(m.quill)m.quill.SetPropertyBlock(null);
             m.watcher?.Reset();
             m.root.gameObject.SetActive(false);
         }
@@ -367,6 +379,7 @@ internal sealed partial class Hunt
         footGate=Max(0,footGate-frame);
         fieldAudio=combat?.audio;
         combat?.Track(player,frame);
+        if(soundCount>0)HearNearby(player,combat);
         foreach(var m in pack)
         {
             if(!m.Alive)continue;
@@ -390,12 +403,14 @@ internal sealed partial class Hunt
             {
                 foreach(var r in m.render)if(r!=m.watcher?.lids)r.SetPropertyBlock(null);
                 if(m.regalia)m.regalia.SetPropertyBlock(null);
+                if(m.quill)m.quill.SetPropertyBlock(null);
             }
             bool stalk=Reviewing?ReviewAlert(m,p,d,dt):
                 campaign?Engage(m,player,p,d,dt):d<15*15 && player.z< -11;
             if(!stalk && d>62*62)m.windup=m.attack=m.strikePhase=m.tell=0;
             if(!Reviewing && d>ActiveRange*ActiveRange)
             {
+                m.footwork=default;
                 m.elapsed=m.sleeping=0;
                 if(m.root.gameObject.activeSelf)m.root.gameObject.SetActive(false);
                 if(m.retreat && (player-m.home).sqrMagnitude>108*108)
@@ -432,9 +447,10 @@ internal sealed partial class Hunt
             else m.sleeping=0;
             m.elapsed=0;
             var v=player-p;v.y=0;
+            bool stepping=(m.footwork.active || m.footwork.hurt) && StepAside(m,player,v,combat,dt);
             float notice=stalk?SmoothStep(0,1,InverseLerp(13,4,Sqrt(d))):0;
             m.attention=MoveTowards(m.attention,notice,dt*(m.ice>0?.57f:2.6f));
-            combat?.Prepare(m,player,stalk,dt);
+            combat?.Prepare(m,player,stalk && !stepping,dt);
             if(m.flight!=null)
             {
                 float before=m.flight.Stroke;
@@ -446,7 +462,7 @@ internal sealed partial class Hunt
                 continue;
             }
             float roam=!FieldRules?4:m.retreat || m.watchGate?0:m.Elite?2.5f:2.9f;
-            var goal=stalk?player:Reviewing?ReviewPath(m,dt):m.home+new Vector3(Sin(m.angle)*roam,0,Cos(m.angle)*roam);
+            var goal=stepping?m.footwork.goal:stalk?player:Reviewing?ReviewPath(m,dt):m.home+new Vector3(Sin(m.angle)*roam,0,Cos(m.angle)*roam);
             var delta=goal-p;delta.y=0;
             if(!stalk && !Reviewing)m.angle+=dt*m.data.Pace*.22f;
             float circle=m.species switch
@@ -454,7 +470,7 @@ internal sealed partial class Hunt
                 Species.Witness=>2.1f,Species.Pilgrim=>1.63f,Species.Husk=>1.45f,
                 Species.Mire=>7,Species.Forester=>6,Species.Warden=>9,Species.Ram=>5,_=>3.2f
             };
-            if(stalk && v.sqrMagnitude<circle*circle)
+            if(!stepping && stalk && v.sqrMagnitude<circle*circle)
             {
                 delta=Vector3.Cross(Vector3.up,v);
                 if(FieldRules)
@@ -475,6 +491,7 @@ internal sealed partial class Hunt
                 if(m.retreat)speed=Max(speed,3.9f);
             }
             bool striking=m.attack>0 || m.finalStrike;
+            if(stepping)speed=m.footwork.speed;
             if(m.stun>0 || m.windup>0 || m.watchGate)speed=0;
             else if(striking)speed=Combat.Rush(m);
             else if(m.ice>0)speed*=1-.78f*m.ControlFactor;
@@ -526,7 +543,7 @@ internal sealed partial class Hunt
             if(m.attack>0 && !m.art.Live && m.species is Species.Weaver or Species.Jackal)
                 m.root.position+=Vector3.up*((m.species==Species.Jackal?.53f:.68f)*Sin(PI*m.strikePhase));
             combat?.Resolve(m,player);
-            Vector3 look=m.attack>0 || m.windup>0?m.course:stalk?v:advance;
+            Vector3 look=m.attack>0 || m.windup>0?m.course:stepping?m.footwork.bearing:stalk?v:advance;
             float turn=m.windup>0?9:m.species==Species.Colossus?2.8f:5.5f;
             if(!m.watchGate && look.sqrMagnitude>.001f)
             {
@@ -557,7 +574,7 @@ internal sealed partial class Hunt
                 if(m.motion.Touchdown && footGate<=0 && m.footDelay<=0)
                     Land(m,combat.audio,d);
             }
-            if(m.art.Live && (m.attack>0 || m.windup>0) && combat!=null && !combat.Sandbox)
+            if((m.art.Live || m.Legacy==Rook) && (m.attack>0 || m.windup>0) && combat!=null && !combat.Sandbox)
                 signals?.Draw(m);
             if(m.Lantern && d<30*30)signals?.Lantern(m);
             if(m.answer>0 && d<39*39)signals?.Answer(m);
@@ -592,6 +609,7 @@ internal sealed partial class Hunt
             props.SetFloat("_Frost",Clamp01(m.ice*2));
             foreach(var r in m.render)if(r!=m.watcher?.lids)r.SetPropertyBlock(props);
             if(m.regalia)m.regalia.SetPropertyBlock(props);
+            if(m.quill)m.quill.SetPropertyBlock(props);
         }
         if(m.flight!=null)
             for(int i=0;i<m.joints.Length;i++)m.flight.Pose(m,i);
@@ -651,6 +669,7 @@ internal sealed partial class Hunt
         m.drift=Vector3.ClampMagnitude(m.drift+push,3.6f);
         int dealt=Min(amount,m.hp);
         m.hp-=dealt;
+        if(campaign && !Reviewing && m.Alive && CanSidestep(m))m.footwork.hurt=true;
         Wounded?.Invoke(m,dealt);
         if(m.Alive && m.Lantern && !m.called)Muster(m);
         if(!m.Alive)

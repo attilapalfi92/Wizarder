@@ -10,7 +10,7 @@ internal partial struct HuntingArt
     internal enum Form
     {
         None, Mortar, Furrow, Breath, Avalanche, Stars, Meridian, Nova, Knell, Fangs,
-        Surge, Iris, Undertide, Crownfall, Snowslide, Refrain, Whirlpool, Arpeggio, Glassburst, Growth, Scales
+        Surge, Iris, Undertide, Crownfall, Snowslide, Refrain, Whirlpool, Arpeggio, Glassburst, Growth, Scales, Blackfeather
     }
     internal const float Commit=.58f;
     internal Form form;
@@ -21,27 +21,36 @@ internal partial struct HuntingArt
     bool answered;
     // The early and mid-game guardians answer a sustained combo once
     // below half life. Never replace a tell the player has already seen.
-    internal bool WoundedReply(Hunt.Mob m)=>m.Legacy is Hunt.Kiln or Hunt.Barrow or Hunt.Measures &&
+    internal bool WoundedReply(Hunt.Mob m)=>m.Legacy is Hunt.Kiln or Hunt.Barrow or Hunt.Measures or Hunt.Rook &&
         !answered && 2*m.hp<=m.MaxHP;
     internal string Name=>form switch {
         Form.Avalanche=>"Avalanche",Form.Meridian=>"Meridian sweep",Form.Nova=>"Eclipse tide",_=>null
     };
     internal bool Live=>form!=Form.None;
     internal bool Ring=>form is Form.Nova or Form.Avalanche or Form.Knell or Form.Undertide;
-    internal bool Aimed=>Signature || form is Form.Mortar or Form.Stars or Form.Crownfall or Form.Iris;
+    bool Strips=>form is Form.Blackfeather or Form.Furrow or Form.Fangs or Form.Surge or Form.Snowslide;
+    internal bool Aimed=>Signature && !Strips || form is Form.Mortar or Form.Stars or Form.Crownfall or Form.Iris;
+    // The tip of the giant pen finishes its stroke just in front of
+    // the hand, outside the rib cage. Start all lanes at this radius.
+    const float PenReach=.89f;
     internal float Radius=>form switch {
         Form.Mortar=>harder?2.72f:2.31f,Form.Crownfall=>harder?1.82f:1.52f,
         _=>harder?2.08f:1.79f
     };
-    internal float ContactTime=>form switch {Form.Mortar=>.61f,Form.Iris=>.41f,Form.Glassburst=>BreakTime,Form.Growth=>Bud(0),Form.Scales=>BeamTime,_=>.53f};
+    internal float ContactTime=>form switch {
+        Form.Mortar=>.61f,Form.Iris=>.41f,Form.Glassburst=>BreakTime,Form.Growth=>Bud(0),
+        Form.Scales=>BeamTime,
+        Form.Blackfeather=>Lerp(SweepStart,SweepEnd,InverseLerp(PenReach,reach,(aim-at).magnitude)),
+        _=>.53f
+    };
     internal int Targets=>assisting?1:form switch {
         Form.Mortar=>harder?3:1,Form.Crownfall=>harder?5:3,Form.Iris=>1,_=>harder?7:4
     };
     internal int Lanes=>assisting?1:form switch {
-        Form.Fangs=>harder?5:3,Form.Furrow=>harder?3:1,_=>1
+        Form.Blackfeather=>harder?7:5,Form.Fangs=>harder?5:3,Form.Furrow=>harder?3:1,_=>1
     };
     internal float LaneWidth=>form switch {
-        Form.Fangs=>.76f,Form.Surge=>harder?1.49f:1.09f,Form.Snowslide=>harder?4.35f:3.04f,_=>1.06f
+        Form.Blackfeather=>.465f,Form.Fangs=>.76f,Form.Surge=>harder?1.49f:1.09f,Form.Snowslide=>harder?4.35f:3.04f,_=>1.06f
     };
     internal float EyeWidth=>harder?4.18f:3.26f;
     internal float EyeDepth=>harder?1.53f:1.17f;
@@ -55,6 +64,9 @@ internal partial struct HuntingArt
             if(m.Legacy==Hunt.Kiln)return answer?Form.Glassburst:Form.Fangs;
             if(m.Legacy==Hunt.Barrow)return answer?Form.Growth:distance>6.7f?Form.Furrow:Form.None;
             if(m.Legacy==Hunt.Measures)return answer?Form.Scales:Form.Undertide;
+            // Press inside the arc after a volley. A retreat all the
+            // way across the court can draw another ranged answer.
+            if(m.Legacy==Hunt.Rook)return answer || distance>9.25f?Form.Blackfeather:Form.None;
             if((sequence&1)==0)return m.Legacy switch {0=>Form.Refrain,1=>Form.Whirlpool,_=>Form.Arpeggio};
             if(m.Legacy==1)return (sequence&2)==0?Form.Undertide:Form.Iris;
             if(m.Legacy==2)return (sequence&2)==0?Form.Snowslide:Form.Crownfall;
@@ -115,7 +127,7 @@ internal partial struct HuntingArt
     {
         if(Aimed)return Vector3.ClampMagnitude(offset+speed*(wind+ContactTime*duration),range);
         if(form==Form.Meridian)return offset+speed*(wind+(SweepStart+SweepEnd)*.5f*duration);
-        if(form is not (Form.Furrow or Form.Fangs or Form.Breath or Form.Surge or Form.Snowslide))return offset;
+        if(!Strips && form!=Form.Breath)return offset;
         float low=SweepStart,high=SweepEnd;
         for(int j=0;j<7;j++)
         {
@@ -147,6 +159,8 @@ internal partial struct HuntingArt
             _=>new Vector3(0,0,.27f)
         });
         if(form==Form.Glassburst)launch+=m.head.forward*.349f;
+        if(form==Form.Blackfeather && m.quill)
+            launch=m.quill.transform.TransformPoint(.014f,-.076f,-.242f);
         if(Signature && harder && WoundedReply(m)){answered=true;sequence|=1;}
     }
 
@@ -158,14 +172,16 @@ internal partial struct HuntingArt
         float angle=2*PI*(index-1)/(Targets-1f);
         return aim+new Vector3(Cos(angle),0,Sin(angle))*4.47f;
     }
+    internal float QuillAngle=>harder?16.5f:19;
     internal Vector3 Lane(int index)
     {
         if(index==0)return heading;
-        float angle=(form==Form.Fangs?16:21)*((index+1)/2);
+        float angle=(form==Form.Blackfeather?QuillAngle:form==Form.Fangs?16:21)*((index+1)/2);
         return Quaternion.AngleAxis(index%2==1?angle:-angle,Vector3.up)*heading;
     }
     internal float Angle(float t)=>Lerp(-59,59,InverseLerp(SweepStart,SweepEnd,t));
     internal float Front(float t)=>form switch {
+        Form.Blackfeather=>Lerp(PenReach,reach,InverseLerp(SweepStart,SweepEnd,t)),
         Form.Furrow or Form.Fangs or Form.Breath or Form.Surge or Form.Snowslide=>
             reach*InverseLerp(SweepStart,SweepEnd,t),
         Form.Undertide=>Lerp(reach,1.43f,InverseLerp(SweepStart,SweepEnd,t)),
@@ -177,7 +193,9 @@ internal partial struct HuntingArt
     // front. The caller applies the existing cover and dodge tests once.
     internal bool Contains(float previous,float t,Vector3 player)
     {
-        if(Signature)return Caught(previous,t,player);
+        // The Postmaster shares the same swept strips as the glass fangs.
+        // The other signatures strike at detached marks around the caster.
+        if(Signature && !Strips)return Caught(previous,t,player);
         var delta=player-at;
         delta.y=0;
         float d=delta.magnitude;
@@ -206,14 +224,15 @@ internal partial struct HuntingArt
             return angle>=Angle(previous)-half && angle<=Angle(t)+half ||
                 harder && -angle>=Angle(previous)-half && -angle<=Angle(t)+half;
         }
-        if(form is Form.Furrow or Form.Fangs or Form.Surge or Form.Snowslide)
+        if(Strips)
         {
             if(t<SweepStart || previous>SweepEnd)return false;
+            float low=Front(previous)-.48f,high=Front(t)+.48f;
             for(int j=0;j<Lanes;j++)
             {
                 Vector3 dir=Lane(j);
                 float along=Vector3.Dot(delta,dir);
-                if(along<Front(previous)-.48f || along>Front(t)+.48f)continue;
+                if(along<low || along>high)continue;
                 if(Abs(Vector3.Dot(delta,Vector3.Cross(Vector3.up,dir)))<=LaneWidth)return true;
             }
             return false;

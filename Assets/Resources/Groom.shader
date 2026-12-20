@@ -68,9 +68,10 @@ Shader "Wizarder/Groom"
        float nl=saturate(dot(n,l)*.66+.34)*shade;
        float bias=frac(i.dye.x);
        float beard=step(1,i.dye.x);
-       float3 base=lerp(float3(.012,.008,.008),float3(.096,.05,.029),beard);
+       float3 base=lerp(float3(.012,.008,.008),float3(.077,.038,.021),beard);
        base*=.5+2.31*bias*bias;
-       base=lerp(base,float3(.26,.209,.158),smoothstep(.77,.97,bias));
+       float ash=smoothstep(.758,.938,bias)*beard;
+       base=lerp(base,lerp(float3(.26,.209,.158),float3(.334,.259,.186),ash),smoothstep(.77,.97,bias));
        float tangent=dot(normalize(i.axis),h);
        float sheen=pow(saturate(1-tangent*tangent),38)*pow(saturate(dot(n,h)),3);
        float3 gloss=lerp(float3(.075,.081,.094),float3(.069,.048,.039),beard);
@@ -78,7 +79,7 @@ Shader "Wizarder/Groom"
        c+=gloss*sheen*(.26+bias)*shade;
        c+=float3(.024,.029,.038)*pow(1-saturate(dot(n,v)),3)*(.3+bias);
        float alpha=i.coverage.y*saturate(1-i.coverage.x*i.coverage.x);
-       alpha*=lerp(.817,.45,beard)*lerp(.42,1,smoothstep(0,.28,i.dye.y));
+       alpha*=lerp(.817,.649+.071*ash,beard)*lerp(.42,1,smoothstep(0,.28,i.dye.y));
        return float4(c*lerp(.63,1,smoothstep(0,.58,i.dye.y)),alpha);
    }
    ENDHLSL

@@ -322,6 +322,7 @@ public sealed partial class Courtyard : MonoBehaviour
         archive??=new Archive(GetComponent<Camera>(),skyRenderer,mage,props.hunt);
         if(archive.Open)
         {
+            if(motionStudy!=null)CloseMotionStudy();
             if(yardStudy && archive.ObjectOpen)ReviewAt(2,archive.ObjectIndex);
             if(yardStudy && archive.CreatureIndex>=0)ReviewAt(1,archive.CreatureIndex);
             archive.Leave();
@@ -402,6 +403,10 @@ public sealed partial class Courtyard : MonoBehaviour
         if(archive?.Open==true)
         {
             if(keys.escapeKey.wasPressedThisFrame || keys.f8Key.wasPressedThisFrame)ToggleArchive();
+            else if(motionStudy!=null)
+            {
+                if(!motionStudy.Input(keys,mouse,Point(mouse)-PageOffset))ToggleArchive();
+            }
             else if(testing || Cursor.lockState==CursorLockMode.Locked)archive.Browse(keys,mouse);
             else if(mouse.leftButton.wasPressedThisFrame)Cursor.lockState=CursorLockMode.Locked;
             return;
@@ -434,6 +439,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(keys.tabKey.wasPressedThisFrame){ToggleJournal();return;}
         if(keys.gKey.wasPressedThisFrame){SetPanel(Overlay.Studies);return;}
         if(!game.practice && keys.mKey.wasPressedThisFrame){SetPanel(Overlay.Chart);return;}
+        if(!game.practice && keys.lKey.wasPressedThisFrame){OpenFieldPlan();return;}
         if(keys.f1Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.667f;
         combat.Step(Time.deltaTime);
         if(keys.f2Key.wasPressedThisFrame) UniversalRenderPipeline.asset.renderScale=.8333f;
@@ -461,19 +467,29 @@ public sealed partial class Courtyard : MonoBehaviour
         var course=TravelDirection(move);
         if(keys.spaceKey.wasPressedThisFrame && combat.Evade(course==Vector3.zero?
            Quaternion.Euler(0,yaw,0)*Vector3.back:course))CancelHold();
-        MoveWizard(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
+        using(FieldAllocations.In(FieldAllocations.Area.Movement))
+            MoveWizard(combat.Move(course*(keys.leftShiftKey.isPressed?9f:3.9f)));
         if(Reviewing && (Player.y< -4 || AbsOutsideYard())){YardArrival();return;}
-        props.hunt.Tick(walker.transform.position,combat);
-        props.hunt.Witness.Tick(walker.transform.position,combat,Time.deltaTime);
-        graves.Tick(walker.transform.position,combat,Time.deltaTime);
+        using(FieldAllocations.In(FieldAllocations.Area.Hunt))
+        {
+            props.hunt.Tick(walker.transform.position,combat);
+            props.hunt.Witness.Tick(walker.transform.position,combat,Time.deltaTime);
+            graves.Tick(walker.transform.position,combat,Time.deltaTime);
+        }
         mage.Evade=combat.Dodge;
         mage.Flinch=combat.Wince;
-        AdvanceWizard(previous,Time.deltaTime,Time.unscaledDeltaTime);
-        PositionCamera();
-        combat.audio.Step(mage.Footfall,walker.transform.position,keys.leftShiftKey.isPressed,mage.FootContact);
+        using(FieldAllocations.In(FieldAllocations.Area.Motion))
+        {
+            AdvanceWizard(previous,Time.deltaTime,Time.unscaledDeltaTime);
+            PositionCamera();
+            combat.audio.Step(mage.Footfall,walker.transform.position,keys.leftShiftKey.isPressed,mage.FootContact);
+        }
         if(combat.Dead){CancelHold();Died();return;}
-        journal.Tick(walker.transform.position);
-        FieldTick();
+        using(FieldAllocations.In(FieldAllocations.Area.Field))
+        {
+            journal.Tick(walker.transform.position);
+            FieldTick();
+        }
         if(restoring)return;
         if(keys.eKey.wasPressedThisFrame)
         {
@@ -482,7 +498,8 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         if(game.practice && Ready && !blade.Busy)craft.Read(keys);
         var left=mouse.leftButton;
-        CastInput(left.wasPressedThisFrame && !wheel.Visible,left.isPressed,left.wasReleasedThisFrame);
+        using(FieldAllocations.In(FieldAllocations.Area.Controls))
+            CastInput(left.wasPressedThisFrame && !wheel.Visible,left.isPressed,left.wasReleasedThisFrame);
     }
 
     Pyre NewDisc()
@@ -498,6 +515,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(!Ready) return;
         if(Selected==Grimoire.Blade)
         {
+            using var swing=FieldAllocations.Cast(Selected);
             blade.Press(craft);LightSignal(Selected);return;
         }
         if(Selected==Grimoire.Moths)
@@ -562,6 +580,7 @@ public sealed partial class Courtyard : MonoBehaviour
         Grimoire.Hole=>0,Grimoire.Crush=>1,Grimoire.Crown=>2,Grimoire.Reverse=>3,Grimoire.Magma=>4,_=>-1};
     void InvokeArt(int kind,float power)
     {
+        using var cast=FieldAllocations.Cast(kind);
         Gesture();voices.Strike(kind);
         var ray=Aim();var feet=walker.transform.position;
         if(kind>=Grimoire.Lance)battle.Cast(kind,ray,Palm,power);
@@ -577,6 +596,7 @@ public sealed partial class Courtyard : MonoBehaviour
             if(Charge>=1 && gathering!=Grimoire.Funnel)InvokeArt(gathering,strength);
             gathering=-1;steering=false;return;
         }
+        using var cast=Charge>=1?FieldAllocations.Cast(Selected):default;
         if(Charge>=1)Gesture();
         if(quick>=0)elements.Release(Aim(),Palm);
         else if(fire) pyre.Release(Aim());
@@ -604,8 +624,15 @@ public sealed partial class Courtyard : MonoBehaviour
     void LateUpdate()
     {
         if(loading!=null || restoring || Paused || archive?.Open==true || journal.Open || playing && combat.Dead)return;
-        props.buildings.Tick();
-        props.TrackLanterns();
+        using var late=FieldAllocations.In(FieldAllocations.Area.Late);
+        using(FieldAllocations.In(FieldAllocations.Area.Buildings))
+        {
+            props.buildings.Tick();
+            props.TrackLanterns();
+            var flock=Reviewing?Rookery.StudyCouriers:Rookery.Couriers;
+            if(flock)flock.Step(Time.deltaTime,Player,combat.audio);
+        }
+        using var visuals=FieldAllocations.In(FieldAllocations.Area.Visuals);
         elements.Tick(Palm);
         if(gathering==Grimoire.Funnel && !steering && Charge>=1)
         {
@@ -618,7 +645,8 @@ public sealed partial class Courtyard : MonoBehaviour
         tempest.Tick(Wind(gathering),Charge,ray,feet,Palm);
         abyss.Tick(Depth(gathering),Charge,ray,feet,Palm);
         votive.Tick(gathering,Charge,ray,feet,Palm);
-        battle.Tick(gathering,Charge,ray,Palm);
+        using(FieldAllocations.In(FieldAllocations.Area.Battle))
+            battle.Tick(gathering,Charge,ray,Palm);
         blade.Tick(Palm,mage.Shaft,craft);
         float speed=1;
         recoil=elements.Kick+tempest.Kick+abyss.Kick+votive.Kick+blade.Kick+battle.Kick;
@@ -644,8 +672,10 @@ public sealed partial class Courtyard : MonoBehaviour
         }
         Shader.SetGlobalVector("_Ember",light);
         Shader.SetGlobalVector("_Bonfire",ring);
-        props.reactions.Tick();
-        Marches.ApplyCraters();
+        using(FieldAllocations.In(FieldAllocations.Area.Reactions))
+            props.reactions.Tick();
+        using(FieldAllocations.In(FieldAllocations.Area.Terrain))
+            Marches.ApplyCraters();
     }
     void OnDisable()
     {
@@ -679,8 +709,16 @@ public sealed partial class Courtyard : MonoBehaviour
         float w=Width,h=Height;
         if(loading!=null){DrawOpening(w,h);return;}
         if(journal.Open){journal.Draw(w,h);return;}
+        if(motionStudy!=null)
+        {
+            GUI.matrix*=Matrix4x4.Translate(PageOffset);
+            ui??=new InkUI();
+            motionStudy.Draw(ui);
+            return;
+        }
         if(archive?.Open==true){archive.Draw(w,h);return;}
-        DrawInterface(w,h);
+        using(Paused?default:FieldAllocations.In(FieldAllocations.Area.Hud))
+            DrawInterface(w,h);
         if(testing)painted++;
     }
 }

@@ -136,14 +136,16 @@ internal sealed partial class Structures
         obj.transform.SetPositionAndRotation(basePose.TransformPoint(center),basePose.rotation);
         obj.transform.localScale=basePose.localScale;
         obj.AddComponent<MeshFilter>().sharedMesh=shard;
-        obj.AddComponent<MeshRenderer>().sharedMaterial=bed.obj.GetComponent<MeshRenderer>().sharedMaterial;
+        var source=bed.obj.GetComponent<MeshRenderer>();
+        var surface=obj.AddComponent<MeshRenderer>();
+        surface.sharedMaterial=source.sharedMaterial;
+        owner.CarryWear(source,surface,shard.bounds,true);
         int capacity=BlockStrength(rock.bounds.size.y);
         var block=Register(obj,capacity,material:SpellLoad.Material.Rock);
         rock.replacement=block;
         block.wear=rock.wear-cost*units;
         detached.Add(block);
         Damage(block,at,direction,edge,fallen?capacity:units,force);
-        if(!block.Broken)owner.CarryWear(bed.obj,obj);
     }
 
     void RebuildBed(Section bed)

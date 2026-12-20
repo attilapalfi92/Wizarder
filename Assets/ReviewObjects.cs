@@ -132,6 +132,7 @@ internal sealed partial class ReviewObjects
                         pair.Value.above.Add(next);
                         supported.Add(next);
                     }
+            props.buildings.CopyBearings(map);
             // A bridge or viaduct on two different banks needs the missing
             // hillside under its high foot. Leave this off the turntable.
             if(assembly)foreach(var section in map.Values)
@@ -609,6 +610,13 @@ internal sealed partial class ReviewObjects
         var shelter=annex.Group(HighPass.Haven,-35,312,HighPass.CampSite,
             HighPass.TurnFromNorth+180,.54f,9,HighPass.RefugeParts);
         props.buildings.studyBell=SnowbellChime.Copy(shelter);
+        annex.Group(HighPass.Fleet,-18,312,HighPass.KeelPoint,0,.486f,12,HighPass.ShipParts);
+        annex.Group("Wind cutter",5,312,HighPass.Cutter,147,.803f,12,HighPass.ShipParts);
+        annex.Group("Stranded hull",27,312,HighPass.Wreck,-80,.81f,12,HighPass.ShipParts);
+        KiteAnnex(annex);
+        RookAnnex(annex);
+        Rookery.LiftExhibit(annex);
+        PostHouseSign(annex);
     }
 
     // One full panel from a two-sided screen, excluding any foundation

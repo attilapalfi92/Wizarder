@@ -6,7 +6,7 @@ internal sealed partial class Hunt
     // These optional victories follow the ten original regional guardians
     // in each journey's save mask. The Last Lens keeps its own quest flag.
     // Append new identities to preserve all older victories in both hunts.
-    internal const int Kiln=3, Barrow=4, Measures=5, LegacyCount=6;
+    internal const int Kiln=3, Barrow=4, Measures=5, Rook=6, LegacyCount=7;
     internal static int GuardianOf(int province)=>province==0?Kiln:province-1;
     internal readonly Mob[] Legacies=new Mob[LegacyCount];
     internal static int LegacyBit(int id)=>Hearthfires.Summit+id;
@@ -35,6 +35,8 @@ internal sealed partial class Hunt
         Summon(Kiln,Species.Mourner,LanternKilns.Boss,1.34f,9,"The Glassblower");
         Summon(Barrow,Species.Hart,HeartwoodBarrow.Boss,1.53f,19,"Stag of the Ninth Ring");
         Summon(Measures,Species.Warden,Cistern.Boss,1.4f,23,"The Weigher");
+        Summon(Rook,Species.Pilgrim,Rookery.Boss,1.16f,5,"The Postmaster");
+        FitQuill(Legacies[Rook]);
     }
 
     internal void RestoreVictories(Journey journey)

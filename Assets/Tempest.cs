@@ -24,6 +24,7 @@ internal sealed class Tempest
 
     readonly List<Shot> shots=new();
     readonly Collider[] nearby=new Collider[96];
+    readonly Debris.Shock shock=new();
     readonly HashSet<Rigidbody> bodies=new();
     readonly WorldAudio audio;
     readonly Breakables props;
@@ -113,9 +114,9 @@ internal sealed class Tempest
                 mob.drift=Vector3.ProjectOnPlane(s.dir,Vector3.up)*(6.7f*Sqrt(s.power)*mob.ControlFactor);
                 mob.Lift(2.4f);
             }
-            var loose=Physics.OverlapSphere(s.at,3.5f,World,Ignore);
+            shock.Gather(s.at,3.5f,World,Ignore);
             props.Burst(s.at,pulse,3.5f,new(Grimoire.Jet,SpellDamage.Halo*SpellDamage.JetScale,s.power));
-            Debris.Shock(loose,s.at,pulse*1.7f,3.5f);
+            shock.Apply(s.at,pulse*1.7f,3.5f);
             audio.Play(WorldAudio.Cue.StoneBlow,s.at,.65f,.7f);
             audio.Play(WorldAudio.Cue.WingAir,s.at,.81f,.9f);
         }
@@ -186,7 +187,8 @@ internal sealed class Tempest
             {
                 s.clapped=true;
                 props.hunt.Blast(s.at,s.dir,SpellDamage.EchoScale*s.power);
-                Debris.Shock(Physics.OverlapSphere(s.at,4,World,Ignore),s.at,s.dir,4);
+                shock.Gather(s.at,4,World,Ignore);
+                shock.Apply(s.at,s.dir,4);
                 props.Burst(s.at,s.dir,4,new(Grimoire.Echo,SpellDamage.Halo*SpellDamage.EchoScale,s.power));
                 audio.Play(WorldAudio.Cue.ChoirBell,s.at,.93f,.59f);
                 audio.Play(WorldAudio.Cue.StoneBlow,s.at,.74f,.78f);

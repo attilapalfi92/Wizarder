@@ -17,15 +17,17 @@ internal sealed partial class Marches
         internal void Deposit(float x,float z,float radius,float height,float yaw,bool sand,bool gravel=false)
         {
             if(x-radius<CoreWest || x+radius>CoreEast || z-radius<CoreSouth || z+radius>North)return;
-            if(Reserved(x,z,radius*1.26f) || RoadDistance(x,z)<(gravel?1.42f:3.7f+radius*1.43f))return;
+            float clearance=gravel?1.42f:3.7f+radius*1.43f;
+            if(Reserved(x,z,radius*1.26f,false) || PlantingRoad(x,z)<clearance)return;
             if(Abs(x+250)<14+radius && Abs(z+126)<20+radius || Abs(x-234)<11+radius && Abs(z+130)<12+radius ||
                 Abs(x-236)<13+radius && Abs(z+397)<16+radius || Abs(x+244)<14+radius && Abs(z+394)<16+radius)return;
             float y=Height(x,z);
-            if(y<Waterline-.09f)return;
-            Carve(x,y,z,radius,height,yaw,sand,gravel);
+            if((InVerge(x,z)?OriginalVerge(Relief.forestFloor,x,z):y)<Waterline-.09f)return;
+            bool omitted=Rookery.Reserve(x,z,radius*1.26f) || y<Waterline-.09f || RoadDistance(x,z)<clearance;
+            Carve(x,y,z,radius,height,yaw,sand,gravel,omitted);
         }
 
-        void Carve(float x,float y,float z,float radius,float height,float yaw,bool sand,bool gravel)
+        void Carve(float x,float y,float z,float radius,float height,float yaw,bool sand,bool gravel,bool omitted=false)
         {
             var at=new Vector3(x,y,z);
             float damp=Max(Fen(x,z),Blend(94,158,x)*Blend(-472,-346,z));
@@ -47,6 +49,9 @@ internal sealed partial class Marches
             }
             float light=Range(.76f,1.15f);
             float reach=sand?.57f+.16f*Sin(x):Range(.148f,.57f);
+            // Consume a candidate's own contour samples before culling.
+            // Distant beds still use exactly the same seeded sequence.
+            if(omitted)return;
             // Only broad, exposed blocks need fractured corners. Sharing the
             // vertices between courses leaves room for extra contour samples
             // without changing the size of the tile or its collision source.
@@ -176,7 +181,7 @@ internal sealed partial class Marches
             for(int k=0;k<(high?9:wood?3:5);k++)
             {
                 float x=u+value*TileSize,z=v+value*TileSize;
-                float road=RoadDistance(x,z);
+                float road=PlantingRoad(x,z);
                 if(road<2.17f)continue;
                 float height=Height(x,z);
                 float slope=Abs(Height(x,z-1)-height)+Abs(Height(x+1,z)-height);

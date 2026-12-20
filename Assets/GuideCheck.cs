@@ -16,13 +16,15 @@ public sealed partial class Courtyard
         var points=mesh.vertices;
         var paints=mesh.colors;
         var t=finger.obj.transform;
-        int count=0;
+        int count=0,wax=0;
         float row=-1;
         bool arch=false,towers=false;
         for(int i=0;i<uv.Length;i++)
         {
             if(paints[i].g>1.4f && paints[i].r<.4f && points[i].x<.64f)arch=true;
             if(paints[i].r>2 && points[i].x<.64f)towers=true;
+            if(paints[i].r>1.5f && paints[i].r<1.6f && paints[i].g<.1f && points[i].x<.64f)
+                wax|=points[i].z<0?1:2;
             if(uv[i].x<2 || i+3>=uv.Length)continue;
             var left=points[i];
             var right=points[i+3];
@@ -35,7 +37,7 @@ public sealed partial class Courtyard
                 Vector3.Dot(hit.normal,outwards)<.99f)return false;
             row=uv[i].y;count++;i+=3;
         }
-        return count==2 && arch==arm.bypass && towers==abbey;
+        return count==2 && arch==arm.bypass && towers==abbey && wax==(arm.label==Rookery.Title?3:0);
     }
 
     // Pan one rendered pixel across the inscription in quarter steps.
@@ -261,7 +263,9 @@ public sealed partial class Courtyard
                     34=>("Valley",282f),35=>("WestSwitch",29f),36=>("Alpine",-15f),
                     37=>("Recovery",19f),38=>("LastCanal",-17f),
                     39=>("Caravan",176f),40=>("Saddle",79f),
-                    41=>("FaultEast",162f),42=>("FaultWest",70f),_=>("Junction"+j,0f)};
+                    41=>("FaultEast",162f),42=>("FaultWest",70f),
+                    43=>("KiteWest",80f),44=>("KiteEast",138f),45=>("PostRoad",-15f),
+                    46=>("Firwood",31f),47=>("Rookery",-58f),_=>("Junction"+j,0f)};
                 var eye=Quaternion.Euler(0,-turn,0)*Vector3.forward*5.84f;
                 if(j==31)target-=up*.18f;
                 Photo(title,target+eye,target);
@@ -276,6 +280,14 @@ public sealed partial class Courtyard
                 }
                 if(j==32)Photo("RimApproach",OnPath(new(810,-672))+up*1.84f,target);
                 if(j==38)Photo("LastHearth",OnPath(Eastreach.Fires[4])+up*1.89f,target);
+                if(j==45)Photo("AmberHearth",Hearthfires.At(1)+up*1.81f,target);
+                if(j==46)Photo("FirwoodHearth",Hearthfires.At(3)+up*1.81f,target);
+                if(j==47)
+                {
+                    Check(at.x>6.4f && post.above.TrueForAll(s=>s.collider.bounds.min.x>3),
+                        "the turf fingerpost stays east of the opening cast");
+                    Photo("RookSpur",OnPath(Marches.Trails[0][2])+up*1.76f,target);
+                }
             }
         }
         Check(walks==arms,$"{walks} bearings walked both ways, {routeMetres:F0} m");
@@ -329,7 +341,7 @@ public sealed partial class Courtyard
     }
 
     // Enter through the same keyboard, filter and two mouse actions as
-    // a visitor. A hit on either emblem must leave its field original intact.
+    // a visitor. Hits on the emblems must leave their field originals intact.
     IEnumerator GuideDisplay(System.Action<bool,string> check)
     {
         StartJourney(TestSlot("guide"),false);
@@ -339,13 +351,14 @@ public sealed partial class Courtyard
         if(!Reviewing || exhibits==null)yield break;
         var world=props.buildings;
         var pieces=new List<Section>();
-        foreach(bool canal in new[]{true,false})
+        foreach(string title in new[]{"Surveyor's fingerpost",GuideCarver.Abbey,"Post house fingerpost"})
         {
-            string title=canal?"Surveyor's fingerpost":GuideCarver.Abbey;
+            bool letter=title=="Post house fingerpost",mounted=title!=GuideCarver.Abbey;
+            string emblem=mounted?GuideCarver.Finger+" / "+(letter?Rookery.Title:"Low Road"):GuideCarver.Abbey;
             yield return pilot.Tap(Key.F12);
             yield return pilot.Click(YardTab(2));
             yield return pilot.Click(searchBar);
-            yield return pilot.Text(canal?"fingerpost":title);
+            yield return pilot.Text(title);
             int id=ResultCount==1?ResultId(0):-1;
             bool found=id>=0 && exhibits.Name(id)==title;
             check(found,$"find {title} in the object directory");
@@ -361,16 +374,18 @@ public sealed partial class Courtyard
             {
                 if(!world.Resolve(piece.GetComponent<MeshCollider>(),out var part))continue;
                 if(piece.name==GuideCarver.Upright)shaft=part;
-                if(part.original.name==(canal?GuideCarver.Finger+" / Low Road":GuideCarver.Abbey))plaque=part;
+                if(part.original.name==emblem)plaque=part;
             }
-            check(plaque!=null && (!canal || shaft?.above.Count==3),"live fittings on "+title);
-            if(plaque==null || canal && shaft==null)yield break;
+            check(plaque!=null && (!mounted || shaft?.above.Count==3),"live fittings on "+title);
+            if(plaque==null || mounted && shaft==null)yield break;
+            if(letter)check(Abs(shaft.obj.transform.lossyScale.x-1)<.001f &&
+                shaft.above.TrueForAll(s=>s.collider.bounds.max.x< -3),"full-size post clear of the central aisle");
             var face=plaque.obj.transform;
-            Vector3 at=canal?shaft.obj.transform.position+Vector3.up*1.96f:face.TransformPoint(.18f,1.55f,0);
-            var eye=at-Quaternion.Euler(0,canal?-61:0,0)*face.forward*(canal?6.61f:3.89f);
+            Vector3 at=mounted?shaft.obj.transform.position+Vector3.up*1.96f:face.TransformPoint(.18f,1.55f,0);
+            var eye=at-Quaternion.Euler(0,letter?-31:mounted?-61:0,0)*face.forward*(mounted?6.61f:3.89f);
             transform.SetPositionAndRotation(eye,Quaternion.LookRotation(at-eye));
-            Capture(canal?"GuideYardCanal":"GuideYardAbbey",tick:false);
-            var start=face.TransformPoint(canal?new Vector3(.459f,0,-1.21f):new Vector3(-.555f,1.91f,-1.21f));
+            Capture(letter?"GuideYardLetter":mounted?"GuideYardCanal":"GuideYardAbbey",tick:false);
+            var start=face.TransformPoint(mounted?new Vector3(.459f,0,-1.21f):new Vector3(-.555f,1.91f,-1.21f));
             var ray=new Ray(start,face.forward);
             bool Strike(SpellLoad load)=>plaque.collider.Raycast(ray,out var hit,2) &&
                 props.Focus(plaque.collider,hit.point,ray.direction,load);
@@ -380,7 +395,7 @@ public sealed partial class Courtyard
             foreach(var part in world.Originals)
                 if(part.original==plaque.original && part.obj.transform.position.z<0 && part.damage==0 && part.wear==0)
                     original=true;
-            check(chip && sever && !exhibits.Intact(id) && original && (!canal ||
+            check(chip && sever && !exhibits.Intact(id) && original && (!mounted ||
                 !shaft.Broken && shaft.above.TrueForAll(arm=>arm==plaque || !arm.Broken)),
                 "a separate break at the emblem on "+title);
             pieces.Add(plaque);
@@ -389,8 +404,8 @@ public sealed partial class Courtyard
         yield return pilot.Tap(Key.F12);
         yield return pilot.Click(YardNavigation(1));
         while(restoring)yield return null;
-        check(pieces.Count==3 && pieces.TrueForAll(p=>p.obj.activeInHierarchy && !p.Broken && p.wear==0 &&
-            p.collider.sharedMesh==p.original),"both marked boards and the harp lamp reset from the yard");
+        check(pieces.Count==4 && pieces.TrueForAll(p=>p.obj.activeInHierarchy && !p.Broken && p.wear==0 &&
+            p.collider.sharedMesh==p.original),"three marked boards and the harp lamp reset from the yard");
         yield return pilot.Tap(Key.F9);
         check(!Reviewing && !game.practice,"return to the journey");
     }

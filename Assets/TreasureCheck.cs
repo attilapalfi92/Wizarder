@@ -80,7 +80,7 @@ public sealed partial class Courtyard
         for(int i=0;i<=3;i++)
         {
             int count=treasures.Tally(game,i,-1,out int total);
-            Check(count==total && count==(i==0?1:i==1?5:6),$"regional tally {i}: {count}/{total}");
+            Check(count==total && count==(i==0?3:i==1?5:i==2?6:8),$"regional tally {i}: {count}/{total}");
         }
         Check(game.finds==HiddenTreasures.Mask && !new Journey{finds=1<<HiddenTreasures.Count}.Valid(),
             "the save accepts exactly the known chambers");

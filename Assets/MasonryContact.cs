@@ -231,11 +231,11 @@ internal sealed partial class Structures
         return true;
     }
 
-    Facets Geometry(MeshCollider shape)
+    Facets Geometry(MeshCollider shape)=>Geometry(shape.sharedMesh,shape.transform.localToWorldMatrix);
+
+    Facets Geometry(Mesh mesh,Matrix4x4 matrix)
     {
-        var mesh=shape.sharedMesh;
         if(!mesh || !mesh.isReadable)return null;
-        var matrix=shape.transform.localToWorldMatrix;
         Facets facets=null;
         bool large=mesh.vertexCount>MaxOrdinary;
         int first=large?RegularSlots:0;

@@ -157,6 +157,8 @@ internal sealed partial class Marches
         Understory(glass);
         var kilns=new GameObject("The Lantern Kilns").transform;
         foreach(var part in LanternKilns.Populate(props,kilns))yield return part;
+        var house=new GameObject(Rookery.Title).transform;
+        foreach(var part in Rookery.Populate(props,house))yield return part;
         var west=new GameObject("Westreach").transform;
         foreach(var part in Westreach.Populate(props,west))yield return part;
         var abbey=new GameObject("The Hanging Abbey").transform;
@@ -381,6 +383,19 @@ internal sealed partial class Marches
             float r=4+i*.71f,a=x+r*Cos(2.4f*i),b=z+r*Sin(2.4f*i);
             if(RoadDistance(a,b)<3.4f || Reserved(a,b,1.5f))continue;
             x=a;z=b;return;
+        }
+        // A long hall can occupy every point on the original spiral.
+        // Carry the object onto its outer bank without changing the random
+        // stream for the trees, herbs or crags further into the downs.
+        if(Rookery.Reserve(x,z,1.5f))
+        {
+            float front=-48-8*Abs(Sin(x+z));
+            for(int i=0;i<16;i++)
+            {
+                float a=x+(i%2==0?1:-1)*i*1.74f;
+                if(Reserved(a,front,2.5f) || RoadDistance(a,front)<4.2f)continue;
+                x=a;z=front;return;
+            }
         }
     }
 

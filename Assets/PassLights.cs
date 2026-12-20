@@ -22,6 +22,9 @@ public sealed partial class Courtyard
         if(building!=null)return building.floors[game.pinFloor-1].room;
         int tower=SignalAt(new(game.pinX,game.pinZ),6);
         if(tower>=0)return SignalName(tower);
+        if(TrackedAt(KiteStair.Map))return ChartCrossing(3).Missing==0?KiteStair.Title:"Kite Stair  ·  Vault";
+        if(TrackedAt(KiteStair.Low[3]))return "Kite Stair  ·  West fork";
+        if(TrackedAt(KiteStair.Low[^3]))return "Kite Stair  ·  East fork";
         foreach(var provinceSites in excursions)
             foreach(var site in provinceSites)
                 if((site.point-new Vector2(game.pinX,game.pinZ)).sqrMagnitude<16)return site.name;

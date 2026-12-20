@@ -49,7 +49,9 @@ internal sealed partial class Structures
         t.localScale=start.localScale;
         piece.AddComponent<MeshFilter>().sharedMesh=s.filter.sharedMesh;
         var renderer=piece.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial=source.GetComponent<MeshRenderer>().sharedMaterial;
+        var wood=source.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial=wood.sharedMaterial;
+        owner.CarryWear(wood,renderer,s.filter.sharedMesh.bounds);
         foreach(Transform child in start)
             if(child.TryGetComponent<MeshRenderer>(out _))Object.Instantiate(child.gameObject,t,false);
 

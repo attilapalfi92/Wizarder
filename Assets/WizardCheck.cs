@@ -10,6 +10,7 @@ internal sealed partial class Wizard
     internal float GripAngle=>Acos(Clamp01(Abs(Vector3.Dot(wrists[1].forward,Shaft))))*Rad2Deg;
     internal float CuffSpace=>Vector3.Cross(elbows[1].TransformPoint(Vector3.down*.239f)-Grip,Shaft).magnitude;
     internal Vector3 BackFoot=>shoes[0].position;
+    internal Vector3 OtherFoot=>shoes[1].position;
     internal float AnkleSpacing=>Vector3.Dot(shoes[1].position-shoes[0].position,root.right);
     internal bool Counter=>counterStroke;
     internal float ConductWeight=>previousStroke.weight;

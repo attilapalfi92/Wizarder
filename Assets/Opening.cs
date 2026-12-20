@@ -25,6 +25,7 @@ public sealed partial class Courtyard
     void DrawOpening(float w,float h)
     {
         ui??=new InkUI();
+        ui.PrepareFieldText();
         float x=w*.5f,y=h*.575f;
         Box(0,0,w,h,A(Void,.23f));
         Image(new(-w*.18f,y-h*.24f,w*1.36f,h*.99f),ui.pen.band,A(Void,.85f));

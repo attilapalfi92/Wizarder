@@ -113,14 +113,14 @@ internal sealed class Elements
         if(s.kind==0)
         {
             hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir,1.85f);
-            props.reactions.Touch(Grimoire.Rime,s.at+s.normal*.06f,s.power,hunt.Owner(target));
+            props.reactions.Touch(Grimoire.Rime,s.at+s.normal*.06f,s.power,hunt.Owner(target),surface:target,normal:s.normal);
             s.source.PlayOneShot(shatter,.86f);
             return;
         }
         var primary=hunt.Owner(target);
         bool direct=hunt.Hit(target,RoundToInt(s.power*spec.damage),s.dir);
         int stroke=props.reactions.Stroke();
-        props.reactions.Touch(Grimoire.Sky,s.at+s.normal*.06f,s.power,primary,cast:stroke);
+        props.reactions.Touch(Grimoire.Sky,s.at+s.normal*.06f,s.power,primary,cast:stroke,surface:target,normal:s.normal);
         if(!direct)return;
         Hunt.Mob previous=null;
         int n=Physics.OverlapSphereNonAlloc(s.at,8,nearby,1<<12);

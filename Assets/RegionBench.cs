@@ -41,6 +41,8 @@ public sealed partial class Courtyard
         Debug.Log($"Regions on {SystemInfo.graphicsDeviceName}, 1920x1200 offscreen, scale {scale:F3}, {samples} groups of {batch} frames per site");
         foreach(var scene in new (string name,Vector2 place,float bearing,float tilt)[]{
             ("Court",new(0,-5),180,2),("Graves",new(-23,-75),173,4),
+            ("Rookery",new(23,-32),91,-12),("Vault",new(70,-27),90,-4),
+            ("Registry",new(92,-30),91,-8),
             ("Fen",new(-174,-86),198,8),("Kilns",new(-194,-59),254,-4),
             ("Hartwood",Westreach.Fires[0],202,6),("Barrow",new(-720,-409),194,-11),
             ("Abbey",Westreach.Gate+Vector2.up*25,180,-14),

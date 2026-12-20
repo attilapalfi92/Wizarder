@@ -58,7 +58,7 @@ public sealed partial class Courtyard
     bool ReachedFloor()
     {
         var building=PinBuilding();
-        return building==null || building.Floor(Player.y)+1==game.pinFloor;
+        return building==null || building.Floor(Player.y)+1==game.pinFloor && PinStanding(building);
     }
     int HereDeck(DungeonSurvey.Building site)=>site.Inside(Player)?site.Floor(Player.y):-1;
     // Only solid architecture and the excavated crypt floor can carry
@@ -87,12 +87,18 @@ public sealed partial class Courtyard
         if(planOpen)return survey.site;
         if(province>0 && chartGuard>=0 && LandmarkPlan(province,chartGuard) is { } chosen)return chosen;
         if(viewedPlan!=null && viewedPlan.province==province)return viewedPlan;
-        foreach(var s in plans)
-            if(s.province==province && s.Inside(Player))return s;
         if(PinBuilding() is { } pinned && pinned.province==province)return pinned;
         foreach(var s in plans)
             if(s.province==province && TrackedAt(s.Entrance))return s;
-        return plans[province];
+        var here=new Vector2(Player.x,Player.z);
+        var nearest=plans[province];
+        foreach(var s in plans)
+        {
+            if(s.province!=province)continue;
+            if(s.Inside(Player))return s;
+            if((s.Entrance-here).sqrMagnitude<(nearest.Entrance-here).sqrMagnitude)nearest=s;
+        }
+        return nearest;
     }
     int PlanCount()
     {
@@ -109,7 +115,7 @@ public sealed partial class Courtyard
     {
         var site=target??CurrentPlan();
         if(level<0)level=HereDeck(site);
-        if(level<0)level=site.ground;
+        if(level<0)level=site.Arrival;
         planOpen=true;mapHeld=false;
         viewedPlan=site;
         if(worldPage)for(int i=0;i<approaches.Length;i++)
@@ -120,22 +126,14 @@ public sealed partial class Courtyard
         survey??=new DungeonSurvey();
         survey.Draw(site,level,props.buildings);
         stairwells.Clear();
-        void Add(Vector3 foot,Vector3 end)
+        SurveyStairs(site);
+        foreach(var step in flights)
         {
-            if(site.Floor(foot.y)!=level)return;
-            int destination=site.Floor(end.y);
-            if(destination==level)return;
+            if(step.from!=level)continue;
+            bool known=false;
             foreach(var entry in stairwells)
-                if(entry.to==destination && (entry.at-foot).sqrMagnitude<10)return;
-            bool open=PassageIntact(foot,end);
-            stairwells.Add((foot,destination,open));
-        }
-        // Each change of level comes from a controller-tested passage.
-        foreach(var route in site.paths)
-        for(int i=1;i<route.Length;i++)
-        {
-            if(Abs(route[i-1].y-route[i].y)<3)continue;
-            Add(route[i-1],route[i]);Add(route[i],route[i-1]);
+                if(entry.to==step.to && (entry.at-step.a).sqrMagnitude<10){known=true;break;}
+            if(!known)stairwells.Add((step.a,step.to,step.open));
         }
         if(testing)Debug.Log($"Plan {site.title} floor {level}, {stairwells.Count} stairs, {survey.sections} parts, {survey.triangles} triangles, {timer.ElapsedMilliseconds} ms");
     }
@@ -242,6 +240,59 @@ public sealed partial class Courtyard
         for(int i=0;i<3;i++)Box(centre.x-3-i,centre.y-dir*(i*2+1),6+i*2,1,c);
     }
 
+    // A forced shutter lifts an intact seal up beside the south jamb.
+    // It can still drop the bridge there. A pair of severed cables can
+    // also lower the bridge independently, leaving the postern locked.
+    static bool ShowPostSeal(RookLift lift)=>lift && !lift.InMotion && !lift.Seal.Broken &&
+        (!lift.LowerOpen || !lift.UpperOpen && !lift.UpperBroken);
+
+    string PostRoadClue(int deck,string clue)
+    {
+        var lift=Rookery.Drawbridge;
+        if(!lift)return clue;
+        if(lift.InMotion)return "Close the map to let the counterweights settle. Reopen it to check the crossing.";
+        if(deck==0)
+        {
+            if(ShowPostSeal(lift))
+            {
+                var at=OnPlan(Rookery.SealPoint);
+                Box(at.x-11,at.y-8,22,16,Void);
+                Box(at.x-9,at.y-6,18,12,Paper);
+                Line(at+new Vector2(-9,-6),at,Void,1.7f);
+                Line(at+new Vector2(9,-6),at,Void,1.7f);
+                ui.Disc(at,7,Rust);
+                if(lift.LowerOpen)return "The postern is open. Aim high at the wax seal on the south jamb to lower the gallery bridge.";
+            }
+            if(lift.LowerOpen)return "The postern is open. Follow the southern passage to the court or take the aisle to the north.";
+            return "Strike the wax seal on the southern postern or take the north aisle to the Postmaster.";
+        }
+        if(lift.UpperBroken)
+        {
+            StairIcon(OnPlan(Rookery.HighPoint),false,false);
+            return "The southern bridge has fallen. Descend to Dead letters and follow the northern aisle.";
+        }
+        if(lift.UpperOpen)
+        {
+            if(survey.CarrierWalk)return survey.Wicket?
+                "Cross the bridge. Break the gilt wicket in the north rail to reach the roof, or take the steps down to the court.":
+                "The wicket is open. Cross the timber walk to the roof or descend to the Postmaster’s court.";
+            return "Cross the lowered bridge in the south and descend to the court. The east ramp leads to Firwood.";
+        }
+        if(lift.LowerOpen)return "The bridge is raised. From the lower passage, strike the wax seal high on the south jamb.";
+        return clue;
+    }
+
+    void PostGateLabel(Vector3 gate,string text,bool west)
+    {
+        var p=OnPlan(gate);
+        float y=OnPlan(Rookery.P(83,-13)).y;
+        float x=west?land.x+10:land.xMax-115;
+        ui.Type(x,y-32,105,text,15,Paper,MiddleCenter,true,true);
+        Box(x+4,y-5,97,1,A(Copper,.75f));
+        Diamond(new(p.x,y-5),6,Gold);
+        Line(new(p.x,y+1),new(p.x,y+22),A(Gold,.72f),1.4f);
+    }
+
     void DrawPlan()
     {
         var site=survey.site;
@@ -255,14 +306,24 @@ public sealed partial class Courtyard
         ui.Type(51,648,104,rule+" m",14,Paper,shadow:true);
         Box(52,673,rule*land.width/site.span,2,Paper);
         int hover=StairAt(ui.pointer);
+        var clue=site.floors[deck].clue;
+        if(legacy==Hunt.Rook)clue=PostRoadClue(deck,clue);
         if(deck==site.ground)
         {
             var guardian=props.hunt.Legacies[legacy];
             bool won=game.Victory(Hunt.LegacyBit(legacy));
             var at=OnPlan(guardian.home);
             ui.Badge(at,29,won?Insignia.Key:Insignia.Skull,won?Glow:Rust);
+        }
+        if(deck==site.Arrival)
+        {
             var entry=OnPlan(site.paths[0][0]);
-            ui.Type(Clamp(entry.x-66,land.x,land.xMax-132),entry.y-30,132,"Entrance",15,Paper,MiddleCenter,true,true);
+            if(legacy==Hunt.Rook)
+            {
+                PostGateLabel(Rookery.Gate,"Entrance",true);
+                PostGateLabel(Rookery.EastGate[^1],"To Firwood",false);
+            }
+            else ui.Type(Clamp(entry.x-66,land.x,land.xMax-132),entry.y-30,132,"Entrance",15,Paper,MiddleCenter,true,true);
             Diamond(entry,10,Gold);Diamond(entry,5,Void);
         }
         for(int i=0;i<stairwells.Count;i++)
@@ -320,7 +381,7 @@ public sealed partial class Courtyard
             if(here==i)ui.Type(r.xMax-105,r.y+7,80,"You",15,Glow,MiddleRight);
             if(pinned && game.pinFloor==i+1)Diamond(new(r.xMax-12,r.center.y),7,lost?Rust:Gold);
         }
-        ui.Say(new(661,398,488,73),site.floors[deck].clue,16,Paper,MiddleLeft,false,true);
+        ui.Say(new(661,398,488,73),clue,16,Paper,MiddleLeft,false,true);
         Box(657,483,491,1,A(Copper,.48f));
         StairIcon(new(673,508),true);ui.Type(694,496,76,"Climb",15,Paper);
         StairIcon(new(803,508),false);ui.Type(824,496,93,"Descend",15,Paper);

@@ -103,6 +103,7 @@ internal sealed partial class Archive
     {
         var m=Subject;
         if(m.regalia)m.regalia.enabled=false;
+        if(m.quill)m.quill.enabled=false;
         m.regalia=null;
         m.Title=m.data.Title;m.Level=1;m.Elite=false;
         m.Legacy=m.outfit=-1;
@@ -118,7 +119,7 @@ internal sealed partial class Archive
             {
                 // The ornament has the same mesh and material as the field
                 // kit, with an independent socket and renderer state.
-                copy=m.species is CreatureArt.Species.Pilgrim or CreatureArt.Species.Husk?
+                copy=!item.elite && m.species is CreatureArt.Species.Pilgrim or CreatureArt.Species.Husk?
                     CreatureArt.Equipment(m,item.kit):
                     Object.Instantiate(item.kit,m.root.Find(item.kit.transform.parent.name),false);
                 copy.gameObject.layer=copy.transform.parent.gameObject.layer;
@@ -131,6 +132,7 @@ internal sealed partial class Archive
             m.outfit=System.Array.IndexOf(Hunt.PatrolNames,m.Title);
             for(int i=0;i<hunt.Legacies.Length;i++)
                 if(hunt.Legacies[i]?.regalia==item.kit)m.Legacy=i;
+            if(m.Legacy==Hunt.Rook)Hunt.FitQuill(m,hunt.Legacies[Hunt.Rook].quill);
         }
         caption.text=m.Title;
         string number=CreatureIndex<0?(index+1).ToString("D2"):
@@ -239,6 +241,7 @@ internal sealed partial class Archive
             if(species==CreatureArt.Species.Scourge){center=1.51f;span=4.66f;}
             if(m.outfit==1)span*=1.09f;
             if(species==CreatureArt.Species.Pilgrim){center=.956f;span=2.52f;}
+            if(m.Legacy==Hunt.Rook){center=1.017f;span=2.67f;}
             if(species==CreatureArt.Species.Husk){center=.92f;span=2.38f;}
             if(species==CreatureArt.Species.Mire){center=1.05f;span=3.42f;}
             if(species==CreatureArt.Species.Forester){center=1.69f;span=4.39f;}
@@ -307,6 +310,7 @@ internal sealed partial class Archive
                 Hunt.Barrow=>"Roots rise in rings, beginning at the marked centre. Stand on the unbroken ground between the rows of shoots.",
                 Hunt.Measures=>"Leave the crossbar before it strikes. Keep between the two pans as they fall, one after the other.",
                 Hunt.Kiln=>"A drop of molten glass shatters into glowing spokes. Step between them before the shards race outwards.",
+                Hunt.Rook=>"Wait for the ink to settle. Step between the lines before the feathers fly. At close range, roll past his cleaver.",
                 _=>notes[index]};
         Text(top+109,16,grey,detail,100);
         void Timing(float row,string title,float phase,bool releasing)

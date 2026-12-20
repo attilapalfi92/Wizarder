@@ -330,6 +330,40 @@ Shader "Wizarder/Downs"
            float3 torn=soil*float3(1.17,.89,.67)+float3(.026,.018,.011);
            torn+=base*lerp(.073,.31,basin)*(.61+.54*chips);
            clearing=smoothstep(.117,.596,scar+.281*(grit-.27)+.109*(grain-.5));
+           [branch] if(scar<.82)
+           {
+               // The ground survey conservatively clears one extra texel
+               // around displaced roots. Feather that staircase through the
+               // existing turf detail, without moving roots or the burn.
+               float2 scatter=clamp(detail*.89+float2(chips-grain-.17,grit-.23),-1,1);
+               float3 p=i.p+float3(scatter.x,0,scatter.y)*.38;
+               float3 a=float3(.609,0,.184),b=float3(-.184,0,.609);
+               float4 belt=float4(GroundScar(p+a),GroundScar(p-a),GroundScar(p+b),GroundScar(p-b));
+               float density=dot(saturate(belt*1.527),float4(.25,.25,.25,.25));
+               float fringe=saturate(1.91*(1-density));
+               float soilEdge=lerp(scar,.65*density,.69*fringe);
+               soilEdge+=fringe*(.21*(chips-.59)+.38*(grit-.31)+.21*(grain-.4));
+               float coverage=smoothstep(.089,.639,soilEdge)*smoothstep(.013,.19,scar);
+               clearing=lerp(clearing,coverage,smoothstep(.05,.33,density));
+
+               // Light subsoil and small angular gravel on the slumped
+               // shoulder. Use a tilted projection to avoid stretching
+               // the stones into upright bars on the side of a steep cut.
+               float cut=smoothstep(.008,.115,slope)*(1-smoothstep(.71,.82,scar));
+               [branch] if(cut>.005)
+               {
+                   float2 gravelUV=(strike.xz+float2(-.24,.64)*strike.y)*31.7;
+                   float2 u=(du.xz+float2(-.24,.64)*du.y)*31.7;
+                   float2 v=(dv.xz+float2(-.24,.64)*dv.y)*31.7;
+                   float flakes=_Rock_diff.SampleGrad(sampler_TrilinearRepeat,gravelUV,u,v).r;
+                   float2 facets=_Rock_nor_gl.SampleGrad(sampler_TrilinearRepeat,gravelUV,u,v).rg*2-1;
+                   float pale=smoothstep(.14,.93,16.4*flakes+.23*grain+.19*grit);
+                   float3 dust=lerp(float3(.019,.012,.009),float3(.118,.091,.068),pale);
+                   dust=lerp(dust,dust*float3(.83,.97,1.15),high);
+                   torn=lerp(torn,torn*(.76+.49*pale)+dust*(.47+.67*grit),cut);
+                   n=normalize(n+float3(facets.x,0,facets.y)*(.57*cut*clearing));
+               }
+           }
            [branch] if(scar>.82)
            {
                float chipsOfAsh=_Lichen.SampleGrad(sampler_TrilinearRepeat,

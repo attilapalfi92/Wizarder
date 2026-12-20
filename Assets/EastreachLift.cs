@@ -16,7 +16,9 @@ internal static partial class Eastreach
         =>new Vector3(Landmarks[2].x,siteLevel[2],Landmarks[2].y)+Quaternion.Euler(0,-58,0)*new Vector3(x,y,z);
     internal static Vector3 LiftPrize=>LiftPoint(4.33f,LiftFloor,15.92f);
     internal static Vector3 LiftApproach=>LiftPoint(4.33f,LiftFloor,10.52f);
-    internal static Vector3 LiftWatch=>LiftPoint(0,LiftFloor+NoriaDrive.Pitch*(10.88f-LiftZ),10.88f);
+    // The scarab's full breadth belongs in the open crossing. Keeping
+    // it centred also leaves room to turn towards either approach.
+    internal static Vector3 LiftWatch=>LiftPoint(0,LiftFloor,LiftZ);
 
     sealed partial class Builder
     {
@@ -72,7 +74,19 @@ internal static partial class Eastreach
             }
             var foot=new Vector3(LiftX,0,-8.60f);
             Run(lower,foot,F,0,28);
-            Pillar(lower,LiftX,14*LiftRise,foot.z+14*StepRun);
+            // The centre pier carries a slope. A flat capital at this
+            // height pokes through tread eleven at its downhill edge.
+            float mid=14*LiftRise;
+            float centreZ=foot.z+14*StepRun;
+            Pillar(lower,LiftX,mid-1.08f,centreZ);
+            var joint=new Vector3(LiftX,mid,centreZ);
+            var along=F*(3.61f*StepRun);
+            var edgeRise=U*(3.61f*LiftRise);
+            var bottom=joint-U*1.52f;
+            var head=joint-U*.343f;
+            Prism(lower,new[]{bottom-along,bottom+along,head+along+edgeRise,head-along-edgeRise},R*2.24f,Brick);
+            Prism(lower,new[]{head-along-edgeRise-U*.21f,head+along+edgeRise-U*.21f,
+                head+along+edgeRise,head-along-edgeRise},R*2.54f,Ochre);
             Pillar(lower,LiftX,28*LiftRise,2.738f);
             lower.Block(new(LiftX,28*LiftRise-.241f,2.738f),new(2*half,.482f,2.74f),Clay);
             for(int s=-1;s<=1;s+=2)
@@ -114,15 +128,30 @@ internal static partial class Eastreach
             balcony.Block(new(4.08f,-.074f,13.37f),new(5.669f,.148f,8.692f),Bone);
             for(int s=-1;s<=1;s+=2)
             {
-                float z=s<0?8.08f:15.04f;
-                var anchor=new Vector3(.56f,-6.31f,z);
-                var shoulder=new Vector3(6.39f,-.85f,z+1.432f);
-                balcony.Rib(anchor,shoulder,.492f,.311f,Timber,8);
-                balcony.Rib(anchor+U*2.64f,shoulder-R*2.87f,.247f,.195f,Copper,7);
-                balcony.Rib(new(.23f,-.84f,shoulder.z),shoulder,.463f,.37f,Ochre,8);
-                var side=new Vector3(4.06f,.349f,s<0?9.18f:17.56f);
+                float z=s<0?9.18f:17.56f;
+                var side=new Vector3(4.06f,.349f,z);
                 balcony.Block(side,new(5.52f,.698f,.31f),Clay);
                 balcony.Block(side+U*.362f,new(5.61f,.127f,.368f),Turquoise);
+                // Hang both outboard corners from the flume's edge girder.
+                // A stay braced against a pier catches its own shaft and
+                // levers the balcony off as the footing starts to fall.
+                var eye=new Vector3(1.63f,2.23f,z);
+                var post=new Vector3(6.56f,.73f,z);
+                balcony.Block(new(3.954f,-.859f,z),new(5.642f,.377f,.409f),Timber,.852f);
+                balcony.Block(eye-U*1.36f,new(.537f,3.625f,.51f),Ochre,.727f);
+                balcony.Block(post-U*.797f,new(.494f,1.933f,.433f),Copper,.874f);
+                for(int faceSide=-1;faceSide<=1;faceSide+=2)
+                {
+                    var shim=F*(faceSide*.177f);
+                    balcony.Rib(eye+shim,post+shim,.086f,.068f,Copper,7);
+                    balcony.Rib(eye+shim,post-3.36f*R+shim,.143f,.102f,Timber,7);
+                }
+                foreach(var end in new[]{eye,post})
+                {
+                    balcony.Rib(end-F*.301f,end+F*.301f,.193f,.193f,Lapis,10);
+                    balcony.Rib(end-F*.343f,end+F*.343f,.118f,.118f,Brass,8);
+                }
+                balcony.Block(eye+U*.353f,new(.63f,.17f,.601f),Turquoise,.761f);
             }
             balcony.Rib(new(6.59f,-.69f,9.03f),new(6.59f,-.69f,17.63f),.178f,.149f,Timber);
             balcony.Block(new(6.764f,.321f,11.419f),new(.281f,.642f,4.47f),Ochre);
@@ -150,6 +179,35 @@ internal static partial class Eastreach
             }
             var crown=new Vector3(4.33f,3.074f,15.723f);
             shrine.Block(crown+F*1.673f-U*1.594f,new(4.257f,3.19f,.416f),Brick);
+            // The family of notches repeats the wheel's thirty-six cups.
+            // All of the inlay belongs to the back wall, including the
+            // brass high-water marks, so a breach takes the gauge with it.
+            var dial=new Vector3(4.33f,1.49f,17.157f);
+            Ring(shrine,dial,.727f,.231f,.104f,Lapis,36);
+            Ring(shrine,dial-F*.055f,.759f,.067f,.048f,Turquoise,36);
+            for(int i=0;i<36;i++)
+            {
+                var mark=Dial(Tau*(i+.5f)/36);
+                bool longMark=i%3==0;
+                var pivot=dial-F*.059f;
+                shrine.Rib(pivot+mark*(longMark?.664f:.809f),pivot+mark*.944f,
+                    longMark?.029f:.014f,.013f,longMark?Bone:Brass,4);
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                var scale=dial+R*(s*1.396f);
+                shrine.Block(scale,new(.396f,2.78f,.105f),Lapis);
+                shrine.Block(scale-F*.057f,new(.103f,2.796f,.071f),s<0?Turquoise:Copper);
+                for(int i=-8;i<=8;i++)
+                {
+                    bool full=i%4==0;
+                    var mark=scale+U*(i*.149f)-R*(s*(full?.038f:.119f))-F*.086f;
+                    shrine.Block(mark,new(full?.44f:.186f,full?.048f:.027f,.04f),full?Bone:Brass);
+                }
+                var sill=dial+R*(s*1.884f)-F*1.422f-U*1.318f;
+                shrine.Block(sill,new(.147f,.303f,3.233f),Turquoise);
+                shrine.Block(sill+U*.152f,new(.17f,.044f,3.246f),Brass);
+            }
             shrine.Block(crown-F*1.57f-U*.21f,new(4.428f,.543f,.738f),Bone);
             shrine.Block(crown,new(4.832f,.361f,4.153f),Turquoise,1.087f);
             shrine.Block(crown+U*.235f,new(5.318f,.15f,4.61f),Brass);

@@ -5,18 +5,20 @@ using static UnityEngine.Mathf;
 
 // One reusable draw for all luminous filaments, one depth-writing draw for ice.
 // World-space vertices let old casts fade independently of the camera and caster.
-internal sealed class SpellMesh
+internal sealed partial class SpellMesh
 {
     readonly Mesh mesh=new Mesh();
     readonly MeshRenderer renderer;
-    readonly List<Vector3> points=new(4096),uv=new(4096);
-    readonly List<Color> colors=new(4096);
-    readonly List<int> indices=new(6144);
+    readonly List<Vector3> points,uv;
+    readonly List<Color> colors;
+    readonly List<int> indices;
     readonly Transform eye;
 
-    public SpellMesh(string shader,Transform eye,bool softStrike=false)
+    public SpellMesh(string shader,Transform eye,bool softStrike=false,int vertices=4096,int triangles=2048)
     {
         this.eye=eye;
+        points=new(vertices);uv=new(vertices);colors=new(vertices);
+        indices=new(triangles*3);
         var o=new GameObject(shader);
         mesh.name=shader;
         // Several full-range wakes can coexist during rapid casts.
@@ -46,6 +48,17 @@ internal sealed class SpellMesh
     void Vertex(Vector3 p,Vector3 tex,Color color)
     {
         points.Add(p);uv.Add(tex);colors.Add(color);
+    }
+    // A complete row includes both UV seam vertices. Join it to the
+    // preceding row using the same diagonal and winding as Patch.
+    internal void GridVertex(Vector3 p,float u,float v,int mode,Color color,int stride)
+    {
+        int d=points.Count;
+        Vertex(p,new(u,v,mode),color);
+        if(u==0 || v==0)return;
+        int a=d-stride-1;
+        indices.Add(a);indices.Add(a+1);indices.Add(d-1);
+        indices.Add(a+1);indices.Add(d);indices.Add(d-1);
     }
     void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,float mode)
     {

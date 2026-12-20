@@ -47,12 +47,22 @@ const sets={
     ['Interface/YardObjects','Architectural collection','Click to visit an object. Page Up and Page Down take you to its neighbours.'],
     ['Interface/YardLantern','The lantern','The turntable preserves an intact version after destruction.'],
     ['Interface/YardWest','The western signal','A scaled assembly of supporting arches, chamber and beacon.'],
+    ['Interface/YardRook','The Rookery','A pair of towers guards the western approach to the post house.'],
+    ['Interface/YardLetters','Dead letters','Rotate the vault to look into its aisles.'],
+    ['Interface/YardAviary','Aviary walk','Find the pair of posts carrying the elevated walk.'],
+    ['LiftYard','Courier drawbridge','Strike the wax seal to watch the counterweights drop and the doors part.'],
+    ['Interface/YardCatwalk','Carrier walk','The narrow timber crossing joins the aviary gallery to the vault roof.'],
+    ['Interface/YardCote','The pigeon loft','Look for the feather on the little door.'],
+    ['Interface/YardRegistry','Post court','The circular arcade surrounds the Postmaster.'],
     ['Interface/YardNight','After dark','Toggle the light in the developer panel. R restores the collection.']
   ],
   Journey:[
     ['Interface/Opening','The Marches of Orra','Four sigils beneath the northern sky. The game opens in the High Court.'],
     ['Interface/Beginning','At the gate','Aurel knows one spell. Aim at the Bone pilgrim and click to launch Springbolt.'],
     ['Interface/First','A second school','Collect the floats with E. Fight along the south road for the first point.'],
+    ['Interface/ReadyToMeditate','A point to earn','XP carries over between fights. Find steady ground out of reach of your enemies.'],
+    ['Interface/Meditation','Meditation','Press X to sit. Once the wizard is settled, you gain levels and the ordinary enemies return.'],
+    ['Interface/SeatedStudies','Study at rest','Use G while seated. You can save points for more expensive spells. Press X to stand.'],
     ['Interface/Studies','The four schools','G   ·   Pick either path in a school. Its two branches meet at a master spell.'],
     ['Interface/Starfall','Learning Starfall','Select a distant art to see its prerequisites and the total cost of reaching it.'],
     ['Interface/Ranks','Power and speed','Invest points in the wizard to improve every spell. Later ranks cost more.'],
@@ -84,9 +94,13 @@ const sets={
   ],
   Aurel:[
     ['FullFigure','The court sorcerer','F8   ·   Turn the model with the mouse.'],
-    ['Sitting0','The fitted portrait','P   ·   Inspect the face in the Archive.'],
-    ['Sitting36','Three-quarter view','Check the eye line, chin and collar.'],
-    ['Sitting90','Profile','Follow the neck into the folds of the coat.'],
+    ['HeadFront','The fitted portrait','P   ·   Inspect the face in the Archive.'],
+    ['HeadOblique','Three-quarter view','Check the eye line, chin and collar.'],
+    ['HeadRestLeft','Profile','Follow the jaw, beard and neck into the folds of the coat.'],
+    ['HeadField','From the shoulder','Check the hairline from the field camera.'],
+    ['HeadSprint','At speed','The neck turns into the run while the collar follows the shoulders.'],
+    ['LotusFront','A moment of quiet','X   ·   Meditate to earn levels and bring the patrols back.'],
+    ['LotusHands','Hands at rest','The wrists settle once the legs have folded.'],
     ['NeckAngles','Head and shoulders','View the jaw, neck and collar across the full range of the turn.'],
     ['RunningTurn','From a sprint into a dodge','Turn to cast across the running line, bound to the right, regain the sprint and brake.'],
     ['OffAxisSprint','Crossing the stride','Follow the leading knee as Aurel runs across the view and turns to cast.'],
@@ -97,6 +111,16 @@ const sets={
     ['FieldHair','Field detail','The field uses the lighter head and hair meshes.'],
     ['ShoulderRun','Casting at speed','The staff tracks the cast while the stride follows travel.']
   ],
+  Rehearsal:[
+    ['Interface/MovementMenu','Study movement','F12   ·   The wizard can rehearse any gesture with the campaign paused.'],
+    ['Interface/MovementSprint','Sprint','Select a side view and check a stride at quarter speed.'],
+    ['Interface/MovementDodge','Dodge','Choose one of eight directions and try it from a sprint.'],
+    ['Interface/MovementHead','Portrait','Use P to keep the face in view as the wizard ducks. Left and right step a frame at a time.'],
+    ['Interface/MovementLotus','Meditation','Scrub from standing to lotus. Drag to orbit, right-drag to pan and scroll to zoom.'],
+    ['Interface/MovementMeteor','Starfall','Watch the wizard draw the meteor down while keeping pace.'],
+    ['Interface/MovementReverse','Tidal Reversal','The staff swings high above the shoulders. The camera holds its distance throughout the gesture.'],
+    ['Interface/MovementBlade','Vesper Blade','Study the swing on the run. Press Esc to return to the yard.']
+  ],
   Creatures:[
     ['FrontPilgrim','Bone pilgrim','The first opponent on the road from the gate.'],
     ['FrontHusk','Gallows husk','A torn coat exposes the ribs and the broken rope.'],
@@ -104,6 +128,12 @@ const sets={
     ['PatrolLantern','Lantern husk','An injured lamp bearer calls nearby undead.']
   ],
   Guardians:[
+    ['Interface/YardLegacy6','The post house guardian','Inspect the winged Postmaster in the yard.'],
+    ['PostmasterQuill','The Postmaster','Level 5   ·   The feather pen casts a fan of ink.'],
+    ['PostmasterCleaver','Close quarters','The Postmaster draws his cleaver when you get too close.'],
+    ['Legacy6Tell','The ink trails','From above you can see the safe spaces between the feathers.'],
+    ['Duel6Impact','The pen volley','Step between the lines or dodge through the feathers.'],
+    ['Fight6Wounded','Blackfeather','At half health two more feathers join the volley. Sidestep into a gap.'],
     ['Guardian0','The Sexton','Level 5   ·   Follow the broken bell arch above the shoulder stones.'],
     ['PatrolKnell','Funeral knell','Dodge through the moving ring when the fists land.'],
     ['WildMaw','Sluice Maw','Level 8   ·   The jaws lift before the hooked tongue strikes.'],
@@ -234,6 +264,8 @@ function display(i,old=false){
       b.setAttribute('aria-pressed',section==='Casting'?code==='Impact':code===id)
     }
   }
+  const link='#'+section+'/'+file
+  if(location.hash!==link)location.replace(link)
   const path=name((old?'FinalPortrait/':'')+file)
   el('h1').textContent=title
   el('#detail').textContent=old?'Earlier Windows capture   ·   Before the proportion pass.':line
@@ -242,7 +274,7 @@ function display(i,old=false){
   show((old?'FinalPortrait/':'')+file)
   const compare=el('#compare')
   compare.hidden=true
-  if(section==='Aurel' && file!=='ShoulderRun'){
+  if(section==='Aurel' && !file.startsWith('Head') && !file.startsWith('Lotus') && file!=='ShoulderRun'){
     const check=new Image()
     check.onload=()=>{if(el('#source').getAttribute('href')===path)compare.hidden=false}
     check.src=name('FinalPortrait/'+file)
@@ -252,7 +284,7 @@ function display(i,old=false){
   Array.from(items).forEach((b,j)=>b.setAttribute('aria-pressed',j===index))
   items[index].scrollIntoView({block:'nearest',inline:'nearest'})
 }
-function select(key){
+function select(key,first=0){
   section=key
   for(const b of el('nav').children)b.setAttribute('aria-pressed',b.textContent===key)
   const strip=el('#strip')
@@ -267,7 +299,7 @@ function select(key){
     thumb.src=name(file)
     b.replaceChildren(thumb)
   })
-  display(0)
+  display(first)
 }
 el('#frame').onload=()=>{el('#missing').hidden=true;el('#source').hidden=false}
 el('#frame').onerror=()=>{
@@ -286,6 +318,13 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();display(index+(e.key==='ArrowLeft'?-1:1))}
 })
 Object.keys(sets).forEach(key=>button(el('nav'),key,()=>select(key)))
-select('Journey')
+function follow(){
+  const [group,...part]=location.hash.slice(1).split('/')
+  const key=Object.hasOwn(sets,group)?group:'Journey'
+  const first=Math.max(0,sets[key].findIndex(v=>v[0]===part.join('/')))
+  if(section!==key||index!==first)select(key,first)
+}
+window.addEventListener('hashchange',follow)
+follow()
 </script>
 </html>

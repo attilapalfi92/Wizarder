@@ -117,11 +117,36 @@ internal sealed class GuideCarver
             m.Rib(P(x,-.052f),P(0,.013f),.021f,.022f,Glow,4);
         }
     }
+    // The same wax imprint appears on both faces of the post road
+    // fingers. The folds and seal are carved into the breakable mesh.
+    static void Letter(Masonry m,int sign,Color enamel)
+    {
+        Vector3 P(float x,float y,float z)=>new(.459f+x,y,z*sign);
+        m.Block(P(0,0,.083f),new(.36f,.348f,.023f),enamel);
+        m.Block(P(0,0,.098f),new(.312f,.219f,.015f),Pitch);
+        m.Block(P(0,0,.109f),new(.286f,.191f,.017f),new(1.113f,.883f,.561f));
+        foreach(int side in new[]{-1,1})
+        {
+            m.Rib(P(.144f*side,.093f,.121f),P(0,-.018f,.121f),.011f,.008f,Pitch,5);
+            m.Rib(P(.141f*side,-.092f,.121f),P(.041f*side,.009f,.121f),.007f,.004f,Bronze,5);
+        }
+        var seal=P(0,-.013f,.119f);
+        var edge=new Vector3[10];
+        var wax=new Color(1.534f,.039f,.017f);
+        m.Rib(seal,P(0,-.013f,.142f),.052f,.046f,wax,10);
+        for(int i=0;i<edge.Length;i++)
+        {
+            float a=i*PI/5;
+            edge[i]=P(.046f*Cos(a),-.013f+.046f*Sin(a),.142f);
+        }
+        m.Polygon(edge,seal,wax,-2);
+    }
     Mesh CarveHand(string name,Color enamel,bool bypass,bool abbey)
     {
         var m=new Masonry();
         var text=names[name];
-        float start=(bypass || abbey) ? .653f : .267f;
+        bool postHouse=name==Rookery.Title;
+        float start=(bypass || abbey || postHouse) ? .653f : .267f;
         float length=Clamp(text.width*1024*.00465f,1.13f,2.848f-start);
         float end=start+length;
         m.Block(new(end*.5f,0,0),new(end,.424f,.145f),Oak);
@@ -140,6 +165,7 @@ internal sealed class GuideCarver
             foreach(float s in new[]{-1f,1f})
                 m.Rib(P(0,s*.181f),P(.279f,0),.023f,.022f,Brass,4);
             m.Rib(P(.052f,0),P(.135f,0),.039f,.003f,bypass?Mint:Glow,5);
+            if(postHouse)Letter(m,sign,enamel);
             if(abbey)
             {
                 m.Block(new(.459f,0,sign*.083f),new(.36f,.348f,.023f),enamel);

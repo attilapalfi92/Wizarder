@@ -7,7 +7,8 @@ internal sealed partial class BattleSpells
     const float Tau=2*PI;
     readonly TempestSurface air=new();
     readonly SpellMesh arc,skin,frost;
-    readonly Vector3[] row=new Vector3[45];
+    const int StarSides=40,StarRows=25;
+    readonly Vector3[] starShell=StarShell();
     static readonly Color flame=new(2.42f,.24f,.024f),gold=new(1.92f,.77f,.13f),
         pearl=new(.63f,1.04f,1.46f),water=new(.055f,.71f,1.43f),
         wind=new(.39f,1.14f,.76f),violet=new(.76f,.39f,1.48f);
@@ -27,33 +28,66 @@ internal sealed partial class BattleSpells
         lamp=at;colour=tint;lumens=intensity;
     }
 
-    // The head, the tail, and the wake share a local frame. Uneven rows
-    // give the water a bulging lip and the meteor its fractured silhouette.
+    // The depressions in the meteor's crust rotate with the body. Its
+    // falling core and every shard share one profile, down to the seam.
+    static Vector3[] StarShell()
+    {
+        var shell=new Vector3[(StarRows+1)*(StarSides+1)];
+        int i=0;
+        for(int j=0;j<=StarRows;j++)
+        {
+            float v=j/(float)StarRows;
+            float along=Cos(PI*v),radius=Max(.001f,Sin(PI*v));
+            for(int k=0;k<=StarSides;k++)
+            {
+                float a=Tau*(k/(float)StarSides);
+                float r=radius*(1+.18f*Cos(3*a+7*v)+.11f*Sin(7*a+21*v)+.059f*Cos(11*a-37*v));
+                shell[i++]=new(Cos(a)*r,Sin(a)*r,along);
+            }
+        }
+        return shell;
+    }
+
+    // The head, tail and wake share a local frame. The irregular lip
+    // of a water bolt flexes in flight, unlike the rigid stone profile.
     void Shape(Vector3 at,Vector3 dir,int mode,float length,float width,float t,float fade)
     {
-        int n=mode==3?40:20,rows=mode==3?25:13;
         var x=Side(dir);var y=Vector3.Cross(dir,x);
         var tint=new Color(1,1,1,fade);
+        if(mode==3)
+        {
+            float angle=t*1.46f,c=Cos(angle)*width,s=Sin(angle)*width;
+            var frame=Matrix4x4.identity;
+            frame.SetColumn(0,x*c+y*s);
+            frame.SetColumn(1,y*c-x*s);
+            frame.SetColumn(2,dir*length);
+            frame.SetColumn(3,new(at.x,at.y,at.z,1));
+            int i=0;
+            for(int j=0;j<=StarRows;j++)
+            for(int k=0;k<=StarSides;k++)
+            {
+                var point=frame.MultiplyPoint3x4(starShell[i++]);
+                skin.GridVertex(point,k/(float)StarSides,j/(float)StarRows,mode,tint,StarSides+1);
+            }
+            return;
+        }
+        const int n=20,rows=13;
         for(int j=0;j<=rows;j++)
         {
             float v=j/(float)rows;
             float along=mode<=1?-v*length:Cos(PI*v)*length;
             float radius=width*Max(.001f,Sin(PI*v))*(mode<=1?(1.69f-1.51f*v):1);
             if(mode==1)radius*=.4f+.67f*Cos(v*1.61f);
-            Vector3 old=default,prior=default;
             for(int k=0;k<=n;k++)
             {
                 float u=k/(float)n;
-                float a=Tau*u+t*(mode==3?1.46f:6.81f);
+                float a=Tau*u+t*6.81f;
                 float warp=mode switch {
                     0=>.095f*Sin(5*a+27*v-13*t)+.061f*Cos(11*a+6*v),
                     1=>.18f*Cos(6*a+8*v)+.11f*Sin(a*13-19*t),
-                    3=>.18f*Cos(3*u*Tau+7*v)+.11f*Sin(7*u*Tau+21*v)+.059f*Cos(11*u*Tau-37*v),
                     _=>0};
                 var p=at+dir*along+(x*Cos(a)+y*Sin(a))*radius*(1+warp);
-                var above=row[k];
-                if(j>0 && k>0)skin.Patch(old,above,prior,p,tint,u-1f/n,u,v-1f/rows,v,mode);
-                row[k]=p;old=above;prior=p;
+                skin.GridVertex(p,u,v,mode,tint,n+1);
             }
         }
     }

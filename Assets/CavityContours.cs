@@ -28,7 +28,7 @@ internal static partial class MeshCut
             internal bool fan;
             internal Bounds bounds;
         }
-        readonly Dictionary<Vector3Int,int> jointMap=new();
+        readonly Dictionary<Vector3Int,int> jointMap=new(512);
         readonly List<Joint> joints=new();
         readonly List<Link> links=new();
         readonly List<int> cluster=new();

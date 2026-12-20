@@ -180,6 +180,7 @@ public sealed partial class Courtyard
         ToggleArchive();
         if(kind==1)archive.ReviewCreature(id,Filtering?matches.ToArray():null);
         else if(kind==2)archive.ReviewObject(objectStudies,id,Filtering?matches.ToArray():null,query.TrimEnd());
+        else if(kind==3)OpenMotionStudy();
         else {archive.Show(0);archive.Inspect(0);}
     }
     bool YardControls(Keyboard keys)

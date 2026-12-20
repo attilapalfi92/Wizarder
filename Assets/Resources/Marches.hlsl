@@ -21,6 +21,12 @@ float3 SpellScoring(float3 colour,float3 world,float4 mark,float burn)
         [branch] if(r2<1)
         {
             float r=sqrt(r2);
+            // Measure the radius in world metres first. Project only the
+            // fracture pattern into the moving piece's signed unit axes.
+            // Keeping all three columns preserves reflected exhibits too.
+            float3x3 axes=transpose((float3x3)GetObjectToWorldMatrix());
+            float3 lengths2=float3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
+            x=mul(axes,x)*rsqrt(max(lengths2,1e-10));
             float3 seed=frac(mark.xyz*float3(2.13,3.01,1.77))-.5;
             float3 split=sin(23*x.yzx+.73*sin(49*x.zxy)+seed);
             float d=r+.061*dot(split,float3(.57,.86,.43));

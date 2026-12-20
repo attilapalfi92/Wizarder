@@ -191,7 +191,7 @@ public sealed partial class Courtyard
             {
                 var aim=Eastreach.LiftPoint(1.71f*i,6+j*4.42f,0);
                 if(!Physics.Linecast(transform.position,aim,out var hit,TourScenery,QueryTriggerInteraction.Ignore) ||
-                    hit.collider.name is "Windcatcher" or "Windcatcher shutters" or NoriaDrive.Flume or
+                    hit.collider.name is "Windcatcher" or "Windcatcher shutters" or NoriaDrive.Flume or NoriaDrive.Pier or
                         Eastreach.LiftSteps or Eastreach.LiftTurn)clear++;
                 else masks.Add(hit.collider.name+" "+hit.collider.transform.position.ToString("F1"));
             }

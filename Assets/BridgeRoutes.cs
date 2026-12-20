@@ -11,13 +11,13 @@ public sealed partial class Courtyard
     // first fork on the other. All alternatives have identical endpoints.
     // Read damage from the real load-bearing sections. Neither a change
     // of map scale nor inspecting the miniature can repair a real bridge.
-    sealed class Crossing
+    sealed partial class Crossing
     {
         internal readonly Vector2 a,b;
         internal readonly List<Structures.Section> deck=new();
         internal readonly List<(string name,string hint,ApproachRoad road)> choices=new();
         internal int route;
-        internal ApproachRoad bypass=>choices[route].road;
+        internal ApproachRoad bypass=>choices[RouteIndex].road;
         internal int Missing
         {
             get
@@ -32,10 +32,11 @@ public sealed partial class Courtyard
             get
             {
                 int n=Missing;
-                if(n>0)return $"{n} of {deck.Count} spans down";
+                if(n>0)return kite?"Gallery closed":$"{n} of {deck.Count} spans down";
                 foreach(var part in deck)
-                    if(part.damage>0 || part.wear>0 || part.filter.sharedMesh!=part.original)return "Damaged deck";
-                return "Intact";
+                    if(part.damage>0 || part.wear>0 || part.filter.sharedMesh!=part.original)
+                        return kite?"Gallery damaged":"Damaged deck";
+                return kite?"Gallery intact":"Intact";
             }
         }
         internal Crossing(bool west)
@@ -79,17 +80,19 @@ public sealed partial class Courtyard
     bool reverseDetour;
     static readonly Rect PreviousWay=new(657,572,48,33),NextWay=new(1100,572,48,33),
         PinFork=new(658,643,241,47),ReverseWay=new(908,643,241,47);
-    static bool BridgeSite(int area,int marker)=>marker==1 && (area==1 || area==2);
+    static bool BridgeSite(int area,int marker)=>area==3?marker==KiteIndex:marker==1 && (area==1 || area==2);
     Crossing ChartCrossing(int area)
     {
         if(crossings==null)
         {
-            crossings=new Crossing[]{null,new(true),new(false)};
+            crossings=new Crossing[]{null,new(true),new(false),new()};
             foreach(var part in props.buildings.Originals)
             {
                 if(part.obj.transform.position.z>=0)continue;
                 if(part.obj.name=="Ravine footbridge")crossings[1].deck.Add(part);
                 else if(part.obj.name=="Sun canal span")crossings[2].deck.Add(part);
+                else if(part.obj.name is KiteStair.Deck or KiteStair.Seat or KiteStair.Flight)
+                    crossings[3].deck.Add(part);
             }
         }
         return crossings[area];
@@ -99,22 +102,24 @@ public sealed partial class Courtyard
     Vector2 Fork(bool start)
     {
         var track=SelectedCrossing.bypass.path;
+        if(SelectedCrossing.kite)return start!=reverseDetour?KiteStair.Low[3]:KiteStair.Low[^3];
         var p=start!=reverseDetour?track[0]:track[^1];
         return new(p.x,p.z);
     }
     Vector2 LandmarkPosition(int area,int id)
     {
-        if(!BridgeSite(area,id))return excursions[area][id].point;
+        if(area==3 || !BridgeSite(area,id))return excursions[area][id].point;
         var c=ChartCrossing(area);
         return (c.a+c.b)*.5f;
     }
-    void ViewBridge(int area)
+    void ViewBridge(int area,bool mark=true)
     {
         if(province!=area)Page(area);
         worldPage=false;drawnRoad=-1;mapHeld=false;
-        chartGuard=1;
+        chartGuard=area==3?KiteIndex:1;
         var c=SelectedCrossing;
-        c.route=0;
+        c.route=c.kite && c.Missing==0?1:0;
+        if(c.kite && mark)FollowSite(KiteIndex);
         var points=c.bypass.path;
         reverseDetour=(Player-points[^1]).sqrMagnitude<(Player-points[0]).sqrMagnitude;
         FocusOn(c.bypass.middle,c.bypass.extent);
@@ -123,6 +128,7 @@ public sealed partial class Courtyard
     {
         if(!ReadingDetour)return false;
         var c=SelectedCrossing;
+        if(c.kite)return ReadKiteCrossing(c,keys,p,press,confirm);
         int change=keys.qKey.wasPressedThisFrame || press && PreviousWay.Contains(p)?-1:
             keys.eKey.wasPressedThisFrame || press && NextWay.Contains(p)?1:0;
         if(change!=0)
@@ -169,6 +175,7 @@ public sealed partial class Courtyard
     void DrawCrossing()
     {
         var c=SelectedCrossing;
+        if(c.kite){DrawKiteCrossing(c);return;}
         var choice=c.choices[c.route];
         string report=excursions[province][1].name+"    ·    "+c.Report;
         ui.Type(652,534,509,report,19,c.Missing>0?Rust:Gold,MiddleCenter,true);
@@ -185,12 +192,16 @@ public sealed partial class Courtyard
     {
         var c=ChartCrossing(area);
         bool broken=c.Missing>0;
+        void Dash(Vector2 a,Vector2 b,int count)
+        {
+            RoadStroke(a,b,Void,6);
+            for(int i=0;i<count;i++)
+                RoadStroke(Vector2.Lerp(a,b,(float)i/count),Vector2.Lerp(a,b,(i+.57f)/count),Rust,2.8f);
+        }
         if(broken)
         {
-            var a=Plot(c.a);var b=Plot(c.b);
-            RoadStroke(a,b,Void,6);
-            for(int i=0;i<5;i++)
-                RoadStroke(Vector2.Lerp(a,b,.2f*i),Vector2.Lerp(a,b,.2f*i+.114f),Rust,2.8f);
+            Dash(Plot(c.a),Plot(c.b),5);
+            if(c.kite)Dash(Plot(c.b),Plot(KiteStair.High[9]),2);
         }
         if(ReadingDetour && area==province)
         {
