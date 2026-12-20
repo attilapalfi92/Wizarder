@@ -9,7 +9,7 @@ internal static partial class Dawnwatch
     {
         partial void Crossing()
         {
-            const float landing=8.9f,bottom=20.75f,width=3.76f;
+            const float landing=BridgeLanding,bottom=BridgeToe,width=3.76f;
             var bearings=new Section[2];
             for(int i=0;i<2;i++)
             {
@@ -32,6 +32,9 @@ internal static partial class Dawnwatch
                 {
                     var p=At(j+.5f);
                     stairs.Block(p-Y*.188f,new(run+.006f,.556f,width),j%4==0?Ivory:Grey);
+                    var nosing=p+Y*.09f+X*(s*.092f);
+                    StairRelief.Lip(stairs,nosing-Z*1.468f,nosing+Z*1.468f,
+                        Y,j!=27,j%4==0?.143f:.071f);
                 }
                 foreach(int side in Both)
                 {
@@ -45,7 +48,12 @@ internal static partial class Dawnwatch
                         var p=At(j)+shift;
                         Round(stairs,p+Y*.577f,.109f,1.26f,Ivory,.72f);
                         Round(stairs,p+Y*1.09f,.159f,.181f,Gold);
-                        if(j is 0 or 28)Gem(stairs,halo,p+Y*1.38f,.162f,Amber,6);
+                        if(j is 0 or 28)
+                        {
+                            var face=X*(j==0?s:-s);
+                            StairRelief.Add(stairs,p+Y*.69f+face*.111f,face,Y,.806f,j==0);
+                            Gem(stairs,halo,p+Y*1.38f,.162f,j==0?Amber:Opal,6);
+                        }
                     }
                 }
                 var step=Set(stairs,"Orchestra steps",5,support,emit:halo);

@@ -5,9 +5,10 @@ param(
     [ValidateSet('journeyCheck','controlCheck','roadCheck','ascendCheck','bellCheck','artsCheck','yardCheck','meditationCheck',
         'reactionCheck','endCheck','wizardCheck','motionCheck','portraitCheck','headCheck','lotusCheck','stockHead',
         'patrolCheck','realmCheck','combatCheck','beastCheck','flightCheck','nightCheck',
-        'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','abbeyCheck','postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck',
-        'physicsCheck','ruinCheck','breakAudit','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
-        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','regionBench','interfaceCheck','windowRoad','windowDuel')]
+        'abbeyDuel','crownDuel','dawnDuel','linkCheck','jadeCheck',
+        'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','planCheck','abbeyCheck','postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck',
+        'physicsCheck','ruinCheck','supportCheck','guideCheck','aimCheck','breakAudit','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
+        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','regionBench','interfaceCheck','windowRoad','windowDuel','windowPlans')]
     [string[]]$Checks = @('journeyCheck','controlCheck','roadCheck'),
     [switch]$Build,
     [switch]$All,
@@ -32,13 +33,13 @@ if ($All) {
     $Checks = @('journeyCheck','controlCheck','yardCheck','meditationCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck',
         'portraitCheck','headCheck','lotusCheck','stockHead','artCheck','realmCheck','nightCheck','combatCheck','flightCheck',
         'beastCheck','physicsCheck','ruinCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
-        'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','abbeyCheck',
-        'postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck','breakAudit',
-        'bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
+        'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','planCheck','abbeyCheck',
+        'postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck','supportCheck','guideCheck','aimCheck','breakAudit',
+        'abbeyDuel','crownDuel','dawnDuel','linkCheck','jadeCheck','bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
 }
 if ($Mastery -and $Checks -notcontains 'tourCheck') { $Checks += 'tourCheck' }
 if ($Timings) { $Checks += @('realmCheck','packBench','veilBench','regionBench') }
-if ($ShowInterface) { $Checks += @('interfaceCheck','windowRoad','windowDuel') }
+if ($ShowInterface) { $Checks += @('interfaceCheck','windowPlans','windowRoad','windowDuel') }
 
 $results = foreach ($name in ($Checks | Select-Object -Unique)) {
     $log = Join-Path $destination "$name.log"
@@ -53,8 +54,9 @@ $results = foreach ($name in ($Checks | Select-Object -Unique)) {
         $minutes = 30
         if ($Mastery) { $options += ' -mastery'; $minutes = 90 }
     }
-    if ($name -eq 'interfaceCheck') {
+    if ($name -in 'interfaceCheck','windowPlans') {
         $mode = '-screen-fullscreen 0 -screen-width 1440 -screen-height 900'
+        if ($name -eq 'windowPlans') { $options = '-planCheck -screenTest' }
         $style = 'Normal'
         $minutes = 2
     }

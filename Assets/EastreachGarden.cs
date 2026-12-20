@@ -37,12 +37,24 @@ internal static partial class Eastreach
         readonly List<Vector2> wind=new();
         readonly List<Color> paint=new();
         readonly List<int> indices=new();
+        List<Vector3> roots;
+        Vector3 root;
+        internal void Stem(Vector3 p){roots??=new();root=p;}
         internal void Strip(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color tint,float lo,float hi)
         {
+            roots?.Add(root);
             int start=v.Count;
             v.Add(a);v.Add(b);v.Add(c);v.Add(d);
             wind.Add(new(0,lo));wind.Add(new(1,lo));wind.Add(new(1,hi));wind.Add(new(0,hi));
-            paint.Add(tint*.76f);paint.Add(tint*.91f);paint.Add(tint*1.16f);paint.Add(tint);
+            if(roots==null)
+            {
+                paint.Add(tint*.76f);paint.Add(tint*.91f);paint.Add(tint*1.16f);paint.Add(tint);
+            }
+            else
+            {
+                var foot=tint*(.557f+2.36f*lo);var head=tint*(.557f+2.36f*hi);
+                paint.Add(foot*.92f);paint.Add(foot);paint.Add(head);paint.Add(head*.92f);
+            }
             indices.Add(start);indices.Add(start+1);indices.Add(start+2);
             indices.Add(start);indices.Add(start+2);indices.Add(start+3);
         }
@@ -51,94 +63,9 @@ internal static partial class Eastreach
             var mesh=new Mesh{name=name};
             if(v.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
             mesh.SetVertices(v);mesh.SetUVs(0,wind);mesh.SetColors(paint);mesh.SetTriangles(indices,0);
-            ground?.Underbrush(mesh,v,Vector3.zero);
+            ground?.Underbrush(mesh,v,Vector3.zero,roots:roots);
             mesh.RecalculateNormals();
             return mesh;
-        }
-    }
-    sealed class Palm
-    {
-        readonly Mesh trunk,near,far;
-        internal Palm(Seed rng,float lean)
-        {
-            var bark=new Masonry();
-            var dark=new Color(.241f,.099f,.041f);
-            var fibre=new Color(.513f,.263f,.103f);
-            Vector3 Joint(float h)=>new(lean*h*h/42,h,.082f*Sin(.91f*h));
-            for(int j=0;j<20;j++)
-            {
-                float y=(j-1)*.35f;
-                float r=.285f-.003f*j+.16f*Blend(1.04f,-.26f,y);
-                var foot=Joint(y);var neck=Joint(y+.367f);
-                bark.Rib(foot,neck,r,r-.011f,Color.Lerp(dark,fibre,.35f+.32f*rng.Value),9);
-                for(int i=0;i<5;i++)
-                {
-                    var outwards=Radial(i*1.25664f+j*.539f);
-                    var start=foot+outwards*(r-.031f);
-                    bark.Rib(start,neck+outwards*(r+.019f),.139f,.076f,fibre*(.57f+.39f*rng.Value),4);
-                }
-            }
-            var top=Joint(6.48f);
-            bark.Block(top,new(.81f,.62f,.81f),dark,.57f,8);
-            for(int i=0;i<13;i++)
-            {
-                var radial=Radial(i*2.4f);
-                var tip=top+radial*rng.Range(.46f,.98f)-Vector3.up*rng.Range(.33f,1.17f);
-                bark.Rib(top+radial*.14f,tip,.17f,.024f,fibre*(.68f+.3f*rng.Value));
-            }
-            trunk=bark.Geometry("Scale bark");
-            var full=new Leaves();var reduced=new Leaves();
-            for(int i=0;i<19;i++)
-            {
-                float layer=i/18f;
-                var arm=Radial(i*2.39996f+.07f*rng.Value);
-                var axis=Vector3.Cross(arm,Vector3.up);
-                float length=(3.32f-1.61f*layer*layer)*rng.Range(.85f,1.16f);
-                float lift=rng.Range(1.78f,2.21f)+1.69f*layer;
-                float bend=rng.Range(3.41f,4.07f)-2.18f*layer;
-                float sway=rng.Range(-.38f,.38f);
-                Vector3 Stem(float t)=>top+arm*(length*t)+Vector3.up*(t*(lift-t*bend))+axis*(sway*t*t);
-                var color=Color.Lerp(new(.205f,.242f,.057f),new(.397f,.627f,.146f),layer);
-                if(i<3)color=new(.347f,.212f,.056f);
-                for(int j=0;j<13;j++)
-                {
-                    float a=j/13f,b=(j+1)/13f;
-                    var from=Stem(a);var to=Stem(b);
-                    float w=.055f*(1-a)+.019f;
-                    full.Strip(from-axis*w,from+axis*w,to+axis*w*.91f,to-axis*w*.91f,color*1.31f,a,b);
-                    float spread=.477f*Pow(Sin((a+.014f)*PI),.63f)+.032f;
-                    if(j%2==0)
-                    {
-                        float n=Min(1,a+2f/13f);
-                        var tip=Stem(n);
-                        float leaf=.417f*Sin(n*PI)+.008f;
-                        reduced.Strip(from-axis*spread,from+axis*spread,tip+axis*leaf,tip-axis*leaf,color,a,n);
-                    }
-                    foreach(int side in new[]{-1,1})
-                    {
-                        var rib=(axis*side+arm*(.41f+a*.44f)-Vector3.up*(.33f+.4f*a))*spread;
-                        var end=from+rib+arm*.08f;
-                        var outer=Vector3.Lerp(end,to+rib,Max(.05f,.29f-a*.18f));
-                        full.Strip(from,Vector3.Lerp(from,to,.96f),outer,end,color*rng.Range(.77f,1.18f),a,b);
-                    }
-                }
-            }
-            near=full.Bake("Date fronds");far=reduced.Bake("Distant fronds");
-        }
-        internal void Place(Breakables props,Transform parent,Vector3 pos,float yaw,float size,Material log,Material leaf)
-        {
-            var body=Show(parent,"Date palm",trunk,log);
-            var t=body.transform;
-            t.SetPositionAndRotation(pos,Quaternion.Euler(0,yaw,0));t.localScale=Vector3.one*size;
-            var crown=Show(t,"Date fronds",near,leaf);
-            var distant=Show(t,"Distant fronds",far,leaf,14,false);
-            var lod=t.gameObject.AddComponent<LODGroup>();
-            lod.SetLODs(new[]{
-                new LOD(.151f,new Renderer[]{body,crown}),
-                new LOD(.014f,new Renderer[]{body,distant})
-            });
-            lod.RecalculateBounds();
-            props.Add(body.gameObject,ashSize:1,material:SpellLoad.Material.Wood).leaves=crown.gameObject;
         }
     }
 
@@ -174,9 +101,16 @@ internal static partial class Eastreach
         var rng=new Seed(59341);
         var log=new Material(Resources.Load<Shader>("Close"));
         var foliage=new Material(Resources.Load<Shader>("Brush")){enableInstancing=true};
-        var palms=new[]{new Palm(rng,.22f),new Palm(rng,-.47f),new Palm(rng,.08f)};
+        var palmMaterial=new Material(Resources.Load<Shader>("EastreachPalm")){enableInstancing=true};
+        palmMaterial.SetTexture("_Fiber",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
+        var crown=new Material(palmMaterial);
+        crown.SetFloat("_Crown",1);
+        var palms=new[]{new Palm(0,false,.45f),new Palm(1,false,-.53f),new Palm(2,false,.18f),
+            new Palm(3,true,-.26f),new Palm(4,true,.34f)};
+        var ages=new Seed(16423);
         var flower=CenturyPlant(rng);
         var roots=new List<Vector3>();
+        var heads=new List<(Vector3 point,float size)>();
         foreach(var pool in pools)
         {
             int clumps=RoundToInt(pool.rx*.34f);
@@ -195,7 +129,32 @@ internal static partial class Eastreach
                     foreach(var point in roots)if((point-pos).sqrMagnitude<8.35f){crowded=true;break;}
                     if(crowded)continue;
                     roots.Add(pos);
-                    palms[rng.Index(palms.Length)].Place(props,parent,pos,rng.Range(0,360),rng.Range(.76f,1.68f),log,foliage);
+                    bool forked=ages.Value<.28f;
+                    float size=forked?ages.Range(.66f,1.07f):ages.Range(.78f,1.58f);
+                    float yaw=Atan2(pool.x-x,pool.z-z)*Rad2Deg+ages.Range(-71,71);
+                    float tilt=ages.Value<.22f?ages.Range(13,22):ages.Range(-3,11);
+                    int kind=forked?3+ages.Index(2):ages.Index(3);
+                    // Prefer the sunlit space between older trees. Let
+                    // frond ends intermingle but separate the crowns.
+                    Vector3 CrownAt(float angle)=>pos+Quaternion.Euler(0,angle,0)*
+                        (Quaternion.Euler(tilt,0,0)*Vector3.up)*(size*(forked?5.91f:6.42f));
+                    float Gap(float angle)
+                    {
+                        float margin=6;
+                        var bud=CrownAt(angle);
+                        foreach(var older in heads)
+                            margin=Min(margin,Vector3.Distance(bud,older.point)-1.93f*(older.size+size));
+                        return margin;
+                    }
+                    float best=Gap(yaw),preferred=yaw;
+                    for(int i=1;i<=6 && best<0;i++)
+                    {
+                        float alternative=preferred+((i&1)==1?1:-1)*((i+1)/2)*47;
+                        float gap=Gap(alternative);
+                        if(gap>best){best=gap;yaw=alternative;}
+                    }
+                    heads.Add((CrownAt(yaw),size));
+                    palms[kind].Place(props,parent,pos,yaw,tilt,size,palmMaterial,crown);
                 }
             }
         }
@@ -239,59 +198,123 @@ internal static partial class Eastreach
             }
             if(count>0)Show(parent,"Dry rye",tile.Bake("Dry rye",props),straw,10,false);
         }
+        var sedge=new Material(palmMaterial);
+        sedge.SetFloat("_Needles",2);
+        ShoreGarden(props,parent,sedge);
     }
 
     // Undercut mushroom caps and dislocated bands of compact sandstone.
     // Each whole outcrop shares a mesh but receives its own fracture state.
-    static Mesh Stack(Seed rng,bool cap)
+    static Mesh Stack(Seed rng,bool cap,out Vector3[] foot)
     {
-        const int n=11;
-        var m=new Masonry();
-        var wind=Radial(rng.Angle)*rng.Range(.1f,.47f);
-        float height=cap?rng.Range(2.94f,5.24f):rng.Range(.71f,1.86f);
-        var stone=Color.Lerp(new(.481f,.171f,.062f),new(.785f,.391f,.162f),rng.Value);
-        float[] profile=cap?new[]{1.33f,.87f,.613f,.76f,.437f,.564f,.426f,.93f,1.11f,.833f}:
-            new[]{1.29f,1,.91f,.79f,.57f};
-        var heel=new Vector3[n];
-        var arms=new Vector3[n];
-        for(int j=0;j<n;j++)
+        const int faces=11,n=faces*2;
+        float phase=rng.Angle;
+        var wind=Radial(phase)*rng.Range(.12f,.52f);
+        float height=cap?rng.Range(2.87f,5.09f):rng.Range(.71f,1.58f);
+        var stone=Color.Lerp(new(.358f,.128f,.059f),new(.73f,.427f,.202f),rng.Value);
+        // Preserve the old eleven sectors and bed count when drawing random
+        // values. The same seed must continue to place rocks at the same sites.
+        float[] mass=cap?new[]{1.186f,1.038f,.84f,.882f,.606f,.693f,.561f,.949f,.941f,.632f}:
+            new[]{1.172f,1.115f,.948f,.819f,.539f};
+        float[] level=cap?new[]{-1,0,.28f,.348f,.428f,.601f,.696f,.74f,.898f,1}:
+            new[]{-1,0,.477f,.79f,1};
+        var arms=new Vector3[faces];
+        var depth=new float[faces];
+        var shade=new float[faces];
+        for(int i=0;i<faces;i++)
         {
-            var side=Radial(2*PI*j/n+.062f*Sin(8*j))*rng.Range(.87f,1.176f);
-            side.z*=.79f;
-            arms[j]=side;
+            var arm=Radial(2*PI*i/faces+.082f*Sin(8*i))*rng.Range(.853f,1.195f);
+            arm.z*=.713f+.159f*Cos(phase);
+            arms[i]=arm;
         }
-        for(int level=0;level<profile.Length;level++)
+        var v=new List<Vector3>();var c=new List<Color>();var uv=new List<Vector2>();
+        var tri=new List<int>();
+        void Add(Vector3 p,float light)
         {
-            float t=(level-1f)/(profile.Length-2);
-            var rim=new Vector3[n];
-            var center=wind*t+Vector3.up*(level==0?-1.21f:height*t);
-            for(int i=0;i<n;i++)
-                rim[i]=center+arms[i]*(profile[level]*rng.Range(.934f,1.061f))+
-                    Vector3.up*(arms[i].x*.156f+.043f*Cos(i*17.3f+t*2.8f));
-            var stripe=stone*(level%4==2?.712f:level%3==0?1.119f:.942f);
-            if(level==0)m.Polygon(rim,Vector3.zero,stone,-5);
-            else for(int i=0;i<n;i++)
+            v.Add(p);c.Add(stone*light);uv.Add(new(-6,0));
+        }
+        void Face(int a,int b,int d)
+        {
+            tri.Add(a);tri.Add(b);tri.Add(d);
+        }
+        // Each bed has its own lip and a lower recess. Keep the crown
+        // asymmetric and the longitudinal splits continuous across beds.
+        for(int j=0;j<mass.Length;j++)
+        {
+            for(int i=0;i<faces;i++)depth[i]=rng.Range(.92f,1.137f);
+            for(int i=0;i<faces;i++)shade[i]=j==0?.75f:rng.Range(.82f,1.11f);
+            int courses=j<2?1:2;
+            for(int band=0;band<courses;band++)
             {
-                int next=(i+1)%n;
-                m.Polygon(new[]{heel[i],heel[next],rim[next],rim[i]},center,stripe*rng.Range(.90f,1.045f),-5);
+                int start=v.Count;
+                float t=band==0 && j>1?Lerp(level[j-1],level[j],.741f):level[j];
+                float weight=band==0 && j>1?Lerp(mass[j-1],mass[j],.712f):mass[j];
+                float spread=1+.116f*Sin(t*7+phase*3);
+                var center=wind*Max(0,t)+Vector3.up*(t<0?-1.34f:height*t);
+                float sun=j==0?.46f:band==1 && j==mass.Length-1?1.146f:.911f+.103f*Sin(j*2.16f);
+                for(int k=0;k<n;k++)
+                {
+                    int i=k/2;
+                    var arm=arms[i];
+                    float a=k*2*PI/n;
+                    float seam=Max(0,Cos(3*a+phase+t*.63f));
+                    float gouge=seam*seam*seam;
+                    if(k%2!=0)arm=Vector3.Lerp(arm,arms[(i+1)%faces],.49f)*
+                        (1+.087f*Sin(7*a+phase)-.14f*gouge);
+                    float groove=.069f*Sin(6*a+phase-8*t)-.084f*gouge;
+                    float width=Min(1.365f,weight*spread*depth[i]+groove);
+                    float slant=.175f*Cos(phase)*arm.x+.127f*arm.z+.033f*Sin(4*a+t*4+phase);
+                    var p=center+arm*width+Vector3.up*slant;
+                    Add(p,shade[i]*sun*(1-.223f*gouge));
+                    if(start==0)continue;
+                    int current=start+k,next=start+(k+1)%n;
+                    Face(current-n,current,next);Face(current-n,next,next-n);
+                }
             }
-            if(level==profile.Length-1)m.Polygon(rim,center-Vector3.up,stripe,-5);
-            heel=rim;
         }
-        return m.Geometry(cap?"Wind pillar":"Ribbon sandstone");
+        int top=v.Count;
+        Add(wind+Vector3.up*(height+.047f),1.181f);
+        Add(Vector3.down*1.34f,.37f);
+        for(int i=0;i<n;i++)
+        {
+            int next=(i+1)%n;
+            Face(top-n+i,top,top-n+next);Face(i,next,top+1);
+        }
+        foot=v.GetRange(0,n).ToArray();
+        var mesh=new Mesh{name=cap?"Wind pillar":"Ribbon sandstone"};
+        mesh.SetVertices(v);mesh.SetColors(c);mesh.SetUVs(0,uv);
+        mesh.SetTriangles(tri,0);mesh.RecalculateNormals();
+        return mesh;
     }
     static partial void Stone(Breakables props,Transform parent)
     {
         var rng=new Seed(88195);
         var finish=new Material(Resources.Load<Shader>("EastreachStone"));
         var stacks=new Mesh[15];
-        for(int i=0;i<stacks.Length;i++)stacks[i]=Stack(rng,i>=8);
+        var feet=new Vector3[stacks.Length][];
+        for(int i=0;i<stacks.Length;i++)stacks[i]=Stack(rng,i>=8,out feet[i]);
         void Place(float x,float z,float scale,bool pillar)
         {
             if(!Clear(x,z,scale*1.82f))return;
-            var rock=stacks[pillar?8+rng.Index(7):rng.Index(8)];
+            int variant=pillar?8+rng.Index(7):rng.Index(8);
+            var rock=stacks[variant];var foot=feet[variant];
+            var rotation=Quaternion.Euler(0,rng.Range(0,360),0);
+            var origin=At(x,z);
+            float sink=.12f*scale;
+            void Seat(Vector3 p)=>sink=Max(sink,p.y-Marches.Height(p.x,p.z)+.093f);
+            // Check every vertex of the rotated footprint, including
+            // a midpoint on longer edges that cross the height lattice.
+            var previous=origin+rotation*foot[^1]*scale;
+            foreach(var local in foot)
+            {
+                var edge=origin+rotation*local*scale;
+                Seat(edge);
+                if((edge-previous).sqrMagnitude>.81f)Seat((edge+previous)*.5f);
+                previous=edge;
+            }
+            if(sink>scale*(pillar?1.19f:.54f))return;
             var item=Show(parent,rock.name,rock,finish);
-            item.transform.SetPositionAndRotation(At(x,z,-.12f*scale),Quaternion.Euler(0,rng.Range(0,360),0));
+            item.transform.SetPositionAndRotation(origin-Vector3.up*sink,rotation);
             item.transform.localScale=Vector3.one*scale;
             props.buildings.Register(item.gameObject,Clamp(RoundToInt((pillar?3:2)*scale),2,11),material:SpellLoad.Material.Rock);
         }
@@ -310,5 +333,27 @@ internal static partial class Eastreach
                 Place(u+Cos(a)*size*1.5f,v+Sin(a)*size*1.5f,rng.Range(.48f,1.32f),false);
             }
         }
+        // Fallen slabs cluster on the dry shoulders above the three
+        // springs. Leave room at the trunks for a direct strike.
+        var palms=new List<Vector3>();
+        foreach(var part in props.Originals)
+            if(part.obj.name is "Doum palm" or "Date palm")palms.Add(part.obj.transform.position);
+        foreach(var spring in pools)
+        for(int i=0;i<12;i++)
+        {
+            float a=(i+rng.Value)*PI/6,offset=rng.Range(1.22f,1.54f);
+            var center=new Vector2(spring.x+offset*Cos(a)*spring.rx,spring.z+offset*Sin(a)*spring.rz);
+            var side=new Vector2(-Sin(a),Cos(a));
+            for(int j=-1;j<=2;j++)
+            {
+                var p=center+side*(1.36f*j+rng.Range(-.39f,.42f));
+                float radius=j==0?rng.Range(.82f,1.78f):rng.Range(.37f,.87f);
+                bool clear=true;
+                foreach(var trunk in palms)
+                    if((new Vector2(trunk.x,trunk.z)-p).sqrMagnitude<Pow(1.28f*radius+.7f,2)){clear=false;break;}
+                if(clear)Place(p.x,p.y,radius,false);
+            }
+        }
+        new Talus().Place(props,parent);
     }
 }

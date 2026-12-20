@@ -16,7 +16,10 @@ internal sealed partial class Marches
         new Vector2[]{new(244,-515),new(265,-541),new(296,-548),new(336,-526)},
         new Vector2[]{new(-12,-610),new(-61,-601),new(-109,-637),new(-156,-680)},
         new Vector2[]{new(4,-562),new(47,-573),new(114,-614),new(126,-651),new(164,-680)},
-        new Vector2[]{new(-12,-667),new(-12,-680)}
+        // Leave the Last Lens intact. The trail bends around the western
+        // side of its brass cradle, then rejoins the snowy descent.
+        new Vector2[]{new(-12,-648),new(-16,-649),new(-16.7f,-652),new(-15,-656),
+            new(-12,-661),new(-12,-667),new(-12,-680)}
     };
     static readonly float[] PassHeights={4,14,38,5,16,42,72,80,74};
 
@@ -27,13 +30,16 @@ internal sealed partial class Marches
         for(int i=0;i<Passes.Length;i++)
         {
             var way=Passes[i];
-            int first=Index((int)way[0].x,(int)way[0].y);
+            // The summit is already level. Mark the crossing on that
+            // terrace but only grade from its far lip to the old boundary.
+            int startAt=i==8?way.Length-2:0;
+            int first=Index((int)way[startAt].x,(int)way[startAt].y);
             float start=heights[first],length=0;
-            for(int j=1;j<way.Length;j++)length+=Vector2.Distance(way[j],way[j-1]);
+            for(int j=startAt+1;j<way.Length;j++)length+=Vector2.Distance(way[j],way[j-1]);
             float walked=0;
             for(int j=1;j<way.Length;j++)
             {
-                int shoulder=i<6?19:34;
+                int shoulder=j<=startAt?8:i<6?19:34;
                 var a=way[j-1];var b=way[j];var d=b-a;
                 float segment=d.magnitude;
                 float inv=1/d.sqrMagnitude;
@@ -47,6 +53,7 @@ internal sealed partial class Marches
                     int id=Index(x,z);
                     float s=walked+segment*t;
                     distances[id]=Min(distances[id],r);
+                    if(j<=startAt)continue;
                     float grade=Lerp(start,PassHeights[i],Blend(i==6?23:0,length,s));
                     // The first bend east of Starfall runs beside the old
                     // summit approach. Widen the cutting after they diverge
@@ -55,7 +62,7 @@ internal sealed partial class Marches
                     float weight=Blend(width,i<6?5:8,r)*Blend(0,i==8?3:12,s);
                     heights[id]=Lerp(heights[id],grade+.11f*(PerlinNoise(.17f*x,.19f*z)-.5f),weight);
                 }
-                walked+=segment;
+                if(j>startAt)walked+=segment;
             }
         }
         // One linear edge on either side of each join. The midpoints on
@@ -86,7 +93,7 @@ internal sealed partial class Marches
                 var d=q-p;
                 if(d.sqrMagnitude<.01f)return;
                 float inv=1/d.sqrMagnitude;
-                float length=d.magnitude,apron=Min(14,length*.32f);
+                float length=d.magnitude,apron=Min(25,length*.32f);
                 int radius=raised?verge:32;
                 int u=Max((int)West,FloorToInt(Min(p.x,q.x)-radius)&~1);
                 int v=Max((int)South,FloorToInt(Min(p.y,q.y)-radius)&~1);
@@ -113,7 +120,7 @@ internal sealed partial class Marches
                         float offset=apron*s*s*(2-s)/length;
                         t=t>.5f?1-offset:offset;
                     }
-                    float w=1/(9+dist);w*=w;
+                    float w=1/(25+dist);w*=w;
                     if(dist>62*62)w*=Blend(verge*verge,62*62,dist);
                     grade[id]+=Lerp(h,k,t)*w;
                     weight[id]+=w;

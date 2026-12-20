@@ -61,6 +61,11 @@ internal static partial class HangingAbbey
                 Pier(work,pier,5.11f,1.18f,Grey);
                 Needle(work,pier+U*5.2f,1.01f,6.61f);
                 work.Block(pier+U*4.31f,new(2.9f,.427f,3.49f),Bone);
+                if((x<0 && s==40) || (x>0 && s==117))
+                {
+                    var face=x<0?F:-F;
+                    StairRelief.Add(work,pier+U*2.626f+face*1.401f,face,U,1.71f,false);
+                }
             }
             Lancet(work,U*4.73f,5.86f,5.38f,1.02f,2.32f,Grey);
             Lancet(work,U*4.73f,5.68f,5.31f,.29f,2.68f,Bone);

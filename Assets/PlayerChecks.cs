@@ -81,6 +81,11 @@ public sealed partial class Courtyard
                 case "-eastCheck":return Run(FrontierCheck(1),0);
                 case "-southCheck":return Run(FrontierCheck(2),0);
                 case "-earthCheck":return Run(EarthCheck(),0);
+                case "-supportCheck":return Run(SupportCheck(),0);
+                case "-guideCheck":return Run(GuideCheck(),60);
+                case "-aimCheck":return Run(AimCheck(),60);
+                case "-jadeCheck":return Run(JadeCheck(),60);
+                case "-linkCheck":return Run(LinkCheck(),60);
                 case "-coverCheck":return Run(CoverCheck(),60);
                 case "-breakAudit":return Run(BreakAudit(),0);
                 case "-crownCheck":return Run(CrownCheck(),0);
@@ -89,7 +94,13 @@ public sealed partial class Courtyard
                 case "-hearthCheck":return Run(HearthCheck(),60);
                 case "-dawnCheck":return Run(DawnCheck(),0);
                 case "-legacyCheck":return Run(LegacyCheck(),0);
+                case "-abbeyDuel":return Run(LegacyDuel(0),60);
+                case "-crownDuel":return Run(LegacyDuel(1),60);
+                case "-dawnDuel":return Run(LegacyDuel(2),60);
                 case "-treasureCheck":return Run(TreasureCheck(),60);
+                case "-planCheck":
+                    Application.runInBackground=true;
+                    return Run(PlanCheck(),60,!Application.isBatchMode);
                 case "-atlasCheck":
                     Application.runInBackground=true;
                     return Run(AtlasCheck(),60,!Application.isBatchMode);

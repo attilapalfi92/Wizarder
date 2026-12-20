@@ -88,7 +88,11 @@ public sealed partial class Courtyard : MonoBehaviour
         int previousMask=camera.cullingMask;
         var sky=GameObject.CreatePrimitive(PrimitiveType.Cube);
         sky.name="The night watch";
-        Destroy(sky.GetComponent<Collider>());
+        // Placement probes can run before the first end-of-frame cleanup
+        // during batch loading. The sky must never take part in physics.
+        var skyCollider=sky.GetComponent<Collider>();
+        skyCollider.enabled=false;
+        Destroy(skyCollider);
         sky.transform.SetParent(transform,false);
         sky.transform.localScale=Vector3.one*500;
         skyRenderer=sky.GetComponent<MeshRenderer>();
@@ -101,7 +105,7 @@ public sealed partial class Courtyard : MonoBehaviour
             sky.layer=31;camera.cullingMask=1<<31;
             transform.SetPositionAndRotation(new(0,60,-186),Quaternion.Euler(-16,200,0));
             Time.timeScale=0;
-            Loading("The northern sky");
+            Loading("The northern sky",0);
             yield return null;
         }
         stone=new Material(Resources.Load<Shader>("Close"));
@@ -118,19 +122,25 @@ public sealed partial class Courtyard : MonoBehaviour
         moon.shadows=LightShadows.Soft;
         moon.shadowBias=.3f;
         moon.shadowNormalBias=.45f;
-        if(show){Loading("The hunt");yield return null;}
+        // The creatures and height fields each take several seconds. The
+        // regions yield more often to keep the loading view responsive.
+        if(show){Loading("The hunt",.04f);yield return null;}
         props=new Breakables{observer=transform};
+        int groups=0;
         foreach(var band in props.hunt.Gather())
         {
             if(!show)continue;
-            Loading(band);
+            Loading(band,.06f+.049f*Mathf.Min(4,groups++));
             yield return null;
         }
-        if(show){Loading("High Court of Orra");yield return null;}
+        if(show){Loading("High Court of Orra",.3f);yield return null;}
+        int regions=0;
         foreach(var region in new Masonry().Construct(stone,props))
         {
             if(!show)continue;
-            Loading(region);
+            float built=regions switch {0=>.34f,1=>.38f,_=>Mathf.Min(.77f,.51f+(regions-2)*.0063f)};
+            Loading(region,built);
+            regions++;
             yield return null;
             if(region=="The low roads" && System.Array.IndexOf(args,"-interfaceCheck")>=0)
             {
@@ -138,7 +148,7 @@ public sealed partial class Courtyard : MonoBehaviour
                 CaptureInterface("Opening");
             }
         }
-        if(show){Loading("The old stonework");yield return null;}
+        if(show){Loading("The old stonework",.78f);yield return null;}
         props.RememberLayout();
         props.buildings.Warmup();
         paving=new Paving(stone);
@@ -152,10 +162,10 @@ public sealed partial class Courtyard : MonoBehaviour
         walker.stepOffset=.22f;
         fixedStep=Time.fixedDeltaTime;
         maxStep=Time.maximumDeltaTime;
-        if(show){Loading("Aurel");yield return null;}
+        if(show){Loading("Aurel",.8f);yield return null;}
         mage=new Wizard();
         combat=new Combat();
-        if(show){Loading("The Grimoire");yield return null;}
+        if(show){Loading("The Grimoire",.86f);yield return null;}
         props.reactions=new Reactions(transform,props.hunt,combat.audio){world=props};
         props.paving=paving;
         props.monuments=pieces;
@@ -179,11 +189,13 @@ public sealed partial class Courtyard : MonoBehaviour
         pyre=NewDisc();
         if(show)
         {
-            Loading("The map");
+            Loading("The map",.88f);
             yield return null;
             chart=MakeChart();
+            Loading("The road south",.94f);
+            yield return null;
             camera.cullingMask=previousMask;sky.layer=0;
-            Loading(null);
+            Loading(null,1);
         }
         ResetCourt();
         Debug.Log($"World assembled in {Time.realtimeSinceStartupAsDouble-began:F2} s");
@@ -261,6 +273,17 @@ public sealed partial class Courtyard : MonoBehaviour
         Vector3 offset=transform.rotation*new Vector3(1.04f,.12f,-3.24f);
         if(Physics.SphereCast(pivot,.18f,offset.normalized,out var hit,offset.magnitude))
             offset=offset.normalized*Mathf.Max(0,hit.distance-.08f);
+        // The reticle follows a parallel line beside the diagonal camera
+        // boom. A post behind the caster can obstruct only that line. Stay
+        // on the already clear boom and move in front of each obstruction.
+        Vector3 forward=transform.forward;
+        for(int i=0;i<4;i++)
+        {
+            float toShoulder=-Vector3.Dot(offset,forward);
+            if(toShoulder<.01f || !Physics.Raycast(pivot+offset,forward,out var rear,toShoulder,
+                Physics.DefaultRaycastLayers & ~(1<<12),QueryTriggerInteraction.Ignore))break;
+            offset*=Mathf.Max(0,(toShoulder-rear.distance-.22f)/toShoulder);
+        }
         transform.position=pivot+offset;
         mage.Cut=blade.Busy?blade.Step:-1;
         mage.CutProgress=blade.Progress;
@@ -299,7 +322,7 @@ public sealed partial class Courtyard : MonoBehaviour
         archive??=new Archive(GetComponent<Camera>(),skyRenderer,mage,props.hunt);
         if(archive.Open)
         {
-            if(yardStudy && archive.ObjectOpen)reviewPage=archive.ObjectIndex/BatchSize;
+            if(yardStudy && archive.ObjectOpen)ReviewAt(2,archive.ObjectIndex);
             archive.Leave();
             Time.timeScale=1;
             PositionCamera();
@@ -378,7 +401,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(archive?.Open==true)
         {
             if(keys.escapeKey.wasPressedThisFrame || keys.f8Key.wasPressedThisFrame)ToggleArchive();
-            else if(Cursor.lockState==CursorLockMode.Locked)archive.Browse(keys,mouse);
+            else if(testing || Cursor.lockState==CursorLockMode.Locked)archive.Browse(keys,mouse);
             else if(mouse.leftButton.wasPressedThisFrame)Cursor.lockState=CursorLockMode.Locked;
             return;
         }
@@ -502,11 +525,21 @@ public sealed partial class Courtyard : MonoBehaviour
         }
     }
 
-    Ray Aim()
+    Ray Sightline(Vector3 from)
     {
         var ray=new Ray(transform.position,transform.forward);
+        // A body can cross the camera between positioning and release.
+        // Acquire targets ahead of the caster, even for a high or low aim.
+        float behind=Mathf.Max(0,Vector3.Dot(from-ray.origin,ray.direction));
+        ray.origin=ray.GetPoint(behind);
+        return ray;
+    }
+    Ray Aim()
+    {
         Vector3 from=walker.transform.position+Vector3.up*1.6f;
-        Vector3 target=Physics.Raycast(ray,out var hit,150)?hit.point:ray.GetPoint(150);
+        var ray=Sightline(from);
+        Vector3 target=Physics.Raycast(ray,out var hit,150,Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore)?hit.point:ray.GetPoint(150);
         // Cover between the shoulder and the reticle still blocks the shot.
         var direction=target-from;
         return new Ray(from,direction.sqrMagnitude>.0001f?direction.normalized:transform.forward);
@@ -615,6 +648,7 @@ public sealed partial class Courtyard : MonoBehaviour
     }
     void OnDisable()
     {
+        StopSearch();
         SpellClock.Resume();
         ClearEffects();
     }

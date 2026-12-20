@@ -257,16 +257,40 @@ internal sealed partial class ReviewObjects
     {
         a.Group("Sunken Crown",-32,108,new Vector2(728,-1273),0,.228f,23,
             "Sun throne","Seat of the clock","Royal cistern","Crown pillar","Royal lamp",
-            "Evening diadem","Crown star");
-        a.Group("Seal of the ebb",-18,108,new Vector2(660,-1197),90,.817f,2,
-            "Keeper's arch",SunkenCrown.SecretDoors[0]);
+            "Evening diadem","Crown star","Dial of the crown","Pivot of the dial");
+        a.Group("Seal of the ebb",-18,108,new Vector2(653,-1197),90,.327f,11,
+            "Vault of the ebb","Vault of the two tides","Tide vault skylight","Gallery wall",
+            "Fluted aqueduct pier","Keeper's arch",SunkenCrown.SecretDoors[0]);
         a.Sample("Processional steps",-10,108,"Processional steps",.473f);
         a.Group("Herald of the ebb",-35,132,new Vector2(738.488f,-1109.402f),-23,.938f,3,
             "Ibis plinth","Herald of the ebb");
         a.Group("Chamber of rain",-22,132,new Vector2(666,-1175.5f),0,.505f,7,
-            "Chamber of rain","Glazed rain vault","Hour lamp","Banner of two currents");
+            "Canal gallery","Fluted aqueduct pier","Chamber of rain","Glazed rain vault",
+            "Hour lamp","Banner of two currents");
         a.Group("Dry water clock",-10,132,new Vector2(728,-1216),90,.268f,22,
             "Empty cistern","Dry water clock","Tidal hand","Tide line","Sluice beacon",
             "Keeper's arch",SunkenCrown.Throne);
+
+        // Preserve each bay and its bearings as a working model. The
+        // western break in the canal includes displaced tiles at its feet.
+        void Bay(string title,float x,float east,float south,float facing,float scale,float radius,
+            params string[] parts)
+        {
+            var p=SunkenCrown.P(east,0,south);
+            a.Group(title,x,180,new Vector2(p.x,p.z),facing,scale,radius,parts);
+        }
+        Bay("Gate of twelve drops",-36,0,6,0,.294f,11,
+            "Floodgate pylon","Floodgate lantern","Gate of twelve drops","Meridian paving");
+        Bay("Canal bastion",-22,84,65,90,.417f,11,
+            "Caravan arch","Canal bastion","Beacon cupola");
+        Bay("The sluice of dawn",-8,0,36,0,.39f,8.4f,
+            "Sun-baked rampart","Keeper's arch",SunkenCrown.Gate);
+        Bay("Upper meridian",8,0,86,0,.414f,11,
+            "West clock pier","East clock pier","The high meridian");
+        Bay("Broken watercourse",22,-43,83.8f,90,.34f,10.5f,
+            "Collapsed conduit","Fluted aqueduct pier","Silted watercourse","Discarded tiles");
+        Bay("Seal of the flood",36,43,84,0,.362f,11,
+            "Vault of the flood","Vault of the two tides","Tide vault skylight","Gallery wall",
+            "Keeper's arch",SunkenCrown.SecretDoors[1]);
     }
 }

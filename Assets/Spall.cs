@@ -8,7 +8,7 @@ internal sealed class Spall
 {
     readonly ParticleSystem dust;
     float sounded=-1;
-    int serial,lastFrame,bursts;
+    int serial,lastFrame,bursts,boughs;
     internal Spall()
     {
         dust=new GameObject("Chips and splinters").AddComponent<ParticleSystem>();
@@ -46,7 +46,7 @@ internal sealed class Spall
 
     internal void Emit(Vector3 point,Vector3 forward,Surface surface,float energy,WorldAudio audio)
     {
-        if(lastFrame!=Time.frameCount){lastFrame=Time.frameCount;bursts=0;}
+        if(lastFrame!=Time.frameCount){lastFrame=Time.frameCount;bursts=boughs=0;}
         if(bursts++>=10)return;
         bool iron=surface==Surface.Iron;
         Color colour=surface switch {
@@ -80,8 +80,32 @@ internal sealed class Spall
         };
         audio.Play(cue,point,.25f*amount,Clamp(1.36f-.38f*amount,.68f,1.34f));
     }
+    // Local splinters signal an off-axis hit, away from the failing
+    // trunk. Reuse the same bounded emitter for leaves and twigs.
+    internal void Twigs(Vector3 point,Vector3 forward,bool leafy,float energy)
+    {
+        if(boughs++>=3)return;
+        float force=Clamp(Sqrt(energy*.013f),.52f,1.42f);
+        int count=5+RoundToInt(6*force);
+        for(int i=0;i<count;i++)
+        {
+            float a=++serial%997;
+            float q=.64f+.35f*Sin(a*1.83f);
+            bool leaf=leafy && i%3!=0;
+            var spread=new Vector3(Cos(a*2.4f),.48f+Sin(a*4.89f),Sin(a*2.4f));
+            var color=leaf?new Color(.36f,.425f,.112f):new Color(.269f,.141f,.077f);
+            color*=q+.32f;color.a=.97f;
+            float width=leaf?.086f*q:.017f+.022f*q;
+            dust.Emit(new ParticleSystem.EmitParams{
+                position=point+spread*.084f,
+                velocity=(spread+forward*.54f)*((1.72f+2.23f*q)*force),
+                startColor=color,startLifetime=.54f+.42f*q,rotation=a*137,
+                startSize3D=new Vector3(leaf?width*1.75f:.153f+.29f*q,width,width)
+            },1);
+        }
+    }
     internal void Clear()
     {
-        dust.Clear();sounded=-1;
+        dust.Clear();sounded=-1;bursts=boughs=0;
     }
 }

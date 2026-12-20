@@ -66,8 +66,12 @@ Shader "Wizarder/Westreach grass"
        extent*=smoothstep(.62,1.43,d)*(1-smoothstep(29,49,d+i.tint.z*4));
        extent*=1-smoothstep(.28,.58,dot(slope,slope));
        extent*=1-smoothstep(.29,.53,GroundScar(anchor));
+       // Keep the same moving snowline as the ground. Let only tufts
+       // with long silver tips emerge through the deeper drifts.
+       float frost=smoothstep(25,54,Snowpack(anchor)+14*land.b);
+       extent*=1-smoothstep(.55,1.13,frost*(.389+.82*i.tint.y));
        float3 blade=i.p-root;
-       blade.y*=lerp(.86,.56,saturate(_Region.w))+land.b*.52;
+       blade.y*=(lerp(.86,.56,saturate(_Region.w))+land.b*.52)*(1-.32*frost);
        blade.y+=dot(blade.xz,slope)*(1-tip);
        float sway=sin(_Time.y*2.1+dot(anchor.xz,float2(1.35,.67)));
        blade.x+=tip*(.052*sway+.029*sin(anchor.z*.15+_Time.y));
@@ -80,6 +84,8 @@ Shader "Wizarder/Westreach grass"
        float3 straw=lerp(float3(.098,.146,.039),float3(.4,.308,.073),t);
        float3 hue=lerp(fern,straw,saturate(_Region.w*.72+.66*(1-land.a)));
        hue=lerp(hue,lerp(float3(.048,.035,.027),float3(.317,.173,.055),t),saturate(_Region.w-1));
+       float3 rime=lerp(float3(.213,.215,.196),float3(.576,.678,.767),t);
+       hue=lerp(hue,rime,frost*lerp(.59,.987,tip));
        o.c=hue*lerp(.31,1.54,tip)*(.79+.62*i.tint.z)*CloudShadow(anchor);
        return o;
    }

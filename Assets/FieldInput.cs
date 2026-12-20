@@ -29,6 +29,11 @@ public sealed partial class Courtyard
         {
             yield return Frame(key);yield return Frame();
         }
+        internal IEnumerator Text(string text)
+        {
+            foreach(char ch in text)InputSystem.QueueTextEvent(keys,ch);
+            yield return Frame();
+        }
         internal IEnumerator Click(Rect box,bool right=false)
         {
             yield return Frame(at:box.center,left:!right,right:right);

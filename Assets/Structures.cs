@@ -30,6 +30,7 @@ internal sealed partial class Structures
     readonly Dictionary<Collider,Section> sections=new();
     readonly Queue<GameObject> fallen=new();
     internal IEnumerable<Section> Originals=>sections.Values;
+    internal int Revision {get;private set;}
     internal int Count=>sections.Count;
     internal Section Register(GameObject obj,int strength,Section support=null,SpellLoad.Material? material=null)
     {
@@ -73,6 +74,7 @@ internal sealed partial class Structures
 
     internal void Restore()
     {
+        Revision++;
         RestoreBeds();
         foreach(var s in sections.Values)
         {
@@ -191,6 +193,7 @@ internal sealed partial class Structures
     void Collapse(Section s,Vector3 point,Vector3 wave)
     {
         if(!s.obj.activeSelf) return;
+        Revision++;
         s.damage=s.capacity;
         s.obj.SetActive(false);
         var mesh=s.filter.sharedMesh;
@@ -245,6 +248,7 @@ internal sealed partial class Structures
     internal void Damage(Section s,Vector3 point,Vector3 direction,Vector3 edge,int amount=1,float force=1)
     {
         if(!s.obj.activeSelf) return;
+        Revision++;
         if(s.rocks!=null){SplitBed(s,point,direction,edge,amount*161,force);return;}
         if(s.obj.TryGetComponent<LODGroup>(out var lod))lod.ForceLOD(0);
         var wave=direction*(5.2f*force);

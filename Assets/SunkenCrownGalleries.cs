@@ -113,19 +113,29 @@ internal static partial class SunkenCrown
                 var m=new Masonry();
                 Vector3 low=Vector3.zero,high=R*12+U*4;
                 Slab(m,Sand,F*10,low,high,high-U*(solid?4.231f:.733f),low-U*(solid?.231f:.733f));
+                // Cast the threshold and the shield into their own run.
+                // A failed stair takes both direction markers down with it.
+                bool climb=part==0;
+                var lip=high*(climb?.033f:.967f);
+                StairRelief.Lip(m,lip-F*2.302f,lip+F*2.302f,(U*3-R).normalized,climb,.19f);
                 foreach(int side in Sides)
                 {
                     Vector3 flank=F*side;
-                    void Fillet(float offset,float width,float y,float depth,Color c)
+                    void Fillet(float offset,float width,float y,float depth,Color c,float nose)
                     {
                         var a=flank*offset+U*y;
                         var b=a+high;
+                        // Stagger the end caps. A shared plane made the
+                        // clay flash through the enamel at the landing.
+                        if(climb)a-=high*(nose/12);
+                        else b+=high*(nose/12);
                         Slab(m,c,F*width,a,b,b-U*depth,a-U*depth);
                     }
-                    Fillet(2.62f,.309f,.018f,.081f,Blue);
-                    Fillet(2.351f,.091f,.019f,.073f,Gold);
-                    Fillet(4.754f,.54f,.61f,.983f,Silt);
-                    Fillet(4.754f,.631f,.666f,.134f,Jade);
+                    Fillet(2.62f,.309f,.018f,.081f,Blue,.012f);
+                    Fillet(2.351f,.091f,.019f,.073f,Gold,.017f);
+                    Fillet(4.754f,.54f,.61f,.983f,Silt,.021f);
+                    Fillet(4.754f,.594f,.554f,.046f,Gold,.047f);
+                    Fillet(4.754f,.631f,.666f,.134f,Jade,.073f);
                     for(int j=0;j<20;j++)
                     {
                         var tread=R*(.3f+.6f*j)+U*(.051f+.2f*j)+flank*3.656f;
@@ -134,9 +144,17 @@ internal static partial class SunkenCrown
                     for(int i=0;i<3;i++)
                     {
                         var end=high*((i+.5f)/3)+flank*4.754f;
-                        m.Block(end+U*.432f,new(.827f,1.716f,.817f),Blue,.83f);
-                        Drum(m,end+U*1.291f,.93f,.152f,Lime);
-                        Drum(m,end+U*1.507f,.51f,.288f,i==1?Jade:Amber,.215f,6);
+                        bool marker=i==(climb?0:2);
+                        float lift=marker?.467f:0;
+                        m.Block(end+U*(.432f+lift*.5f),new(.827f,1.716f+lift,.817f),Blue,.83f);
+                        Drum(m,end+U*(1.291f+lift),.93f,.152f,Lime);
+                        Drum(m,end+U*(1.507f+lift),.51f,.288f,i==1?Jade:Amber,.215f,6);
+                        if(marker)
+                        {
+                            var face=climb?-R:R;
+                            // Follow the slight taper on the lapis post.
+                            StairRelief.Add(m,end+U*1.246f+face*.362f,face+U*.0322f,U,.853f,climb);
+                        }
                     }
                 }
                 Place(m,"Processional steps",p,6,turn,bearing);

@@ -27,7 +27,11 @@ internal static class PortraitAnatomy
         // round its lower return into the nape and soften the hard ledge
         // under the swept forelock. Leave the central part asymmetric.
         float cheek=Fall((y-106)/25)*temple;
-        x+=Sign(p.x)*(.65f*cheek-.9f*Fall((y-53)/24)*temple*(1-brow));
+        x+=Sign(p.x)*(.5f*cheek-.9f*Fall((y-53)/24)*temple*(1-brow));
+        // The span in front of the ears narrows above the cheekbone
+        // and again beneath it. Keep the central projection registered.
+        x-=Sign(p.x)*temple*Ease(-59,-5,z)*
+            (1.82f*Fall((y-145)/25)+1.09f*Fall((y-78)/21));
         float crown=Ease(196,255,y);
         float tall=y-1.1f*crown-1.1f*cheek;
         tall+=jaw*(4.7f-3.7f*temple+3.4f*Ease(29,-1,z));
@@ -50,29 +54,49 @@ internal static class PortraitAnatomy
         }
         // Restore the radix between the brow and the bridge. At the
         // alae, shorten the tip without flattening the nasolabial fold.
-        if(z>19 && y>31 && y<167)
+        if(z>19 && y>14 && y<167)
         {
             float nose=Fall((p.x-1)/15.5f)*Ease(52,79,z);
             float tip=Fall((y-84)/17);
             depth-=nose*(2.44f*tip+3.71f*Fall((y-112)/36)+.69f*Fall((y-89)/8.3f));
-            tall-=nose*tip*2.19f;
-            float eye=Fall((side-36)/15)*Fall((y-132)/7);
-            depth+=1.37f*eye*Ease(22,51,z);
+            // Round the keel under the tip where the oblique samples
+            // turn into the nostril. Keep the wings and eye corners fixed.
+            depth+=nose*(.43f*Fall((y-81)/6.6f)-1.28f*Fall((y-90)/5.2f));
+            tall-=nose*tip*1.68f;
+            // Carry the cheek under the orbit, with a shallow return
+            // between the lower lid and the malar pad. Both lid arcs
+            // end at the canthi, not on a straight horizontal line.
+            float eye=(side-35.72f)/17.8f;
+            float corner=Ease(1.12f,.61f,Abs(eye))*Ease(43,61,z);
+            float dy=y-132.34f-1.1f*eye;
+            float span=Max(0,1-eye*eye);
+            float lid=Fall((dy-4.73f*span)/1.86f);
+            float iris=Fall(eye*1.53f)*Fall(dy/5.39f);
+            float orbit=1.72f*iris+corner*(.72f*lid+.41f*Fall((dy+3.81f*span)/2.04f));
+            orbit-=.43f*corner*Fall((dy-7.78f*span)/2.24f);
+            float pad=1.67f*Fall((side-46)/15.6f)*Fall((y-108)/15.8f)
+                -.84f*Fall((side-32)/13.1f)*Fall((y-121)/4.43f);
+            depth+=(orbit+pad)*Ease(33,53,z);
+            // The moustache and chin cast soft shadows themselves. Ease
+            // the pronounced groove under the lower lip in profile.
+            depth+=Ease(14,27,y)*Ease(50,73,z)*Fall(side/20)*(2.03f*Fall((y-35)/6.55f)
+                -.67f*Fall((y-46)/4.1f)-.81f*Fall((y-61)/6.7f));
         }
         // Carry the jaw from the ear to the chin along an oblique return.
         // Taper both cheeks into the beard, keeping the lip volume.
-        depth-=3.1f*jaw*brow*Ease(44,7,y);
+        depth-=3.31f*jaw*brow*Ease(44,7,y);
         // The original bottom loops run almost level from the throat
         // to the chin tip. Roll them up into the mandibular angle.
         float underside=Ease(33,-14,y)*Ease(-36,18,z)*Ease(77,24,z);
         tall+=underside*(5.33f+2.37f*temple);
+        tall+=Ease(9,-13,y)*Ease(25,65,z)*(2.35f+1.77f*Ease(17,51,side));
         depth-=underside*1.22f;
         // Round the transition from short hair into the nape behind
         // the ears. Apply the same warp to the coloured and strand meshes.
         tall+=Ease(-42,-93,z)*Fall((y-82)/26)*(3.7f*temple-2.3f*Fall(x/29));
         if(ear)
         {
-            x-=Sign(p.x)*(1.56f+3.3f*Ease(-19,-63,z));
+            x-=Sign(p.x)*(.96f+2.81f*Ease(-19,-63,z));
             tall=113+(y-113)*.894f;
             depth-=1.5f+1.5f*Ease(111,149,y);
         }
@@ -147,7 +171,7 @@ internal static class PortraitAnatomy
         }
     }
 
-    internal static Mesh Hair(Mesh source,bool near)
+    internal static Mesh Hair(Mesh source,Mesh scalp,bool near)
     {
         if(!source)return null;
         var copy=Object.Instantiate(source);
@@ -164,7 +188,7 @@ internal static class PortraitAnatomy
         }
         copy.vertices=points;
         copy.normals=axes;
-        Forelock.Comb(copy,near);
+        Forelock.Comb(copy,scalp,near);
         copy.RecalculateBounds();
         return copy;
     }

@@ -87,14 +87,18 @@ internal sealed partial class Breakables
 
     // A crossed set of leaf cards shares one mask sample even at full
     // wind deflection. The UVs are world-space roots, not animated tips.
-    internal void Underbrush(Mesh mesh,List<Vector3> vertices,Vector3 origin,List<Vector2> sheet=null)
+    internal void Underbrush(Mesh mesh,List<Vector3> vertices,Vector3 origin,List<Vector2> sheet=null,
+        List<Vector3> roots=null)
     {
         anchors.Clear();
+        // A curved blade can occupy several consecutive quads. Share
+        // its ground root even for the sections suspended above it.
+        Vector3 Handle(int index)=>roots==null?(vertices[index]+vertices[index+1])*.5f:roots[index/4];
         int i=0;
         while(i<vertices.Count)
         {
             int page=sheet==null?-1:FloorToInt(sheet[i].x*4)+4*FloorToInt(sheet[i].y*4);
-            var basePoint=(vertices[i]+vertices[i+1])*.5f;
+            var basePoint=Handle(i);
             var root=basePoint+origin;
             float height=.02f,width=.035f*.035f;
             do
@@ -106,7 +110,7 @@ internal sealed partial class Breakables
                     width=Max(width,delta.x*delta.x+delta.z*delta.z);
                     anchors.Add(new(root.x,root.z));
                 }
-            }while(i<vertices.Count && ((vertices[i]+vertices[i+1])*.5f-basePoint).sqrMagnitude<.011f);
+            }while(i<vertices.Count && (Handle(i)-basePoint).sqrMagnitude<.011f);
             Root(new(root,height,Min(.95f,Sqrt(width)),slot:page));
         }
         mesh.SetUVs(1,anchors);

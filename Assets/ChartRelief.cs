@@ -15,9 +15,14 @@ public sealed partial class Courtyard
         var pixels=new Color32[n*n];
         var h=new float[n*n];
         float floor=mapNorth-mapSpan;
-        for(int j=0;j<n;j++)for(int i=0;i<n;i++)h[i+j*n]=Marches.Height(sample*i+mapWest,sample*j+floor);
-        for(int j=0;j<n;j++)
-        for(int i=0;i<n;i++)
+        // The landscape is complete before the chart is drawn. Each worker
+        // samples read-only relief and writes its own rows. Finish the
+        // height grid before looking up neighbours for the contour lines.
+        var rows=new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=4};
+        System.Threading.Tasks.Parallel.For(0,n,rows,j=>{
+            for(int i=0;i<n;i++)h[i+j*n]=Marches.Height(sample*i+mapWest,sample*j+floor);
+        });
+        Color32 Shade(int i,int j)
         {
             int k=i+j*n;
             float x=i*sample+mapWest,z=j*sample+floor,y=h[k];
@@ -29,7 +34,8 @@ public sealed partial class Courtyard
             float brightness=Clamp((1+.52f*slope)/norm,.31f,1.44f);
             float grain=PerlinNoise((x+940)*.071f,(z+821)*.071f);
             float variance=(grain-.5f)*32;
-            float heart=1-SmoothStep(0,1,InverseLerp(313,415,Abs(x)));
+            float woods=variance+74*(PerlinNoise((x+1510)*.009f,(z+2385)*.009f)-.5f);
+            float heart=1-SmoothStep(0,1,InverseLerp(292,418,Abs(x)+woods));
             float snow=SmoothStep(0,1,InverseLerp(-424,-618,z+variance));
             float dusk=SmoothStep(0,1,InverseLerp(-218,-288,z+variance));
             float dry=SmoothStep(0,1,InverseLerp(74,-179,x+variance))*dusk;
@@ -39,8 +45,8 @@ public sealed partial class Courtyard
             fields=Color.Lerp(fields,new(.116f,.269f,.264f),fen);
             fields=Color.Lerp(fields,new(.55f,.363f,.205f),dry);
             fields=Color.Lerp(fields,new(.318f,.391f,.452f),snow);
-            float core=heart*(1-SmoothStep(0,1,InverseLerp(684,836,-z)));
-            float desert=SmoothStep(0,1,InverseLerp(325,396,x+variance))*(1-SmoothStep(0,1,InverseLerp(1312,1438,-z+variance)));
+            float core=heart*(1-SmoothStep(0,1,InverseLerp(661,821,-z+woods)));
+            float desert=SmoothStep(0,1,InverseLerp(296,423,x+woods))*(1-SmoothStep(0,1,InverseLerp(1302,1451,-z+woods)));
             float alpine=SmoothStep(0,1,InverseLerp(57,130,y+variance));
             var pines=Color.Lerp(new Color(.132f,.284f,.202f),new(.307f,.361f,.243f),InverseLerp(37,77,y+variance));
             var mountain=Color.Lerp(pines,new(.324f,.424f,.482f),alpine);
@@ -56,12 +62,19 @@ public sealed partial class Courtyard
             float contour=Lerp(10,5,core);
             if(FloorToInt(y/contour)!=FloorToInt(north/contour) || FloorToInt(y/contour)!=FloorToInt(east/contour))
                 brightness*=.76f;
-            brightness*=.91f+.21f*grain+(((k*7919 ^ k*113 ^ (k<<3))&63)-31)*.0025f;
+            // Decorrelate neighbouring rows. Low bits of the raw index
+            // repeat in visible vertical bands over level snow and sand.
+            uint fleck=unchecked((uint)k*2654435761u);
+            fleck=unchecked((fleck^(fleck>>16))*2246822519u);
+            brightness*=.91f+.21f*grain+((fleck>>24)-127.5f)*.00032f;
             float border=Min(Min(x-Marches.West,Marches.East-x),Min(z-Marches.South,Marches.North-z));
             top=Color.Lerp(Night,top*brightness,SmoothStep(0,1,InverseLerp(0,36,border)));
             top.a=1;
-            pixels[k]=top;
+            return top;
         }
+        System.Threading.Tasks.Parallel.For(0,n,rows,j=>{
+            for(int i=0;i<n;i++)pixels[i+j*n]=Shade(i,j);
+        });
         // Keep the ink width constant at bends. A distance mask blends
         // each pixel once even at a junction of three or four trails.
         var coverage=new float[pixels.Length];

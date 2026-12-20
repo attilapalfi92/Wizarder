@@ -23,14 +23,28 @@ internal static partial class HangingAbbey
             {
                 var edge=R*side*(width*.5f-.126f);
                 var inside=edge*.86f;
+                if(!rails)
+                {
+                    // Cantilevered gallery lips remain legible in snow.
+                    StairRelief.Lip(m,a+edge,b+edge,U,true,.204f);
+                    continue;
+                }
                 Stone(m,Gold,R*.098f,a+inside,b+inside,b+inside+U*.014f,a+inside+U*.014f);
-                if(!rails)continue;
                 m.Rib(a+edge+U*.934f,b+edge+U*.934f,.091f,.091f,Gold,6);
                 m.Rib(a+edge+U*.175f,b+edge+U*.175f,.156f,.156f,Flint,6);
                 int n=Max(2,RoundToInt(span/.964f));
                 for(int i=0;i<=n;i++)
                 {
                     var q=Vector3.Lerp(a,b,i/(float)n)+edge;
+                    if(rise!=0 && (i==0 || i==n))
+                    {
+                        var face=i==0?-F:F;
+                        bool climb=(i==0)==(rise>0);
+                        Column(m,q+U*.654f,.168f,1.45f,Iron,.874f);
+                        Column(m,q+U*1.436f,.206f,.171f,Gold,.52f);
+                        StairRelief.Add(m,q+U*.932f+face*.153f,face,U,1.069f,climb);
+                        continue;
+                    }
                     Column(m,q+U*.52f,i%5==0?.106f:.056f,1.01f,Iron,1,5);
                     if(i%5==0)Column(m,q+U*1.139f,.147f,.32f,Gold,.052f,6);
                     if(rise==0 && i<n && (i+1)%3==0)
@@ -41,6 +55,16 @@ internal static partial class HangingAbbey
                         Stone(m,Gold,R*.143f,mid-U*.249f,mid+F*.152f,mid+U*.256f,mid-F*.152f);
                     }
                 }
+            }
+            if(rise!=0)
+            {
+                var path=(b-a).normalized;
+                var normal=Vector3.Cross(path,R).normalized;
+                var half=R*width*.402f;
+                var low=a+path*.237f;
+                var high=b-path*.237f;
+                StairRelief.Lip(m,low-half,low+half,normal,rise>0,.165f);
+                StairRelief.Lip(m,high-half,high+half,normal,rise<0,.165f);
             }
             int stones=Max(2,RoundToInt(span/(rise==0?2.36f:.47f)));
             for(int i=0;i<stones;i++)

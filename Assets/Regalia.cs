@@ -94,14 +94,17 @@ internal sealed partial class Wizard
             float a=u*Tau,front=Cos(a);
             float crease=Sin(4*PI*t+1.26f*Sin(a)+.53f*Cos(3*a));
             float lip=Smooth((t-.81f)/.19f);
+            // The lower edge of the lining sits inside the outer drape
+            // even across the deep centre fold of the front wrap.
             float r=.129f-.043f*Smooth(t)-.044f*lip+.0035f*crease+extra;
+            r-=.012f*Max(0,front)*(1-Smooth((t-.25f)/.56f));
             float neck=.531f-.029f*front+.004f*Sin(a*2);
             float rise=folded?.0085f*Roll(u,t):0;
             return new(r*Sin(a),Lerp(.421f,neck,t)-.006f*lip+rise,r*front+.005f);
         }
         coat.Surface(72,42,true,(u,t)=>Lining(u,t,0),scarf,
             (u,t)=>.41f+.27f*Sin(4*PI*t+1.26f*Sin(u*Tau)+.53f*Cos(3*u*Tau))+.14f*t+.31f*Roll(u,t));
-        coat.Seam(u=>Lining(u,.766f,.001f),72,.0014f,trim);
+        coat.Seam(u=>Lining(u,.766f,.0013f),96,.0014f,trim,7);
 
         // Three graduated folds of dyed silk roll around the neck, with
         // a higher silhouette at the back and a low V over the sternum.
@@ -110,20 +113,36 @@ internal sealed partial class Wizard
             float a=u*Tau,front=Cos(a),slope=Sin(PI*t);
             float high=.535f-.056f*front-.009f*Cos(2*a);
             float low=.376f-.077f*Pow(Abs(front),3)-.014f*front;
-            float r=.098f+.082f*t+.023f*slope+.007f*Sin(6*PI*t-.72f*Sin(a*3))+extra;
+            // A little ease across the sternum keeps the braid outside
+            // the lining and the gold yoke beneath the last fold.
+            float ease=.015f*Max(0,front)*(1-Smooth((t-.2f)/.46f));
+            ease+=.012f*Smooth((t-.67f)/.2f)*front*front;
+            float r=.098f+.082f*t+.023f*slope+.007f*Sin(6*PI*t-.72f*Sin(a*3))+extra+ease;
             return new(Sin(a)*r,Lerp(high,low,t)+.009f*Sin(a*3+t),front*r*(.98f-.117f*t));
         }
-        coat.Surface(76,33,true,(u,t)=>Wrap(u,t,0),ocean,
+        coat.Surface(96,48,true,(u,t)=>Wrap(u,t,0),ocean,
             (u,t)=>.69f+.24f*Sin(6*PI*t-.72f*Sin(u*Tau*3))+.127f*Cos(u*54+2*t));
         // Continue the upper rim into the lining, closing the gap at the nape.
-        coat.Surface(76,12,true,(u,t)=>{
+        coat.Surface(96,12,true,(u,t)=>{
             var edge=Wrap(u,0,0);
             var inside=Lining(u,.91f,-.004f,false);
             return Vector3.Lerp(edge,inside,t)+Vector3.up*(Sin(PI*t)*(.006f-.021f*t));
         },scarf,(u,t)=>.65f-.49f*t+.09f*Sin(u*46+3*t),true);
+        // Offset along the surface normal. At a nearly level
+        // pleat a radial shift runs through the cloth and hides the thread.
+        Vector3 Cord(float u,float t,float radius)
+        {
+            var across=Wrap(u+.001f,t,0)-Wrap(u-.001f,t,0);
+            var fall=Wrap(u,t+.002f,0)-Wrap(u,t-.002f,0);
+            var normal=Vector3.Cross(fall.normalized,across.normalized).normalized;
+            return Wrap(u,t,0)+normal*radius*.79f;
+        }
         foreach(float t in new[]{.032f,.092f,.771f,.927f,.985f})
-            coat.Seam(u=>Wrap(u,t,.003f),76,t>.98f?.004f:.002f,t>.9f?sun:trim);
-        var clasp=Wrap(0,.94f,.008f);
+        {
+            float width=t>.98f?.004f:.002f;
+            coat.Seam(u=>Cord(u,t,width),96,width,t>.9f?sun:trim,7);
+        }
+        var clasp=Wrap(0,.94f,.017f);
         coat.Ball(clasp,new(.031f,.039f,.012f),gold,17);
         coat.Ball(clasp+Vector3.forward*.011f,new(.025f,.032f,.01f),plate,15);
         coat.Ball(clasp+Vector3.forward*.017f,new(.013f,.018f,.011f),opal,11);

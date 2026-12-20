@@ -236,6 +236,7 @@ public sealed partial class Courtyard
     }
     void Track(int pin)
     {
+        game.pinFloor=0;
         game.pin=pin==game.pin?0:pin;
         FindGoal();SaveSoon();
     }
@@ -262,7 +263,11 @@ public sealed partial class Courtyard
     Vector3 GoalPoint(int index)
     {
         if(index<0)return Vector3.zero;
-        if(index==Journey.Waypoint)return new(game.pinX,Marches.Height(game.pinX,game.pinZ),game.pinZ);
+        if(index==Journey.Waypoint)
+        {
+            var site=PinBuilding();
+            return new(game.pinX,site!=null?site.Height(game.pinFloor-1):Marches.Height(game.pinX,game.pinZ),game.pinZ);
+        }
         if(index>Hearthfires.Summit)return bells.Centre(index-Hearthfires.Summit-1);
         if(index==Hearthfires.Summit)return Hearthfires.At(Hearthfires.LensStop);
         var m=props.hunt.Elites[index];
@@ -335,7 +340,7 @@ public sealed partial class Courtyard
         }
         string current=Marches.Region(Player.x,Player.z);
         if(current!=region){regionAt=Time.time;region=current;}
-        if(game.pin==Journey.Waypoint && (GoalPoint(goalIndex)-Player).sqrMagnitude<6*6)
+        if(game.pin==Journey.Waypoint && (GoalPoint(goalIndex)-Player).sqrMagnitude<6*6 && ReachedFloor())
         {
             Track(0);
             Tell("Reached your map pin");
@@ -360,6 +365,7 @@ public sealed partial class Courtyard
     {
         if(Meditating && next==Overlay.Field)next=Overlay.Meditation;
         if(next==panel)return;
+        if(panel==Overlay.Review)StopSearch();
         if(next==Overlay.Field)
         {
             SpellClock.Resume();

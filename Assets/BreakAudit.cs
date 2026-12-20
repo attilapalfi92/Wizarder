@@ -24,6 +24,7 @@ internal sealed partial class Hunt
 
 internal sealed partial class Breakables
 {
+    internal Part YardPart(string title)=>exhibits.Find(p=>p.obj.name==title);
     internal bool AuditExhibit(string title,SpellLoad.Material surface)=>
         exhibits.Exists(p=>p.obj.name==title && p.material==surface);
     internal int AuditRoots(HashSet<Transform> scenery,HashSet<Mesh> gravel,string area)
@@ -90,7 +91,7 @@ public sealed partial class Courtyard
             return shader is "Wizarder/EastreachWater" or "Wizarder/Fen" or "Wizarder/GlassmereWater";
         if(r.name=="Lamplight")
             return shader is "Wizarder/Lantern glass" or "Wizarder/Southern beacons";
-        if(System.Array.IndexOf(TreasureArt.PrizeNames,r.name)>=0)return shader=="Wizarder/EastreachStone";
+        if(TreasureArt.PrizeIndex(r.gameObject)>=0)return shader=="Wizarder/EastreachStone";
         if(!r.gameObject.activeInHierarchy && r.name is "Loose shale" or "Bloodstain" or "Bloodstain(Clone)")return true;
         return shader is "Wizarder/Arc" or "Wizarder/CinderVolume" or "Wizarder/Pyre" or "Wizarder/Radiance"
             or "Wizarder/Rift" or "Wizarder/Sole in snow" or "Wizarder/Starlight" or "Wizarder/TempestSpire"
@@ -224,11 +225,47 @@ public sealed partial class Courtyard
         yield return null;
         if(!Reviewing || !yard.activeInHierarchy)defects++;
         Inspect("yard");
+        if(exhibits!=null && yard)defects+=props.AuditYardCoverage(exhibits,yard.transform);
+        else Verify(false,"missing developer catalogue");
+        var restored=exhibits!=null && yard?StrikeYardModels(Verify):null;
         Verify(props.AuditExhibit("Alpine flowers",SpellLoad.Material.Leaves) &&
             props.AuditExhibit("The last ember",SpellLoad.Material.Glass) &&
             props.buildings.Find("A pair of swimming floats") is {} floats &&
             props.AuditExhibit("A pair of swimming floats",floats.material),
             "exhibits preserve plant, glass and relic materials");
+        // Toppling the display must not retire the original mesh borrowed
+        // by a falling figure, by the field, and by the Archive turntable.
+        var baseStone=props.YardPart("Plinth");
+        var statue=props.YardPart("Sentinel");
+        int study=System.Array.FindIndex(objectStudies,item=>item.name=="Sentinel");
+        if(baseStone==null || statue==null || study<0)Verify(false,"missing shared statue study");
+        else
+        {
+            var mesh=statue.mesh;
+            props.Focus(baseStone.shape,baseStone.shape.bounds.center,Vector3.forward,
+                new(Grimoire.Meteor,SpellDamage.Meteor,2));
+            var loose=props.Targets().Find(p=>!p.original && p.body && p.mesh==mesh);
+            Verify(!statue.obj.activeSelf && loose!=null && !loose.ownsMesh,"detached Sentinel borrows its original mesh");
+            if(loose!=null)
+            {
+                Physics.SyncTransforms();
+                props.Focus(loose.shape,loose.shape.bounds.center,Vector3.forward,
+                    new(Grimoire.Crush,SpellDamage.Crush,2));
+                Verify(!loose.obj.activeSelf,"a second hit recuts the detached statue");
+            }
+            yield return null;
+            StudyExhibit(2,study);
+            var turntable=GameObject.Find("Sentinel study");
+            Verify(mesh && archive.ObjectOpen && turntable &&
+                System.Array.Exists(turntable.GetComponentsInChildren<MeshFilter>(true),f=>f.sharedMesh==mesh),
+                "the Archive still mounts the original after a recut");
+            ToggleArchive();
+            ResetCourt();
+            yield return null;
+            Verify(mesh && statue.obj.activeSelf && statue.obj.GetComponent<MeshFilter>().sharedMesh==mesh &&
+                props.Find("Sentinel")?.mesh==mesh,"field and yard retain the shared geometry after reset");
+            Verify(restored!=null && restored(),"reset restores all miniature structures, wires and vessels");
+        }
         Debug.Log($"Break audit passed={defects==0}");
         Application.Quit(defects==0?0:1);
     }

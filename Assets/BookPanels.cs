@@ -94,6 +94,7 @@ public sealed partial class Courtyard
         bool press=mouse.leftButton.wasPressedThisFrame;
         bool right=mouse.rightButton.wasPressedThisFrame;
         bool confirm=keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame;
+        if(panel==Overlay.Review && DirectoryInput(keys,p,press,right,confirm))return;
         bool back=keys.escapeKey.wasPressedThisFrame || press && closePage.Contains(p);
         bool g=keys.gKey.wasPressedThisFrame,c=keys.cKey.wasPressedThisFrame,m=keys.mKey.wasPressedThisFrame;
         int x=(keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame?1:0)-
@@ -113,6 +114,7 @@ public sealed partial class Courtyard
         }
         if(back)
         {
+            if(panel==Overlay.Chart && planOpen){planOpen=false;return;}
             SetPanel(panel switch {
                 Overlay.Saves or Overlay.Help=>Overlay.Menu,Overlay.Refund=>Overlay.Studies,
                 Overlay.Hunts=>Overlay.Chart,_=>Overlay.Field});
@@ -196,6 +198,7 @@ public sealed partial class Courtyard
                 {
                     SetPanel(Overlay.Hunts);return;
                 }
+                if(PlanInput(keys,p,press,right,y,confirm))return;
                 if(right && land.Contains(p))SetWaypoint(p);
                 else if(keys.backspaceKey.wasPressedThisFrame && game.pin!=0)Track(0);
                 else ChartInput(mouse,keys,p,press,confirm,y,x);
@@ -226,7 +229,7 @@ public sealed partial class Courtyard
             ui.Type(34,19,415,panel==Overlay.Chart?"The Marches":panel==Overlay.Pairs?"Elemental reactions":"The Grimoire",31,Paper,MiddleLeft,true);
             ui.Button(studiesTab,"G    Studies",panel==Overlay.Studies);
             ui.Button(pairTab,"C    Reactions",panel==Overlay.Pairs);
-            if(!game.practice)ui.Button(mapTab,Seated?"X    Rest":"M    Map",panel==Overlay.Chart);
+            if(!game.practice)ui.Button(mapTab,Seated?"X    Back":"M    Map",panel==Overlay.Chart);
             ui.Type(897,27,169,Reviewing?"Developer yard":game.practice?"Proving ground":$"Lv {game.level}   ·   {game.Free} "+(game.Free==1?"point":"points"),16,Gold,MiddleCenter);
             ui.Button(closePage,"Esc");
             Box(29,78,1141,1,A(Copper,.67f));
@@ -297,7 +300,7 @@ public sealed partial class Courtyard
             ui.Type(r.x,r.y+263,r.width,active?"Current journey":!available?"Check save file":data==null?"Begin":"Resume",16,Gold,MiddleCenter);
         }
         ui.Type(0,568,1200,"Select a slot with the mouse or use the arrow keys and Enter.",16,Paper,MiddleCenter);
-        ui.Type(0,604,1200,"Common foes return when you rest. Guardians, relics, spell bindings and studies are saved.",16,Muted,MiddleCenter);
+        ui.Type(0,604,1200,"Meditation revives common foes. Your guardian victories, relics, spell bindings and studies are saved.",16,Muted,MiddleCenter);
     }
     static string ShortTitle(int id)=>id switch {
         Rime=>"Rime Swarm", Sky=>"Forked Sky", Halo=>"Cinder Halo",
@@ -517,7 +520,7 @@ public sealed partial class Courtyard
         Row(0,9,"E","Collect, kindle, meditate or align the Lens");
         Row(1,0,"X    /    G","Meditate to level up. Study or bind spells.");
         Row(1,1,"G    then    C","Learn reactions and track wayside bells");
-        Row(1,2,"M    /    Right click","Open map, then pin a place or clear it");
+        Row(1,2,"M    /    L","Open map or floor plans. Right-click to pin.");
         Row(1,3,"Tab    /    F8","Read your journal or visit the bestiary");
         Row(1,4,"Hold R","Recall to camp and restore the landscape");
         Row(1,5,"R    after death","Return with experience and skills intact");

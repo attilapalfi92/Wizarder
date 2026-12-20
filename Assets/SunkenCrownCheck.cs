@@ -50,6 +50,8 @@ public sealed partial class Courtyard
         Look("Gate",P(-7,5,-29),P(0,11,9));
         Look("Ibis",P(-18.2f,2.35f,-9.93f),P(-10,4.51f,-2));
         Look("Crossing",P(-52,10,51),P(0,10,93));
+        Look("Ascent",P(28.6f,1.79f,16.72f),P(35,1.88f,16.32f));
+        Look("Descent",P(58.2f,9.76f,16.59f),P(53,8.45f,15.84f));
         Look("Seat",P(-4,12,119),P(0,21,159));
         Look("High",P(-104,82,-17),P(1,6,89));
         Look("Seal",P(-60,10,85),P(-68,10,85));

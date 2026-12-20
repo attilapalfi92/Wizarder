@@ -10,6 +10,7 @@ internal sealed partial class ReviewObjects
         a.Group("Caravan market",-15,84,sites[3],24,.333f,"Basin arcade","Market vault","Caravan awning");
         a.Sample("Water jar",-6,84,"Water jar",1.44f);
         a.Sample("Date palm",8,84,"Date palm",.98f);
+        a.Sample("Doum palm",20,132,"Doum palm",.84f);
         a.Group("Noria and windcatcher",17,84,sites[2],-58,.247f,"Windcatcher","Windcatcher shutters",
             "Noria bearing","Tide wheel","Lift channel");
         a.Group("Salt Gardens",26,84,sites[4],-14,.236f,"Salt colonnade","Spring arch","Lime steps");

@@ -16,5 +16,6 @@ internal sealed partial class ReviewObjects
             "Harp string","Harmonic","Tuning pegs","Sun of Dawnwatch");
         a.Group("Boreal tower",38.24f,168,origin+new Vector2(34.21f,3.58f),0,.183f,13,
             "Chorus tower","Boreal crown","Boreal heart","Boreal needle","Frozen diadem");
+        a.Group(ArenaInlay.Dial,39,216,origin,0,.254f,.4f,ArenaInlay.Dial);
     }
 }

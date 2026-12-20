@@ -27,8 +27,11 @@ header strong{margin-right:1.5em}nav{font-size:.88rem}
 #number{font-size:.86rem;font-variant-numeric:tabular-nums;color:var(--gold)}
 p{color:var(--muted);line-height:1.5;margin:.52rem 0}
 .location{margin-bottom:.9rem}
-#map{position:relative;aspect-ratio:1;border:1px solid var(--iron);background:#101619}
-#map img{display:block;width:100%;height:100%}
+#provinces{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;margin:.8em 0;grid-column:1/-1}
+#provinces button{padding:.53em .1em;font-size:.8rem;background:#102024;border-bottom:1px solid var(--iron)}
+#provinces button[aria-pressed=true]{background:#252820;border-color:var(--gold)}
+#map{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1;border:1px solid var(--iron);background:#101619}
+#map img{position:absolute;display:block;height:auto}
 #sight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #map:after{content:"";position:absolute;inset:0;background-image:linear-gradient(#e9d5a60c 1px,transparent 1px),linear-gradient(90deg,#e9d5a60c 1px,transparent 1px);background-size:12.5% 12.5%;pointer-events:none}
 .pin{position:absolute;min-width:22px;min-height:22px;width:6.7%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#0e191bef;font-size:.79rem;border:1px solid #b69f7b;color:#f3e5cc}
@@ -52,6 +55,7 @@ footer{border-top:1px solid var(--iron);color:var(--muted);margin-top:1.7rem;pad
 @media(max-width:630px){main{width:95vw}header,footer,nav,.walk,.heading{gap:.67em}.atlas{margin-top:1em}
 aside{grid-template-columns:1fr}.location,#sound{grid-column:auto}#places{gap:.86rem}.walk button{padding:.29rem .47rem}.walk{gap:.42rem}
 #number{font-size:.8rem}#map{width:min(98%,400px);margin:auto}#frames{gap:.49rem}}
+@media(max-width:366px){#provinces{grid-template-columns:repeat(2,1fr)}nav{flex-wrap:wrap}}
 </style>
 <main>
 <header><div><strong>Wizarder</strong>The Marches</div>
@@ -63,15 +67,16 @@ aside{grid-template-columns:1fr}.location,#sound{grid-column:auto}#places{gap:.8
   <a id="link"><img id="picture" alt=""></a>
   <img id="wipe" hidden alt="The aligned Lens"><span id="bar" hidden></span>
  </div>
- <label id="compare" hidden>Before<input id="split" type="range" min="0" max="100" value="50" aria-label="Compare the Lens before and after alignment">Aligned</label>
+ <label id="compare" hidden><span id="before">Before</span><input id="split" type="range" min="0" max="100" value="50" aria-label="Compare two views"><span id="after">Aligned</span></label>
  <div class="heading"><h1 aria-live="polite"></h1><div class="walk">
   <button id="back" aria-label="Previous view">←</button><span id="number"></span><button id="next" aria-label="Next view">→</button>
  </div></div>
  <p id="caption" aria-live="polite"></p><div id="frames" aria-label="Nearby views"></div>
 </section>
 <aside>
- <div class="location"><span>Orra · field guide</span><span>↑ North</span></div>
- <div id="map" role="group" aria-label="Choose a region">
+ <div class="location"><span>Field guide</span><span>↑ North</span></div>
+ <nav id="provinces" aria-label="Provinces"></nav>
+ <div id="map" role="group" aria-label="Choose a place">
   <img id="relief" alt="Terrain, water and paths of the Marches">
   <svg id="sight" viewBox="0 0 718 718" aria-hidden="true">
    <g id="bearing" stroke="#ffe2a8" fill="#ffe2a8">
@@ -88,7 +93,7 @@ aside{grid-template-columns:1fr}.location,#sound{grid-column:auto}#places{gap:.8
  </div>
 </aside>
 </div>
-<footer><span>Use the arrow keys or select a place on the chart.</span><span id="source">Windows player · shoulder camera</span></footer>
+<footer><span>← and → change views. Page Up and Page Down change provinces.</span><span id="source">Windows player · shoulder camera</span></footer>
 </main>
 <script>
 const zones=[
@@ -137,15 +142,126 @@ const zones=[
   ['Lens','Before alignment','The suspended circles turn independently over the small instrument on the floor.',-12,-618,180],
   ['Aligned','After alignment','Move the divider to compare the dormant mechanism with the four sighting rings in register.',-12,-618,180]]
 ]
-const views=zones.flatMap(([place,x,z,...photos],zone)=>photos.map(([id,label,note,px,pz,yaw])=>({id,label,note,place,zone,px,pz,yaw})))
 const $=id=>document.getElementById(id)
 const fromSignals=id=>id==='SignalAurora'||id==='EastLamp'
-const path=(id,small=false)=>'../Logs/'+(small?'Preview/':'')+(fromSignals(id)?'':'Realm')+id+'.png'
+const sources=new Map()
+const path=(id,small=false)=>'../Logs/'+(small?'Preview/':'')+(sources.has(id)||fromSignals(id)?'':'Realm')+id+'.png'
 const beds=[
   ['Cirque','Wind across the range'],['Boughs','Calls above the firs'],
   ['Pond','Water and reed frogs'],['Scour','Blowing sand']
 ]
 const sounds=[0,0,1,2,1,0,3,3,0,0,0,0,0,0]
+// The relief is a 2,088 m sheet. Crop that same image at every scale.
+const regions=[]
+function province(name,west,north,span){
+  regions.push({name,west,north,span,first:regions.length?zones.length:0})
+}
+function site(place,x,z,bed,...views){
+  zones.push([place,x,z,...views])
+  sounds.push(bed)
+}
+function view(test,id,label,note,x,z,yaw){
+  sources.set(id,'-batchmode -'+test)
+  return [id,label,note,x,z,yaw]
+}
+function plan(region,level,name){
+  const id='Interface/Plan'+region+'Floor'+level
+  sources.set(id,'-planCheck -screenTest')
+  return [id,name,'In the game, open M, choose a province and press L. Brass leads up and teal leads down. Right-click a floor to pin a destination.']
+}
+function landmark(i,name,note){
+  return view('southCheck','SouthSpire'+i,name,note)
+}
+province('Orra',-368,28,736)
+province('Westreach',-1044,28,1392)
+site('Hartwood',-537,-172,1,
+  view('westCheck','WestSite0','Antler Gate','Leave the fen on the western track. The gate marks the beginning of Hartwood.',-393,-119,212),
+  view('westCheck','WestSite1','Ash circle','Follow the low road beyond the hearth to the stone circle.',-618,-159,209))
+site('Stag’s Rise',-873,-321,1,
+  view('westCheck','WestSite2','Hunting lodge','Inspect the timber shutters at the edge of the clearing. A strong cast can open the lodge.',-885,-299,212))
+site('High Timber',-697,-572,1,
+  view('westCheck','WestSite4','Watercourse','Four arches carry the old watercourse above the trees.',-777,-520,121),
+  view('westCheck','WestSite3','Mill','The dry millwheel marks the fork on the eastern side of the forest.',-457,-440,228))
+site('The White Stair',-744,-729,0,
+  view('westCheck','WestSite5','Watch','The watch overlooks the climb to the ravine.',-833,-723,311),
+  view('westCheck','WestSite6','Chapel','The chapel has a breakable seal. Check the wall behind it.',-513,-787,212))
+site('Riven Gorge',-806,-868,0,
+  view('westCheck','WestSpan','Gorge','The narrow bridge is the quick route. The longer roads follow the sides of the gorge.',-875,-879,126),
+  view('westCheck','WestCrossing','Crossing','Keep the centre of the deck underfoot. A broken support can take the path down with it.',-806,-868,215))
+site('The Hanging Abbey',-778,-1116,0,
+  view('abbeyCheck','AbbeyHigh','Roofline','An open nave, an underground crossing and two levels of galleries share this enclosure.',-680,-1110,228),
+  view('abbeyCheck','AbbeyChoice','North gate','Turn west for the crypt or east for the choir loft.',-778,-1129,180),
+  view('abbeyCheck','AbbeySunlight','Nave','Strike a stained pane to extinguish the shaft of coloured light below it.',-793,-1172,174),
+  view('abbeyCheck','AbbeyOssuary','Ossuary','Follow the lines of brass underneath the church.',-776,-1217,184),
+  view('abbeyCheck','AbbeyGable','High bridge','The bridge can fall a span at a time. The underground route stays open.',-727,-1221,270),
+  view('abbeyCheck','AbbeyCantor','Choir','The Broken Cantor guards the far end of the abbey. Its refrain rises from five strikes to seven below half health.',-789,-1248,159))
+zones.at(-1).push(
+  plan(1,1,'Nave'),plan(1,0,'Crypt'),plan(1,2,'Loft'),plan(1,3,'Processional'))
+province('Eastreach',-348,28,1392)
+site('Ember Wash',513,-202,3,
+  view('eastCheck','EastSite1','Sirocco Window','Search the cliff line above the first desert road.',640,-110,148),
+  view('eastCheck','EastSite3','Market','The caravan market sits between the first camp and the Salt Gardens.',433,-382,148))
+site('Jade Wells',792,-342,2,
+  view('jadeCheck','JadeWest','Oasis','Walk along the edge of the water beneath the date palms.',799,-308,81),
+  view('jadeCheck','JadeShallows','Shallows','Look back through the reeds and the rounded stones of the shallows.',839,-305,261),
+  view('jadeCheck','JadeRidge','Ridge','The valley narrows under the eastern escarpment.',783,-277,89),
+  view('eastCheck','EastSite2','Windcatcher','The windcatcher rises above the eastern edge of the wells.',851,-291,131))
+site('The Salt Gardens',590,-569,3,
+  view('eastCheck','EastSite4','Spring arches','Find the spring arches west of the hearth.',515,-552,148),
+  view('eastCheck','EastSite5','Water calendar','Look east along the salt road for the water calendar.',855,-507,148))
+site('Glasswind Rift',800,-718,3,
+  view('eastCheck','EastSpan','Canal','The lower road slips beneath the high canal. Both rim roads remain open after a collapse.',728,-733,126),
+  view('eastCheck','EastCrossing','Crossing','The canal carries a trail to the far bank.',800,-718,216),
+  view('eastCheck','EastSite7','Archive','The archive stands low in the rift, west of the canal.',680,-709,148))
+site('The Last Canal',665,-1030,3,
+  view('eastCheck','EastSite9','Intake','The sluice marks the last climb to the royal court.',565,-998,148),
+  view('crownCheck','CrownGate','North gate','Pass through the north gate to enter the dry river courts.',721,-1083,170))
+site('The Sunken Crown',728,-1177,2,
+  view('crownCheck','CrownHigh','Palace','Follow the arcades up to the aqueduct or take a dry channel at ground level.',624,-1095,135),
+  view('crownCheck','CrownAscent','Ascent','Brass plaques mark the stairs up to the arcades.',756.6,-1128.72,86),
+  view('crownCheck','CrownClock','Clock','Break the hand of the clock or sever its two lines to open the south sluice.',714,-1175,149),
+  view('crownCheck','CrownSluice','Shut','The sluice blocks the direct approach to the throne.',728,-1219,180),
+  view('crownCheck','CrownOpenSluice','Open','Move the divider to see the route open after the mechanism breaks.',728,-1219,180),
+  view('crownCheck','CrownSeat','Throne','Look for the gap in the turning wave when you face Lady of the Well.',724,-1231,174))
+zones.at(-1).push(
+  plan(2,0,'River court'),plan(2,1,'Arcades'),plan(2,2,'Aqueduct'))
+province('High South',-962,-136,1924)
+site('Cinder Stair',-130,-791,0,
+  view('linkCheck','LinkSummit','Last Lens','Follow the path around the Lens and between the meridian stones to reach the southern descent.',-12,-666,180),
+  landmark(0,'Overlook','The overlook stands above the road to Glassmere.'))
+site('Glassmere',9,-1064,2,
+  view('southCheck','SouthGlassmere','Lake','Leave the causeway and approach the island belfry from the water.',4,-951,178),
+  view('southCheck','SouthPier','Pier','The line of posts leads out from the shore.',-103,-1017,114),
+  view('southCheck','SouthReflection','Belfry','Look back at the bells from the western waterline.',-47,-1077,77),
+  landmark(1,'Observatory','An observatory rises above the eastern shore.'))
+site('Black Orchard',-822,-1596,1,landmark(2,'Orchard','Take the western road beneath the black trees.'))
+site('The Weighhouse',-358,-1517,0,landmark(7,'Weighhouse','The old weighing frame marks the road out of the orchard.'))
+site('Windharp Vale',139,-1500,0,landmark(3,'Windharps','The central track climbs between the windharps.'))
+site('Ivory Steps',584,-1492,0,landmark(4,'Gate','Follow the eastern road to the ivory gate.'))
+site('Storm Glacier',-495,-1838,0,landmark(5,'Lantern','The lantern marks the snow road west of the high theatre.'))
+site('The Pale Choir',473,-1780,0,landmark(6,'Choir','Follow the line of towers on the far eastern approach.'))
+site('Starfall Eyrie',-171,-1870,0,landmark(8,'Eyrie','A high lookout stands above the last western fork.'))
+site('Dawnwatch',14,-1942,0,
+  view('dawnCheck','DawnApproach','Approach','Three high roads meet beside the last hearth.',0,-1862,172),
+  view('dawnCheck','DawnAisle','Aisle','Brass edges mark the shallow stairs between the deep tiers of seats.',14,-1957,180),
+  view('dawnCheck','DawnSteps','Bridge stair','Climb the paired stairs to the upper bridge.',38.47,-1968.76,270),
+  view('dawnCheck','DawnBridge','Crossing','The lower ring stays open if the high bridge collapses.',2,-1968.76,90),
+  view('dawnCheck','DawnStrings','Strings','Each glowing string can be severed independently.',31,-1917,195),
+  view('dawnCheck','DawnAbove','Theatre','Watch the spaces between the rows of ice when the Last Harp plays.',-4,-1891,163))
+zones.at(-1).push(
+  plan(3,0,'Snow court'),plan(3,1,'Gallery'),plan(3,2,'Bridge'))
+const views=zones.flatMap(([place,x,z,...photos],zone)=>photos.map(([id,label,note,px,pz,yaw])=>({id,label,note,place,zone,px,pz,yaw})))
+const comparisons=new Map([
+  ['Aligned',['Lens','Before','Aligned']],
+  ['CrownOpenSluice',['CrownSluice','Shut','Open']]
+])
+const wrap=(i,length)=>(i%length+length)%length
+const relative=(region,x,z)=>[(x-region.west)/region.span,(region.north-z)/region.span]
+function regionOf(zone){
+  let index=regions.length-1
+  while(index>0 && regions[index].first>zone)index--
+  return index
+}
 let currentBed=-1
 function listen(zone){
   if(currentBed===sounds[zone])return
@@ -165,13 +281,41 @@ function read(img,id,ok=()=>{},missing=()=>{}){
 read($('relief'),'Chart')
 let active=0
 const buttons=[]
+const regionTabs=[]
+let provinceIndex=-1
+function switchRegion(i){
+  const region=regions[wrap(i,regions.length)]
+  visit(views.findIndex(v=>v.zone===region.first))
+}
+regions.forEach(({name},i)=>{
+  const b=document.createElement('button')
+  b.textContent=name
+  b.onclick=()=>switchRegion(i)
+  $('provinces').append(b)
+  regionTabs.push(b)
+})
+function chart(i){
+  if(provinceIndex===i)return
+  provinceIndex=i
+  const {west,north,span}=regions[i]
+  const relief=$('relief')
+  relief.style.width=2088*100/span+'%'
+  relief.style.left=(-1044-west)*100/span+'%'
+  relief.style.top=(north-28)*100/span+'%'
+  regionTabs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+  buttons.forEach(([pin,choice],zone)=>{
+    pin.hidden=choice.hidden=regionOf(zone)!==i
+  })
+}
 zones.forEach(([place,x,z],zone)=>{
-  let tag=String(zone+1).padStart(2,'0')
+  const region=regions[regionOf(zone)]
+  let tag=String(zone-region.first+1).padStart(2,'0')
   let marker=document.createElement('button'),choice=document.createElement('button')
   marker.className='pin'
-  marker.textContent=zone+1
-  marker.style.left=((x+359)*100/718)+'%'
-  marker.style.top=((22-z)*100/718)+'%'
+  marker.textContent=Number(tag)
+  const [u,v]=relative(region,x,z)
+  marker.style.left=(u*100)+'%'
+  marker.style.top=(v*100)+'%'
   marker.title=place
   marker.setAttribute('aria-label',place)
   choice.innerHTML='<span>'+tag+'</span>'+place
@@ -184,27 +328,39 @@ function compare(on){
   $('wipe').hidden=$('bar').hidden=$('compare').hidden=!on
 }
 function visit(index){
-  active=(index+views.length)%views.length
+  active=wrap(index,views.length)
   const view=views[active]
-  const facing=['N','NE','E','SE','S','SW','W','NW'][Math.round(view.yaw/45)%8]
-  $('bearing').setAttribute('transform','translate('+(359+view.px)+' '+(22-view.pz)+') rotate('+view.yaw+')')
+  chart(regionOf(view.zone))
+  const {name}=regions[provinceIndex]
+  const hasAngle=Number.isFinite(view.yaw)
+  const facing=['N','NE','E','SE','S','SW','W','NW'][wrap(Math.round(view.yaw/45),8)]
+  $('sight').toggleAttribute('hidden',!hasAngle)
+  if(hasAngle){
+    const [u,v]=relative(regions[provinceIndex],view.px,view.pz)
+    $('bearing').setAttribute('transform','translate('+u*718+' '+v*718+') rotate('+view.yaw+')')
+  }
   listen(view.zone)
   if(location.hash!=='#'+view.id)location.replace('#'+view.id)
   $('number').textContent=(active+1)+' / '+views.length
   document.querySelector('h1').textContent=view.place
   $('caption').textContent=view.note
-  $('command').textContent=fromSignals(view.id)?'-batchmode -signalCheck':'-batchmode -realmCheck'
+  $('command').textContent=sources.get(view.id)||(fromSignals(view.id)?'-batchmode -signalCheck':'-batchmode -realmCheck')
   $('missing').hidden=true
   $('link').hidden=false
   $('full').hidden=false
   compare(false)
   $('picture').alt=view.place+' · '+view.label
-  read($('picture'),view.id==='Aligned'?'Lens':view.id,img=>{
-    if(view.id!=='Aligned'||$('compare').hidden)$('full').href=$('link').href=img.src
-    $('source').textContent='Windows player · '+img.naturalWidth+' × '+img.naturalHeight+' · Facing '+facing
+  const pair=comparisons.get(view.id)
+  read($('picture'),pair?pair[0]:view.id,img=>{
+    if(!pair||$('compare').hidden)$('full').href=$('link').href=img.src
+    $('source').textContent=name+' · '+img.naturalWidth+' × '+img.naturalHeight+(hasAngle?' · Facing '+facing:'')
   },()=>{$('missing').hidden=false;$('link').hidden=$('full').hidden=true})
-  if(view.id==='Aligned'){
-    read($('wipe'),'Aligned',img=>{
+  if(pair){
+    $('before').textContent=pair[1]
+    $('after').textContent=pair[2]
+    $('wipe').alt=view.place+' · '+pair[2]
+    $('split').setAttribute('aria-label','Compare '+pair[1].toLowerCase()+' and '+pair[2].toLowerCase()+' views')
+    read($('wipe'),view.id,img=>{
       if(views[active]!==view){img.hidden=true;return}
       compare(true)
       $('full').href=$('link').href=img.src
@@ -229,6 +385,11 @@ $('back').onclick=()=>visit(active-1)
 $('next').onclick=()=>visit(active+1)
 window.addEventListener('keydown',e=>{
   if(e.target===$('split')||e.target===$('ambience')||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='PageUp'||e.key==='PageDown'){
+    e.preventDefault()
+    switchRegion(provinceIndex+(e.key==='PageUp'?-1:1))
+    return
+  }
   const next={ArrowLeft:active-1,ArrowRight:active+1,Home:0,End:views.length-1}[e.key]
   if(!Number.isInteger(next))return
   e.preventDefault()

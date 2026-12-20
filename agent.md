@@ -4,9 +4,9 @@ Wizarder is a wizard game with a third-person shoulder camera set in an original
 
 ## Current priority
 
-Follow [The night watch](NightWatch.md) for the sky, item storytelling, human motion and future progression brief. Keep the sandbox fully unlocked. The local portrait and short swept hair supersede the earlier long-hair concept.
+The campaign starts at level one with Springbolt. Use the four schools, the growing cost of spell power and speed, and XP banked until meditation. X seats the wizard, grants earned levels and respawns ordinary enemies. Only a seated wizard spends points. Keep **F9** fully unlocked and **F12** separate from campaign saves. The local portrait and short swept hair supersede the earlier long-hair concept in [The night watch](NightWatch.md). Keep the private portrait pack local.
 
-Preserve the working Windows courtyard as a resettable proving ground. Extend it into varied, connected landscapes. Develop distinct spells whose look, sound and physical consequences agree.
+Keep the Windows courtyard as a resettable proving ground. Test changes to a province with its own player check and the routes at its borders. Keep architecture, signposts, trees and props breakable, including anything added for wayfinding. Show their failure in the scene, collisions and floor plans. Maintain a way out of each dungeon after a major bridge loss.
 
 ## What the playtests taught us
 

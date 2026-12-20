@@ -98,11 +98,11 @@ internal static partial class Debris
         return shape;
     }
 
-    internal static void ReleaseMesh(GameObject obj,Mesh mesh)
+    internal static void ReleaseMesh(GameObject obj,Mesh mesh,bool ownsMesh=true)
     {
         if(obj.TryGetComponent<MeshCollider>(out var hull) && hull.sharedMesh!=mesh)
             Object.Destroy(hull.sharedMesh);
-        Object.Destroy(mesh);
+        if(ownsMesh)Object.Destroy(mesh);
     }
 
     internal static Rigidbody Body(Collider shape,float kg)

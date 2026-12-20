@@ -10,13 +10,14 @@ public sealed partial class Courtyard
     string loading;
     double stageAt;
     int stageNumber;
-    const int StageCount=19;
+    float progress;
 
-    void Loading(string title)
+    void Loading(string title,float completed)
     {
         double now=Time.realtimeSinceStartupAsDouble;
         if(loading!=null)Debug.Log($"Arrival {stageNumber} / {loading} {(now-stageAt)*1000:F0} ms");
         loading=title;
+        progress=completed;
         stageAt=now;
         stageNumber++;
     }
@@ -38,7 +39,6 @@ public sealed partial class Courtyard
             ui.Halo(p,62,A(tint,.084f));
             ui.Icon(p,27,Studies.Paths[school][0],tint);
         }
-        float progress=Mathf.Clamp01((float)stageNumber/StageCount);
         float lower=h-89;
         Box(x-181,lower,362,1,A(Copper,.38f));
         Box(x-181,lower,362*progress,1,A(Gold,.84f));

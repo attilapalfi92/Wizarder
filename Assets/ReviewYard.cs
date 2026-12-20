@@ -36,6 +36,7 @@ public sealed partial class Courtyard
         game.dimLightning=previousGame.dimLightning;
         game.selected=Spring;
         yardKeys.CopyTo(game.slots,0);
+        ForgetSearch();
         reviewTab=reviewPage=viewKind=0;
         viewIndex=-1;
         // Restore every original, including broken props, after registering
@@ -64,6 +65,7 @@ public sealed partial class Courtyard
     void LeaveYard()
     {
         if(!Reviewing)return;
+        ForgetSearch();
         if(Paused)SetPanel(Overlay.Field);
         BeginReset();
         yard.SetActive(false);
@@ -127,9 +129,9 @@ public sealed partial class Courtyard
     void Visit(int kind,int index)
     {
         if(Paused)SetPanel(Overlay.Field);
-        reviewTab=viewKind=kind;
+        viewKind=kind;
         int count=ReviewTotal(kind);
-        viewIndex=(index+count)%count;reviewPage=viewIndex/BatchSize;
+        viewIndex=(index+count)%count;ReviewAt(kind,viewIndex);
         Vector3 spot,target;
         if(kind==1)
         {
@@ -163,7 +165,7 @@ public sealed partial class Courtyard
         yardStudy=true;
         ToggleArchive();
         if(kind==1)archive.ReviewCreature(props.hunt.At(id));
-        else if(kind==2)archive.ReviewObject(objectStudies,id);
+        else if(kind==2)archive.ReviewObject(objectStudies,id,Filtering?matches.ToArray():null,query.TrimEnd());
         else {archive.Show(0);archive.Inspect(0);}
     }
     bool YardControls(Keyboard keys)
@@ -183,6 +185,13 @@ public sealed partial class Courtyard
         if(step!=0)
         {
             int group=viewKind==0?1:viewKind;
+            if(group==reviewTab && Filtering && matches.Count>0)
+            {
+                int row=matches.IndexOf(viewIndex);
+                if(row<0)row=step>0?-1:0;
+                Visit(group,matches[(row+step+matches.Count)%matches.Count]);
+                return true;
+            }
             Visit(group,viewIndex<0?(step>0?0:ReviewTotal(group)-1):viewIndex+step);
             return true;
         }

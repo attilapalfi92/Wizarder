@@ -108,6 +108,11 @@ internal sealed partial class Wizard
             float tuck=Smooth((t-.65f)/.26f)*Max(0,Sin(a));
             p.x-=.018f*tuck;
             p.z-=.017f*tuck;
+            // Flatten the raised points of the breast embroidery beneath
+            // the side folds instead of leaving bright flecks in the silk.
+            float overlap=Smooth((t-.53f)/.13f)*Max(0,Sin(a));
+            p.y-=.02f*overlap;
+            p.z-=.012f*overlap;
             float fold=Fold(a,t,2)*(.0016f+.004f*Bell((t-.25f)*5));
             return Radial(p,a,lift+fold);
         }
@@ -142,7 +147,7 @@ internal sealed partial class Wizard
                 }
                 coat.Seam(t=>A(.062f+.52f*Sin(t*PI),.525f+.357f*t,.014f),26,.005f,trim);
                 coat.Seam(t=>A(.05f+.389f*Sin(t*PI),.56f+.29f*t,.015f),26,.0027f,pewter);
-                if(side==1)
+                if(side==1 && face<0)
                 {
                     Vector3 jewelAt=A(0,.682f,.022f);
                     coat.Ball(jewelAt,new(.034f,.047f,.017f),gold,18);

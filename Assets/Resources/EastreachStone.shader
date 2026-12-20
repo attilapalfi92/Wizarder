@@ -66,6 +66,11 @@ Shader "Wizarder/EastreachStone"
                 float3 eye=_WorldSpaceCameraPos;
                 float3 view=normalize(eye-i.p);
                 float3 normal=normalize(i.n);
+                if(i.tag< -5.5)
+                {
+                    float3 plane=SafeNormalize(cross(ddy(i.q),ddx(i.q)));
+                    normal=SafeNormalize(normal+.468*plane*sign(dot(normal,plane)));
+                }
                 float3 axis=abs(normal);
                 float3 u=(axis.x>max(axis.z,axis.y))?float3(0,0,1):float3(1,0,0);
                 float3 v=(axis.y>max(axis.z,axis.x))?float3(0,0,1):float3(0,1,0);
@@ -94,6 +99,20 @@ Shader "Wizarder/EastreachStone"
                     glow=i.tint*(.37+.18*weather+.31*pane)*(.93+.07*sin(2.3*_Time.y+i.q.y*3));
                     bump*=.19;
                     base*=.07;
+                }
+                else if(i.tag< -5.5)
+                {
+                    // Weathering follows the tilted sediment, while pale
+                    // windblown dust catches only on the upper surfaces.
+                    float2 stone=float2(dot(i.q,float3(.896,.231,-.547)),dot(i.q,float3(.079,1.23,.187)));
+                    float deposit=sediment(stone*1.679+wear*.31);
+                    float seam=stone.y+.17*deposit+.041*rust+.033*pores*scale;
+                    float ripple=sin(seam*36.72+2.79*rust)*scale+.59*sin(11.7*seam+1.53*iron);
+                    float crack=smoothstep(.17,.43,pores+.37*wear.x)*scale;
+                    float dust=smoothstep(.41,1.138,normal.y+.34*wear.y+.27*iron-.237*crack);
+                    base=lerp(base,float3(.569,.351,.173)*(.59+.57*weather),dust*.47);
+                    base*=.846+.29*deposit+.071*ripple-.24*crack;
+                    bump*=1.17+1.33*crack;
                 }
                 else if(i.tag< -4.5 && _North>.5)
                 {

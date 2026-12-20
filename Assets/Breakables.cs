@@ -24,6 +24,9 @@ internal sealed partial class Breakables
         public int light;
         public int cuts;
         public bool original;
+        // Original scenery, gallery copies and the Archive share immutable
+        // geometry. Only a piece produced by a mesh cut owns its vertices.
+        internal bool ownsMesh;
         public bool tree;
         public bool hasCanopy;
         public float ashSize;
@@ -80,7 +83,8 @@ internal sealed partial class Breakables
     {
         var mesh=go.GetComponent<MeshFilter>().sharedMesh;
         var b=mesh.bounds;
-        var part=new Part{obj=go,mesh=mesh,support=support,light=light,original=original,material=material??SpellLoad.Surface(go.name),
+        var part=new Part{obj=go,mesh=mesh,support=support,light=light,original=original,ownsMesh=!original,
+            material=material??SpellLoad.Surface(go.name),
             tree=go.name=="Tree" || ashSize>0,cuts=cuts,ashSize=ashSize};
         if(ashSize>0)
         {
@@ -132,8 +136,17 @@ internal sealed partial class Breakables
             }
             // Only the trunk blocks walking. A canopy-sized collider would
             // throw the player across the court on the first falling branch.
-            b.center=new Vector3(0,b.center.y,0);
-            b.size=new Vector3(1.12f,b.size.y,1.12f);
+            if(!original && b.min.y>CrownHeight)
+            {
+                // A shattered crown no longer has a central trunk. Keep
+                // contact near the forks, inside the outermost twigs.
+                b.size=Vector3.Scale(b.size,new Vector3(.42f,.81f,.42f));
+            }
+            else
+            {
+                b.center=new Vector3(0,b.center.y,0);
+                b.size=new Vector3(1.12f,b.size.y,1.12f);
+            }
         }
         var (surface,density)=Debris.Profile(go.name);
         if(material.HasValue && material!=SpellLoad.Surface(go.name))
@@ -280,7 +293,7 @@ internal sealed partial class Breakables
         if(p.original) return;
         byShape.Remove(p.shape);
         if(p.crown)byShape.Remove(p.crown);
-        Debris.ReleaseMesh(p.obj,p.mesh);
+        Debris.ReleaseMesh(p.obj,p.mesh,p.ownsMesh);
         Object.Destroy(p.obj);
     }
     internal System.Action<Rigidbody> onLaunch;
@@ -331,6 +344,17 @@ internal sealed partial class Breakables
         go.AddComponent<MeshRenderer>().sharedMaterial=source.obj.GetComponent<MeshRenderer>().sharedMaterial;
         return Add(go,null,-1,false,source.cuts+1,source.ashSize,material:source.material);
     }
+    // Replace a rooted object without duplicating its unmodified mesh.
+    // A previously severed stump transfers its own generated mesh. Its old
+    // collider proxy is still disposed when the previous object is retired.
+    Part LiftWhole(Part source)
+    {
+        var piece=Fragment(source,source.mesh);
+        piece.ownsMesh=source.ownsMesh;
+        source.ownsMesh=false;
+        return piece;
+    }
+
     // The standing canopy is a broad spell target. After the cut only
     // the branch forks bear weight. Flat contact patches arrest rolling.
     void Branches(Part piece,Vector3 center,float radius)
@@ -360,10 +384,22 @@ internal sealed partial class Breakables
 
     (Mesh lower,Mesh upper) Cut(Part part,Plane plane,out bool carryCrown)
     {
-        carryCrown=part.tree && part.ashSize==0 && part.original && plane.normal.y>.65f && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
-        if(carryCrown) return plane.normal.y>.999999f && plane.normal.x==0 && plane.normal.z==0
-            ?treeSlices.Cut(plane):MeshCut.Divide(trunk,plane);
+        bool level=plane.normal.y>.999999f && Mathf.Abs(plane.normal.x)+Mathf.Abs(plane.normal.z)<.00001f;
+        carryCrown=part.tree && part.ashSize==0 && (!part.ownsMesh || part.hasCanopy && level) &&
+            plane.normal.y>.65f && plane.GetDistanceToPoint(Vector3.up*CrownHeight)>0;
+        if(carryCrown)
+        {
+            // An uprooted tree still has the exact standing tree geometry.
+            // Crosscutting a fallen log transforms the axis back to local Y.
+            if(part.hasCanopy)return MeshCut.Divide(part.mesh,plane);
+            return level?treeSlices.Cut(new Plane(Vector3.up,plane.distance)):MeshCut.Divide(trunk,plane);
+        }
         if(!part.hasCanopy) return MeshCut.Divide(part.mesh,plane);
+        // The first blow broke the last fork. On a second high blow the
+        // smaller limbs splinter away and the large branches split at the
+        // actual contact. The same welded forks already catch aimed spells.
+        if(level && part.mesh.bounds.min.y>CrownHeight-.2f)
+            return MeshCut.Divide(treeSlices.crown,plane);
         var whole=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
         whole.CombineMeshes(new[]{new CombineInstance{mesh=part.mesh},new CombineInstance{mesh=canopy}},true,false);
         var result=MeshCut.Divide(whole,plane);
@@ -462,7 +498,15 @@ internal sealed partial class Breakables
                         normal=axis.up;
                         var stem=part.mesh.bounds;
                         float margin=Mathf.Min(.173f,stem.extents.y*.37f);
-                        float along=Mathf.Clamp(axis.InverseTransformPoint(origin).y,stem.min.y+margin,stem.max.y-margin);
+                        float top=stem.max.y-margin;
+                        if(part.ashSize==0 && (!part.ownsMesh || part.hasCanopy))
+                        {
+                            // An intact tree struck in the branches breaks
+                            // at the same fork whether rooted or tumbling.
+                            top=part.hasCanopy && stem.min.y>CrownHeight-.2f?
+                                canopy.bounds.max.y-.2f:Mathf.Min(top,CrownHeight-.1f);
+                        }
+                        float along=Mathf.Clamp(axis.InverseTransformPoint(origin).y,stem.min.y+margin,top);
                         point=axis.TransformPoint(Vector3.up*along);
                     }
                 }
@@ -521,7 +565,10 @@ internal sealed partial class Breakables
             float fraction=Mathf.Clamp(upper.mass/(upper.mass+lower.mass),.001f,.999f);
             upper.mass=part.mass*fraction;
             lower.mass=part.mass-upper.mass;
-            var contact=blast?part.shape.ClosestPoint(origin):new Plane(normal,point).ClosestPointOnPlane(b.center);
+            // Apply a branch hit at the point of impact so the detached
+            // crown spins away from the strike, even off the trunk axis.
+            var contact=blast?(direct && part.tree?origin:part.shape.ClosestPoint(origin)):
+                new Plane(normal,point).ClosestPointOnPlane(b.center);
             if(part.body) Launch(lower,part.body,contact,Vector3.zero);
             else lower.support=part.support;
             Launch(upper,part.body,contact,wave,part.tree && !part.body);
@@ -540,7 +587,7 @@ internal sealed partial class Breakables
             if(p.support==null || !removed.Contains(p.support)) continue;
             if(p.original)
             {
-                var loose=Fragment(p,Object.Instantiate(p.mesh));
+                var loose=LiftWhole(p);
                 Launch(loose,null,default,Vector3.zero);
                 Extinguish(p.light);
                 Delete(p); parts.Remove(p);

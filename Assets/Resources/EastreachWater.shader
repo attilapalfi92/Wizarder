@@ -69,22 +69,31 @@ Shader "Wizarder/EastreachWater"
                 float4 source=ComputeScreenPos(TransformWorldToHClip(i.p+ray*14));
                 float2 reflection=source.xy/max(.001,source.w);
                 float visible=saturate(7*(.5-max(abs(reflection.x-.5),abs(reflection.y-.5))));
-                float3 mirror=lerp(mist*float3(.86,1.03,1.13),
-                    SampleSceneColor(saturate(reflection)),.85*visible);
+                float3 mirror=lerp(mist*float3(.63,1.01,1.21),
+                    SampleSceneColor(saturate(reflection)),.84*visible);
 
                 // A bright shelf of lime turns blue green over the source.
                 float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
                 float day=Sunlight(eye);
                 float light=(.49+.51*shade)*(.51+.49*day);
-                float2 caustic=sin(p*5.8+shimmer*4.7+sin(p.yx*3.32+t*.96));
-                float lace=pow(saturate(1-abs(caustic.x+caustic.y)),9);
-                float3 salt=lerp(float3(.093,.57,.46),float3(.006,.182,.211),depth);
-                float3 pool=lerp(bed*float3(.72,.98,.88),salt*light,saturate(.41+depth*.49));
-                pool+=float3(.15,.30,.23)*lace*light*(1-.87*depth);
-                pool=lerp(pool,mirror,.16+.68*rim);
+                // Like Glassmere, use three oblique wave fronts. Disturb
+                // them with the wizard's wake and fade them at a grazing
+                // angle, where the reflected shore carries the silhouette.
+                float2 current=p+.217*sin(p.yx*1.73+t*.579)+4.4*shimmer;
+                float3 fronts=sin(float3(dot(current,float2(4.87,-2.41)),
+                    dot(current,float2(1.77,6.12)),dot(current,float2(-5.11,-3.089)))+
+                    t*float3(.414,-.621,.237));
+                float lace=pow(saturate(1-abs(fronts.x+fronts.y+.63*fronts.z)),7);
+                lace*=smoothstep(.023,.44,view.y)*(1-smoothstep(14,42,distance(i.p,eye)));
+                float3 salt=lerp(float3(.081,.536,.389),float3(.003,.137,.166),depth);
+                float3 pool=lerp(bed*float3(.58,.96,.81),salt*light,saturate(.46+depth*.51));
+                pool+=float3(.108,.219,.168)*lace*light*(1-.89*depth);
+                float3 glass=mirror*float3(.64,.92,.97);
+                pool=lerp(pool,glass,.118+.61*rim);
                 pool+=float3(1.3,1.1,.83)*pow(saturate(dot(ray,normalize(float3(.38,.77,1)))),186)*light;
                 pool+=FireLight(i.p)*(.4+rim);
-                float haze=RoadMist(eye,i.p,distance(i.p,eye),day);
+                float dist=distance(i.p,eye);
+                float haze=RoadMist(eye,i.p,dist,day)*lerp(.79,1,smoothstep(49,109,dist));
                 return float4(lerp(pool,mist,haze)*(1-_Pressure.y),smoothstep(0,.096,waterDepth));
             }
             ENDHLSL

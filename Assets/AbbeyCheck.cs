@@ -54,6 +54,9 @@ public sealed partial class Courtyard
         }
         View("Approach",P(-9,9,-42),P(0,19,26));
         View("Court",P(-7,2.3f,13),P(1,13,36));
+        View("Choice",P(0,2.06f,13),P(0,4,34));
+        View("GalleryFoot",P(64,2.12f,18),P(48,3.46f,16));
+        View("CryptMouth",P(-60,2,61),P(-43,-1.5f,62));
         View("Nave",P(3,2.1f,40),P(0,11,82));
         View("Clerestory",P(-18.4f,12.3f,58),P(-30,14.8f,64.9f));
         View("Sunlight",P(-15,6.3f,56),P(-13,2,75.5f));
@@ -61,14 +64,20 @@ public sealed partial class Courtyard
         View("High",P(98,89,-6),P(0,9,81));
         View("Gable",P(51,22,105),P(-12,27,105));
         View("Crypt",P(-4,-7.3f,64),P(4,-6,96));
+        View("Descent",P(-23,-8.33f,62),P(1,-8.1f,62));
+        View("Ossuary",P(2,-8.13f,101),P(1,-6.79f,113));
         View("Seal",P(0,-8.33f,63),P(0,-7.6f,54));
         View("Cantor",P(-11,2,132),P(0,12,160));
+        View("Marquetry",P(-4,15,131),Boss);
         for(int i=0;i<Routes.Length;i++)
         {
             Check(WalkRoute("Abbey "+i,Routes[i]),"out "+i);
             Check(WalkRoute("Abbey "+i,Routes[i],true),"return "+i);
             yield return null;
         }
+        var inlay=new[]{P(-24,-10,62),P(0,-10,62),P(0,-10,98),P(24,-10,98)};
+        Check(WalkRoute("Undercroft inlay",inlay),"follow brass to the east stairs");
+        Check(WalkRoute("Undercroft inlay",inlay,true),"follow brass to the west stairs");
         foreach(var at in Watch)
         {
             int mask=Physics.DefaultRaycastLayers & ~(1<<12);
@@ -99,8 +108,10 @@ public sealed partial class Courtyard
         Physics.SyncTransforms();
         Check(shaft && !shaft.gameObject.activeInHierarchy && !Physics.Raycast(ray,7,1<<11),
             "single springbolt opens west lancet and extinguishes its light");
+        Check(TestInlay(Boss,ArenaInlay.Rose,true),"break one lancet of the choir floor");
         ResetCourt();
         Physics.SyncTransforms();
+        Check(TestInlay(Boss,ArenaInlay.Rose,false),"restore all eight choir stones");
         Check(shaft && shaft.gameObject.activeInHierarchy && Physics.Raycast(ray,out var restored,7,1<<11)
             && restored.collider==pane,"restore glass and light");
         Check(deck!=null && !deck.Broken && !props.buildings.Find(Lattice).Broken,"restore");

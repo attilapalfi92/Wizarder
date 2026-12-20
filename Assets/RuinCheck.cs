@@ -97,9 +97,55 @@ public sealed partial class Courtyard
                 "a hot follow-up fells the ash and carries its crown");
             if(fallen!=null)
             {
-                fallen.body.position=site+Vector3.right*74;
-                fallen.body.rotation=Quaternion.Euler(0,0,-90);
+                // Place the freshly created body in an empty test volume.
+                // Synchronize its visual and simulation poses before the
+                // overlap queries, including the compound broadphase.
+                var spot=site+Vector3.right*74;
+                var rotation=Quaternion.Euler(0,0,-90);
+                var body=fallen.body;
+                body.interpolation=RigidbodyInterpolation.None;
+                body.transform.SetPositionAndRotation(spot,rotation);
+                body.position=spot;body.rotation=rotation;
+                body.linearVelocity=body.angularVelocity=Vector3.zero;
+                body.Sleep();
                 Physics.SyncTransforms();
+                yield return new WaitForFixedUpdate();
+                Physics.SyncTransforms();
+                void Pulse(string name,Collider close,Collider far,bool outside=false)
+                {
+                    // First repeat a blast inside either shape. Then check
+                    // the distance to each outer face with a ray. Keep both
+                    // candidates in range and total wear below a real cut.
+                    var pulse=new SpellLoad(Spring,SpellDamage.Spring,outside?.125f:.5f);
+                    var b=close.bounds;
+                    var origin=outside?b.center-Vector3.forward*(b.extents.z+.17f):b.center;
+                    float radius=Vector3.Distance(origin,far.bounds.center)+.1f;
+                    var contacts=Physics.OverlapSphere(origin,radius,Physics.DefaultRaycastLayers & ~(1<<12),
+                        QueryTriggerInteraction.Ignore);
+                    int a=System.Array.IndexOf(contacts,close),z=System.Array.IndexOf(contacts,far);
+                    float distance=0;
+                    bool aimed=true;
+                    if(outside)
+                    {
+                        aimed=close.Raycast(new Ray(origin,Vector3.forward),out var contact,.3f);
+                        distance=contact.distance;
+                    }
+                    float remote=Vector3.Distance(origin,far.ClosestPoint(origin));
+                    float expected=pulse.At(distance/radius).Against(fallen.material);
+                    int startHits=props.SurfaceHits;
+                    float startWear=fallen.wear;
+                    props.Burst(origin,Vector3.forward,radius,pulse,ground:false);
+                    int hits=props.SurfaceHits-startHits;
+                    float wear=fallen.wear-startWear;
+                    Verify(aimed && a>=0 && z>=0 && remote>distance+.43f && hits==1 &&
+                        Mathf.Abs(wear-expected)<.01f,$"compound tree {name} hits={hits}, "+
+                        $"wear={wear:F3}/{expected:F3}, contact={distance:F3} m, "+
+                        $"remote={remote:F3} m, overlaps={a},{z}/{contacts.Length}");
+                }
+                Pulse("stem",fallen.shape,fallen.crown);
+                Pulse("crown",fallen.crown,fallen.shape);
+                Pulse("stem surface",fallen.shape,fallen.crown,true);
+                Pulse("crown surface",fallen.crown,fallen.shape,true);
                 props.Focus(fallen.shape,fallen.shape.bounds.center,Vector3.down,new(Crush,SpellDamage.Crush));
                 var logs=props.Targets().FindAll(p=>p.body && p.obj.name=="Amber ash" && p.cuts==2);
                 Verify(logs.Count==2 && logs.Exists(p=>p.leaves && p.crown) &&

@@ -217,9 +217,34 @@ internal sealed partial class Structures
         internal HingeJoint hinge;
         internal Vector3 direction;
         internal float slowTime;
+        internal Collider struck;
+        internal float pressure;
         internal bool sounded;
     }
     readonly List<Fall> falls=new();
+    readonly Dictionary<Collider,(Fall fall,Section floor,float wear)> tipping=new();
+
+    // While courses pivot as one body, keep each storey targetable. A
+    // second blast can start its breakup in mid-air. Use the ordinary
+    // release budget so each course inherits the current pivot velocity.
+    bool StrikeFloor(Collider col,Vector3 at,Vector3 dir,SpellLoad load,out SpellLoad.Material material)
+    {
+        material=SpellLoad.Material.Stone;
+        if(tipping.Count==0 || !tipping.TryGetValue(col,out var part))return false;
+        material=part.floor.material;
+        part.wear+=load.Against(material);
+        tipping[col]=part;
+        var fall=part.fall;
+        Debris.Strike(fall.body,at,dir*load.Push*2.4f);
+        if(part.wear>=96 && part.wear>fall.pressure)
+        {
+            fall.pressure=part.wear;
+            fall.struck=col;
+            fall.contact.cracked=true;
+            fall.contact.point=at;
+        }
+        return true;
+    }
     internal int FallingCount=>falls.Count;
     internal int AwakeBlocks()
     {
@@ -273,6 +298,7 @@ internal sealed partial class Structures
                 box.center+=Vector3.up*(gap*.5f);
             }
             fall.floors.Add((s,pose));
+            tipping.Add(box,(fall,s,0));
             foreach(var next in s.above)
                 if(next.cells==null)Collapse(next,point,Vector3.zero);
                 else Add(next);
@@ -363,7 +389,9 @@ internal sealed partial class Structures
             }
             for(int k=0;k<fall.floors.Count;k++)
             {
-                float d=fall.floors[k].pose.GetComponent<BoxCollider>().bounds.SqrDistance(point);
+                var box=fall.floors[k].pose.GetComponent<BoxCollider>();
+                if(box==fall.struck){closest=k;break;}
+                float d=box.bounds.SqrDistance(point);
                 if(d<best){closest=k;best=d;}
             }
             var (section,pose)=fall.floors[closest];
@@ -376,6 +404,8 @@ internal sealed partial class Structures
                 var scatter=offset.normalized*(1.6f/(1+.28f*offset.magnitude));
                 remaining-=Release(section,k,pose,body,point,fall.direction*.68f+scatter);
             }
+            tipping.Remove(pose.GetComponent<BoxCollider>());
+            fall.struck=null;fall.pressure=0;
             pose.gameObject.SetActive(false);
             fall.floors.RemoveAt(closest);
             if(fall.floors.Count==0)
@@ -401,7 +431,7 @@ internal sealed partial class Structures
             f.body.gameObject.SetActive(false);
             Object.Destroy(f.body.gameObject);
         }
-        falls.Clear();
+        falls.Clear();tipping.Clear();
         effects?.Reset();
         lastRelease=-10;
         ResidualKg=0;

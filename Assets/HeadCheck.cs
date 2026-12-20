@@ -47,8 +47,32 @@ internal sealed partial class Wizard
             front=Max(front,z);rear=Min(rear,z);peak=Max(peak,y);chin=Min(chin,y);
         }
         float mm=1000*head.lossyScale.x;
+        // Measure from one latitude to the next on the posed throat.
+        // The original spacing was about 18 mm in world space, wide
+        // enough to flatten the larynx or form a ledge in a tipped head.
+        float segment=0,pinched=1,longest=0;
+        int edges=0;
+        var tri=baked.triangles;
+        for(int i=0;i<tri.Length;i+=3)
+        {
+            int entry=tri[i];
+            if(atlas[entry].y>=.184f || atlas[entry].x<=.5f)continue;
+            for(int j=0;j<3;j++)
+            {
+                int a=tri[i+j],b=tri[i+(j+1)%3];
+                if(atlas[a].x!=atlas[b].x || atlas[a].y>=atlas[b].y)continue;
+                float length=Vector3.Distance(local.MultiplyPoint3x4(vertices[a]),local.MultiplyPoint3x4(vertices[b]));
+                float strain=length/Vector3.Distance(original[a],original[b]);
+                segment=Max(segment,length*mm);
+                pinched=Min(pinched,strain);
+                longest=Max(longest,strain);
+                edges++;
+            }
+        }
+        Debug.Log($"Throat {pose} edges={edges} max span={segment:F2} mm posed lengths={pinched:F2}..{longest:F2}");
         float height=(peak-chin)*mm,depth=(front-rear)*mm;
-        bool ok=count>8000 && upper>0 && lower>0 && error<.00035f && lip<.00038f &&
+        bool ok=count>8000 && upper>0 && lower>0 && edges>1900 && pinched>.1f && segment<12 &&
+            error<.00035f && lip<.00038f &&
             height>226 && height<274 && depth>192 && depth<238 && height/depth<1.32f &&
             ears>cheek && top>temple*.97f && cheek>nape*1.23f;
         Debug.Log($"Head {pose} {ok} verts={count} neck={upper}+{lower} height={height:F1} depth={depth:F1} dome={2*mm*top:F1} temples={2*mm*temple:F1} ears={2*mm*ears:F1} cheek={2*mm*cheek:F1} nape={2*mm*nape:F1} skull error={error*mm:F3} collar error={lip*1000:F3} mm");
@@ -81,15 +105,22 @@ public sealed partial class Courtyard
             var aim=mage.PortraitCenter-new Vector3(0,.038f,0);
             camera.fieldOfView=16;
             transform.SetPositionAndRotation(aim-orbit*Vector3.forward*1.77f,orbit);
-            Capture("Head"+label,tick:false);
+            Capture("Head"+label,native:label=="Front" || label=="ThreeQuarter" || label=="RestProfile",tick:false);
             ok &= mage.MeasureHead(baked,label);
         }
         transform.position=stage+Vector3.forward*3;
         mage.Pose(stage,0,0,10,true,0,0,transform);
         View("Field",0,10);
         View("Front",180);
+        mage.InspectLids(.47f);
+        View("Blink",180);
+        mage.InspectLids(1);
+        View("Closed",181,6);
+        mage.InspectLids(0);
         View("RestProfile",90);
         View("RestLeft",-90);
+        View("ThreeQuarter",124,0);
+        View("Collar",199,-12);
         View("Nape",-38,11);
         for(int i=0;i<42;i++)
         {

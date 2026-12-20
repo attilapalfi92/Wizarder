@@ -290,7 +290,9 @@ internal sealed partial class Archive
         GUI.color=new Color(.67f,.491f,.287f,.68f);
         GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);
         Text(top+75,16,gold,statistics);
-        string detail=ObjectOpen?"Width, height and depth at yard scale. The display turns an intact copy.":
+        string detail=ObjectOpen?partIndex>=0?"Part of "+catalogue[objectIndex].name+". Dimensions at yard scale.":
+            catalogue[objectIndex].ComponentCount>1?$"Intact model at yard scale. Inspect {catalogue[objectIndex].ComponentCount} different parts.":
+            "Width, height and depth at yard scale. The display turns an intact copy.":
             index==0?notes[0]:Subject.Legacy switch {
                 0=>"The brothers carried his bells up the ridge. At dusk the roots began to sing the missing notes.",
                 1=>"Her silver wheel turns with the current. Follow the gap in the wave as the well runs dry.",
@@ -306,7 +308,16 @@ internal sealed partial class Archive
             GUI.color=releasing?white:gold;
             GUI.DrawTexture(new Rect(left+4,row+34,width*.78f*phase,2),Texture2D.whiteTexture);
         }
-        if(ObjectOpen)Text(h-181,15,white,"F8    Back to the yard list");
+        if(ObjectOpen)
+        {
+            Text(h-237,15,white,"Shift + mouse      Tilt view");
+            if(catalogue[objectIndex].ComponentCount>1)
+            {
+                if(partIndex>=0)Text(h-209,15,white,"Space      Whole model");
+                Text(h-181,15,white,"Up   /   Down      Inspect parts");
+            }
+            else Text(h-181,15,white,"F8    Back to the yard list");
+        }
         else if(index==0)
         {
             Timing(h-292,mage.StudyName,mage.StudyProgress,false);

@@ -148,7 +148,7 @@ public sealed partial class Courtyard
                 ui.Type(x-121,y+30,242,steering?"Steering":"Release",14,Gold,MiddleCenter,false,true);
         }
         Hunt.Mob m=null;
-        if(Physics.Raycast(transform.position,transform.forward,out var hit,75,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+        if(Physics.Raycast(Sightline(Player+Vector3.up*1.6f),out var hit,75,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             m=props.hunt.Owner(hit.collider);
         if(m==null && Since(hitAt)<2.7f)m=target;
         if(m==null && combat.Threat!=null)m=combat.Threat;

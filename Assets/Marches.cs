@@ -166,6 +166,7 @@ internal sealed partial class Marches
         foreach(var part in FarSouth.Spires(props,mountains))yield return part;
         foreach(var part in Glassmere.Populate(props,mountains))yield return part;
         foreach(var part in Dawnwatch.Populate(props,mountains))yield return part;
+        Guideposts();
         foreach(var root in new[]{west,east,crownCourt,mountains,abbey})IndexScenery(root);
         ShowScenery(Vector2.zero);
         Weather();

@@ -558,6 +558,7 @@ internal sealed partial class ReviewObjects
         HearthAnnex(annex);
         SouthAnnex(annex);
         LakeAnnex(annex);
+        GuideAnnex(annex);
         DisplayTreasures(props,parent);
     }
 

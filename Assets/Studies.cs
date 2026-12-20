@@ -89,7 +89,8 @@ internal sealed class Journey
     // Positive pins track a guardian or the Lens. Negative pins track bells.
     // Zero is the original automatic compass, including on older saves.
     internal const int Waypoint=100;
-    public int chimes,pin,pinX,pinZ;
+    // Zero preserves the ground-level behaviour of older compass pins.
+    public int chimes,pin,pinX,pinZ,pinFloor;
     // The pass lights remember a school, even across a refund. Zero is
     // the original unlit state in both new and older journey files.
     public int eastSignal,westSignal;
@@ -280,7 +281,7 @@ internal sealed class Journey
         if(practice || !finished)return false;
         int next=otherHearth-1;
         otherHearth=camp+1;camp=next;
-        pin=0;ascended=!ascended;
+        pin=pinFloor=0;ascended=!ascended;
         return true;
     }
     internal bool Rung(int index)=>(chimes&(1<<index))!=0;
@@ -303,7 +304,7 @@ internal sealed class Journey
             crowned && (ascendedVictories&(1<<(Hearthfires.Summit-1)))==0 ||
             (reactions>>Reactions.Pairs.Length)!=0 || (chimes&~reactions)!=0 ||
             otherHearth<0 || otherHearth>Hearthfires.LensStop || !Lit(otherHearth-1) ||
-            (chimes>>WaysideBells.Count)!=0 || pin< -WaysideBells.Count ||
+            (chimes>>WaysideBells.Count)!=0 || pin< -WaysideBells.Count || pinFloor<0 || pinFloor>4 ||
             (pin==Waypoint?pinX<Marches.West || pinX>Marches.East || pinZ<Marches.South || pinZ>Marches.North:
                 pin>Hearthfires.Summit+1))return false;
         int budget=level-1;

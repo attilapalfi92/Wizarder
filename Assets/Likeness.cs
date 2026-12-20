@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using static UnityEngine.Mathf;
 
 // Only a complete private pack replaces the bundled character. It shares
@@ -44,14 +45,17 @@ internal sealed class Likeness
         float side=Abs(a),front=Cos(a);
         float baseWidth=SmoothStep(0,1,InverseLerp(.003f,-.09f,y));
         float upper=SmoothStep(0,1,InverseLerp(.009f,.084f,y));
-        float width=.0555f+.033f*baseWidth+.0041f*upper;
-        float back=-.094f-.036f*baseWidth-.008f*upper;
-        float throat=.017f+.002f*Bump((y+.016f)*39)+.005f*baseWidth;
+        float width=.0553f+.033f*baseWidth+.0039f*upper-.0015f*Bump(36*(y-.007f));
+        float back=-.093f-.036f*baseWidth-.009f*upper+.0024f*Bump(32*(y-.021f));
+        // Roll forward beneath the beard. The plane from the chin turns
+        // into the throat before the larynx, then recedes at the collar.
+        float under=SmoothStep(0,1,InverseLerp(-.018f,.034f,y));
+        float throat=.0163f+.0018f*Bump((y+.015f)*43)+.005f*baseWidth+.0095f*under;
         float axis=(back+throat)*.5f;
         float band=side-(1.21f+5.82f*y);
         float ridge=.0057f*Bump(band/.223f)-.0032f*Bump((band-.302f)/.19f);
         float groove=.003f*Bump((PI-side)/.24f);
-        float larynx=.0042f*Bump(side/.24f)*Bump(53*(y+.028f));
+        float larynx=.0048f*Bump(side/.28f)*Bump(72*(y+.023f));
         float hollow=.0026f*Bump(side/.32f)*Bump(62*(y+.055f));
         float r=ridge-groove+larynx-hollow;
         return new(-(width+r)*Sin(a),y,axis+front*((throat-back)*.5f+r));
@@ -66,6 +70,61 @@ internal sealed class Likeness
         return Vector3.Cross(y.normalized,arc.normalized).normalized;
     }
 
+    // The fitted pack has one ring every two centimetres through the
+    // bending portion of the throat. Subdivide its separate UV island
+    // vertically, before computing muscle shape, normals and bone weights.
+    // The face, duplicated seam and original registration stay intact.
+    static void RefineNeck(Mesh mesh,ref Vector3[] vertices,ref Vector3[] normals,ref Vector2[] uv)
+    {
+        const int bands=10,cols=53,steps=4;
+        static bool OnNeck(Vector2 q)=>q.x>.5f && q.y<.184f;
+        var atlas=uv;
+        var section=new List<int>((bands+1)*cols);
+        for(int i=0;i<atlas.Length;i++)if(OnNeck(atlas[i]))section.Add(i);
+        if(section.Count!=(bands+1)*cols)return;
+        section.Sort((i,j)=>atlas[i].y!=atlas[j].y?atlas[i].y.CompareTo(atlas[j].y):
+            atlas[i].x.CompareTo(atlas[j].x));
+        for(int j=0;j<=bands;j++)
+            if(atlas[section[j*cols]].y!=atlas[section[(j+1)*cols-1]].y)return;
+        var old=mesh.triangles;
+        var indices=new List<int>(old.Length+bands*(steps-1)*(cols-1)*6);
+        for(int i=0;i<old.Length;i+=3)
+        {
+            if(OnNeck(atlas[old[i]]))continue;
+            indices.Add(old[i]);indices.Add(old[i+1]);indices.Add(old[i+2]);
+        }
+        int next=vertices.Length;
+        int size=next+bands*(steps-1)*cols;
+        System.Array.Resize(ref vertices,size);
+        System.Array.Resize(ref normals,size);
+        System.Array.Resize(ref uv,size);
+        var lower=new int[cols];
+        var upperRing=new int[cols];
+        for(int row=0;row<=bands*steps;row++)
+        {
+            for(int x=0;x<cols;x++)
+            {
+                int k=row/steps*cols+x;
+                int lo=section[k];
+                if(row%steps==0){upperRing[x]=lo;continue;}
+                int hi=section[k+cols];
+                float s=row%steps/(float)steps;
+                uv[next]=Vector2.Lerp(uv[lo],uv[hi],s);
+                vertices[next]=Vector3.Lerp(vertices[lo],vertices[hi],s);
+                upperRing[x]=next++;
+            }
+            if(row!=0)for(int x=0;x<cols-1;x++)
+            {
+                indices.Add(lower[x]);indices.Add(upperRing[x]);indices.Add(lower[x+1]);
+                indices.Add(lower[x+1]);indices.Add(upperRing[x]);indices.Add(upperRing[x+1]);
+            }
+            (lower,upperRing)=(upperRing,lower);
+        }
+        mesh.vertices=vertices;
+        mesh.uv2=uv;
+        mesh.SetTriangles(indices,0,false);
+    }
+
     static Mesh Fit(Mesh source,Transform head,bool fitted)
     {
         // Read-only imported resources are also used in the Archive. Bind a
@@ -74,6 +133,7 @@ internal sealed class Likeness
         var points=mesh.vertices;
         var normals=mesh.normals;
         var uv=mesh.uv2;
+        if(fitted)RefineNeck(mesh,ref points,ref normals,ref uv);
         var weights=new BoneWeight[points.Length];
         var pigment=fitted?(Vector3[])points.Clone():null;
         if(fitted)PortraitAnatomy.Face(points,normals,uv);
@@ -139,8 +199,8 @@ internal sealed class Likeness
         filter=BindHead(subject,field,skin,true);
         this.field=filter.sharedMesh;
         this.portrait=Fit(portrait,joint,true);
-        crop=PortraitAnatomy.Hair(Resources.Load<Mesh>("PortraitLocal/Crop"),false);
-        groom=PortraitAnatomy.Hair(Resources.Load<Mesh>("PortraitLocal/Groom"),true);
+        crop=PortraitAnatomy.Hair(Resources.Load<Mesh>("PortraitLocal/Crop"),this.field,false);
+        groom=PortraitAnatomy.Hair(Resources.Load<Mesh>("PortraitLocal/Groom"),this.portrait,true);
         if(!crop || !groom)return;
         var hair=new GameObject("Sweep and beard");
         hair.transform.SetParent(joint,false);

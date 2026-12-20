@@ -32,6 +32,15 @@ internal static partial class HangingAbbey
                     Stone(gates,Flint,F*3.01f,niche+U*1.212f,niche+R*.682f+U*5.22f,
                         niche+U*6.416f,niche-R*.682f+U*5.22f);
                 }
+                // On either approach the court opens onto two side
+                // routes. The matching relief recurs at the actual stair.
+                var plaque=R*side*9.256f+U*4.83f+F*1.52f;
+                StairRelief.Add(gates,plaque,F,U,1.967f,side>0);
+                var arm=R*side*11.642f+U*4.83f+F*1.526f;
+                var tint=side>0?Gold:Enamel;
+                Beam(gates,arm-R*side*.493f,arm+R*side*.468f,.164f,.162f,tint);
+                foreach(int k in Sides)
+                    Beam(gates,arm+U*k*.394f,arm+R*side*.465f,.186f,.164f,tint);
                 Beam(gates,R*15.21f*side+U*20.81f,U*39,.972f,2.71f,Bone);
                 Beam(gates,R*15.21f*side+U*20,U*37.7f,.29f,3.02f,Gold);
                 Tower(side*15.47f,s,front==1?51.4f:44.36f,2.667f,side+1,"Stair belfry");
@@ -80,15 +89,33 @@ internal static partial class HangingAbbey
                 Window(lower,centres[i],sill,w,h,field,phase==1?Garnet:Citrine,sign<0?1:0);
             }
             var roof=new Masonry();
-            float side=sign;
-            // Lean-to roofs shed snow into the side yards.
-            Stone(roof,Slate,Vector3.right*span,new(0,20.47f,0),new(0,26.28f,side*14),
-                new(0,26.92f,side*14),new(0,21.11f,0));
+            // Local +Z points east. Pitch up towards the nave, so that
+            // the high edge rests on its shafts and the eaves face the yard.
+            float ridge=-sign*19.97f;
+            Stone(roof,Slate,Vector3.right*span,new(0,20.47f,0),new(0,26.28f,ridge),
+                new(0,26.92f,ridge),new(0,21.11f,0));
+            roof.Block(U*26.52f+F*ridge,new(span,.94f,.66f),Flint);
             foreach(int end in Sides)
             {
                 var foot=new Vector3(span*.42f*end,0,0);
                 Needle(roof,foot+U*20.68f,.913f,7.33f);
-                roof.Rib(foot+U*20.6f,foot+U*26.56f+F*14*side,.331f,.266f,Gold);
+                roof.Rib(foot+U*21.1f,foot+U*26.92f+F*ridge,.282f,.244f,Gold);
+                roof.Rib(foot+U*20.47f,foot+U*26.28f+F*ridge,.344f,.326f,Bone);
+                var spring=foot+U*19.414f;
+                var tip=foot+U*26.25f+F*ridge;
+                roof.Rib(spring,tip,.373f,.17f,Flint,6);
+                // Paired curved braces carry the riven ends over the gaps
+                // between the high vaults. Both feet bear on the wall.
+                var joint=spring;
+                for(int k=1;k<=5;k++)
+                {
+                    float t=k/5f;
+                    var brace=Vector3.Lerp(spring,tip,t)-U*6.839f*t*(1-t);
+                    roof.Rib(joint,brace,.233f,.234f,Bone,6);
+                    if(k==2 || k==3)
+                        roof.Rib(brace,foot+F*(ridge*t)+U*(20.45f+5.83f*t),.14f,.143f,Gold);
+                    joint=brace;
+                }
             }
             Place(roof,"Aisle roof",where,5,90,lower);
         }

@@ -201,6 +201,7 @@ internal static partial class HangingAbbey
         partial void Furnish()
         {
             Organ();
+            ArenaInlay.Lay(props,parent,Boss,false);
             float[] rows={47,54,57,64,67,75,85,88,97,100,109};
             foreach(int side in Sides)
             {
@@ -232,12 +233,63 @@ internal sealed partial class ReviewObjects
     static partial void DungeonAnnex(Annex a)
     {
         a.Group("The Hanging Abbey",9,108,new Vector2(-778,-1150),0,.213f,16,
-            "Stair belfry","Thorn belfry","Cloister spire","Narthex","Vesper rose","Clerestory glass",HangingAbbey.Lattice,"Gallery portal");
+            "Stair belfry","Thorn belfry","Cloister spire","Narthex","Vesper rose","Clerestory glass",HangingAbbey.Lattice);
         a.Group("The vesper organ",21,108,new Vector2(-778,-1277),0,.314f,14,
             "Cantor's dais","Vesper pipes","The Cantor's halo");
         a.Group("The hanging pyx",31,108,new Vector2(-778,-1196),0,.589f,4,
             "Six chains","The hanging pyx");
         a.Sample("Altar of petitions",39,108,"Altar of petitions",1,180);
         a.Sample("Clerestory glass",-13.5f,168,"Clerestory glass",.84f,180);
+        a.Group("Ossuary and processional",-22.5f,168,new Vector2(-778,-1229.75f),0,.316f,6.4f,
+            "Ossuary niche","Processional floor");
+        a.Group("Crypt stair beacons",9,132,new Vector2(-830.17f,-1178),-90,.855f,5,
+            "Ossuary stair post");
+
+        // Reassemble contiguous bays from the live abbey. Keep each
+        // vault and stair with its working supports, including the
+        // separate high arches that can be shot out from under a span.
+        Vector2 Abbey(float x,float south)
+        {
+            var at=HangingAbbey.P(x,0,south);
+            return new(at.x,at.z);
+        }
+        a.Group("Porta Vespera",-37,192,Abbey(0,6),0,.172f,13.5f,
+            "Porta Vespera","Processional tower","Thorn belfry","Cloister spire");
+        a.Group("Abbey curtain and watch",-26.2f,192,Abbey(-79,12),-37,.224f,11.33f,
+            "Abbey curtain","Abbey bartizan","Thorn belfry","Cloister spire");
+        a.Group("The riven nave",-11.5f,192,Abbey(0,42),0,.168f,10.2f,
+            "Nave shaft","Crown vault","Flying buttress","Riven roof");
+        a.Group("Transept and aisle",10,192,Abbey(30,44),90,.342f,8.98f,
+            "Aisle roof","Transept arch","Vesper aisle","Clerestory glass");
+        a.Group("Belfry of the lost voice",19,192,Abbey(0,164),0,.133f,15.84f,
+            "Belfry of the lost voice","Cantor's needle","Thorn belfry","Cloister spire");
+        a.Sample("The chancel doors",27.3f,192,HangingAbbey.Choir,.677f,180);
+        a.Group("Western postern",37.3f,192,Abbey(-57,40),0,.195f,18,
+            "Abbey postern","Abbey curtain");
+
+        a.Group("Processional stair",-35,204,Abbey(31,23),0,.249f,26.24f,
+            "Gallery portal","Gallery pier","Processional stair","Abbey gallery");
+        a.Group("Cloister return",-22,204,Abbey(-41,141),180,.312f,16,
+            "Cloister return","Gallery pier");
+        a.Group("Choir return",-9.3f,204,Abbey(31,155),0,.303f,4.5f,
+            "Choir return","Gallery pier");
+        a.Group("Bell stair",9.3f,204,Abbey(-58,76),90,.322f,10.2f,
+            "Bell stair","Gallery pier");
+        a.Group("The sky bridge",22,204,Abbey(14.5f,106),0,.256f,15.8f,
+            "Sky bridge","Sky pier");
+        a.Group("The vesper bridge",35.5f,204,Abbey(-9.5f,80),0,.296f,9.84f,
+            "The vesper bridge",HangingAbbey.Bearing);
+
+        a.Group("The painted saints",-35,216,Abbey(0,52),180,.77f,2.35f,
+            "The first burial",HangingAbbey.SecretDoors[0]);
+        a.Group("Crypt side aisle",-19,216,Abbey(-18,68),0,.516f,9.35f,
+            "Ossuary arch","Recumbent saint","Underpass abutment");
+        a.Group("Monks' graves",-7.6f,216,Abbey(-70,19),0,.62f,5.1f,
+            "Monk's grave");
+        a.Group("Splintered choir stalls",13,216,Abbey(-5.78f,55.5f),180,.792f,2.5f,
+            "Oak choir stall","Vault floor");
+        a.Group(ArenaInlay.Rose,22,216,Abbey(0,145),0,.305f,.4f,ArenaInlay.Rose);
+        a.Group("Gable reliquary",31,216,Abbey(63,106),-90,.693f,2.6f,
+            "Gable chapel",HangingAbbey.SecretDoors[1]);
     }
 }

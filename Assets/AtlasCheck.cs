@@ -40,6 +40,11 @@ public sealed partial class Courtyard
             Verify(game.Valid() && game.pin==Journey.Waypoint && goalIndex==game.pin &&
                 PinName()==excursions[region][0].name,"pin "+excursions[region][0].name);
             yield return FieldPicture("Track"+region);
+            var centre=plans[region].centre;
+            FocusOn(new(centre.x,centre.z),244);
+            yield return FieldPicture("Outline"+region);
+            if(!Application.isBatchMode)Verify(outlines[region] is {sections:>0}
+                && surveyed[region]==props.buildings.Revision,"standing walls "+plans[region].title);
             yield return player.Tap(Key.Backspace);
             yield return player.Click(HearthRow(-1));
             yield return player.Click(travelButton);

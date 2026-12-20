@@ -368,11 +368,34 @@ internal static partial class Westreach
             {
                 float h=level-feet[i].y;
                 var support=new Masonry();
+                // The two splayed buttresses land three metres from the
+                // pier's axis. Bed all three footings separately so neither
+                // their heels nor their downhill rims hang above the bank.
+                float Foundation(float z,float width)
+                {
+                    float low=float.PositiveInfinity,high=float.NegativeInfinity;
+                    for(int j=0;j<=16;j++)
+                    {
+                        var offset=Front*z;
+                        if(j<16)offset+=Radial(j*PI/8)*(width*.5f/Cos(PI/8));
+                        var at=feet[i]+face*offset;
+                        float local=Marches.Height(at.x,at.z)-feet[i].y;
+                        low=Min(low,local);high=Max(high,local);
+                    }
+                    float head=z==0?.16f:Min(high+.29f,h-1.86f);
+                    float bottom=Min(head-.54f,low-.58f);
+                    Drum(support,Front*z+Up*((bottom+head)*.5f),width,head-bottom,Slate,.942f);
+                    if(z!=0)
+                        Drum(support,Front*z+Up*head,width*.979f,.21f,Ashlar,.87f);
+                    return head;
+                }
+                Foundation(0,4.16f);
                 Pier(support,h,2.84f,Ashlar,Limestone);
                 foreach(int side in new[]{-1,1})
                 {
-                    float z=side*1.84f;
-                    support.Rib(new(0,-.71f,z*1.63f),new(0,h-.87f,z*.52f),.93f,.49f,Slate);
+                    float z=side*3;
+                    float toe=Foundation(z,2.18f);
+                    support.Rib(new(0,toe-.18f,z),new(0,h-.87f,side*.957f),.831f,.49f,Slate);
                 }
                 piers[i]=Place(support,"High watercourse pier",feet[i],face,6);
             }

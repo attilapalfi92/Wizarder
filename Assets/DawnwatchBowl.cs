@@ -6,7 +6,7 @@ internal static partial class Dawnwatch
 {
     sealed partial class Theatre
     {
-        const float Inner=15.6f,Outer=28,Wall=34.08f;
+        const float Wall=34.08f;
         readonly Section[] gallery=new Section[21];
         static void Wedge(Masonry m,float a,float b,float inner,float outer,float low,float high,Color c)
         {
@@ -22,6 +22,7 @@ internal static partial class Dawnwatch
 
         partial void Bowl()
         {
+            ArenaInlay.Lay(props,parent,Boss,true);
             // Seven deep seats alternate with five narrower flights.
             // Each flight has four treads to one seating tier; both meet
             // the outer walkway on the same radius, at the same height.
@@ -47,13 +48,32 @@ internal static partial class Dawnwatch
                             tiers.Block(p,new(.19f,.17f,.084f),s==0?Gold:Bronze,.73f,4,-a);
                         }
                     }
-                    else if(j%4==3)
+                    else
                     {
-                        foreach(int side in Both)
+                        // Snow makes the seven deep seating tiers and the
+                        // twenty-eight walkable treads the same colour.
+                        // Carry a dark-edged brass line up each usable flight.
+                        float at=r+.157f;
+                        StairRelief.Lip(tiers,Arc(angle-4.914f,at,top),Arc(angle+4.914f,at,top),
+                            Y,j!=n-1,j%4==0?.159f:.081f);
+                        if(j==0 || j==n-1)
                         {
-                            float a=angle+5.24f*side;
-                            Wedge(tiers,a-.49f,a+.49f,r+.066f,next-.063f,top-.024f,top+.012f,Brass);
+                            foreach(int side in Both)
+                            {
+                                var toe=Arc(angle+side*4.768f,(r+next)*.5f,top);
+                                var face=Out(angle)*(j==0?-1:1);
+                                Round(tiers,toe+Y*.549f,.153f,1.19f,Slate,.862f,8);
+                                Round(tiers,toe+Y*.094f,.211f,.223f,Ivory,.82f,8);
+                                Round(tiers,toe+Y*1.191f,.193f,.259f,Bronze,.364f,8);
+                                StairRelief.Add(tiers,toe+Y*.746f+face*.146f,face,Y,.937f,j==0);
+                            }
                         }
+                        else if(j%4==3)
+                            foreach(int side in Both)
+                            {
+                                float a=angle+5.42f*side;
+                                Wedge(tiers,a-.411f,a+.411f,r+.066f,next-.063f,top-.024f,top+.012f,Brass);
+                            }
                     }
                 }
                 var seating=Set(tiers,stair?"Harp aisle":"Theatre benches",7);

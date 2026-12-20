@@ -1,0 +1,263 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using System.Collections.Generic;
+using static UnityEngine.Mathf;
+using static UnityEngine.TextAnchor;
+using static InkUI;
+
+public sealed partial class Courtyard
+{
+    static readonly Rect planButton=new(281,111,133,32);
+    static readonly Rect planExit=new(654,633,241,47),planGate=new(909,633,245,47);
+    static Rect Storey(int i)=>new(658,206+47*i,493,40);
+    readonly DungeonSurvey.Building[] plans={null,DungeonSurvey.For(1),DungeonSurvey.For(2),DungeonSurvey.For(3)};
+    readonly List<(Vector3 at,int to,bool open)> stairwells=new();
+    DungeonSurvey survey;
+    readonly DungeonSurvey[] outlines=new DungeonSurvey[4];
+    readonly int[] surveyed={-1,-1,-1,-1};
+    bool planOpen;
+
+    void DrawSites()
+    {
+        if(Event.current.type!=EventType.Repaint)return;
+        for(int area=1;area<plans.Length;area++)
+        {
+            var site=plans[area];
+            var mid=Plot(site.centre);
+            float w=site.span*land.width/chartExtent;
+            var rect=new Rect(mid.x-w*.5f,mid.y-w*.5f,w,w);
+            if(!land.Overlaps(rect))continue;
+            if(surveyed[area]!=props.buildings.Revision)
+            {
+                outlines[area]??=new DungeonSurvey(true);
+                outlines[area].Draw(site,site.ground,props.buildings);
+                surveyed[area]=props.buildings.Revision;
+            }
+            var portion=Rect.MinMaxRect(Max(rect.x,land.x),Max(rect.y,land.y),
+                Min(rect.xMax,land.xMax),Min(rect.yMax,land.yMax));
+            var uv=new Rect((portion.x-rect.x)/w,(rect.yMax-portion.yMax)/w,
+                portion.width/w,portion.height/w);
+            GUI.DrawTextureWithTexCoords(portion,outlines[area].chart,uv,true);
+        }
+    }
+    DungeonSurvey.Building PinBuilding()
+    {
+        if(game.pin!=Journey.Waypoint || game.pinFloor<=0)return null;
+        var point=new Vector3(game.pinX,0,game.pinZ);
+        for(int i=1;i<plans.Length;i++)
+            if(game.pinFloor<=plans[i].floors.Length && plans[i].Inside(point))return plans[i];
+        return null;
+    }
+    bool ReachedFloor()
+    {
+        var building=PinBuilding();
+        return building==null || building.Floor(Player.y)+1==game.pinFloor;
+    }
+    int HereDeck(DungeonSurvey.Building site)=>site.Inside(Player)?site.Floor(Player.y):-1;
+    // Only solid architecture and the excavated crypt floor can carry
+    // a stair route. Loose debris and a surviving lip are insufficient.
+    static bool PassageIntact(Vector3 a,Vector3 b)
+    {
+        const float allowance=.82f;
+        for(int i=1;i<=7;i++)
+        {
+            Vector3 at=Vector3.Lerp(a,b,i/8f);
+            if(Abs(Marches.Height(at.x,at.z)-at.y)<allowance)continue;
+            if(!Physics.Raycast(at+Vector3.up*allowance,Vector3.down,allowance*2,
+                1<<11,QueryTriggerInteraction.Ignore))return false;
+        }
+        return true;
+    }
+    void OpenPlan(int level=-1)
+    {
+        var site=plans[province];
+        if(site==null)return;
+        if(level<0)level=HereDeck(site);
+        if(level<0)level=site.ground;
+        planOpen=true;mapHeld=false;
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        survey??=new DungeonSurvey();
+        survey.Draw(site,level,props.buildings);
+        stairwells.Clear();
+        void Add(Vector3 foot,Vector3 end)
+        {
+            if(site.Floor(foot.y)!=level)return;
+            int destination=site.Floor(end.y);
+            if(destination==level)return;
+            foreach(var entry in stairwells)
+                if(entry.to==destination && (entry.at-foot).sqrMagnitude<10)return;
+            bool open=PassageIntact(foot,end);
+            stairwells.Add((foot,destination,open));
+        }
+        // Each change of level comes from a controller-tested passage.
+        foreach(var route in site.paths)
+        for(int i=1;i<route.Length;i++)
+        {
+            if(Abs(route[i-1].y-route[i].y)<3)continue;
+            Add(route[i-1],route[i]);Add(route[i],route[i-1]);
+        }
+        if(testing)Debug.Log($"Plan {site.title} floor {level}, {stairwells.Count} stairs, {survey.sections} parts, {survey.triangles} triangles, {timer.ElapsedMilliseconds} ms");
+    }
+    Vector2 OnPlan(Vector3 p)
+    {
+        var uv=survey.site.UV(p);
+        return new(land.x+land.width*uv.x,land.yMax-land.height*uv.y);
+    }
+    Vector2 PlanUV(Vector2 p)=>new((p.x-land.x)/land.width,(land.yMax-p.y)/land.height);
+    int StairAt(Vector2 p)
+    {
+        int nearest=-1;
+        float limit=16*16;
+        for(int i=0;i<stairwells.Count;i++)
+        {
+            float d=(p-OnPlan(stairwells[i].at)).sqrMagnitude;
+            if(d<limit){nearest=i;limit=d;}
+        }
+        return nearest;
+    }
+    bool PlanInput(Keyboard keys,Vector2 p,bool press,bool right,int change,bool confirm)
+    {
+        if(province==0)return false;
+        if(keys.lKey.wasPressedThisFrame || press && (planOpen?planExit:planButton).Contains(p))
+        {
+            if(planOpen)planOpen=false;
+            else OpenPlan();
+            return true;
+        }
+        if(!planOpen)return false;
+        var site=survey.site;
+        if(keys.backspaceKey.wasPressedThisFrame){if(game.pin!=0)Track(0);return true;}
+        if(keys.pageUpKey.wasPressedThisFrame || keys.pageDownKey.wasPressedThisFrame)
+        {
+            Page((province+(keys.pageUpKey.wasPressedThisFrame?3:1))%4);return true;
+        }
+        if(change!=0)
+        {
+            int next=Clamp(survey.deck-change,0,site.floors.Length-1);
+            if(next!=survey.deck)OpenPlan(next);
+            return true;
+        }
+        if(right && land.Contains(p))
+        {
+            if(PinBuilding()==site && game.pinFloor==survey.deck+1 &&
+                (p-OnPlan(GoalPoint(goalIndex))).sqrMagnitude<16*16)Track(0);
+            else if(survey.PinSpot(PlanUV(p),out var dest))Pin(dest,survey.deck+1);
+            return true;
+        }
+        if(press)
+        {
+            for(int i=0;i<4;i++)if(ChartTab(i).Contains(p)){Page(i);return true;}
+            for(int i=0;i<site.floors.Length;i++)
+                if(Storey(site.floors.Length-1-i).Contains(p)){OpenPlan(i);return true;}
+            int index=StairAt(p);
+            if(index>=0 && stairwells[index].open){OpenPlan(stairwells[index].to);return true;}
+        }
+        if(confirm || press && planGate.Contains(p))
+        {
+            FollowPoint(site.Entrance);planOpen=false;
+            chartGuard=TrackedSite(0)?0:-1;
+        }
+        return true;
+    }
+
+    void StairIcon(Vector2 centre,bool up,bool open=true,bool highlight=false)
+    {
+        var c=open?up?Gold:Glow:Rust;
+        ui.Disc(centre,25,Void);
+        ui.Ring(centre,25,c);
+        if(highlight)ui.Ring(centre,31,Paper);
+        if(!open)
+        {
+            Line(centre-new Vector2(4,4),centre+new Vector2(4,4),c,2);
+            Line(centre-new Vector2(4,-4),centre+new Vector2(4,-4),c,2);
+            return;
+        }
+        float dir=up?-1:1;
+        var tip=centre+new Vector2(0,dir*7);
+        Line(centre+new Vector2(-5,dir*2),tip,c,2);
+        Line(centre+new Vector2(5,dir*2),tip,c,2);
+        for(int i=0;i<3;i++)Box(centre.x-3-i,centre.y-dir*(i*2+1),6+i*2,1,c);
+    }
+
+    void DrawPlan()
+    {
+        var site=survey.site;
+        int deck=survey.deck,here=HereDeck(site);
+        bool pinned=PinBuilding()==site;
+        bool lost=pinned && game.pinFloor-1==deck && !survey.Clear(site.UV(GoalPoint(goalIndex)));
+        Image(land,survey.chart,Color.white);
+        ui.Icon(new(61,152),35,Insignia.Compass,Gold);
+        ui.Type(42,111,38,"N",14,Paper,MiddleCenter,true,true);
+        int rule=site.span>150?25:10;
+        ui.Type(51,648,104,rule+" m",14,Paper,shadow:true);
+        Box(52,673,rule*land.width/site.span,2,Paper);
+        int hover=StairAt(ui.pointer);
+        if(deck==site.ground)
+        {
+            var guardian=props.hunt.Legacies[province-1];
+            bool won=game.Victory(Hunt.LegacyBit(province-1));
+            var at=OnPlan(guardian.home);
+            ui.Badge(at,29,won?Insignia.Key:Insignia.Skull,won?Glow:Rust);
+            var entry=OnPlan(site.paths[0][0]);
+            ui.Type(entry.x-66,entry.y-30,132,"Entrance",15,Paper,MiddleCenter,true,true);
+            Diamond(entry,10,Gold);Diamond(entry,5,Void);
+        }
+        for(int i=0;i<stairwells.Count;i++)
+        {
+            var stair=stairwells[i];
+            StairIcon(OnPlan(stair.at),stair.to>deck,stair.open,hover==i);
+        }
+        if(pinned && game.pinFloor-1==deck)
+        {
+            var p=OnPlan(GoalPoint(goalIndex));
+            if(lost)StairIcon(p,false,false,true);
+            else {ui.Disc(p,18,Void);Diamond(p,12,Gold);Diamond(p,6,Void);ui.Ring(p,28,Gold);}
+        }
+        if(here==deck)
+        {
+            var p=OnPlan(Player);
+            Vector2 facing=new(Sin(yaw*Deg2Rad),-Cos(yaw*Deg2Rad));
+            var v=Vector2.Perpendicular(facing)*7;
+            ui.Halo(p,59,A(Glow,.81f));ui.Disc(p,20,Void);
+            Line(p-v-facing*6,p+facing*11,Glow,3);
+            Line(p+v-facing*6,p+facing*11,Glow,3);
+            ui.Disc(p,6,Paper);
+        }
+        Frame(land,Copper);
+        string hint=hover<0?"Click stairs to change floor    ·    Right-click to pin    ·    Wheel to browse":
+            !stairwells[hover].open?"The landing has fallen":(stairwells[hover].to>deck?"Up to ":"Down to ")+site.floors[stairwells[hover].to].room;
+        if(lost)hint="The floor under your pin has fallen. Right-click elsewhere to move it.";
+        ui.Type(33,697,591,hint,14,lost?Rust:Muted,MiddleCenter);
+        ui.Type(654,147,496,site.title,26,Gold,MiddleCenter,true);
+        ui.Rule(new(904,190),410,Copper);
+        for(int i=0;i<site.floors.Length;i++)
+        {
+            var r=Storey(site.floors.Length-1-i);
+            var f=site.floors[i];
+            bool active=deck==i,over=r.Contains(ui.pointer);
+            var c=active?Gold:Muted;
+            Image(r,Texture2D.whiteTexture,A(c,over?.19f:active?.125f:.038f));
+            Frame(r,A(c,over?.84f:active?.64f:.23f));
+            string height=f.y==0?"0 m":(f.y>0?"+":"")+f.y.ToString("0.#")+" m";
+            ui.Type(r.x+16,r.y+7,73,height,15,active?c:Muted);
+            ui.Type(r.x+104,r.y+5,273,f.room,18,active?Paper:c,MiddleLeft,true);
+            if(here==i)ui.Type(r.xMax-105,r.y+7,80,"You",15,Glow,MiddleRight);
+            if(pinned && game.pinFloor==i+1)Diamond(new(r.xMax-12,r.center.y),7,lost?Rust:Gold);
+        }
+        ui.Say(new(661,398,488,73),site.floors[deck].clue,16,Paper,MiddleLeft,false,true);
+        Box(657,483,491,1,A(Copper,.48f));
+        StairIcon(new(673,508),true);ui.Type(694,496,76,"Climb",15,Paper);
+        StairIcon(new(803,508),false);ui.Type(824,496,93,"Descend",15,Paper);
+        StairIcon(new(960,508),false,false);ui.Type(981,496,166,"Fallen landing",15,Paper);
+        Box(663,544,20,12,new(.44f,.56f,.56f));ui.Type(694,537,80,"Floor",15,Paper);
+        Box(793,544,20,12,Gold);ui.Type(824,537,110,"Masonry",15,Paper);
+        Box(950,544,20,12,new(.07f,.12f,.15f));Frame(new(950,544,20,12),Ash);
+        ui.Type(981,537,168,"Other heights",15,Paper);
+        int found=treasures.Tally(game,province,0,out int total);
+        string status=game.Victory(Hunt.LegacyBit(province-1))?"Defeated":props.hunt.Legacies[province-1].Title;
+        ui.Type(653,583,499,status+"     ·     Relics   "+found+" / "+total,17,Glow,MiddleCenter);
+        ui.Button(planExit,"L    Back to map");
+        bool entrance=TrackedAt(site.Entrance);
+        ui.Button(planGate,entrance?"Clear entrance pin":"Pin entrance",entrance);
+    }
+}

@@ -7,6 +7,9 @@ internal static partial class Dawnwatch
     // Angles sweep east and west from the south end of the theatre.
     // The missing northern bays let all three roads reach the hearth.
     const float Rim=5.04f,Upper=2*Rim,Walk=30.85f;
+    // Both the physical treads and the surveyed changes of level use
+    // these limits. Flat approaches must stay outside the sloped spans.
+    const float Inner=15.6f,Outer=28,BridgeToe=20.75f,BridgeLanding=8.9f;
     internal const float SpanAt=58.76f;
     internal const string Bearing="Harp bearing",Bridge="Cantabile bridge";
     internal static readonly string[] SecretDoors={"Chime screen"};
@@ -23,9 +26,10 @@ internal static partial class Dawnwatch
     static Vector3[] RimWalk()
     {
         var steps=new List<Vector3>{
-            P(0,0,12),P(0,0,24),Step(-108,14.16f)
+            P(0,0,12),P(0,0,24),Step(-108,14.16f),Step(-108,Inner),Step(-108,Outer,Rim)
         };
         for(int a=-108;a<=108;a+=12)steps.Add(Step(a,Walk,Rim));
+        steps.Add(Step(108,Outer,Rim));steps.Add(Step(108,Inner));
         steps.Add(Step(108,14.16f));steps.Add(P(0,0,24));steps.Add(P(0,0,12));
         return steps.ToArray();
     }
@@ -34,15 +38,16 @@ internal static partial class Dawnwatch
         var circle=new Vector3[25];
         for(int j=0;j<=24;j++)circle[j]=Step(j*15,13.25f);
         return new[]{
-            new[]{P(0,0,0),P(0,0,13),P(0,0,39),P(0,0,53),P(0,Rim,69.5f)},
+            new[]{P(0,0,0),P(0,0,13),P(0,0,39),P(0,0,53),Step(0,Inner),Step(0,Outer,Rim),P(0,Rim,69.5f)},
             RimWalk(),
-            new[]{P(0,0,31),Step(60,14.16f),Step(60,Walk,Rim),Step(48,Walk,Rim),
-                P(21.76f,Rim,SpanAt),P(8,Upper,SpanAt),P(0,Upper,SpanAt),
-                P(-8,Upper,SpanAt),P(-21.76f,Rim,SpanAt),Step(-48,Walk,Rim),
-                Step(-60,Walk,Rim),Step(-60,14.16f),P(0,0,31)},
-            new[]{P(0,0,39),Step(-60,14.16f),Step(-60,Walk,Rim),Step(-48,Walk,Rim),
+            new[]{P(0,0,31),Step(60,14.16f),Step(60,Inner),Step(60,Outer,Rim),Step(60,Walk,Rim),
+                Step(48,Walk,Rim),P(21.76f,Rim,SpanAt),P(BridgeToe,Rim,SpanAt),P(BridgeLanding,Upper,SpanAt),
+                P(8,Upper,SpanAt),P(0,Upper,SpanAt),P(-8,Upper,SpanAt),
+                P(-BridgeLanding,Upper,SpanAt),P(-BridgeToe,Rim,SpanAt),P(-21.76f,Rim,SpanAt),Step(-48,Walk,Rim),
+                Step(-60,Walk,Rim),Step(-60,Outer,Rim),Step(-60,Inner),Step(-60,14.16f),P(0,0,31)},
+            new[]{P(0,0,39),Step(-60,14.16f),Step(-60,Inner),Step(-60,Outer,Rim),Step(-60,Walk,Rim),Step(-48,Walk,Rim),
                 Step(-36,Walk,Rim),Step(-24,Walk,Rim),Step(-12,Walk,Rim),
-                Step(0,Walk,Rim),P(0,0,53),P(0,0,39)},
+                Step(0,Walk,Rim),Step(0,Outer,Rim),Step(0,Inner),P(0,0,53),P(0,0,39)},
             circle
         };
     }

@@ -25,12 +25,11 @@ internal sealed partial class Structures
         rubble[col]=(source,generation,0);
         LastLoose=col;
     }
-    internal bool IsLoose(Collider col)=>rubble.ContainsKey(col);
+    internal bool IsLoose(Collider col)=>rubble.ContainsKey(col) || tipping.Count>0 && tipping.ContainsKey(col);
 
     internal bool Grind(Collider col,Vector3 at,Vector3 dir,Vector3 edge,SpellLoad packet,out Surface material)
     {
-        material=Surface.Stone;
-        if(!rubble.TryGetValue(col,out var shard))return false;
+        if(!rubble.TryGetValue(col,out var shard))return StrikeFloor(col,at,dir,packet,out material);
         material=shard.owner.material;
         var body=col.attachedRigidbody;
         if(!body || body.isKinematic)return true;

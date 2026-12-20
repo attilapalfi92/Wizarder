@@ -68,6 +68,13 @@ public sealed partial class Courtyard
         Test(game.Order(cycleOrder)==Book.Length,"all spells");
         yield return pilot.Click(YardTab(1));
         yield return FieldPicture("YardCreatures");
+        yield return pilot.Frame(Key.F,also:Key.LeftCtrl);
+        yield return pilot.Frame();
+        yield return pilot.Text("GUARDIAN");
+        Test(ResultCount==13 && searchKeyboard!=null,$"find all guardians with Ctrl F ({ResultCount})");
+        yield return FieldPicture("YardGuardians");
+        yield return pilot.Tap(Key.Escape);
+        Test(!Filtering && searchKeyboard==null && ResultCount==32 && panel==Overlay.Review,"clear creature search with Esc");
         for(int i=0;i<hunt.Count;i++)
         {
             var entry=hunt.At(i);
@@ -96,6 +103,34 @@ public sealed partial class Courtyard
         yield return pilot.Tap(Key.F12);
         yield return pilot.Click(YardTab(2));
         yield return FieldPicture("YardObjects");
+        yield return pilot.Click(searchBar);
+        yield return pilot.Text("Harp neck");
+        Test(ResultCount==1 && exhibits.Name(ResultId(0))=="The great lyre",$"find a hidden component by name ({ResultCount})");
+        yield return pilot.Click(YardEntry(0),true);
+        Test(archive.Open && archive.ObjectOpen && archive.DisplayedPart=="Harp neck","isolate the matching part");
+        yield return FieldPicture("YardPart");
+        float originalTilt=archive.StudyTilt;
+        yield return pilot.Frame(Key.LeftShift,look:new Vector2(0,82));
+        Test(archive.StudyTilt>originalTilt+12,"orbit above an object");
+        yield return pilot.Tap(Key.R);
+        Test(Mathf.Abs(archive.StudyTilt-originalTilt)<.01f,"reset the object camera");
+        yield return pilot.Tap(Key.Space);
+        Test(archive.PartIndex==-1 && archive.ObjectOpen,"see the whole exhibit");
+        yield return pilot.Tap(Key.DownArrow);
+        Test(archive.PartIndex==0,"step to an individual part");
+        yield return pilot.Tap(Key.UpArrow);
+        Test(archive.PartIndex==-1,"step back to the whole exhibit");
+        yield return pilot.Tap(Key.F8);
+        Test(panel==Overlay.Review && query=="Harp neck" && PageCount==1 && searchKeyboard==null,"return to the filtered directory");
+        yield return pilot.Click(searchBar);
+        yield return pilot.Text("xz");
+        yield return pilot.Tap(Key.Enter);
+        Test(ResultCount==0 && panel==Overlay.Review && searchKeyboard!=null,"no selection for empty search results");
+        yield return pilot.Tap(Key.Backspace);
+        yield return pilot.Tap(Key.Backspace);
+        Test(ResultCount==1,"restore results with backspace");
+        yield return pilot.Click(clearBar);
+        Test(ResultCount==exhibits.Count && !Filtering && searchKeyboard==null,"clear the object filter");
         yield return pilot.Click(YardEntry(0),true);
         Test(archive.Open && archive.ObjectOpen && archive.ObjectIndex==0,"object close-up");
         yield return FieldPicture("YardLantern");
@@ -109,13 +144,26 @@ public sealed partial class Courtyard
                     "Hunting lodge"=>"YardLodge",
                     "Ravine footbridge"=>"YardBridge",
                     "Sun Canal"=>"YardCanal",
+                    "Date palm"=>"YardDate",
+                    "Doum palm"=>"YardDoum",
                     "Mirror pavilion"=>"YardPavilion",
+                    "Surveyor's fingerpost"=>"YardGuide",
+                    "Clerestory glass"=>"YardGlass",
+                    "Ossuary and processional"=>"YardOssuary",
                     "The vesper organ"=>"YardOrgan",
                     "The Hanging Abbey"=>"YardVesper",
                     "The hanging pyx"=>"YardLamp",
+                    "The riven nave"=>"YardNave",
+                    "Processional stair"=>"YardFlight",
+                    "Crypt side aisle"=>"YardCrypt",
+                    "Splintered choir stalls"=>"YardStalls",
+                    "High watercourse"=>"YardAqueduct",
+                    Marches.Meridian=>"YardCairn",
                     "Dry water clock"=>"YardClock",
                     "Glacial astrolabe"=>"YardTreasure",
                     "Harp of dawn"=>"YardHarp",
+                    ArenaInlay.Rose=>"YardRose",
+                    ArenaInlay.Dial=>"YardDial",
                     _=>null
                 };
                 if(shot==null)continue;
@@ -159,6 +207,24 @@ public sealed partial class Courtyard
             else Debug.Log($"Yard exhibit {i} {exhibits.Name(i)} at {aim} stand {pos} intact={exhibits.Intact(i)}");
         }
         Test(clear==exhibits.Count && clear>30,$"{clear}/{exhibits.Count} distinct objects with viewing spots");
+        yield return pilot.Click(searchBar);
+        yield return pilot.Text("stair");
+        Test(ResultCount>1,$"find stairs in multiple exhibits ({ResultCount})");
+        if(ResultCount>1)
+        {
+            int first=ResultId(0),second=ResultId(1);
+            yield return pilot.Click(YardEntry(0),true);
+            yield return pilot.Tap(Key.D);
+            Test(archive.ObjectOpen && archive.ObjectIndex==second,"cycle filtered turntable");
+            yield return pilot.Tap(Key.Escape);
+            yield return pilot.Click(searchBar);
+            yield return pilot.Tap(Key.Enter);
+            Test(!Paused && viewIndex==first && viewKind==2,"Enter visits first search result");
+            yield return pilot.Tap(Key.PageDown);
+            Test(viewIndex==second && Filtering,"browse filtered exhibits in the yard");
+            yield return pilot.Tap(Key.F12);
+        }
+        yield return pilot.Click(clearBar);
         if(PageCount>1)yield return pilot.Click(YardPages(1));
         int page=reviewPage;
         yield return pilot.Click(YardEntry(0));

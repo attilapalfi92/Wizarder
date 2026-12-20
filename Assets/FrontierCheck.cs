@@ -185,6 +185,7 @@ public sealed partial class Courtyard
             if(!pass)Debug.LogError("Earth check "+what);
             ok&=pass;
         }
+        Verify(Marches.SharedVerge(),"fresh terrain verge");
         void Contact(float x,float z)
         {
             var p=OnPath(new(x,z));
@@ -218,11 +219,53 @@ public sealed partial class Courtyard
             props.GroundImpact(OnPath(at),4.7f,new(Grimoire.Meteor,SpellDamage.Meteor,3));
             Marches.ApplyCraters();
             Verify(p.y-OnPath(at).y>depth,"repeated impact");
+            if(at.x==-336 || at.y==-680)Verify(Marches.SharedVerge(),"excavated verge "+at);
             ResetCourt();
             Verify(Abs(OnPath(at).y-p.y)<.001f,"restore "+p);
             Contact(p.x,p.z);
         }
+        Verify(Marches.SharedVerge(),"restored verge");
         Debug.Log("Earth check "+(ok?"passed":"FAILED"));
         Application.Quit(ok?0:1);
+    }
+}
+
+internal sealed partial class Marches
+{
+    // Compare the actual shared mesh streams. Both lighting and the
+    // physical edge must survive a crater crossing the change of pitch.
+    internal static bool SharedVerge()
+    {
+        var coarse=new System.Collections.Generic.Dictionary<Vector2Int,(Vector3 p,Vector3 n,Color32 c)>();
+        int fine=0;
+        float gap=0,norm=0;
+        int color=0;
+        foreach(int step in new[]{Pitch,1})
+        foreach(var tile in groundTiles)
+        {
+            if(tile.step!=step || !tile.Touches(CoreWest,CoreSouth,CoreEast,North))continue;
+            int extent=step*TileSize;
+            if(tile.x!=CoreEast && tile.x!=CoreWest && tile.x+extent!=CoreWest && tile.x+extent!=CoreEast &&
+                tile.z!=CoreSouth && tile.z+extent!=CoreSouth)continue;
+            var p=tile.full.vertices;
+            var normal=tile.full.normals;
+            var masks=tile.full.colors32;
+            for(int i=0;i<p.Length;i++)
+            {
+                int x=RoundToInt(p[i].x),z=RoundToInt(p[i].z);
+                if(Max(Abs(x)-CoreEast,CoreSouth-z)!=0)continue;
+                var key=new Vector2Int(x,z);
+                if(step==Pitch){coarse[key]=(p[i],normal[i],masks[i]);continue;}
+                int dx=x&1,dz=z&1;
+                var a=coarse[key-new Vector2Int(dx,dz)];
+                var b=coarse[key+new Vector2Int(dx,dz)];
+                gap=Max(gap,Vector3.Distance(p[i],(a.p+b.p)*.5f));
+                norm=Max(norm,Vector3.Distance(normal[i],(a.n+b.n)*.5f));
+                if(!masks[i].Equals(Color32.Lerp(a.c,b.c,.5f)))color++;
+                fine++;
+            }
+        }
+        Debug.Log($"Verge samples {coarse.Count}/{fine} max gap={gap*1000:F3} mm, normal delta={norm:F5}, color mismatches={color}");
+        return fine>2000 && coarse.Count==3*CoreSpan/Pitch+1 && gap<.0005f && norm<.0002f && color==0;
     }
 }

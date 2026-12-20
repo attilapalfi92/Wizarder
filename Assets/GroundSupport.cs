@@ -93,7 +93,7 @@ internal sealed partial class Breakables
     {
         if(MakeRoom(part,point))
         {
-            var loose=Fragment(part,Object.Instantiate(part.mesh));
+            var loose=LiftWhole(part);
             if(part.leaves)
             {
                 loose.leaves=Object.Instantiate(part.leaves,loose.obj.transform,false);

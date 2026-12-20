@@ -7,7 +7,45 @@ using static UnityEngine.Mathf;
 // across the seam of the original loft, including on the field mesh.
 internal static class Forelock
 {
-    internal static void Comb(Mesh mesh,bool near)
+    // Work on the actual fitted surface. The atlas has denser rings at
+    // the hairline, so walking a fixed number of rows would change the
+    // shape of the locks as the camera switches level of detail.
+    sealed class Crown
+    {
+        readonly Vector2[] uv;
+        readonly Vector3[] points,normals;
+        readonly List<int> grid=new();
+        readonly int width,rows;
+        internal bool Ready=>width>32 && rows>10 && grid.Count==width*rows;
+
+        internal Crown(Mesh head)
+        {
+            uv=head.uv2;points=head.vertices;normals=head.normals;
+            for(int i=0;i<uv.Length;i++)if(uv[i].y>.59f)grid.Add(i);
+            grid.Sort((a,b)=>uv[a].y==uv[b].y?uv[a].x.CompareTo(uv[b].x):uv[b].y.CompareTo(uv[a].y));
+            if(grid.Count==0)return;
+            while(width<grid.Count && uv[grid[width]].y==uv[grid[0]].y)width++;
+            rows=grid.Count/width;
+        }
+        internal Vector3 Surface(float across,float line,float lift)
+        {
+            float u=Repeat(across+1,2)*.5f*(width-1);
+            float v=1-(12+(line-840)*1.3f)/2048;
+            int lo=0,hi=rows-1;
+            while(hi-lo>1)
+            {
+                int mid=(hi+lo)>>1;
+                if(uv[grid[mid*width]].y>v)lo=mid;else hi=mid;
+            }
+            int x=Min(width-2,(int)u);
+            float fx=u-x,fy=InverseLerp(uv[grid[lo*width]].y,uv[grid[hi*width]].y,v);
+            Vector3 At(int k)=>points[grid[k]]+normals[grid[k]]*lift;
+            Vector3 Row(int r)=>Vector3.LerpUnclamped(At(r*width+x),At(r*width+x+1),fx);
+            return Vector3.LerpUnclamped(Row(lo),Row(hi),fy);
+        }
+    }
+
+    internal static void Comb(Mesh mesh,Mesh head,bool near)
     {
         var p=new List<Vector3>(mesh.vertices);
         var n=new List<Vector3>(mesh.normals);
@@ -71,6 +109,36 @@ internal static class Forelock
                     path[j]=new Vector3(x,y,z)*.001f;
                 }
                 Weave(tint,width);
+            }
+        }
+        // Shorter groups carry the long sweep over the temples towards
+        // the whorl. Embed both ends and vary the wisp between the two.
+        var skull=new Crown(head);
+        if(skull.Ready)for(int k=0;k<128;k++)
+        {
+            var guide=new System.Random(k*3271+518111);
+            float F()=>(float)guide.NextDouble();
+            float start=.24f+.71f*F();
+            float side=k%2==0?1:-1;
+            float row=859+F()*(250*SmoothStep(0,1,InverseLerp(.17f,.6f,start))+69);
+            float fall=73+148*F();
+            float sweep=.113f+F()*.143f;
+            float tilt=F()*PI*2;
+            float arch=.0021f+.0021f*F();
+            for(int strand=0;strand<(near?13:3);strand++)
+            {
+                float drift=S(),bend=S(),gain=R(),tip=R();
+                float width=(near?.284f:.54f)*(.65f+.61f*R());
+                for(int j=0;j<path.Length;j++)
+                {
+                    float t=j/(float)(path.Length-1);
+                    float s=t*(.865f+.27f*tip);
+                    float x=start+.029f*drift+sweep*s+.012f*Sin(tilt+s*5+.67f*bend);
+                    float y=row+drift*15+bend*12+fall*s*s-31*Sin(s*PI)+8*Sin(tilt+8*s);
+                    float lift=-.00091f+arch*(.58f+.48f*gain)*Sin(PI*t)+.00029f*Sin(12*s+tilt);
+                    path[j]=skull.Surface(side*x,Clamp(y,856,1392),lift);
+                }
+                Weave(.084f+.576f*R(),width);
             }
         }
         if(p.Count>65535)mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;

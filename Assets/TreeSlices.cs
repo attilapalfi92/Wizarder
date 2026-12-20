@@ -57,8 +57,10 @@ internal static partial class MeshCut
                 limbs.Add(a);limbs.Add(b);limbs.Add(c);
             }
             distant=lod.Finish();
-            crown=new Mesh{name="Winter branches",indexFormat=distant.indexFormat};
-            crown.SetVertices(joints);
+            // This compact fork network also supplies textured, physical
+            // branches if a second impact shatters a detached canopy.
+            crown=Object.Instantiate(distant);
+            crown.name="Winter branches";
             crown.SetTriangles(limbs,0);
         }
 

@@ -17,6 +17,7 @@ Shader "Wizarder/Likeness"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    Texture2D _Pigment;
+   float4 _Pigment_TexelSize;
    float _Blink;
    float4x4 _CollarFrame,_JawFrame;
    // Small changes in pigmentation continue across the join under the
@@ -46,16 +47,21 @@ Shader "Wizarder/Likeness"
    {
        float x=eye.x, y=eye.y+5*x;
        float span=saturate(1-x*x);
-       float crease=-25+27*x*x;
-       float rim=lerp(crease,3+20*span,t);
+       float crease=-25+25*x*x;
+       float rim=lerp(crease,1.5+16.5*span,t);
        float fold=smoothstep(crease-18,crease+2,y);
-       float coverage=1-smoothstep(rim-1,rim+2,y);
-       float3 lid=float3(.428,.209,.149)*(.73+.24*span+.13*smoothstep(crease,rim+1,y));
+       float coverage=1-smoothstep(rim-1,rim+6,y);
+       // The closed lid turns away from the brow before catching the
+       // light at the centre. Soften the crease and the tapered ends.
+       float arc=saturate((y-crease)/max(3,rim-crease));
+       float3 lid=float3(.31,.14,.099)*(.72+.15*span+.17*sin(3.14159*arc));
+       lid*=1-.24*exp(-abs(y-crease-3)*.26);
+       lid*=1+.085*PigmentGrain(float3(eye.x*37,y*.48,t));
        float shade=exp(-abs(y-rim+2)*.19);
-       lid*=1-.38*shade;
+       lid*=1-.43*shade;
        float3 wet=lerp(pigment,lid,fold*coverage);
-       float lash=1-smoothstep(1,5,abs(y-rim));
-       wet=lerp(wet,float3(.047,.018,.014),lash*.86);
+       float lash=1-smoothstep(.75,3.9,abs(y-rim));
+       wet=lerp(wet,float3(.036,.014,.012),lash*.84);
        return lerp(pigment,wet,smoothstep(0,.11,t)*smoothstep(0,.16,span));
    }
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float3 local:TEXCOORD3;float4 joint:TEXCOORD4;};
@@ -123,6 +129,20 @@ Shader "Wizarder/Likeness"
        float throat=step(.5,i.uv.x)*(1-step(.184,i.uv.y));
        float detail=max(join,throat);
        float footprint=length(fwidth(i.local));
+       // Soften the regular point pattern on the clipped sides of
+       // the scalp. Do not cross the atlas seam into the ear or neck.
+       float clipper=side*smoothstep(.062,.096,i.local.y)*(1-smoothstep(.008,.044,i.local.z));
+       clipper*=smoothstep(.191,.215,i.uv.y)*(1-smoothstep(.0012,.0028,footprint));
+       if(clipper>.001)
+       {
+           float2 r=_Pigment_TexelSize.xy*1.23;
+           float3 scalpMean=_Pigment.SampleLevel(sampler_LinearClamp,i.uv+float2(r.x,r.y),0).rgb;
+           scalpMean+=_Pigment.SampleLevel(sampler_LinearClamp,i.uv+float2(-r.x,r.y),0).rgb;
+           scalpMean+=_Pigment.SampleLevel(sampler_LinearClamp,i.uv+float2(r.x,-r.y),0).rgb;
+           scalpMean+=_Pigment.SampleLevel(sampler_LinearClamp,i.uv-r,0).rgb;
+           float hairGrain=PigmentGrain(i.local*float3(1324,588,1067));
+           base=lerp(base,scalpMean*.25*(1+.28*hairGrain),clipper*.72);
+       }
        // The underside of the beard faces away from the key. Recover
        // chestnut reflected light on that return, under the short fibres.
        // The photograph's projection converges on the underside. Fade
@@ -187,6 +207,18 @@ Shader "Wizarder/Likeness"
        float3 q=i.local;
        float2 eye=(float2(abs(q.x),q.y)-float2(.036,.1324))*float2(53,117);
        float socket=exp(-dot(eye,eye))*smoothstep(.039,.053,q.z);
+       float facing=smoothstep(.013,.061,q.z)*smoothstep(.043,.092,q.y);
+       if(facing>0 && footprint<.002)
+       {
+           // Keep the photograph's contrast at the eye and lip margins.
+           // Only resolve extra fine texture while the head fills the view.
+           float detailWeight=facing*(1-smoothstep(.00056,.00185,footprint));
+           float3 diff=base-_Pigment.SampleLevel(sampler_LinearClamp,i.uv,2).rgb;
+           base=max(0,base+diff*(.17+.41*socket)*detailWeight);
+           float pores=PigmentGrain(q*923)*(1-smoothstep(.00041,.00137,footprint));
+           float flesh=PigmentGrain(q*141);
+           base*=1+(pores*.116+flesh*float3(.083,.067,.054))*detailWeight*(1-socket);
+       }
        if(_Blink>0 && socket>.014)
            base=Blink(base,Orbit(q),_Blink);
        float skin=smoothstep(.065,.41,base.r);
@@ -195,9 +227,18 @@ Shader "Wizarder/Likeness"
        base*=lerp(1,float3(1.047,.982,1.01),skin);
        float3 c=base*(light+float3(.12,.054,.036)*(1-nl)*skin);
        c+=float3(.032,.026,.025)*pow(saturate(dot(n,h)),39)*shadow*skin;
-       float2 cornea=eye-float2(sign(q.x)*.094,.176);
-       float catchlight=exp(-dot(cornea,cornea)*248);
-       c+=socket*(1-_Blink)*(.32*catchlight+.027*pow(saturate(dot(n,h)),21));
+       // A glint on a curved cornea moves with the viewer instead of
+       // staying printed over the iris. Clip the reflection at each lid.
+       float2 orbit=Orbit(q);
+       float opening=saturate(1-orbit.x*orbit.x);
+       float lidOffset=orbit.y+5*orbit.x;
+       float wet=smoothstep(-4,2,lidOffset+22*opening)*(1-smoothstep(-1,4,lidOffset-13*opening));
+       float3 gaze=mul((float3x3)_JawFrame,h);
+       float2 cornea=eye-float2(sign(q.x)*(.024+.22*gaze.x),.045+.31*gaze.y);
+       cornea.x*=1.49;
+       float catchlight=exp(-dot(cornea,cornea)*131);
+       float meniscus=exp(-abs(lidOffset-12*opening)*.52)*opening;
+       c+=socket*wet*(1-_Blink)*(.36*catchlight+.035*meniscus+.035*pow(saturate(dot(n,h)),21));
        c+=float3(.046,.058,.072)*edge*(.42+.58*day)*smoothstep(.0,.53,dot(n,l)+.28);
        float ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        return float4(c*lerp(1,ao,.4),1);

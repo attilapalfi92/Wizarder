@@ -20,7 +20,7 @@ public sealed partial class Courtyard
     static Rect YardNavigation(int index)=>new(32+index*286,651,276,48);
     static Rect YardPages(int index)=>new(445+index*188,593,120,33);
     static int LevelPreset(int index)=>index switch{0=>1,1=>10,2=>25,3=>50,_=>MaxLevel};
-    int PageCount=>(ReviewTotal(reviewTab)+BatchSize-1)/BatchSize;
+    int PageCount=>Max(1,(ResultCount+BatchSize-1)/BatchSize);
 
     void ReadYard(Vector2 p,bool press,bool right,bool confirm,int x,int y,Keyboard keys)
     {
@@ -29,7 +29,7 @@ public sealed partial class Courtyard
         if(press && yardLighting.Contains(p)){YardLight(!yardNight);return;}
         for(int i=0;i<3;i++)
         {
-            if(press && YardTab(i).Contains(p)){reviewTab=i;reviewPage=0;return;}
+            if(press && YardTab(i).Contains(p)){ForgetSearch();reviewTab=i;return;}
         }
         if(press)
         {
@@ -76,8 +76,9 @@ public sealed partial class Courtyard
         if(!press && !right)return;
         for(int i=0;i<BatchSize;i++)
         {
-            int id=reviewPage*BatchSize+i;
-            if(id>=ReviewTotal(reviewTab))break;
+            int row=reviewPage*BatchSize+i;
+            if(row>=ResultCount)break;
+            int id=ResultId(row);
             if(!YardEntry(i).Contains(p))continue;
             if(right)StudyExhibit(reviewTab,id);
             else if(Present(reviewTab,id))Visit(reviewTab,id);
@@ -139,12 +140,13 @@ public sealed partial class Courtyard
     }
     void DrawYardList()
     {
-        int total=ReviewTotal(reviewTab);
-        ui.Type(35,89,1128,"Click to visit. Right-click for a rotating close-up. Page Up and Page Down move between exhibits in the yard.",16,Muted,MiddleCenter);
+        int total=ResultCount;
+        DrawDirectorySearch();
         for(int local=0;local<BatchSize;local++)
         {
-            int i=reviewPage*BatchSize+local;
-            if(i>=total)break;
+            int row=reviewPage*BatchSize+local;
+            if(row>=total)break;
+            int i=ResultId(row);
             var r=YardEntry(local);
             bool active=viewKind==reviewTab && viewIndex==i;
             bool visible=Present(reviewTab,i);
@@ -163,7 +165,8 @@ public sealed partial class Courtyard
             ui.Button(YardPages(0),"‹    Previous");ui.Button(YardPages(1),"Next    ›");
             ui.Type(566,596,66,$"{reviewPage+1} / {PageCount}",15,Gold,MiddleCenter);
         }
-        else ui.Type(35,596,1128,"Gold levels identify guardians. Each creature has its own roaming position.",15,Gold,MiddleCenter);
+        else ui.Type(35,596,1128,reviewTab==1?"Gold levels identify guardians. Each creature has its own roaming position.":
+            "A search includes the pieces inside each building. Broken items remain available for close-ups.",15,Gold,MiddleCenter);
     }
     void DrawYardLabel(float w)
     {
@@ -172,6 +175,8 @@ public sealed partial class Courtyard
         string title=viewIndex<0?"The assay court":ReviewTitle(viewKind,viewIndex);
         ui.Type(x,18,364,title,20,Paper,MiddleRight,true,true);
         string line=viewIndex<0?$"{props.hunt.Count} creatures south    ·    {exhibits.Count} objects north":
+            Filtering && viewKind==reviewTab && matches.Contains(viewIndex)?
+            $"Match {matches.IndexOf(viewIndex)+1} / {ResultCount}     ·     Page Up / Down":
             $"{viewIndex+1} / {ReviewTotal(viewKind)}     ·     Page Up / Down    Browse";
         ui.Type(x,52,364,line,15,Gold,MiddleRight,false,true);
         ui.Type(x,80,364,"Home    Centre      R    Reset      F9    Leave",14,Paper,MiddleRight,false,true);

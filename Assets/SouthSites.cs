@@ -57,7 +57,10 @@ internal static partial class FarSouth
             float fault=PerlinNoise(.035f*x+87,.032f*z+83)-.5f;
             float reach=radius+24+rise*(25+fault*17);
             float dist=d.magnitude;
-            float level=Blend(reach,radius,dist)*Blend(1.7f,5.4f,road);
+            // Keep the built footprint and its short ramp level, but give
+            // the ends of the shelf room to meet the grade of the main road.
+            float apron=Blend(radius+.5f,radius+7,dist);
+            float level=Blend(reach,radius,dist)*Blend(1.7f+2*apron,5.4f+5.3f*apron,road);
             h=Lerp(h,height,level);
             if(level>.01f && level<.99f && rise>0)
             {

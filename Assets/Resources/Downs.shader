@@ -79,6 +79,14 @@ Shader "Wizarder/Downs"
        }
        else return 3;
        float2 q=(p.xz-lake.xy)/lake.zw;
+       if(p.x>447)
+       {
+           // Follow the scallops of the spring bed even on a bank
+           // that has been struck away by a projectile.
+           float bend=q.y+.12*sin(4*q.x+.6)+.045*sin(11*q.x-3*q.y);
+           float edge=length(float2(q.x,bend))+.054*sin(6*q.y+q.x*2);
+           return min(3,max(p.y-level,(edge-1.06)*6.75));
+       }
        return min(3,max(p.y-level,(dot(q,q)-1.47)*2.6));
    }
    struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; float bank:TEXCOORD2;};
@@ -126,6 +134,10 @@ Shader "Wizarder/Downs"
        w*=w;
        float side=w.x/max(.0001,w.x+w.y);
        float wet=i.c.z*(1-smoothstep(-1.31,-.53,i.p.y));
+       float mesa=0;
+       float2 strike=float2(dot(i.p,float3(.011,-.0034,.0077)),
+                            dot(i.p,float3(.0041,.0147,-.0044)));
+       float2 du=ddx(strike),dv=ddy(strike);
        base=lerp(base,lerp(base*float3(.45,.94,.68),boulder*float3(.38,.4,.19),wet),i.c.z);
        if(basin>0)
        {
@@ -167,7 +179,49 @@ Shader "Wizarder/Downs"
            erosion+=.074*sin(bed*6.72+17*strata.r)*(1-smoothstep(25,104,d));
            float ledge=smoothstep(.157,.49,slope+.12*(chips-.45)+.47*(strata.r-.17))*dune*(1-road);
            float3 cliff=(float3(.267,.082,.033)+strata*float3(1.91,1.03,.65))*erosion;
+           // The tall steps of an eroded mesa expose broad bands of
+           // pale sandstone and darker iron-rich stone. Let those carry
+           // the contrast once the narrow gullies are lost in the haze.
+           mesa=eastern*ledge*smoothstep(42,159,d);
+           [branch] if(mesa>.001)
+           {
+               float fleck=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike,du,dv).r;
+               float oxide=saturate(.5+10.4*(fleck-.064));
+               float band=sin(bed*.516+2*reg+1.71*oxide);
+               cliff*=1+mesa*((oxide-.5)*float3(.35,.55,.82)+band*.057);
+               // The pale walls immediately above the springs are cut
+               // through older red beds. Sample the same tilted plane at
+               // a second scale so the broad rust stains continue across
+               // the change in silhouette between distant terrain meshes.
+               float2 reach=(p-float2(871,-247))*float2(.0063,.0054);
+               float jade=1-smoothstep(.61,1.19,dot(reach,reach));
+               [branch] if(jade>.002)
+               {
+                   float bloom=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike*.384+
+                        float2(.36,-.17),du*.384,dv*.384).r;
+                   float veins=saturate(.44+9.2*(bloom-.053));
+                   float dip=bed*.178+.74*reg+2.23*veins+.39*oxide;
+                   float lip=.5+.5*sin(dip+.7*sin(dip*2.3));
+                   float exposure=smoothstep(.22,.73,.43*veins+.31*oxide+.26*lip);
+                   float cut=smoothstep(.58,.92,veins)*smoothstep(.24,.79,1-oxide);
+                   float3 hematite=lerp(float3(.49,.404,.38),float3(1.21,1.37,1.49),exposure);
+                   hematite*=1-.27*cut;
+                   cliff*=lerp(1,hematite,jade*(.62+.33*mesa));
+               }
+           }
            floorColor=lerp(floorColor,cliff,ledge);
+           [branch] if(i.bank<3 && eastern>.02)
+           {
+               // Patches of iron-rich silt and rush roots above the
+               // water. Reuse the soil and grass samples under the sand.
+               float stain=saturate(.37*grain+1.79*soil.g+.314*i.c.y+.21*chips);
+               float watermark=i.bank+.57*(stain-.5)+.28*(.61-chips);
+               float tide=(1-smoothstep(.51,2.67,watermark))*(1-smoothstep(2.53,3,i.bank));
+               float roots=smoothstep(.317,.83,stain-.093*i.bank+.098*reg);
+               float3 mud=lerp(float3(.258,.144,.063),float3(.068,.149,.049),roots);
+               mud*=.561+.815*grain+1.16*soil.g+.19*chips;
+               floorColor=lerp(floorColor,mud,tide*(1-.84*road)*eastern);
+           }
            float3 roughFace=normalize(geometric+split*.83);
            n=normalize(lerp(n,roughFace,ledge*basin));
            base=lerp(base,lerp(floorColor,tiles,max(avenue,plinth)),basin);
@@ -217,7 +271,7 @@ Shader "Wizarder/Downs"
        float3 shingle=soil*float3(.86,1.04,1.19)+chips*float3(.073,.108,.118);
        base=lerp(base,shingle,bank*(.87-.22*basin));
        wet=max(wet,bank);
-       base*=.61+.52*i.c.a;
+       base*=.61+.52*lerp(i.c.a,.68,mesa*.92);
        float3 inlay=0;
        if(i.p.z< -635.65 && i.p.z> -665.65 && abs(i.p.x+12)<15)
            inlay=Meridian(i.p,saturate(.61*i.c.y+8*boulder.r),base);
@@ -238,6 +292,7 @@ Shader "Wizarder/Downs"
            shade=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p)),1,shadowFade);
        float3 main=normalize(lerp(float3(.38,.77,1),float3(-.69,.55,.47),high));
        float diffuse=saturate(dot(n,main));
+       diffuse=lerp(diffuse,.43,mesa*.39);
        float3 warm=float3(.24,.24,.25)+float3(1.08,.94,.71)*diffuse*shade;
        float3 cold=float3(.15,.19,.27)*(.4+.66*diffuse*shade);
        float3 col=lerp(dot(base,float3(.25,.64,.11)).xxx,base,.32+.68*day)*lerp(cold,warm,day);
@@ -268,9 +323,6 @@ Shader "Wizarder/Downs"
        // headwall. Follow the tilted strike of the rock there, so the
        // coarse mesh's long vertical seams don't become columns of light.
        float wall=smoothstep(125,316,d)*smoothstep(.146,.509,slope);
-       float2 strike=float2(dot(i.p,float3(.011,-.0034,.0077)),
-                            dot(i.p,float3(.0041,.0147,-.0044)));
-       float2 du=ddx(strike),dv=ddy(strike);
        [branch] if(night*wall>.001)
        {
            float vein=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike,du,dv).r;

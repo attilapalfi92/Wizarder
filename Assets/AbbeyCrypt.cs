@@ -11,6 +11,7 @@ internal static partial class HangingAbbey
         readonly Section[,] deck=new Section[6,8];
         partial void BuildCrypt()
         {
+            Undercroft();
             // Four bays of stone groin vault. A pair of long, low flights
             // descend into this space from opposite sides of the hill.
             for(int i=0;i<5;i++)
@@ -44,7 +45,13 @@ internal static partial class HangingAbbey
                 int x=-25+10*i;
                 float s=42+9.5f*(j+.5f);
                 var bay=new Masonry();
-                bay.Block(-U*.51f,new(10,1.148f,9.5f),(i+j)%3==0?Flint:Ash);
+                // One closed slab, with a different spread of cold ash on
+                // each bay. The residue follows every piece down to the crypt.
+                var c=-U*.51f;
+                var east=R*5;
+                var north=F*4.75f;
+                CutStone(bay,(i+j)%3==0?Flint:Ash,-9-((13*i+7*j)%11)*.031f,U*1.148f,
+                    c-east-north,c+east-north,c+east+north,c-east+north);
                 foreach(int end in Sides)
                 {
                     bay.Block(new(end*4.71f,.063f,0),new(.22f,.028f,9.5f),Bone);

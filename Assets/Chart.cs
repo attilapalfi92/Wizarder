@@ -64,6 +64,7 @@ public sealed partial class Courtyard
     }
     void Page(int area)
     {
+        planOpen=false;
         province=area;chartGuard=-1;
         chartIndex=ProvinceOf(game.camp)==area?game.camp:FirstCamp;
         switch(area)
@@ -83,9 +84,10 @@ public sealed partial class Courtyard
         }
         Pin(dest);
     }
-    void Pin(Vector2 dest)
+    void Pin(Vector2 dest,int floor=0)
     {
         game.pinX=RoundToInt(dest.x);game.pinZ=RoundToInt(dest.y);
+        game.pinFloor=floor;
         game.pin=Journey.Waypoint;
         FindGoal();SaveSoon();
     }
@@ -137,12 +139,13 @@ public sealed partial class Courtyard
     };
     bool AtChartHearth=>chartIndex<0?(Player-new Vector3(0,0,-6.35f)).sqrMagnitude<36:hearths.Near==chartIndex;
     int RightCount=>province==0?Hearthfires.Summit+1:excursions[province].Length;
-    bool TrackedSite(int i)=>game.pin==Journey.Waypoint &&
-        (new Vector2(game.pinX,game.pinZ)-excursions[province][i].point).sqrMagnitude<4;
-    void FollowSite(int i)
+    bool TrackedAt(Vector2 point)=>game.pin==Journey.Waypoint && game.pinFloor==0 &&
+        (new Vector2(game.pinX,game.pinZ)-point).sqrMagnitude<4;
+    bool TrackedSite(int i)=>TrackedAt(excursions[province][i].point);
+    void FollowSite(int i)=>FollowPoint(excursions[province][i].point);
+    void FollowPoint(Vector2 dest)
     {
-        if(TrackedSite(i)){Track(0);return;}
-        var dest=excursions[province][i].point;
+        if(TrackedAt(dest)){Track(0);return;}
         Pin(dest);
         if(!OnSheet(Plot(dest),32) || chartExtent>1000)FocusOn(dest,691);
     }
@@ -237,6 +240,37 @@ public sealed partial class Courtyard
     }
 
     bool ShowSite(int area,int id)=>id==0 || area==province && chartExtent<1690 || chartExtent<820;
+    // At world scale a full skull or flame is less than ten pixels wide.
+    // Keep each class legible against snow and shadow with solid ink,
+    // restoring its full symbol on hover or on the regional sheet.
+    void ChartMark(Vector2 point,int symbol,Color ink,bool active,bool guardian=false)
+    {
+        float size=Glyph;
+        if(size<16 && !active)
+        {
+            ui.Disc(point,size+1,Void);
+            if(guardian)
+            {
+                Diamond(point,size*.72f,ink);
+                Diamond(point,size*.28f,Void);
+            }
+            else
+            {
+                ui.Disc(point,size*.65f,ink);
+                ui.Disc(point,size*.34f,Void);
+            }
+            return;
+        }
+        if(active)
+        {
+            size=Max(size,20);
+            ui.Ring(point,size+8,ink);
+        }
+        ui.Disc(point,size,Void);
+        ui.Ring(point,size,ink);
+        if(symbol<0)ui.Type(point.x-12,point.y-11,24,"✓",14,Glow,MiddleCenter);
+        else ui.Icon(point,size*.84f,symbol,ink);
+    }
     void DrawRelief()
     {
         if(chart==null)chart=MakeChart();
@@ -244,6 +278,7 @@ public sealed partial class Courtyard
         GUI.color=Color.white;
         GUI.DrawTextureWithTexCoords(land,chart,new((chartLeft-mapWest)/mapSpan,
             1-(mapNorth-chartTop)/mapSpan-span,span,span),false);
+        DrawSites();
         for(int i=1;i<8;i++)
         {
             float d=land.width*i/8;
@@ -290,8 +325,7 @@ public sealed partial class Courtyard
             Color ink=lit?Gold:Muted;
             bool hover=(ui.pointer-at).sqrMagnitude<144 ||
                 i>=FirstCamp && i<StopCamp && HearthRow(i-FirstCamp-1).Contains(ui.pointer);
-            if(hover || i==chartIndex && chartGuard<0)ui.Ring(at,Glyph+9,Gold);
-            ui.Disc(at,Glyph,Void);ui.Ring(at,Glyph,ink);ui.Icon(at,Glyph*.82f,Insignia.Camp,ink);
+            ChartMark(at,Insignia.Camp,ink,hover || i==chartIndex && chartGuard<0);
         }
         for(int i=0;i<=Hearthfires.Summit;i++)
         {
@@ -299,11 +333,9 @@ public sealed partial class Courtyard
             bool lens=i==Hearthfires.Summit,done=lens?game.Aligned:game.Victory(i);
             var ink=done?Glow:!lens && props.hunt.Elites[i].Level>game.level+2?Rust:Gold;
             if(i==goalIndex)ui.Halo(at,2.6f*Glyph,A(Gold,.63f));
-            if(i==goalIndex || (at-ui.pointer).sqrMagnitude<144 ||
-                province==0 && (i==chartGuard || ChartSite(i).Contains(ui.pointer)))ui.Ring(at,Glyph+8,ink);
-            ui.Disc(at,Glyph,Void);ui.Ring(at,Glyph,ink);
-            if(done)ui.Type(at.x-12,at.y-11,24,"✓",14,Glow,MiddleCenter);
-            else ui.Icon(at,Glyph*.78f,lens?Insignia.Key:Insignia.Skull,ink);
+            bool active=i==goalIndex || (at-ui.pointer).sqrMagnitude<144 ||
+                province==0 && (i==chartGuard || ChartSite(i).Contains(ui.pointer));
+            ChartMark(at,done?-1:lens?Insignia.Key:Insignia.Skull,ink,active,true);
         }
         for(int area=1;area<=3;area++)
         for(int i=0;i<excursions[area].Length;i++)
@@ -365,8 +397,14 @@ public sealed partial class Courtyard
     {
         if(game.finished)
             ui.Button(huntsButton,InBattle?"Leave combat to change":game.ascended?"V    Return to first hunts":"V    Ascended hunts",game.ascended,CanTravel);
-        DrawRelief();
         for(int i=0;i<4;i++)ui.Button(ChartTab(i),provinces[i],province==i,true,null,15);
+        if(planOpen){DrawPlan();return;}
+        DrawRelief();
+        if(province>0)
+        {
+            Image(planButton,Texture2D.whiteTexture,A(Void,.9f));
+            ui.Button(planButton,"L    Floor plans");
+        }
         ui.Type(659,137,232,"Hearths",20,Paper,MiddleLeft,true);
         ui.Type(911,137,241,province==0?"Guardians":"Landmarks",20,Paper,MiddleLeft,true);
         if(province==0)ui.Type(1078,141,73,Defeated+" / 10",15,Muted,MiddleRight);

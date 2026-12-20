@@ -47,6 +47,8 @@ Shader "Wizarder/Abbey"
        float2 uv=float2(dot(i.q,u),dot(i.q,v));
        float range=distance(i.p,eye);
        float metal=saturate(1.1-abs(i.tag+5)*1.4);
+       float waymark=1-step(.052,abs(i.tag+4.267));
+       metal=max(metal,waymark);
        float brass=saturate((i.tint.r-i.tint.b-.095)*6);
        float lamp=step(1.01,i.tint.r);
        float block=step(.139,i.tint.r)*(1-brass)*(1-metal);
@@ -84,7 +86,7 @@ Shader "Wizarder/Abbey"
            {
                float2 course=uv*float2(.77,1.66)+.042*(rock.rg-.153);
                float row=floor(course.y);
-               course.x+=row*.435;
+               course.x=course.x*(.88+.237*frac(row*.619))+row*.435;
                float2 tile=floor(course);
                float2 off=frac(course)-.5;
                float2 edge=(.5-abs(off))*float2(1.3,.602);
@@ -96,9 +98,20 @@ Shader "Wizarder/Abbey"
                bump=bump*.57+bevel*intact*.83;
                base=lerp(i.tint*(.466+grain*.49),base,.37);
                base*=.827+age*.292;
-               base*=1-.61*worn*intact;
+               base*=1-.54*worn*intact;
                float moss=saturate((rock.b-rock.r)*4.7+.142-.19*age);
                base*=lerp(float3(1,1,1),float3(.64,.733,.569),moss);
+               if(abs(i.tag+9)<.4 && face.y>.95)
+               {
+                   float phase=abs(i.tag+9)*18;
+                   float drift=sin(i.q.x*1.6+phase+.87*sin(i.q.z*1.31))*.41;
+                   drift+=.32*cos(i.q.z*.96+.74*phase)+.34*rock.g+.91*wall.r;
+                   float charred=smoothstep(.44,.77,drift);
+                   float ash=smoothstep(.69,1.06,drift+rock.g*.47);
+                   base*=1-.56*charred;
+                   base=lerp(base,float3(.303,.271,.253)*(.694+rock.g),ash);
+                   bump*=1-.68*ash;
+               }
            }
        }
        float3 n=TransformObjectToWorldNormal(normalize(face+(u*bump.x+v*bump.y)*lerp(.57,.18,max(brass,metal))));
@@ -122,6 +135,9 @@ Shader "Wizarder/Abbey"
        float3 patina=lerp(float3(.176,.226,.293),float3(.56,.294,.077),brass);
        colour+=patina*metalness*(rim*.45+pow(saturate(dot(reflect(-dir,n),key)),44)*shade*1.26);
        colour+=lamp*i.tint*(.81+.16*sin(_Time.y*1.53+i.q.y)+rock.g);
+       colour+=waymark*i.tint*(.313+.21*rock.g);
+       if(_AbbeyWeather>.5 && abs(i.tag+10)<.35)
+           colour+=i.tint*(.288+.158*rock.g);
        [branch] if(glass>.5)
        {
            float3 glow=Tessera(i.q.xy,i.tint,min(.4,.008+.003*range));

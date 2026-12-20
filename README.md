@@ -27,7 +27,8 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 | X | Meditate on steady ground outside combat. When seated, press G to learn or improve skills. Press X to stand. |
 | G | Inspect and equip spells and set hotkeys. Spend points while meditating. Navigate with WASD or arrows, then choose the action or press Enter. |
 | G, then C | See six reactions. Choose a card to track its bell. |
-| M | Track a guardian or the Lens, inspect the usual levels of nearby patrols, rest, or travel to a lit hearth outside combat. Right-click terrain to set a pin. Right-click the pin again or use Backspace to clear it. |
+| M | Track guardians, inspect nearby patrol levels or travel to a lit hearth outside combat. Right-click terrain to pin a destination. Right-click the pin again or use Backspace to clear it. |
+| M, then L | Choose Westreach, Eastreach or High South and open its dungeon floor plans. Select a floor, click a stair or scroll to change levels. Right-click a floor to pin a destination there. |
 | E, Tab | Interact with the nearest object or hearth. Tab opens and closes the journal. Turn pages with A and D or the arrow keys. |
 | R | After death, press to return. While alive, hold for 1.2 seconds to recall to camp. In practice, press to reset the whole field. |
 | Esc | Pause, see the field guide, switch save slots, enter practice or save and quit. Esc also backs out of a panel. |
@@ -43,8 +44,10 @@ Press **F12**, select **Developer yard** in the pause menu, or launch the player
 
 - **Wizard** lets you adjust level, spell power and casting speed. Shift changes five steps at a time. Click a spell to toggle it or right-click to try it alone. You can also enable or disable the entire book. **Inspect portrait** opens a rotating close-up.
 - **Creatures** lists one of each of 32 creatures, including local variants and the three dungeon guardians. Attacks start off. Press **F11** to enable or stop them.
-- **Objects** lists over 140 examples of scenery, props and structures, including the dungeon pieces. Large buildings are displayed at reduced scale. Click a name in either directory to visit it, or right-click for a close-up. Mouse movement rotates the model and the wheel zooms. **Esc** returns to the directory.
-- **Page Up** and **Page Down** move between viewing positions. **Home** takes you to the centre. **R** restores creatures and objects with your test build intact. **F9** returns you to your previous mode.
+- **Objects** lists scenery, props and structures, including reduced models of large buildings. Click a name in either directory to visit it or right-click for a close-up. A broken object can still be inspected.
+- Press **Ctrl + F** or click the search box. Try *skeleton*, *guardian*, *bedrock*, an object number or a component such as *Harp neck*. **Enter** visits the first match. **Esc** clears an active search.
+- In an object close-up, move the mouse to rotate, hold **Shift** and move it vertically to tilt, or scroll to zoom. **R** resets the camera. Use **A/D** to browse matching exhibits and **↑/↓** to inspect a building's parts. **Space** shows the whole model. **Esc** returns to the directory.
+- **Page Up** and **Page Down** move between matching viewing positions. **Home** takes you to the centre. **R** restores creatures and objects with your test build intact. **F9** returns you to your previous mode.
 
 **Bind a combo.** In G, select a learned spell, then press a number or click the slot. Moving a bound spell onto another swaps them. Right-click a slot to clear it. Mark a few occupied slots with **Shift + number** or **Shift + click**. Right-click now loops just those slots from left to right. Other number keys and the wheel still work. **V** toggles between all learned spells and your marked loop, or all assigned slots if none are marked.
 
@@ -147,6 +150,10 @@ Beyond the High Court lies a continuous **2,016 × 2,016 m** playable landscape.
 ### Beyond Orra
 
 There are 28 hearths plus the starting court. Walk out through the forest, fen or high passes to reach the next province. The road behind the Last Lens descends directly into the southern valleys. Mark a place on **M** and watch the bearing and distance as you travel. Fast travel requires a kindled hearth.
+
+Look for carved signposts at 26 junctions. Each arm points along the first bend of a road. Red enamel marks a dungeon route. Individual boards can be broken off and the post can be felled.
+
+**Read a dungeon.** Open its region on the map and press **L**. Use **Pin entrance** to find the approach. If you're inside, the plan opens on your current floor. Brass arrows mark the way up and teal arrows point down, matching the plaques in the world. A cross marks a fallen stair. The plan follows the surviving masonry, including holes in a bridge or a broken wall. A pin on a gallery stays on the compass when you pass underneath. If the floor beneath it falls, the plan warns you and lets you move the pin. **Esc** returns to the regional map.
 
 | Province | Legacy dungeon | Guardian | Approach |
 | --- | --- | --- | --- |
@@ -254,9 +261,11 @@ From PowerShell at the project root, run the player checks below. The script lau
 .\Tools\Test-Windows.ps1 -Build
 .\Tools\Test-Windows.ps1 -Checks wizardCheck,controlCheck,journeyCheck,ascendCheck
 .\Tools\Test-Windows.ps1 -Checks yardCheck,headCheck,lotusCheck,meditationCheck
-.\Tools\Test-Windows.ps1 -Checks westCheck,eastCheck,southCheck,atlasCheck
+.\Tools\Test-Windows.ps1 -Checks westCheck,eastCheck,southCheck,atlasCheck,planCheck,guideCheck
+.\Tools\Test-Windows.ps1 -Checks linkCheck,jadeCheck,windowPlans
 .\Tools\Test-Windows.ps1 -Checks abbeyCheck,crownCheck,dawnCheck,postCheck,legacyCheck,treasureCheck
-.\Tools\Test-Windows.ps1 -Checks breakAudit,earthCheck,coverCheck,hearthCheck,ruinCheck
+.\Tools\Test-Windows.ps1 -Checks abbeyDuel,crownDuel,dawnDuel
+.\Tools\Test-Windows.ps1 -Checks breakAudit,earthCheck,coverCheck,hearthCheck,ruinCheck,supportCheck,aimCheck
 .\Tools\Test-Windows.ps1 -Checks artsCheck,reactionCheck,bellCheck,endCheck
 .\Tools\Test-Windows.ps1 -Checks patrolCheck,realmCheck -Timings
 .\Tools\Test-Windows.ps1 -Checks interfaceCheck,windowRoad

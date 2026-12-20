@@ -18,11 +18,15 @@ public sealed partial class Courtyard
     }
     string PinName()
     {
+        var building=PinBuilding();
+        if(building!=null)return building.floors[game.pinFloor-1].room;
         int tower=SignalAt(new(game.pinX,game.pinZ),6);
         if(tower>=0)return SignalName(tower);
         foreach(var provinceSites in excursions)
             foreach(var site in provinceSites)
                 if((site.point-new Vector2(game.pinX,game.pinZ)).sqrMagnitude<16)return site.name;
+        for(int i=1;i<plans.Length;i++)
+            if(TrackedAt(plans[i].Entrance))return plans[i].title+" entrance";
         return "Pin    ·    "+Marches.Region(game.pinX,game.pinZ);
     }
     string SignalHint(int i,bool chart)
@@ -30,7 +34,7 @@ public sealed partial class Courtyard
         int school=game.Signal(i);
         string name=SignalName(i);
         if(!signals[i] || !signals[i].isActiveAndEnabled)
-            return name+" has fallen    ·    Rest at a hearth to rebuild it";
+            return name+" has fallen    ·    Recall or travel to rebuild it";
         if(chart)return name+(school<0?"    ·    Cast beneath the lantern":"    ·    "+Names[school])+"    ·    Click to pin";
         if(school<0)return "Cast beneath the lantern    ·    "+name+(game.Mastered?"":"    ·    "+SignalXP+" XP");
         return name+"    /    "+Names[school]+"    ·    Cast another school to change the aurora";

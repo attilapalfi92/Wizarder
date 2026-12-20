@@ -40,6 +40,12 @@ Shader "Wizarder/Groom"
        float3 right=normal*rsqrt(max(.0001,dot(normal,normal)));
        float pixel=2*abs(TransformWorldToView(o.p).z)/(_ScaledScreenParams.y*abs(UNITY_MATRIX_P._m11));
        float diameter=width*(1-.95*dye.y*dye.y);
+       // The sideburns fade into the clipped stubble, following the
+       // rising angle of the jaw. Long ends here used to extend onto
+       // the moving neck, well beyond their follicle pigment.
+       float jaw=step(1,dye.x)*(1-smoothstep(.071,.099,p.y));
+       float trim=smoothstep(-.005,.017,p.z+(.039-p.y)*.15);
+       diameter*=lerp(1,trim,jaw);
        float radius=.5*diameter+.74*pixel;
        o.pos=TransformWorldToHClip(o.p+right*side*radius);
        o.coverage=float2(side,saturate(diameter/radius));

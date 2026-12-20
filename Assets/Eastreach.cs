@@ -251,6 +251,31 @@ internal static partial class Eastreach
         level=Lerp(lookoutLevel[n],118,t);
         return (p-t*d).sqrMagnitude;
     }
+    // Rain channels running down the mesa above the windcatcher. Keep
+    // these well back from the road cuts and below the Nyquist limit of
+    // the distant terrain, with the same height map for the player.
+    static float JadeCrags(float x,float z,float h,float road,float wind,float wash)
+    {
+        if(x<718 || x>995 || z< -412 || z> -83 || h<=45 || road<=19)return h;
+        float mask=Blend(718,762,x)*Blend(995,976,x)*Blend(-412,-381,z)*Blend(-83,-128,z)
+            *Blend(45,78,h)*Blend(19,31,road);
+        float u=x+wash*9,v=z+wind*13;
+        float Bluff(float x0,float z0,float rx,float rz,float shear)
+        {
+            float dv=v-z0,dx=(u-x0+shear*dv)/rx;
+            dv/=rz;
+            return Blend(1,.11f,dx*dx+dv*dv);
+        }
+        float spine=22*Bluff(956,-256,22,39,.22f)+14*Bluff(966,-332,28,36,-.23f)
+            +17*Bluff(873,-210,29,16,.65f)+24*Bluff(948,-315,22,28,-.45f)
+            +16*Bluff(804,-228,24,31,.58f);
+        float cleft=31*Bluff(969,-294,56,19,.14f)+18*Bluff(852,-197,19,34,.58f)
+            +22*Bluff(949,-273,32,17,-.29f)+16*Bluff(967,-226,26,29,.36f);
+        float bed=PerlinNoise(17+u*.036f,53+v*.032f);
+        float channel=PerlinNoise(47+u*.031f+v*.017f,52+v*.055f-wind*.75f);
+        float fluting=Blend(.39f,.79f,channel);
+        return h+mask*(spine-cleft+17*(bed-.39f)-13*fluting*fluting);
+    }
     internal static float Elevation(float x,float z,float road)
     {
         float floor=9+25*Blend(-50,-494,z)+21*Blend(-493,-713,z)+41*Blend(-816,-1130,z);
@@ -262,6 +287,7 @@ internal static partial class Eastreach
         foreach(var mesa in mesas)shape=Max(shape,mesa.Uplift(x+wind*23+wash*9,z+wash*17,ribs));
         float h=floor+wind*21+wash*8+shape+Blend(4,22,road)*(3.4f*sand+.6f*ribs);
         h+=Blend(-75,-9,z)*(31+19*wind)+Blend(951,1008,x)*(35+23*wash);
+        h=JadeCrags(x,z,h,road,wind,wash);
 
         float gap=Canal(x,z,out float t);
         float cut=Blend(178,48,gap)*Blend(-.08f,.31f,t)*Blend(1.08f,.68f,t);
