@@ -88,6 +88,7 @@ public sealed partial class Courtyard
         Ink(Eastreach.BridgeFrom,Eastreach.BridgeTo);
         Ink(Glassmere.Pier,Glassmere.PierEnd);
         Ink(Glassmere.PierEnd,Glassmere.Island);
+        for(int i=0;i<FarSouth.Landmarks.Length;i++)Ink(FarSouth.Approaches[i],FarSouth.Landmarks[i]);
         for(int k=0;k<coverage.Length;k++)
         {
             if(coverage[k]>=13)continue;

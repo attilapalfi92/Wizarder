@@ -105,6 +105,7 @@ internal sealed partial class Archive
         if(m.regalia)m.regalia.enabled=false;
         m.regalia=null;
         m.Title=m.data.Title;m.Level=1;m.Elite=false;
+        m.Legacy=m.outfit=-1;
         m.hp=m.MaxHP;
         m.windup=m.attack=m.tell=m.strikePhase=0;
         m.art=default;
@@ -127,6 +128,9 @@ internal sealed partial class Archive
             copy.enabled=true;
             m.regalia=copy;
             m.Title=item.title;m.Level=item.level;m.Elite=item.elite;
+            m.outfit=System.Array.IndexOf(Hunt.PatrolNames,m.Title);
+            for(int i=0;i<hunt.Legacies.Length;i++)
+                if(hunt.Legacies[i]?.regalia==item.kit)m.Legacy=i;
         }
         caption.text=m.Title;
         category=(index+1).ToString("D2")+(m.Elite?"     /     GUARDIAN":"     /     BESTIARY");
@@ -231,12 +235,14 @@ internal sealed partial class Archive
             if(species==CreatureArt.Species.Augur){center=1.59f;span=3.91f;}
             if(species==CreatureArt.Species.Tusk){center=.9f;span=3.28f;}
             if(species==CreatureArt.Species.Scourge){center=1.51f;span=4.66f;}
+            if(m.outfit==1)span*=1.09f;
             if(species==CreatureArt.Species.Pilgrim){center=.956f;span=2.52f;}
             if(species==CreatureArt.Species.Husk){center=.92f;span=2.38f;}
             if(species==CreatureArt.Species.Mire){center=1.05f;span=3.42f;}
             if(species==CreatureArt.Species.Forester){center=1.69f;span=4.39f;}
             if(species==CreatureArt.Species.Jackal){center=.91f;span=3.11f;}
             if(species==CreatureArt.Species.Ram){center=1.25f;span=3.61f;}
+            if(m.Legacy==2){center=1.53f;span=4.08f;}
             if(species==CreatureArt.Species.Warden){center=2.46f;span=6.57f;}
             if(fly){center=2.22f;span=4.82f;}
             if(m.Elite){center*=1.09f;span*=1.13f;}
@@ -284,7 +290,13 @@ internal sealed partial class Archive
         GUI.color=new Color(.67f,.491f,.287f,.68f);
         GUI.DrawTexture(new Rect(left+4,top+63,width*.78f,1),Texture2D.whiteTexture);
         Text(top+75,16,gold,statistics);
-        Text(top+109,16,grey,ObjectOpen?"Width, height and depth at yard scale. The display turns an intact copy.":notes[index],100);
+        string detail=ObjectOpen?"Width, height and depth at yard scale. The display turns an intact copy.":
+            index==0?notes[0]:Subject.Legacy switch {
+                0=>"The brothers carried his bells up the ridge. At dusk the roots began to sing the missing notes.",
+                1=>"Her silver wheel turns with the current. Follow the gap in the wave as the well runs dry.",
+                2=>"The strings on its horns freeze in order, one after another, from the lowest note to the highest.",
+                _=>notes[index]};
+        Text(top+109,16,grey,detail,100);
         void Timing(float row,string title,float phase,bool releasing)
         {
             Text(row,17,gold,title);

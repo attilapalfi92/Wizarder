@@ -46,11 +46,12 @@ internal static partial class Eastreach
             indices.Add(start);indices.Add(start+1);indices.Add(start+2);
             indices.Add(start);indices.Add(start+2);indices.Add(start+3);
         }
-        internal Mesh Bake(string name)
+        internal Mesh Bake(string name,Breakables ground=null)
         {
             var mesh=new Mesh{name=name};
             if(v.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
             mesh.SetVertices(v);mesh.SetUVs(0,wind);mesh.SetColors(paint);mesh.SetTriangles(indices,0);
+            ground?.Underbrush(mesh,v,Vector3.zero);
             mesh.RecalculateNormals();
             return mesh;
         }
@@ -236,7 +237,7 @@ internal static partial class Eastreach
                 }
                 count++;
             }
-            if(count>0)Show(parent,"Dry rye",tile.Bake("Dry rye"),straw,10,false);
+            if(count>0)Show(parent,"Dry rye",tile.Bake("Dry rye",props),straw,10,false);
         }
     }
 

@@ -83,6 +83,21 @@ internal static partial class FarSouth
                 go.transform.localScale=Vector3.one*scale;
                 props.Add(go,ashSize:1,material:SpellLoad.Material.Wood);
             }
+            // The last two rows of the orchard survived the climb. Broken
+            // trunks frame the ruined press on either side of the old fence.
+            var windfall=new Sequence(4381);
+            for(int j=-2;j<=2;j++)
+            for(int side=-1;side<=1;side+=2)
+            {
+                var p=SitePoint(2,side*windfall.Range(10.57f,12.42f),0,j*4.74f+windfall.Range(-.61f,.68f));
+                float scale=windfall.Range(.88f,1.4f);
+                if(Grade(p.x,p.z)>1.14f || !Claim(p.x,p.z,1.43f*scale))continue;
+                p.y=Marches.Height(p.x,p.z)-.23f*scale;
+                var go=Render(parent,"Orchard husk",burned[windfall.Pick(burned.Length)],soot,14,true).gameObject;
+                go.transform.SetPositionAndRotation(p,Quaternion.Euler(0,windfall.Range(0,360),windfall.Range(-11,11)));
+                go.transform.localScale=Vector3.one*scale;
+                props.Add(go,ashSize:1,material:SpellLoad.Material.Wood);
+            }
             if(fir.Count==0)return;
             for(int row=-2000;row< -706;row+=38)
             for(int col=-986;col<990;col+=38)
@@ -137,7 +152,7 @@ internal static partial class FarSouth
                         plants.Leaf(page,anchor,side,anchor+reach,random.Range(.88f,1.51f));
                     }
                 }
-                plants.Finish(parent,material,origin);
+                plants.Finish(parent,material,origin,props);
             }
         }
     }

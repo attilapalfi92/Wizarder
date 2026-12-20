@@ -12,6 +12,7 @@ public sealed partial class Courtyard
     enum Overlay { Field, Studies, Pairs, Chart, Menu, Saves, Help, Refund, Victory, Hunts, Review, Meditation }
     Overlay panel;
     JourneyFiles files;
+    HiddenTreasures treasures;
     Journey campaign;
     Hearthfires hearths;
     WaysideBells bells;
@@ -51,7 +52,8 @@ public sealed partial class Courtyard
         campaign=files.Resume();
         game=practice?Journey.Practice():campaign;
         playing=true;
-        hearths=new Hearthfires(transform);
+        hearths=new Hearthfires(transform,props);
+        treasures=new HiddenTreasures(props);
         props.hunt.Wounded=Wounded;
         props.hunt.Slain=Slain;
         props.reactions.Enabled=true;
@@ -68,6 +70,7 @@ public sealed partial class Courtyard
         Shader.SetGlobalFloat("_LensAligned",game.Aligned?1:0);
         Shader.SetGlobalFloat("_Ascended",game.ascended?1:0);
         RestoreSignals();
+        treasures.Tick(Player,game);
         elements.Dim=game.dimLightning;
         Select(game.selected);
         entered=Time.time;
@@ -87,7 +90,7 @@ public sealed partial class Courtyard
         hunt.PlayerLevel=game.level;
         bells??=new WaysideBells(transform,hunt,combat.audio,props);
         bells.Hide();
-        for(int i=0;i<hunt.Elites.Length;i++)if(game.Victory(i))hunt.RemoveSlain(hunt.Elites[i].Id);
+        hunt.RestoreVictories(game);
         journal.Restore(game.relics);
         if(game.restored)graves.RestoreShrine();
         var camp=CampPosition(game.camp);
@@ -206,7 +209,7 @@ public sealed partial class Courtyard
         if(game.practice || !playing)return;
         if(m.Elite)
         {
-            int i=Array.IndexOf(props.hunt.Elites,m);
+            int i=m.Legacy>=0?Hunt.LegacyBit(m.Legacy):Array.IndexOf(props.hunt.Elites,m);
             if(i<0 || game.Victory(i))return;
             if(game.ascended)game.ascendedVictories|=1<<i;
             else game.victories|=1<<i;
@@ -279,6 +282,15 @@ public sealed partial class Courtyard
     }
     void Interact()
     {
+        if(!game.practice && treasures.Take(Player,game) is { } found)
+        {
+            int award=found.Reward(game);
+            Earn(award);
+            Chime(1.417f);
+            Tell(found.name+"    /    "+award+" XP");
+            SaveNow();
+            return;
+        }
         if(journal.Collect(combat.audio))
         {
             if(!game.practice)
@@ -314,6 +326,7 @@ public sealed partial class Courtyard
         if(dirty && Time.unscaledTime>=writeAt)SaveNow();
         if(combat.Wince>.7f)lastCombat=Time.time;
         if(game.practice)return;
+        treasures.Tick(Player,game);
         hearths.Tick(Player,game);
         bells.Tick(Player,game);
         if(graves.Complete && !game.restored)

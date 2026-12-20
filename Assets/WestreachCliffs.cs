@@ -48,6 +48,13 @@ internal static partial class Westreach
         var dice=new Sequence(200499);
         var banks=new Mesh[8];
         for(int i=0;i<banks.Length;i++)banks[i]=Basalt(dice);
+            void Fan(Vector3 at,float yaw,float scale,Mesh mesh)
+            {
+                var go=Render(parent,"Riven basalt",mesh,rock,14,true).gameObject;
+                go.transform.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
+                go.transform.localScale=Vector3.one*scale;
+                props.buildings.Register(go,Clamp(RoundToInt(3.28f*scale),4,12),material:SpellLoad.Material.Rock);
+            }
         for(int u=-948;u< -726;u+=6)
         for(int v=-1004;v< -787;v+=6)
         {
@@ -67,11 +74,27 @@ internal static partial class Westreach
             float h=Marches.Height(x,z);
             float underside=Lerp(125,100,t)-2.37f*Pow(Sin(t*PI),2)-3;
             if(gap<radius+4 && h+scale*mesh.bounds.max.y>=underside)continue;
-            var go=Render(parent,"Riven basalt",mesh,rock,14,true).gameObject;
             var yaw=Atan2(dx,dz)*Rad2Deg+dice.Range(-12,12);
-            go.transform.SetPositionAndRotation(new(x,h-.28f*scale,z),Quaternion.Euler(0,yaw,0));
-            go.transform.localScale=Vector3.one*scale;
-            props.buildings.Register(go,Clamp(RoundToInt(3.28f*scale),4,12),material:SpellLoad.Material.Rock);
+            Fan(new(x,h-.28f*scale,z),yaw,scale,mesh);
+        }
+        // The same seams reappear above the cloister. Broad, broken fans
+        // flank the opening towards the orchard without blocking the pass.
+        for(int u=-871;u< -627;u+=8)
+        for(int v=-1343;v< -1118;v+=8)
+        {
+            float x=u+dice.Range(-2,2),z=v+dice.Range(-2,2);
+            if(x< -674 && z> -1297 || x> -793 && x< -736 && z< -1288)continue;
+            float h=Marches.Height(x,z);
+            if(h<127 || Marches.RoadDistance(x,z)<13)continue;
+            float dx=Marches.Height(x-3,z)-Marches.Height(x+3,z);
+            float dz=Marches.Height(x,z-3)-Marches.Height(x,z+3);
+            float slope=Sqrt(dx*dx+dz*dz)/6;
+            if(slope<.55f || PerlinNoise(x*.049f+56,z*.066f+71)+dice.Unit*.34f<.57f)continue;
+            float scale=dice.Range(1.63f,3.77f)*Lerp(.71f,1.26f,Blend(.55f,2.3f,slope));
+            float radius=scale*2.26f;
+            if(Reserved(x,z,radius) || z-radius< -1352)continue;
+            float yaw=Atan2(dx,dz)*Rad2Deg+dice.Range(-22,22);
+            Fan(new(x,h-.71f*scale,z),yaw,scale,banks[dice.Pick(banks.Length)]);
         }
     }
 }

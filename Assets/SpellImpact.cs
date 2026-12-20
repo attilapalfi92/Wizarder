@@ -12,7 +12,6 @@ internal sealed partial class Breakables
     readonly List<(Collider col,Vector3 spot,Vector3 direction,SpellLoad load)> pulse=new(48);
     readonly List<Part> single=new(1);
     readonly Dictionary<Stone,float> stoneWear=new();
-    readonly Dictionary<Vector2Int,List<GameObject>> cover=new();
     readonly List<GameObject> removedCover=new();
     readonly Dictionary<Renderer,bool> marked=new();
     readonly MaterialPropertyBlock tint=new();
@@ -21,28 +20,6 @@ internal sealed partial class Breakables
     internal int DamagedPatches=>scars?.Count??0;
     internal int SurfaceHits {get;private set;}
     static Vector2Int Patch(Vector3 p)=>new(FloorToInt(p.x/12),FloorToInt(p.z/12));
-    internal void Cover(GameObject bush)
-    {
-        var key=Patch(bush.transform.position);
-        if(!cover.TryGetValue(key,out var patch))cover.Add(key,patch=new());
-        patch.Add(bush);
-    }
-    void Strip(Vector3 point,float reach)
-    {
-        var min=Patch(point-Vector3.one*reach);
-        var max=Patch(point+Vector3.one*reach);
-        for(int i=min.x;i<=max.x;i++)
-        for(int j=min.y;j<=max.y;j++)
-        {
-            if(!cover.TryGetValue(new(i,j),out var patch))continue;
-            foreach(var bush in patch)
-            {
-                if(!bush || !bush.activeInHierarchy || (bush.transform.position-point).sqrMagnitude>reach*reach)continue;
-                bush.SetActive(false);
-                removedCover.Add(bush);
-            }
-        }
-    }
 
     // Sweeping arts only need colliders that touch their travelling front.
     // The full level can have thousands of sleeping or streamed-out props.
@@ -144,19 +121,23 @@ internal sealed partial class Breakables
         return GroundImpact(point,.87f*load.Push,load);
     }
 
+    // An intact bridge, deck or upper gallery shields the soil below.
+    static bool AboveDeck(Vector3 p,float terrain)=>p.y-terrain>.08f &&
+        Physics.Raycast(p+Vector3.up*.036f,Vector3.down,p.y-terrain+.016f,1<<11,Ignore);
+
     internal bool GroundImpact(Vector3 center,float radius,SpellLoad load)
     {
         if(center.z>Marches.North || center.z<Marches.South || center.x<Marches.West || center.x>Marches.East)return false;
         float height=Marches.Height(center.x,center.z);
         float clearance=Abs(center.y-height);
-        if(clearance>radius+.24f)return false;
+        if(clearance>radius+.24f || AboveDeck(center,height))return false;
         center.y=height;
         var atGround=load.At(clearance/(radius+.24f));
         float force=atGround.Against(Surface.Stone);
         if(force>=102 && load.spell!=Grimoire.Crown && onEarthImpact!=null)
             radius=Max(radius,Undermine(center,Clamp(radius,1.27f,4.7f),force));
         (scars??=new GroundScars()).Mark(center,radius,atGround);
-        if(atGround.energy>=13)Strip(center,Max(.82f,radius));
+        CutGrowth(center,center,Max(.82f,radius),atGround,soil:true);
         return true;
     }
 
@@ -207,6 +188,9 @@ internal sealed partial class Breakables
         // Decide visibility before the first hole opens. PhysX does not
         // guarantee query order, so a wall must shield the same targets
         // even when the blast itself destroys that wall.
+        if(ground && point.z<=Marches.North && point.z>=Marches.South &&
+            point.x>=Marches.West && point.x<=Marches.East && AboveDeck(point,Marches.Height(point.x,point.z)))
+            ground=false;
         foreach(var hit in pulse)Focus(hit.col,hit.spot,hit.direction,hit.load,area:true);
         pulse.Clear();
         if(!ground)return;
@@ -221,6 +205,7 @@ internal sealed partial class Breakables
         if(scars?.Count>0)scars.Clear();
         foreach(var brush in removedCover)if(brush)brush.SetActive(true);
         removedCover.Clear();
+        RestoreGrowth();
         foreach(var (renderer,hadBlock) in marked)
         {
             if(!renderer)continue;

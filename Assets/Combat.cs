@@ -45,6 +45,12 @@ internal sealed class Combat
     const float response=39;
     static Attack Profile(Hunt.Mob m,HuntingArt.Form form)
     {
+        switch(form)
+        {
+            case HuntingArt.Form.Refrain:return new("Briar refrain",response,1.19f,1.68f,0,0,21,1.12f,WorldAudio.Cue.Lament);
+            case HuntingArt.Form.Whirlpool:return new("The turning well",response,1.13f,1.82f,0,0,22,1.28f,WorldAudio.Cue.Splash);
+            case HuntingArt.Form.Arpeggio:return new("Glacial arpeggio",response,1.17f,1.58f,0,0,22,1.21f,WorldAudio.Cue.Ice);
+        }
         if(m.RegionalGuardian)
         {
             switch(form)
@@ -272,6 +278,8 @@ internal sealed class Combat
     {
         bool last=m.finalStrike;
         m.finalStrike=false;
+        if(!Sandbox && !Dead && (m.attack>0 || last) && m.art.Signature)
+            m.art.Voice(audio,m.previousStrike,m.strikePhase);
         if(Sandbox || Dead || m.attack<=0 && !last || m.connected ||
            m.stun>0 && !(m.RegionalGuardian && m.art.Live))return;
         var move=Profile(m,m.art.form);
@@ -300,7 +308,7 @@ internal sealed class Combat
         {
             if(m.art.form==HuntingArt.Form.Knell && m.previousStrike<.35f && m.strikePhase>=.35f)
                 audio.Play(WorldAudio.Cue.StoneBlow,m.root.position,1,.64f);
-            if(m.art.Aimed && m.previousStrike<m.art.ContactTime && m.strikePhase>=m.art.ContactTime)
+            if(m.art.Aimed && !m.art.Signature && m.previousStrike<m.art.ContactTime && m.strikePhase>=m.art.ContactTime)
                 audio.Play(m.art.form switch
                 {
                     HuntingArt.Form.Mortar=>WorldAudio.Cue.Splash,HuntingArt.Form.Crownfall=>WorldAudio.Cue.Ice,
@@ -321,6 +329,7 @@ internal sealed class Combat
                along>1.03f+(move.reach-1.03f)*Lash(Min(m.strikePhase,.35f)))return;
         }
         else if(to.sqrMagnitude>move.reach*move.reach || !slam && facing<(pulse?.69f:-.14f))return;
+        if(m.layered && Abs(player.y-m.footing)>Max(2.7f,.49f*to.magnitude))return;
         if(Physics.Linecast(origin,player+Vector3.up,cover,QueryTriggerInteraction.Ignore))return;
         m.connected=true;
         if(protection>0 || dash>.036f || hurt>0)return;

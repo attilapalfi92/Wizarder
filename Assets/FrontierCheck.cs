@@ -65,6 +65,31 @@ public sealed partial class Courtyard
         for(int i=sector*3;i<Min(sector*3+3,Marches.Passes.Length);i++)Walk(Marches.Passes[i]," pass "+i);
         if(sector==2)
         {
+            // Check the road edge too. The centre line alone can pass
+            // through a cutting so deep that a dodge steps into a cliff.
+            int samples=0,cliffs=0,steep=0;
+            float steepest=0;
+            Vector2 edge=default;
+            foreach(var line in FarSouth.Roads)
+            for(int i=1;i<line.Length;i++)
+            {
+                var a=line[i-1];
+                var delta=line[i]-a;
+                var side=Vector3.Cross(delta,Vector3.up).normalized;
+                int steps=CeilToInt(delta.magnitude/1.7f);
+                for(int j=0;j<steps;j++)
+                for(int k=-1;k<=1;k+=2)
+                {
+                    var at=a+delta*(j/(float)steps);
+                    float Rise(float d)=>Marches.Height(at.x+side.x*k*d,at.z+side.z*k*d);
+                    float step=Abs(Rise(4)-Rise(1.6f));
+                    if(step>steepest){steepest=step;edge=new(at.x,at.z);}
+                    if(step>1.3f && ++steep<=5)Debug.Log($"Crossfall {step:F2} m near {at} toward {side*k}");
+                    if(Abs(Rise(12)-Rise(4))>5.6f)cliffs++;
+                    samples++;
+                }
+            }
+            Debug.Log($"South shoulder samples {samples}, steep banks {cliffs}, steep crossfalls {steep}, worst dodge rise {steepest:F2} m at {edge}");
             int leg=0;
             foreach(var road in FarSouth.Roads)Walk(System.Array.ConvertAll(road,p=>new Vector2(p.x,p.z))," road "+leg++);
             var lake=new[]{OnPath(new(-139,-992)),OnPath(new(-120,-1005)),OnPath(Glassmere.Pier),
@@ -72,6 +97,11 @@ public sealed partial class Courtyard
             lake[2].y=lake[3].y=34.132f;
             lake[5].y=38.267f;
             ok&=WalkRoute("Bell isle",lake);ok&=WalkRoute("Bell isle",lake,true);count++;
+            for(int i=0;i<FarSouth.Landmarks.Length;i++)
+                Walk(new[]{FarSouth.Approaches[i],FarSouth.Landmarks[i]}," spur "+i);
+            for(int i=0;i<FarSouth.Circuits.Length;i++)Walk(FarSouth.Circuits[i]," landmark loop "+i);
+            for(int i=0;i<FarSouth.Secrets.Length;i++)
+                ok&=Breach(FarSouth.SecretDoors[i],FarSouth.SecretApproaches[i],FarSouth.Secrets[i]);
         }
         else
         {
@@ -129,6 +159,18 @@ public sealed partial class Courtyard
             View("Reflection",new(-47,36,-1077),new(9,43,-1064));
             View("Pier",new(-103,37,-1017),new(-49,34,-1040));
             View("Dawnwatch",new(-91,300,-1946),new(14,230,-1910));
+            var ridge=FarSouth.Roads[22];
+            for(int i=0;i<ridge.Length-1;i+=2)
+            {
+                var eye=ridge[i]+Vector3.up*2.68f;
+                View("Ascent"+i,eye,ridge[i+1]+Vector3.up*3.22f);
+            }
+            View("LastDescent",new(-12,77,-672),new(-11,71,-737));
+            for(int i=0;i<FarSouth.Landmarks.Length;i++)
+            {
+                View("Spire"+i,FarSouth.Sight(i),FarSouth.Vista(i));
+                yield return null;
+            }
         }
         Debug.Log(label+" check "+(ok?"passed":"FAILED"));
         Application.Quit(ok?0:1);

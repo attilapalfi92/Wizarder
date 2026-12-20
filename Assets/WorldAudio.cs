@@ -68,12 +68,31 @@ internal sealed class WorldAudio
     }
     internal static Cue Ground(Vector3 position)
     {
-        if(Marches.WaterDepth(position.x,position.z)>.025f)return Cue.Splash;
-        if(position.z>-14)return Cue.StepSlate;
-        if(position.y>38 && position.z<-410)return Cue.Crunch;
-        if(position.x>116 && position.z>-225)return Cue.Rustle;
-        if(position.z>-250 || position.x>116 || position.z<-422)return Cue.StepGrass;
-        return Mathf.Abs(position.x)<3?Cue.StepSlate:Cue.Sand;
+        float x=position.x,z=position.z;
+        if(z>Marches.North || z>-14 && Mathf.Abs(x)<12)return Cue.StepSlate;
+        // Use the surface actually under the foot. A deck above a lake
+        // stays dry, and the sound changes after that span collapses.
+        if(Physics.Raycast(position+Vector3.up*.414f,Vector3.down,out var floor,.767f,1<<11,
+            QueryTriggerInteraction.Ignore) && floor.normal.y>.48f)return Cue.StepSlate;
+        float depth=Marches.WaterDepth(x,z);
+        if(depth>.025f && position.y<Marches.Height(x,z)+depth+.26f)return Cue.Splash;
+        if(x>336 && z>=-1352)return Cue.Sand;
+        if((z<-410 || x< -336) && position.y>SnowLevel(x,z))return Cue.Crunch;
+        if(!Marches.InCourtlands(x,z))
+        {
+            if(x< -336 && (z>=-776 || z< -1352 && z> -1640))return Cue.Rustle;
+            if(FarSouth.Lake(x,z)<1.21f)return Cue.Sand;
+            return Cue.StepGrass;
+        }
+        if(x>116 && z>-225)return Cue.Rustle;
+        if(z>-250 || x>116 || z<-422)return Cue.StepGrass;
+        return Mathf.Abs(x)<3?Cue.StepSlate:Cue.Sand;
+    }
+    // Match the changing snowline used by Snowpack in Marches.hlsl.
+    internal static float SnowLevel(float x,float z)
+    {
+        float outer=Mathf.Max(Mathf.InverseLerp(312,426,Mathf.Abs(x)),Mathf.InverseLerp(694,838,-z));
+        return 38+Mathf.SmoothStep(0,1,outer)*(52+9*Mathf.Sin(x*.021f+z*.007f));
     }
     internal void Step(int stance,Vector3 position,bool sprint,Transform shoe=null)
     {
@@ -83,7 +102,8 @@ internal sealed class WorldAudio
         if(foot<0)return;
         if(shoe)position=shoe.TransformPoint(0,-.101f,.058f);
         Cue surface=Ground(position);
-        if(shoe && (surface==Cue.Crunch || surface==Cue.Sand && Mathf.Abs(position.x)>29))
+        if(shoe && (surface==Cue.Crunch || surface==Cue.Sand &&
+            (Mathf.Abs(position.x)>29 || !Marches.InCourtlands(position.x,position.z))))
             prints.Stamp(position,shoe.forward,surface==Cue.Crunch,stance==1);
         float pitch=(foot==0?.95f:1.04f)+.046f*Mathf.Sin(stepCount++*2.364f);
         Play(surface,position,sprint?.36f:.24f,pitch);

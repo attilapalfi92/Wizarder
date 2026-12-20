@@ -10,9 +10,9 @@ internal static partial class MeshCut
     {
         readonly List<Mesh> bands=new();
         readonly List<CombineInstance> bottom=new(),top=new();
-        internal readonly Mesh distant;
+        internal readonly Mesh distant,crown;
 
-        internal TreeSlices(Mesh trunk,Mesh whole)
+        internal TreeSlices(Mesh trunk,Mesh whole,float crownHeight)
         {
             var src=new Scratch();src.Load(trunk);
             var buckets=new List<int>[24];
@@ -31,23 +31,35 @@ internal static partial class MeshCut
                     half.Triangle(half.Copy(src,src.tris[i]),half.Copy(src,src.tris[i+1]),half.Copy(src,src.tris[i+2]));
                 bands.Add(half.Finish());
             }
-            // Weld twigs to a coarse grid for the distant silhouette only.
+            // Weld twigs once for the distant silhouette. Its upper branches
+            // also provide a shared collision mesh with gaps between limbs.
             src.Load(whole);
             var points=new Dictionary<Vector3Int,int>();
             var lod=src.lower;
+            var joints=new List<Vector3>();
+            var limbs=new List<int>();
             int Index(int i)
             {
                 var key=Vector3Int.RoundToInt(src.p[i]*4);
                 if(!points.TryGetValue(key,out int index))
+                {
                     points[key]=index=lod.Add(src.Read(i));
+                    joints.Add(src.p[i]);
+                }
                 return index;
             }
             for(int i=0;i<src.tris.Count;i+=3)
             {
                 int a=Index(src.tris[i]),b=Index(src.tris[i+1]),c=Index(src.tris[i+2]);
-                if(a!=b && a!=c && b!=c)lod.Triangle(a,b,c);
+                if(a==b || a==c || b==c)continue;
+                lod.Triangle(a,b,c);
+                if(joints[a].y<=crownHeight || joints[b].y<=crownHeight || joints[c].y<=crownHeight)continue;
+                limbs.Add(a);limbs.Add(b);limbs.Add(c);
             }
             distant=lod.Finish();
+            crown=new Mesh{name="Winter branches",indexFormat=distant.indexFormat};
+            crown.SetVertices(joints);
+            crown.SetTriangles(limbs,0);
         }
 
         static Mesh Join(List<CombineInstance> list)

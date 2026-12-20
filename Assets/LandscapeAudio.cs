@@ -9,6 +9,8 @@ internal sealed class LandscapeAudio : MonoBehaviour
     readonly AudioSource[] beds=new AudioSource[4];
     Vector3 listener;
     int heard=-1;
+    int probe;
+    bool covered;
 
     void Awake()
     {
@@ -33,23 +35,50 @@ internal sealed class LandscapeAudio : MonoBehaviour
     internal void Clear()
     {
         heard=-1;
+        probe=0;covered=false;
         foreach(var bed in beds){bed.volume=0;bed.Stop();}
     }
+    static float Blend(float lo,float hi,float value)=>SmoothStep(0,1,InverseLerp(lo,hi,value));
+
+    // Each channel fades over the actual approach to the next biome. A
+    // dry high plateau and the glacial slopes opposite it share elevation
+    // but have different wind, cover and shoreline.
+    internal static Vector4 Beds(Vector3 at)
+    {
+        float x=at.x,z=at.z,d=-z;
+        float east=Blend(312,426,x)*(1-Blend(1320,1458,d));
+        float west=Blend(312,417,-x);
+        float fen=Blend(107,169,-x)*(1-Blend(267,330,-x))*
+            Blend(17,83,d)*(1-Blend(181,251,d));
+        float pool=east*Blend(1.731f,.84f,Eastreach.ShoreDistance(x,z));
+        float lake=Blend(1.51f,1.01f,FarSouth.Lake(x,z));
+        float shore=Max(fen,Max(pool,lake));
+        float basin=Blend(227,311,d)*(1-Blend(368,448,d))*
+            (1-Blend(68,153,x))*(1-west);
+        float sand=Max(basin,east)*(1-.81f*shore);
+        float wood=west*(1-Blend(502,804,d));
+        float fir=Blend(37,128,x)*(1-Blend(206,336,d))*(1-east);
+        float orchard=west*Blend(1320,1433,d)*(1-Blend(1557,1701,d));
+        float trees=Max(Max(fir,wood),Max(orchard,.59f*pool));
+        float summit=Blend(-17,12,at.y-WorldAudio.SnowLevel(x,z));
+        float mountain=Blend(335,544,d)*(.48f+.52f*summit)*(1-east);
+        float air=(.033f+.091f*mountain)*(1-.78f*shore)*(1-.78f*sand)*(1-.41f*trees);
+        return new(air,.071f*trees,.133f*shore,.092f*sand);
+    }
+
     void LateUpdate()
     {
         if(heard<0)return;
-        float x=listener.x,z=listener.z;
         bool live=heard==Time.frameCount && Time.timeScale>0;
-        float outside=live?InverseLerp(-9,-28,z):0;
-        float mountain=Max(InverseLerp(-364,-467,z),InverseLerp(91,156,x)*InverseLerp(-224,-343,z));
-        float marsh=InverseLerp(-92,-167,x)*InverseLerp(-248,-177,z);
-        float sand=InverseLerp(-238,-291,z)*(1-mountain);
-        float trees=InverseLerp(29,135,x)*InverseLerp(-312,-201,z);
-        float air=.033f+.091f*mountain;
-        Mix(0,air*(1-.82f*marsh)*(1-.85f*sand));
-        Mix(1,.071f*trees);
-        Mix(2,.133f*marsh);
-        Mix(3,.092f*sand);
+        float outside=live?InverseLerp(-9,-28,listener.z):0;
+        if(live && Time.frameCount>=probe)
+        {
+            probe=Time.frameCount+13;
+            covered=Physics.Raycast(listener+Vector3.up*1.683f,Vector3.up,14,1<<11,
+                QueryTriggerInteraction.Ignore);
+        }
+        var level=live?Beds(listener):Vector4.zero;
+        for(int i=0;i<4;i++)Mix(i,level[i]*(covered?.329f:1));
 
         void Mix(int index,float target)
         {

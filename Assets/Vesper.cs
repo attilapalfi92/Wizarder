@@ -65,6 +65,7 @@ internal sealed class Vesper
         int n=Physics.SphereCastNonAlloc(grip,.105f,dir,hits,reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         float wall=reach;
         for(int k=0;k<n;k++)if(hits[k].collider.gameObject.layer==11)wall=Min(wall,hits[k].distance);
+        world.CutGrowth(grip,grip+dir*wall,.105f,new(Grimoire.Blade,SpellDamage.Blade(Step),power));
         for(int k=0;k<n;k++)
         {
             var hit=hits[k];var target=hit.collider;

@@ -17,7 +17,7 @@ public sealed partial class Courtyard
     bool previousFree;
     int previousPower,previousSpeed;
     int reviewTab,reviewPage,viewKind,viewIndex=-1;
-    const int BatchSize=27;
+    int BatchSize=>reviewTab==1?32:30;
     bool AbsOutsideYard()=>Abs(Player.x)>47 || Player.z<YardZ-57 || Player.z>YardZ+YardNorth+1;
     static readonly int[] yardKeys={Spring,Lance,Razor,Orbit,Jet,Rime,Halo,Fracture,Meteor,Blade};
 

@@ -52,7 +52,7 @@ internal static partial class SunkenCrown
             var go=m.Build("Banner of two currents",cloth);
             go.transform.SetParent(parent,false);
             go.transform.SetPositionAndRotation(at,Quaternion.Euler(0,turn,0));
-            props.buildings.Register(go,2,under,SpellLoad.Material.Wood);
+            props.buildings.Register(go,2,under,SpellLoad.Material.Wood).kgPerMetre=1.97f;
         }
     }
 }

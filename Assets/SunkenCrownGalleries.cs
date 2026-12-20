@@ -8,7 +8,7 @@ internal static partial class SunkenCrown
     {
         // The two side wings feed a lower aqueduct at 8 m, then turn a
         // second time and cross back over the dry well at 16 m.
-        partial void Causeways()
+        internal void Galleries()
         {
             float[] wing={14,29,44,56,71,86,101,116,128};
             foreach(int s in Sides)

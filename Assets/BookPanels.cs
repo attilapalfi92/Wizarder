@@ -517,18 +517,18 @@ public sealed partial class Courtyard
         Row(0,9,"E","Collect, kindle, meditate or align the Lens");
         Row(1,0,"X    /    G","Meditate to level up. Study or bind spells.");
         Row(1,1,"G    then    C","Learn reactions and track wayside bells");
-        Row(1,2,"M","Track guardians or travel to lit hearths");
+        Row(1,2,"M    /    Right click","Open map, then pin a place or clear it");
         Row(1,3,"Tab    /    F8","Read your journal or visit the bestiary");
-        Row(1,4,"Hold R","Return to camp and revive common foes");
+        Row(1,4,"Hold R","Recall to camp and restore the landscape");
         Row(1,5,"R    after death","Return with experience and skills intact");
         Row(1,6,"Esc","Pause, switch journeys or save and quit");
         Row(1,7,"F1    F2    F3","Render at 67%, 83% or full resolution");
-        Row(1,8,"F9    /    F11","Enter practice or toggle practice damage");
-        Row(1,9,"M    then    RMB","Place or move a custom compass pin");
+        Row(1,8,"F9    /    F11","Enter practice or toggle attacks in the yard");
+        Row(1,9,"F12","Developer yard, creatures and spell tools");
         ui.Button(steeringOption,game.followView?"T    Moving follows the camera":"T    Hold a direction to look around",game.followView,true,Gold,16);
         ui.Button(lightningOption,elements.Dim?"F10    Reduced lightning flashes":"F10    Full lightning flashes",elements.Dim,true,Gold,16);
         ui.Type(44,600,1110,"The road to Starfall",21,Gold,MiddleCenter,true);
-        ui.Say(new(81,633,1038,75),"Hunt the walking dead on the south road. Outside combat, press X to meditate. Health returns, common foes revive and stored XP becomes levels. Press G while seated to learn spells or improve power and speed. Each new level gives one point.",16,Paper,MiddleCenter,false,true);
+        ui.Say(new(81,633,1038,75),"Hunt the walking dead on the south road. Press X outside combat to meditate. Health returns, common foes revive and stored XP becomes levels. Spend one point per level in G while seated. Use M to track guardians, find dungeons and travel to lit hearths.",16,Paper,MiddleCenter,false,true);
     }
     int Defeated
     {
@@ -546,8 +546,11 @@ public sealed partial class Courtyard
         ui.Badge(new(600,196),95,Insignia.Key,Gold,true);
         ui.Type(200,264,800,game.ascended?"The second sky opens":"The Last Lens is aligned",39,Paper,MiddleCenter,true);
         ui.Rule(new(600,339),441,Copper);
-        ui.Type(211,367,778,$"Level {game.level}      ·      {game.slain} slain      ·      {Defeated} / 10 guardians",20,Gold,MiddleCenter);
-        string progress=Defeated==10?"All ten guardians have fallen.":"You can still seek the remaining guardians.";
+        int legacies=0;
+        for(int i=0;i<Hunt.LegacyCount;i++)if(game.Victory(Hunt.LegacyBit(i)))legacies++;
+        ui.Type(211,367,778,$"Level {game.level}    ·    {game.slain} slain    ·    {Defeated} / 10 guardians    ·    {legacies} / 3 legacies",20,Gold,MiddleCenter);
+        string progress=Defeated<10?"You can still seek the remaining guardians.":
+            legacies<Hunt.LegacyCount?"Look beyond Orra for the three legacy dungeons.":"All thirteen guardians have fallen.";
         ui.Say(new(244,426,712,37),progress,18,Paper);
         ui.Say(new(244,473,712,39),game.ascended?"M, then V returns you to the first hunts.":
             "Open M and press V to try the ascended hunts, levels 38–75.",17,Glow);

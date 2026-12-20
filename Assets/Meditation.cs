@@ -91,6 +91,9 @@ public sealed partial class Courtyard
         mage.Meditation=restTime;
         mage.Advance(Vector3.zero,bodyYaw,dt,true);
         mage.Pose(Player,bodyYaw,0,10,true,game.selected,0,transform);
+        // Rotation continues while the field is stopped. Keep the flame
+        // facing the resting camera throughout the descent and rise.
+        if(hearths.Near>=0)hearths.Tick(Player,game);
     }
 
     void CompleteMeditation()
@@ -103,8 +106,7 @@ public sealed partial class Courtyard
         hunt.Reset();
         // Common monsters return. Keep permanent victories, unsealed
         // doors, pickups and destroyed scenery wherever the player sits.
-        for(int i=0;i<hunt.Elites.Length;i++)
-            if(game.Victory(i))hunt.RemoveSlain(hunt.Elites[i].Id);
+        hunt.RestoreVictories(game);
         combat.Reset();
         combat.Bless();
         target=null;

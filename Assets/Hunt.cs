@@ -11,6 +11,9 @@ internal sealed partial class Hunt
         internal Hunt hunt;
         internal int Id=-1,Level=1,BaseLevel=1,MaxHP;
         internal bool Elite;
+        internal int Legacy=-1,outfit=-1;
+        internal float footing;
+        internal bool layered;
         internal string Title;
         internal HuntingArt art;
         internal Transform head;
@@ -352,12 +355,6 @@ internal sealed partial class Hunt
             m.root.gameObject.SetActive(false);
         }
     }
-    static Vector3 Floor(Mob mob,Vector3 p)
-    {
-        float fly=mob.species switch { Species.Drake=>1.96f, Species.Mourner=>.34f, Species.Augur=>.94f, Species.Warden=>.39f, _=>0 };
-        p.y=Marches.Height(p.x,p.z)+fly;
-        return p;
-    }
     public void Tick(Vector3 player,Combat combat=null)=>Tick(player,combat,Time.deltaTime);
     internal void Tick(Vector3 player,Combat combat,float frame)
     {
@@ -519,8 +516,7 @@ internal sealed partial class Hunt
             var heading=m.root.forward;
             p+=advance*speed*dt;
             Constrain(m,ref p);
-            m.Fall(dt,mask);
-            m.root.position=Floor(m,p)+Vector3.up*m.altitude;
+            m.root.position=Settle(m,p,dt,mask,!striking && m.drift.sqrMagnitude<.01f);
             if(m.attack>0 && !m.art.Live && m.species is Species.Weaver or Species.Jackal)
                 m.root.position+=Vector3.up*((m.species==Species.Jackal?.53f:.68f)*Sin(PI*m.strikePhase));
             combat?.Resolve(m,player);
@@ -536,7 +532,7 @@ internal sealed partial class Hunt
                     float Grade(Vector3 axis)
                     {
                         var a=p+axis*.52f;var b=p-axis*.52f;
-                        return Clamp((Marches.Height(a.x,a.z)-Marches.Height(b.x,b.z))*48,-19,19);
+                        return Clamp((Sole(m,a)-Sole(m,b))*48,-19,19);
                     }
                     m.incline=-Grade(facing*Vector3.forward);
                     m.bank=Grade(facing*Vector3.right);

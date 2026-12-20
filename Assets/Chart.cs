@@ -10,6 +10,7 @@ public sealed partial class Courtyard
     static readonly Rect huntsButton=new(228,23,220,39);
     static Rect HearthRow(int row)=>new(653,174+31*(row+1),237,30);
     static Rect HuntRow(int i)=>new(905,174+31*i,253,30);
+    Rect ChartSite(int i)=>province==3?new(905,174+28.6f*i,253,28):HuntRow(i);
     static Rect ChartTab(int i)=>new(651+128*i,97,122,34);
     static Rect MapTool(int i)=>i switch {
         0=>new(420,111,67,32),1=>new(491,111,53,32),
@@ -111,7 +112,7 @@ public sealed partial class Courtyard
         return Marches.Region(dest.x,dest.y)+levels+"    ·    "+hint;
     }
 
-    static readonly (string name,Vector2 point)[][] excursions={
+    readonly (string name,Vector2 point)[][] excursions={
         new (string,Vector2)[0],
         new (string,Vector2)[]{
             ("The Hanging Abbey",Westreach.Gate),("Ravine footbridge",Westreach.BridgeFrom),
@@ -131,7 +132,8 @@ public sealed partial class Courtyard
             ("Sunken pier",Glassmere.Pier),("Cinder overlook",new(-111,-805)),
             ("Ice observatory",new(254,-1059)),("Black Orchard",new(-822,-1596)),
             ("Windharps",new(139,-1500)),("Ivory gate",new(584,-1492)),
-            ("Storm lantern",new(-495,-1838)),("Pale Choir",new(473,-1780))}
+            ("Storm lantern",new(-495,-1838)),("Pale Choir",new(473,-1780)),
+            ("The Weighhouse",new(-358,-1517)),("Starfall Eyrie",new(-143,-1870))}
     };
     bool AtChartHearth=>chartIndex<0?(Player-new Vector3(0,0,-6.35f)).sqrMagnitude<36:hearths.Near==chartIndex;
     int RightCount=>province==0?Hearthfires.Summit+1:excursions[province].Length;
@@ -191,7 +193,7 @@ public sealed partial class Courtyard
             for(int i=FirstCamp;i<StopCamp;i++)
                 if(HearthRow(i-FirstCamp-1).Contains(p)){ChooseCamp(i,true);return;}
             for(int i=0;i<total;i++)
-                if(HuntRow(i).Contains(p)){chartGuard=i;confirm=true;break;}
+                if(ChartSite(i).Contains(p)){chartGuard=i;confirm=true;break;}
             if(land.Contains(p))
             {
                 float d=Pow(Glyph*.5f+4,2);
@@ -298,7 +300,7 @@ public sealed partial class Courtyard
             var ink=done?Glow:!lens && props.hunt.Elites[i].Level>game.level+2?Rust:Gold;
             if(i==goalIndex)ui.Halo(at,2.6f*Glyph,A(Gold,.63f));
             if(i==goalIndex || (at-ui.pointer).sqrMagnitude<144 ||
-                province==0 && (i==chartGuard || HuntRow(i).Contains(ui.pointer)))ui.Ring(at,Glyph+8,ink);
+                province==0 && (i==chartGuard || ChartSite(i).Contains(ui.pointer)))ui.Ring(at,Glyph+8,ink);
             ui.Disc(at,Glyph,Void);ui.Ring(at,Glyph,ink);
             if(done)ui.Type(at.x-12,at.y-11,24,"✓",14,Glow,MiddleCenter);
             else ui.Icon(at,Glyph*.78f,lens?Insignia.Key:Insignia.Skull,ink);
@@ -309,7 +311,7 @@ public sealed partial class Courtyard
             if(!ShowSite(area,i))continue;
             var at=Plot(excursions[area][i].point);
             if(!OnSheet(at,9))continue;
-            if(province==area && (i==chartGuard || HuntRow(i).Contains(ui.pointer)))ui.Ring(at,Glyph+9,Gold);
+            if(province==area && (i==chartGuard || ChartSite(i).Contains(ui.pointer)))ui.Ring(at,Glyph+9,Gold);
             if(i==0)
             {
                 Diamond(at,Glyph*.89f,Gold);Diamond(at,Glyph*.75f,Void);
@@ -368,6 +370,11 @@ public sealed partial class Courtyard
         ui.Type(659,137,232,"Hearths",20,Paper,MiddleLeft,true);
         ui.Type(911,137,241,province==0?"Guardians":"Landmarks",20,Paper,MiddleLeft,true);
         if(province==0)ui.Type(1078,141,73,Defeated+" / 10",15,Muted,MiddleRight);
+        else
+        {
+            int collected=treasures.Tally(game,province,-1,out int total);
+            ui.Type(1050,141,101,$"Relics  {collected} / {total}",15,collected==total?Glow:Muted,MiddleRight);
+        }
         Box(653,167,503,1,A(Copper,.55f));
         for(int i=FirstCamp;i<StopCamp;i++)
         {
@@ -383,14 +390,16 @@ public sealed partial class Courtyard
         }
         for(int i=0;i<RightCount;i++)
         {
-            var r=HuntRow(i);
+            var r=ChartSite(i);
             if(province!=0)
             {
                 var site=excursions[province][i];
                 var marker=Plot(site.point);
                 bool over=r.Contains(ui.pointer) || OnSheet(marker) && (ui.pointer-marker).sqrMagnitude<144;
                 if(over || chartGuard==i)Image(r,Texture2D.whiteTexture,A(Gold,over?.14f:.09f));
-                if(i==0)ui.Icon(new(r.x+19,r.center.y),20,Insignia.Key,Gold);
+                if(i==0 && game.Victory(Hunt.LegacyBit(province-1)))
+                    ui.Type(r.x+2,r.y+3,34,"✓",15,Glow,MiddleCenter);
+                else if(i==0)ui.Icon(new(r.x+19,r.center.y),20,Insignia.Key,Gold);
                 else Diamond(new(r.x+19,r.center.y),6,Muted);
                 ui.Type(r.x+40,r.y+3,r.width-53,site.name,15,i==0?Gold:Paper);
                 if(TrackedSite(i))Diamond(new(r.xMax-8,r.center.y),7,Gold);
@@ -406,20 +415,30 @@ public sealed partial class Courtyard
             ui.Type(r.x+2,r.y+3,40,done?"✓":lens?"◇":level.ToString(),15,tint,MiddleCenter);
             ui.Type(r.x+43,r.y+3,r.width-56,lens?"The Last Lens":GoalName(i),15,done?Muted:Paper);
         }
-        if(province==1 || province==2)
+        if(province>0)
         {
-            ui.Type(664,390,218,"Legacy dungeon",17,Gold,MiddleLeft,true);
-            ui.Say(new(664,421,213,82),province==1?
-                "The Hanging Abbey rises above Riven Gorge. The footbridge cuts across the ravine.":
-                "The Sunken Crown lies beyond the canal. Walk the deck or follow the canyon below.",15,Muted,UpperLeft,false,true);
+            int legacy=province-1;
+            bool won=game.Victory(Hunt.LegacyBit(legacy));
+            var boss=props.hunt.Legacies[legacy];
+            string name=won?boss.Title+"  ✓":boss.Title+"  ·  Lv "+boss.Level;
+            int y=province==3?455:390;
+            ui.Type(657,y,238,name,16,won?Glow:Gold,MiddleLeft,true);
+            string clue=province switch{
+                1=>"Cross Riven Gorge. The abbey has a passage beneath the nave and a sky bridge above the choir.",
+                2=>"Seek the Sunken Crown across the canal. Cross the deck or follow the canyon below.",
+                _=>"Follow the last light to Dawnwatch."
+            };
+            ui.Say(new(657,y+29,230,522-y-29),clue,15,Muted,UpperLeft,false,true);
         }
         Box(653,529,503,1,A(Copper,.39f));
         if(chartGuard>=0 && province!=0)
         {
             var site=excursions[province][chartGuard];
             ui.Type(652,543,509,site.name,21,Gold,MiddleCenter,true);
+            int collected=treasures.Tally(game,province,chartGuard,out int total);
+            string finds=total>0?$"    ·    Relics  {collected} / {total}":"";
             ui.Type(649,582,515,Marches.Region(site.point.x,site.point.y)+"    ·    "+
-                RoundToInt((site.point-new Vector2(Player.x,Player.z)).magnitude)+" m away",16,Paper,MiddleCenter);
+                RoundToInt((site.point-new Vector2(Player.x,Player.z)).magnitude)+" m away"+finds,16,Paper,MiddleCenter);
             ui.Button(travelButton,TrackedSite(chartGuard)?"Remove compass pin":"Track on compass",TrackedSite(chartGuard));
         }
         else if(chartGuard>=0)

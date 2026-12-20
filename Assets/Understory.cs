@@ -113,12 +113,14 @@ internal sealed partial class Marches
             float h=Range(.38f,.93f);
             Bush(page,p,h,h*.61f,4);
         }
-        internal void Finish(Material plants,Material glass,Transform root)
+        internal void Finish(Material plants,Material glass,Transform root,Breakables props)
         {
             if(sprays.v.Count==0)return;
             var go=sprays.Build("Ground cover",plants,16);
             go.transform.SetParent(root,false);
-            go.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
+            var mesh=go.GetComponent<MeshFilter>().sharedMesh;
+            props.Underbrush(mesh,sprays.v,Vector3.zero,sprays.uv);
+            mesh.UploadMeshData(true);
             fireflies.Attach(glass,go.transform,14);
         }
     }
@@ -144,7 +146,7 @@ internal sealed partial class Marches
                 else if(x>124 && z<-234)population.Pasture(x,z);
                 else if(x<-119 && z<-262 && z>-416)population.Desert(x,z);
             }
-            population.Finish(plants,glass,root);
+            population.Finish(plants,glass,root,props);
         }
         state=saved;
     }

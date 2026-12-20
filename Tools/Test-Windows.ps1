@@ -5,9 +5,9 @@ param(
     [ValidateSet('journeyCheck','controlCheck','roadCheck','ascendCheck','bellCheck','artsCheck','yardCheck','meditationCheck',
         'reactionCheck','endCheck','wizardCheck','motionCheck','portraitCheck','headCheck','lotusCheck','stockHead',
         'patrolCheck','realmCheck','combatCheck','beastCheck','flightCheck','nightCheck',
-        'westCheck','eastCheck','southCheck','earthCheck','crownCheck','atlasCheck',
-        'physicsCheck','ruinCheck','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
-        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','interfaceCheck','windowRoad','windowDuel')]
+        'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','abbeyCheck','postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck',
+        'physicsCheck','ruinCheck','breakAudit','resetCheck','grimoireCheck','spellCheck','artCheck','veilTest',
+        'tourCheck','ridgeCheck','signalCheck','packBench','veilBench','regionBench','interfaceCheck','windowRoad','windowDuel')]
     [string[]]$Checks = @('journeyCheck','controlCheck','roadCheck'),
     [switch]$Build,
     [switch]$All,
@@ -32,10 +32,12 @@ if ($All) {
     $Checks = @('journeyCheck','controlCheck','yardCheck','meditationCheck','ascendCheck','patrolCheck','wizardCheck','motionCheck',
         'portraitCheck','headCheck','lotusCheck','stockHead','artCheck','realmCheck','nightCheck','combatCheck','flightCheck',
         'beastCheck','physicsCheck','ruinCheck','resetCheck','spellCheck','grimoireCheck','artsCheck','reactionCheck',
+        'westCheck','eastCheck','southCheck','earthCheck','coverCheck','crownCheck','atlasCheck','abbeyCheck',
+        'postCheck','hearthCheck','dawnCheck','legacyCheck','treasureCheck','breakAudit',
         'bellCheck','signalCheck','veilTest','roadCheck','endCheck','ridgeCheck','tourCheck')
 }
 if ($Mastery -and $Checks -notcontains 'tourCheck') { $Checks += 'tourCheck' }
-if ($Timings) { $Checks += @('realmCheck','packBench','veilBench') }
+if ($Timings) { $Checks += @('realmCheck','packBench','veilBench','regionBench') }
 if ($ShowInterface) { $Checks += @('interfaceCheck','windowRoad','windowDuel') }
 
 $results = foreach ($name in ($Checks | Select-Object -Unique)) {

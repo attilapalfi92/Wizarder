@@ -15,7 +15,9 @@ internal sealed partial class ReviewObjects
     static partial void WestAnnex(Annex a);
     static partial void EastAnnex(Annex a);
     static partial void DungeonAnnex(Annex a);
+    static partial void DawnAnnex(Annex a);
     static partial void SunkenAnnex(Annex a);
+    static partial void HearthAnnex(Annex a);
     static partial void SouthAnnex(Annex a);
     static partial void LakeAnnex(Annex a);
     // Assemble a scaled study of a complete site using its original modules,
@@ -101,6 +103,7 @@ internal sealed partial class ReviewObjects
                 {
                     var s=chosen[i];
                     map[s]=props.buildings.Register(go,s.capacity,material:s.material);
+                    map[s].kgPerMetre=s.kgPerMetre;
                     var glow=s.obj.transform.Find("Lamplight");
                     if(glow)CopyLights(glow,t,fit*scale);
                 }
@@ -183,10 +186,13 @@ internal sealed partial class ReviewObjects
         internal readonly Material finish;
         internal readonly int strength;
         internal readonly Part part;
+        internal readonly Section section;
+        internal SpellLoad.Material? Surface=>section?.material??part?.material;
         internal Model(GameObject obj,Mesh mesh,Material finish,int strength=0,Part part=null)
         {
-            original=obj;this.mesh=mesh;this.finish=finish;this.strength=strength;this.part=part;
+            original=obj;this.mesh=mesh;this.finish=finish;this.strength=strength;this.part=part;section=null;
         }
+        internal Model(Section s):this(s.obj,s.original,s.capacity){section=s;}
         internal Model(GameObject obj,Mesh mesh,int strength=0,Part part=null):
             this(obj,mesh,obj.GetComponent<MeshRenderer>().sharedMaterial,strength,part){}
     }
@@ -206,8 +212,8 @@ internal sealed partial class ReviewObjects
         foreach(var s in props.buildings.Originals)
         {
             string key=s.obj.name;
-            if(key=="Sighting rings"){rings.Add(new(s.obj,s.original,s.capacity));continue;}
-            if(key=="Meridian"){meridians.Add(new(s.obj,s.original,s.capacity));continue;}
+            if(key=="Sighting rings"){rings.Add(new(s));continue;}
+            if(key=="Meridian"){meridians.Add(new(s));continue;}
             // The two signal houses use different stone, shaft height and roof.
             if(s.obj.transform.position.x<0 &&
                key is "Signal foundation" or "Signal arcade" or "Sounding chamber" or "Resonator")
@@ -217,7 +223,7 @@ internal sealed partial class ReviewObjects
                 // Prefer the compact watchtower over the tall skyline silhouettes.
                 if(key!="Watchtower" || Abs(s.original.bounds.size.y-12)>=Abs(old.mesh.bounds.size.y-12))continue;
             }
-            models[key]=new(s.obj,s.original,s.capacity);
+            models[key]=new(s);
         }
         // Environmental batches and pickups have no destruction record.
         // Read just the matching mesh renderers, including collected relics.
@@ -227,7 +233,7 @@ internal sealed partial class ReviewObjects
         var wanted=new HashSet<string>{
             floats,order,tally,cup,shipping,"Vigil stone","West reliquary","Votive basin",
             "Choir grille","The last ember","Choir screens","Scald bell","Resonant bronze",
-            "Clapper","Western Graves brazier","Western Graves dial",
+            "Clapper",
             "The eclipsed star","Marigold","Shale","Ground cover","Bentgrass","Bedrock"
         };
         foreach(var f in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include))
@@ -304,13 +310,18 @@ internal sealed partial class ReviewObjects
         Section Place(string id,float x,float z,float size=1,float yaw=0,float y=0,Section below=null,bool centre=false)
         {
             var go=Copy(id,x,z,size,yaw,y,centre);
-            return props.buildings.Register(go,Max(1,models[id].strength),below);
+            var model=models[id];
+            var surface=id=="Scree"?SpellLoad.Material.Rock:model.Surface;
+            var piece=props.buildings.Register(go,Max(1,model.strength),below,surface);
+            if(model.section!=null)piece.kgPerMetre=model.section.kgPerMetre;
+            return piece;
         }
-        Part Display(string id,float x,float z,float scale=1,float yaw=0,float y=0,Part below=null,bool centre=false)
+        Part Display(string id,float x,float z,float scale=1,float yaw=0,float y=0,Part below=null,bool centre=false,
+            SpellLoad.Material? surface=null)
         {
             var go=Copy(id,x,z,scale,yaw,y,centre);
             var original=models[id].part;
-            var prop=props.Add(go,below,ashSize:original?.ashSize??0,exhibit:true);
+            var prop=props.Add(go,below,ashSize:original?.ashSize??0,exhibit:true,material:surface??models[id].Surface);
             if(original!=null && original.leaves)
                 prop.leaves=Object.Instantiate(original.leaves,go.transform,false);
             return prop;
@@ -384,7 +395,7 @@ internal sealed partial class ReviewObjects
                 _=>new Color(.122f,.083f,.051f)
             };
             var pot=Support(Masonry.YardPlanter(soil),"Planting bed",x,12.65f);
-            Display(label,x,12.65f,y:.249f,below:pot);
+            Display(label,x,12.65f,y:.249f,below:pot,surface:SpellLoad.Material.Leaves);
         }
         Bed("Bentgrass",-5.2f,.56f);
         Bed("Wood ferns",-11.5f,.83f,0,1,2);
@@ -403,14 +414,8 @@ internal sealed partial class ReviewObjects
         Tree("Silver fir",-27,.96f);
         Tree("Fen cypress",-36.4f,.96f);
 
-        void Hearth(string title,float x,float size)
-        {
-            Start(title,x,17.9f);
-            var ring=Place("Western Graves brazier",x,17.9f,size);
-            Place("Western Graves dial",x,17.9f,size,0,1.32f*size,ring);
-        }
-        Hearth("Hearth",4.7f,1);
-        Hearth("The Last Lens",13.45f,2.18f);
+        annex.Group("The Last Lens",13.45f,17.9f,Hearthfires.Lens,0,1,6,
+            Hearthfires.LensPlinth,Hearthfires.LensRim);
         Start("Wayside bell",9,17.9f);
         var bell=Place("Scald bell",9,17.9f);
         Place("Resonant bronze",9,17.9f,y:2.26f,below:bell);
@@ -548,9 +553,12 @@ internal sealed partial class ReviewObjects
         WestAnnex(annex);
         EastAnnex(annex);
         DungeonAnnex(annex);
+        DawnAnnex(annex);
         SunkenAnnex(annex);
+        HearthAnnex(annex);
         SouthAnnex(annex);
         LakeAnnex(annex);
+        DisplayTreasures(props,parent);
     }
 
     // One full panel from a two-sided screen, excluding any foundation

@@ -159,6 +159,8 @@ internal sealed class Elements
                 hit=graze;found=true;
             }
         }
+        props.CutGrowth(s.at,s.at+s.dir*(found?hit.distance:step),Max(.2f,span),
+            new(Grimoire.Rime,SpellDamage.Rime,s.power));
         if(found)
         {
             s.distance+=hit.distance;

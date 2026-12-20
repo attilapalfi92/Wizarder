@@ -60,21 +60,25 @@ internal sealed partial class Hunt
             // the drake enough clear space to bank at the far corner.
             (int x,int row)=kind switch
             {
-                Hart=>(-36,0),Weaver=>(-24,0),Husk=>(kit?24:-12,0),
-                Pilgrim=>(kit?12:0,0),Tusk=>(36,0),
-                Mourner=>(-36,1),Scourge=>(-24,1),Mire when !kit=>(-12,1),
-                Forester when !kit=>(0,1),Jackal when !kit=>(12,1),
-                Ram when !kit=>(24,1),Colossus when !kit=>(36,1),
-                Maw=>(-35,2),Mire=>(-21,2),Forester=>(-7,2),Jackal=>(7,2),
-                Colossus=>(21,2),Warden=>(35,2),
-                Drake=>(-33,3),Augur=>(-15,3),Species.Witness=>(0,3),
-                Ram=>(level>=32?32:16,3),
+                Hart=>(kit?-25:-35,0),Weaver=>(-15,0),Husk=>(kit?25:-5,0),
+                Pilgrim=>(kit?15:5,0),Tusk=>(35,0),
+                Mourner when kit=>(5,3),Mourner=>(-35,1),Scourge=>(kit?-15:-25,1),
+                Mire when !kit=>(-5,1),Forester when !kit=>(5,1),Jackal when !kit=>(15,1),
+                Ram when !kit=>(25,1),Colossus when !kit=>(35,1),
+                Maw=>(-35,2),Mire=>(-25,2),Forester=>(source.Legacy==0?-5:-15,2),
+                Jackal=>(source.outfit==0?5:15,2),Colossus=>(25,2),Warden=>(35,2),
+                Drake=>(-35,3),Augur=>(source.Legacy==1?-15:-25,3),Species.Witness=>(-5,3),
+                Ram=>(source.Legacy==2?35:level>=32?25:15,3),
                 _=>throw new System.InvalidOperationException("Missing yard station for "+kind)
             };
             var m=Spawn(kind,x,3489-row*11);
             m.Title=title;
             m.BaseLevel=m.Level=level;
-            m.Elite=System.Array.IndexOf(champions,source)>=0;
+            m.Legacy=source.Legacy;
+            m.outfit=source.outfit;
+            // The shared Sexton and Witness shed their campaign role when
+            // SetCampaign(false) hands the court back to the developer.
+            m.Elite=source.Legacy>=0 || System.Array.IndexOf(champions,source)>=0;
             m.data=source.data;
             m.root.localScale=Vector3.one*m.data.Size;
             if(!kit)return;
@@ -105,7 +109,7 @@ internal sealed partial class Hunt
         var stations=new HashSet<Vector3>();
         var hitboxes=new HashSet<Collider>();
         bool ok=Witness.Host==review[(int)Species.Witness] && Kills==0 &&
-            Variants.Count==8 && champions.Length==10;
+            Variants.Count==8+LegacyCount+PatrolNames.Length && champions.Length==10;
         for(int i=0;i<Count;i++)
         {
             var m=review[i];
@@ -132,7 +136,7 @@ internal sealed partial class Hunt
             if(!valid)Debug.Log($"Review mismatch at {i} / {m.Title} / {m.home}");
             ok&=valid;
         }
-        ok&=elites==champions.Length && extraTargets==2 && hitboxes.Count==Count+extraTargets;
+        ok&=elites==champions.Length+LegacyCount && extraTargets==3 && hitboxes.Count==Count+extraTargets;
         Debug.Log($"Review roster {ok} / {titles.Count} names / {stations.Count} stations / {elites} guardians / {kits} variants / {hitboxes.Count} hitboxes");
         return ok;
     }

@@ -97,6 +97,8 @@ internal sealed class Journey
     // two records of guardian kills separate. Zero means the starting court
     // for a save that has not visited the other version of the world.
     public int ascendedVictories,otherHearth;
+    // Optional sealed chambers can be claimed once on each difficulty.
+    public int finds,highFinds;
     public bool ascended,crowned;
     public int[] relics=Array.Empty<int>();
     public bool restored,finished,boundCycle,followView,dimLightning;
@@ -293,8 +295,10 @@ internal sealed class Journey
             slots==null || slots.Length!=10 || (loop>>10)!=0 || camp< -1 || camp>=Marches.Hearths.Length ||
             !Lit(camp) || relics==null || relics.Length>64 ||
             eastSignal<0 || westSignal<0 || eastSignal>Paths.Length || westSignal>Paths.Length ||
-            (ascended || crowned || ascendedVictories!=0) && !finished ||
-            slain<0 || ((ascendedVictories|victories)>>Hearthfires.Summit)!=0 || (kindled>>Hearthfires.LensStop)!=0 ||
+            (ascended || crowned || ascendedVictories!=0 || highFinds!=0) && !finished ||
+            ((finds|highFinds)&~HiddenTreasures.Mask)!=0 ||
+            slain<0 || ((ascendedVictories|victories)>>(Hearthfires.Summit+Hunt.LegacyCount))!=0 ||
+            (kindled>>Hearthfires.LensStop)!=0 ||
             finished && (victories&(1<<(Hearthfires.Summit-1)))==0 ||
             crowned && (ascendedVictories&(1<<(Hearthfires.Summit-1)))==0 ||
             (reactions>>Reactions.Pairs.Length)!=0 || (chimes&~reactions)!=0 ||

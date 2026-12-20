@@ -264,6 +264,8 @@ public sealed partial class Courtyard
             Prompt(h-176,"Returning to "+Hearthfires.Name(game.camp),Paper);
             Box(x-111,h-146,222*Clamp01(returnHeld/1.2f),2.5f,Gold);
         }
+        else if(!game.practice && treasures?.Near is { } find)
+            Prompt(h-172,"E    Take "+find.name+"     ·     "+find.Reward(game)+" XP",Gold);
         else if(journal.Prompt!=null)Prompt(h-172,"E    Collect     /     "+journal.Prompt,Gold);
         else if(!game.practice && hearths.Near>=0)
         {

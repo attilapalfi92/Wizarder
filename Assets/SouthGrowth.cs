@@ -41,6 +41,9 @@ internal static partial class FarSouth
             if(Abs(x-p.x)>76+r || Abs(z-p.y)>76+r)continue;
             if(Nearby(x,z,p,(turf?widths[i]-3:i==1?24:18)+r) ||
                 NearLine(new(x,z),p,Approaches[i],(turf?1.84f:4.67f)+r))return true;
+            // Preserve a view beneath the crossed tusks from the next
+            // bend, even when a stand of mature firs fills the valley.
+            if(!turf && i==4 && NearLine(new(x,z),p,p+(Approaches[i]-p)*2.06f,5+r))return true;
         }
         return false;
     }

@@ -7,7 +7,7 @@ internal static partial class SunkenCrown
 {
     sealed partial class Palace
     {
-        partial void Enclosure()
+        internal void Walls()
         {
             Entry();
             foreach(int s in Sides)
@@ -35,7 +35,7 @@ internal static partial class SunkenCrown
                 Portal(P(39*s,0,137),5,9,90*s);
             }
             Portal(P(0,0,36),3.2f,9,name:Gate);
-            Portal(P(0,0,122),3.2f,7,name:Throne);
+            sluice=Portal(P(0,0,122),3.2f,7,name:Throne);
         }
 
         // A wall has independently breachable bays. The bases, recessed
@@ -138,7 +138,7 @@ internal static partial class SunkenCrown
 
         // An arch and its relief are independently destructible. The relief
         // fills only the straight-sided opening. A breach leaves the arch up.
-        void Portal(Vector3 where,float r,float h,float turn=0,string name=null,Section floor=null)
+        Section Portal(Vector3 where,float r,float h,float turn=0,string name=null,Section floor=null)
         {
             var m=new Masonry();
             float sill=Min(h-2.36f,5.13f);
@@ -149,11 +149,11 @@ internal static partial class SunkenCrown
             }
             Bow(m,U*sill,r,h-sill-.93f,.793f,2.337f,true);
             m.Block(U*(h-.262f),new(2*r+2.724f,.52f,2.625f),Lime);
-            Place(m,name==null?"Caravan arch":"Keeper's arch",where,7,turn,floor);
-            if(name==null)return;
+            var arch=Place(m,name==null?"Caravan arch":"Keeper's arch",where,7,turn,floor);
+            if(name==null)return arch;
             var panel=new Masonry();
             bool secret=name!=Gate && name!=Throne;
-            var enamel=name==Throne || name==SecretDoors[1]?Amber:Aqua;
+            var enamel=name==Throne?RedGlass:name==SecretDoors[1]?Amber:Aqua;
             panel.Block(U*sill*.5f,new(2*r,sill,.613f),secret?Silt:Blue);
             panel.Block(U*(sill+.247f),new(2*r,.684f,.704f),Bronze);
             panel.Block(U*(sill+.463f),new(2*r-.13f,.241f,.872f),Gold);
@@ -174,7 +174,7 @@ internal static partial class SunkenCrown
                     panel.Rib(at+edge-U*1.368f,at+edge+U*1.59f,.073f,.022f,enamel,5);
                 }
             }
-            Place(panel,name,where,secret?2:3,turn,floor,secret?Fabric.Stone:Fabric.Iron);
+            return Place(panel,name,where,secret?2:3,turn,floor,secret?Fabric.Stone:Fabric.Iron);
         }
     }
 }

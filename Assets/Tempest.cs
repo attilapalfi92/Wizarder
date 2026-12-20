@@ -89,6 +89,9 @@ internal sealed class Tempest
         {
             hit=cover;found=true;
         }
+        props.CutGrowth(s.at,s.at+s.dir*(found?hit.distance:step),water?.22f:.32f,
+            water?new(Grimoire.Jet,SpellDamage.Halo*SpellDamage.JetScale,s.power):
+                new(Grimoire.Shear,SpellDamage.Shear,s.power));
         if(!found)
         {
             s.at=s.start+s.dir*d;s.distance=d;
@@ -144,7 +147,10 @@ internal sealed class Tempest
         float left=68;
         for(int j=0;j<4 && left>.04f;j++)
         {
-            if(!Physics.Raycast(s.at,s.dir,out var hit,left,World,Ignore))
+            bool contact=Physics.Raycast(s.at,s.dir,out var hit,left,World,Ignore);
+            props.CutGrowth(s.at,s.at+s.dir*(contact?hit.distance:left),.135f,
+                new(Grimoire.Echo,SpellDamage.Echo+j*SpellDamage.Bounce,s.power));
+            if(!contact)
             {
                 s.at+=s.dir*left;s.marks[s.count++]=s.at;
                 break;

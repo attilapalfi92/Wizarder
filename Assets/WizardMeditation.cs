@@ -13,6 +13,9 @@ internal sealed partial class Wizard
     {
         if(!lotusActive)return;
         lotusActive=false;
+        // The camera may be disabled after the rig during scene teardown.
+        // There is no standing pose to restore when its bones are gone.
+        if(!root || !focus || !restGlove || !restCoat)return;
         focus.localPosition=Vector3.down*Palm;
         restGlove.SetBlendShapeWeight(0,0);
         restCoat.SetBlendShapeWeight(0,0);

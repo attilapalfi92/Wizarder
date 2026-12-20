@@ -15,9 +15,10 @@ internal sealed partial class Marches
         new Vector2[]{new(188,-389),new(217,-378),new(236,-393),new(250,-404),new(275,-387),new(299,-369),new(336,-376)},
         new Vector2[]{new(244,-515),new(265,-541),new(296,-548),new(336,-526)},
         new Vector2[]{new(-12,-610),new(-61,-601),new(-109,-637),new(-156,-680)},
-        new Vector2[]{new(4,-562),new(47,-573),new(114,-614),new(126,-651),new(164,-680)}
+        new Vector2[]{new(4,-562),new(47,-573),new(114,-614),new(126,-651),new(164,-680)},
+        new Vector2[]{new(-12,-667),new(-12,-680)}
     };
-    static readonly float[] PassHeights={4,14,38,5,16,42,72,80};
+    static readonly float[] PassHeights={4,14,38,5,16,42,72,80,74};
 
     static void OpenPasses(float[] heights,float[] distances)
     {
@@ -32,21 +33,26 @@ internal sealed partial class Marches
             float walked=0;
             for(int j=1;j<way.Length;j++)
             {
+                int shoulder=i<6?19:34;
                 var a=way[j-1];var b=way[j];var d=b-a;
                 float segment=d.magnitude;
                 float inv=1/d.sqrMagnitude;
-                for(int z=Max((int)CoreSouth,(int)Min(a.y,b.y)-19);z<=Min(North,Max(a.y,b.y)+19);z++)
-                for(int x=Max((int)CoreWest,(int)Min(a.x,b.x)-19);x<=Min(CoreEast,Max(a.x,b.x)+19);x++)
+                for(int z=Max((int)CoreSouth,(int)Min(a.y,b.y)-shoulder);z<=Min(North,Max(a.y,b.y)+shoulder);z++)
+                for(int x=Max((int)CoreWest,(int)Min(a.x,b.x)-shoulder);x<=Min(CoreEast,Max(a.x,b.x)+shoulder);x++)
                 {
                     float t=Clamp01(((x-a.x)*d.x+(z-a.y)*d.y)*inv);
                     float dx=x-a.x-t*d.x,dz=z-a.y-t*d.y;
                     float r=Sqrt(dx*dx+dz*dz);
-                    if(r>19)continue;
+                    if(r>shoulder)continue;
                     int id=Index(x,z);
                     float s=walked+segment*t;
                     distances[id]=Min(distances[id],r);
                     float grade=Lerp(start,PassHeights[i],Blend(i==6?23:0,length,s));
-                    float weight=Blend(19,5,r)*Blend(0,12,s);
+                    // The first bend east of Starfall runs beside the old
+                    // summit approach. Widen the cutting after they diverge
+                    // so its bank cannot create a lip on the lower trail.
+                    float width=i==7?Lerp(19,shoulder,Blend(46,110,s)):shoulder;
+                    float weight=Blend(width,i<6?5:8,r)*Blend(0,i==8?3:12,s);
                     heights[id]=Lerp(heights[id],grade+.11f*(PerlinNoise(.17f*x,.19f*z)-.5f),weight);
                 }
                 walked+=segment;
@@ -67,9 +73,12 @@ internal sealed partial class Marches
         internal static readonly float[] y=new float[OuterCount*OuterCount],road=new float[OuterCount*OuterCount];
         static Frontier()
         {
-            System.Array.Fill(road,32*32);
+            const int verge=96;
+            System.Array.Fill(road,verge*verge);
             var grade=new float[y.Length];
             var weight=new float[y.Length];
+            var southernRoad=new float[y.Length];
+            System.Array.Fill(southernRoad,verge*verge);
             // Rasterise roads only within their verge. At a bend, blend
             // the grades of the two shoulders, retaining the centre line.
             void Paint(Vector2 p,Vector2 q,float h,float k,bool raised)
@@ -77,21 +86,35 @@ internal sealed partial class Marches
                 var d=q-p;
                 if(d.sqrMagnitude<.01f)return;
                 float inv=1/d.sqrMagnitude;
-                int u=Max((int)West,FloorToInt(Min(p.x,q.x)-32)&~1);
-                int v=Max((int)South,FloorToInt(Min(p.y,q.y)-32)&~1);
-                int right=Min((int)East,CeilToInt(Max(p.x,q.x)+32));
-                int end=Min((int)North,CeilToInt(Max(p.y,q.y)+32));
+                float length=d.magnitude,apron=Min(14,length*.32f);
+                int radius=raised?verge:32;
+                int u=Max((int)West,FloorToInt(Min(p.x,q.x)-radius)&~1);
+                int v=Max((int)South,FloorToInt(Min(p.y,q.y)-radius)&~1);
+                int right=Min((int)East,CeilToInt(Max(p.x,q.x)+radius));
+                int end=Min((int)North,CeilToInt(Max(p.y,q.y)+radius));
                 for(int z=v;z<=end;z+=Pitch)
                 for(int x=u;x<=right;x+=Pitch)
                 {
                     float t=Clamp01(((x-p.x)*d.x+(z-p.y)*d.y)*inv);
                     float dx=x-p.x-d.x*t,dz=z-p.y-d.y*t;
                     float dist=dx*dx+dz*dz;
-                    if(dist>1024)continue;
+                    if(dist>radius*radius)continue;
                     int id=FarIndex(x,z);
                     road[id]=Min(road[id],dist);
                     if(!raised)continue;
-                    float w=1/(1+dist);w*=w;
+                    southernRoad[id]=Min(southernRoad[id],dist);
+                    // A short flat apron at a fork gives both approaches
+                    // a common tangent. Share a little of the crossfall
+                    // across the width of a roll, including at acute forks.
+                    float endDistance=Min(t,1-t)*length;
+                    if(endDistance<apron)
+                    {
+                        float s=endDistance/apron;
+                        float offset=apron*s*s*(2-s)/length;
+                        t=t>.5f?1-offset:offset;
+                    }
+                    float w=1/(9+dist);w*=w;
+                    if(dist>62*62)w*=Blend(verge*verge,62*62,dist);
                     grade[id]+=Lerp(h,k,t)*w;
                     weight[id]+=w;
                 }
@@ -114,7 +137,7 @@ internal sealed partial class Marches
                     int source=Index(x,z);
                     y[id]=Relief.y[source];road[id]=Relief.road[source];continue;
                 }
-                float lane=road[id]=Sqrt(road[id]);
+                float lane=road[id]=Min(Sqrt(road[id]),32);
                 float h;
                 if(z>=CoreSouth && Abs(x)>CoreEast)
                     h=x<0?Westreach.Elevation(x,z,lane):Eastreach.Elevation(x,z,lane);
@@ -129,8 +152,7 @@ internal sealed partial class Marches
                     }
                     if(weight[id]>0)
                     {
-                        float mask=Blend(31,6,lane)*Min(1,weight[id]*140000);
-                        h=Lerp(h,grade[id]/weight[id]+.15f*(PerlinNoise(.092f*x,.098f*z)-.5f),mask);
+                        h=FarSouth.RoadBed(x,z,h,grade[id]/weight[id],Sqrt(southernRoad[id]));
                     }
                 }
                 // The original shoulders gradually give way to the next
@@ -140,9 +162,14 @@ internal sealed partial class Marches
                 if(distance<31)
                 {
                     float old=Read(Relief.y,x,z);
-                    float t=Blend(0,Lerp(29,9,Blend(12,3,lane)),distance);
+                    // A diagonal exit would otherwise extend the old lip
+                    // directly south over the shoulder of the new lane.
+                    float t=Blend(0,Lerp(29,5,Blend(16,6,lane)),distance);
                     h=Lerp(old,h,t);
                 }
+                if(z<=-762)h=FarSouth.Ledges(x,z,h,lane);
+                if(z< -1850 && Abs(x-14)<65)h=Dawnwatch.Shelf(x,z,h);
+                if(x< -690 && z< -1153)h=HangingAbbey.Bed(x,z,h);
                 y[id]=h;
             }
             foreach(var p in FarSouth.Fires)

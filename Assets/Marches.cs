@@ -4,6 +4,7 @@ using static UnityEngine.Mathf;
 using static UnityEngine.Random;
 
 // South is negative Z. The terrain and every rooted prop use the same height field.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed partial class Marches
 {
     readonly Material ground, grass, crown, stone, woodFinish;
@@ -31,6 +32,7 @@ internal sealed partial class Marches
 
     internal Marches(Material stone,Breakables props,System.Func<string,Vector3,float,float,GameObject> place)
     {
+        BeginLandscape();
         this.stone=stone; this.props=props; this.place=place;
         var saved=state;
         InitState(7821);
@@ -153,15 +155,18 @@ internal sealed partial class Marches
         Understory(glass);
         var west=new GameObject("Westreach").transform;
         foreach(var part in Westreach.Populate(props,west))yield return part;
+        var abbey=new GameObject("The Hanging Abbey").transform;
+        foreach(var part in HangingAbbey.Populate(props,abbey))yield return part;
         var east=new GameObject("Eastreach").transform;
         foreach(var part in Eastreach.Populate(props,east))yield return part;
         var crownCourt=new GameObject("The Sunken Crown").transform;
         foreach(var part in SunkenCrown.Populate(props,crownCourt))yield return part;
         var mountains=new GameObject("The high south").transform;
         foreach(var part in FarSouth.Growth(props,mountains))yield return part;
+        foreach(var part in FarSouth.Spires(props,mountains))yield return part;
         foreach(var part in Glassmere.Populate(props,mountains))yield return part;
-        groups.Clear();
-        foreach(var root in new[]{west,east,crownCourt,mountains})IndexScenery(root);
+        foreach(var part in Dawnwatch.Populate(props,mountains))yield return part;
+        foreach(var root in new[]{west,east,crownCourt,mountains,abbey})IndexScenery(root);
         ShowScenery(Vector2.zero);
         Weather();
     }

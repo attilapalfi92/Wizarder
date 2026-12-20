@@ -104,7 +104,18 @@ internal sealed partial class Breakables
             if(original && !trunk)
             {
                 (trunk,canopy)=MeshCut.PartitionTree(mesh,CrownHeight);
-                treeSlices=new MeshCut.TreeSlices(trunk,mesh);
+                treeSlices=new MeshCut.TreeSlices(trunk,mesh,CrownHeight);
+            }
+            if(original)
+            {
+                // A separate child avoids cooking the full portrait mesh.
+                // Keep combatants free to walk under low twigs on slopes.
+                var forks=new GameObject("High boughs"){layer=go.layer};
+                forks.transform.SetParent(go.transform,false);
+                var crown=forks.AddComponent<MeshCollider>();
+                crown.sharedMesh=treeSlices.crown;
+                crown.excludeLayers=(1<<2)|(1<<12);
+                part.crown=crown;
             }
             if(original && go.layer==8)
             {
@@ -208,7 +219,6 @@ internal sealed partial class Breakables
     internal void ClearDebris()
     {
         ResetImpacts();
-        hunt.Reset();
         buildings.ClearDebris();
         foreach(var p in parts) if(!p.original) Delete(p);
         parts.Clear();
@@ -216,6 +226,10 @@ internal sealed partial class Breakables
     internal void Restore()
     {
         buildings.Restore();
+        // Survey patrol floors after the original decks are back. Clearing
+        // rubble is a separate frame and still has gaps in the galleries.
+        Physics.SyncTransforms();
+        hunt.Reset();
         foreach(var p in originals)
         {
             p.wear=0;

@@ -4,7 +4,6 @@ Shader "Wizarder/Outcrop"
  {
     _Sandstone ("Sandstone",2D)="white"{}
     _Lichen ("Lichen",2D)="white"{}
-    _Scree ("Loose gravel",Float)=0
     [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
     [HideInInspector] _WearBurn ("Burn",Float)=0
  }
@@ -24,7 +23,6 @@ Shader "Wizarder/Outcrop"
    #include "Marches.hlsl"
    Texture2D _Rock_diff,_Rock_nor_gl,_Sandstone,_Lichen;
    CBUFFER_START(UnityPerMaterial)
-   float _Scree;
    float4 _WearMark;
    float _WearBurn;
    CBUFFER_END
@@ -41,7 +39,6 @@ Shader "Wizarder/Outcrop"
    float4 frag(V i):SV_Target
    {
        float3 p=i.p,eye=_WorldSpaceCameraPos;
-       if(_Scree>.5)clip(.66-GroundScar(p));
        float d=distance(eye,p),day=Sunlight(eye);
        float3 n=normalize(i.n);
        float3 facet=normalize(cross(ddy(p),ddx(p)));

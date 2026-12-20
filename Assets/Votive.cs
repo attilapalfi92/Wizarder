@@ -139,7 +139,9 @@ internal sealed class Votive
             s.dir=Vector3.RotateTowards(s.dir,turn,dt*Lerp(.47f,14,SmoothStep(0,1,(t-.09f)/.27f)),0);
             float travel=Min(speed*dt,d.magnitude);
             s.path[s.step++%s.path.Length]=s.at;
-            if(Physics.SphereCast(s.at,.073f,s.dir,out var h,travel))
+            bool contact=Physics.SphereCast(s.at,.073f,s.dir,out var h,travel);
+            props.CutGrowth(s.at,s.at+s.dir*(contact?h.distance:travel),.073f,new(Grimoire.Moths,SpellDamage.Moths,s.power));
+            if(contact)
             {
                 s.at=h.point;s.hit=now;
                 hunt.Hit(h.collider,RoundToInt(SpellDamage.Moths*s.power),s.dir);

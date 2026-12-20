@@ -235,7 +235,7 @@ public sealed partial class Courtyard
         ResetCourt();
         if(gate!=null && lintel!=null)Verify(gate.obj.activeSelf && lintel.obj.activeSelf,"arch restoration");
         hunt.SetCampaign(true,1);
-        var camps=new Hearthfires(transform);
+        var camps=new Hearthfires(transform,props);
         var study=new Journey();
         IEnumerator View(string name,float x,float z,float heading,float angle)
         {

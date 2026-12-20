@@ -117,6 +117,15 @@ internal sealed partial class Hunt
         bool alert=player.z< -11 && distanceSq<=ActiveRange*ActiveRange && !m.retreat &&
             (committed || m.pursuit>0 || distanceSq<radius*radius ||
              m.assist>0 && distanceSq<=SupportRange*SupportRange);
+        if(alert && !committed && m.layered)
+        {
+            // A sentry should not pull an encounter from another storey or
+            // track an approaching player through a closed stone door.
+            float rise=Abs(player.y-m.footing);
+            if(rise>Max(2.7f,.49f*Sqrt(distanceSq)) || m.pursuit<=0 &&
+               Physics.Linecast(m.Center,player+Vector3.up,1<<11,QueryTriggerInteraction.Ignore))
+                alert=false;
+        }
         if(!alert && m.hp<m.MaxHP && (m.retreat || Time.time-m.lastHit>7))
         {
             m.mend+=dt*m.MaxHP*.095f;
@@ -345,6 +354,8 @@ internal sealed partial class Hunt
             if(!m.Elite)seen|=bit;
         }
         PlacePatrols();
+        SummonLegacy();
+        PopulateFrontier();
     }
 
     // A surviving lantern bearer calls once. Its dead neighbours stay

@@ -6,10 +6,11 @@ using static UnityEngine.Random;
 internal sealed partial class Marches
 {
     // Split along a bedding plane, then chip the edges independently. The
-    // large slabs share a collision mesh per tile. Fine gravel is visual only.
+    // large slabs share a collider per tile. Gravel has per-stone hit volumes.
     sealed class RockFace
     {
         readonly Batch rock=new(),grit=new();
+        readonly System.Collections.Generic.List<Breakables.Pebble> pebbles=new();
         readonly System.Collections.Generic.List<Structures.Seam> deposits=new();
         readonly Vector3[] rim=new Vector3[10],course=new Vector3[27];
         float highest;
@@ -113,26 +114,24 @@ internal sealed partial class Marches
             Add(cap+Vector3.up*(height*(1.021f+.044f*Sin(x))),1.11f,1);
             for(int j=0;j<count;j++)Triangle(top-count+j,top,top-count+(j+1)%count);
             highest=Max(highest,height);
-            if(!gravel)deposits.Add(new(mesh.v,start,first,mesh.tris.Count));
+            if(gravel)pebbles.Add(new(at,radius,height,grit.tris.Count));
+            else deposits.Add(new(mesh.v,start,first,mesh.tris.Count));
         }
 
-        internal void Finish(Transform root,Material material,Structures buildings=null)
+        internal void Finish(Transform root,Material material,Breakables world=null)
         {
             if(rock.v.Count>0)
             {
                 var ledge=rock.Build("Bedrock",material,highest>5?15:14);
                 ledge.transform.SetParent(root,false);
                 ledge.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.On;
-                if(buildings!=null)buildings.RegisterBed(ledge,deposits);
+                world?.buildings.RegisterBed(ledge,deposits);
             }
             if(grit.v.Count>0)
             {
                 var chips=grit.Build("Scree",material,9);
                 chips.transform.SetParent(root,false);
-                var mask=new MaterialPropertyBlock();
-                mask.SetFloat("_Scree",1);
-                chips.GetComponent<MeshRenderer>().SetPropertyBlock(mask);
-                chips.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
+                world?.Gravel(chips.GetComponent<MeshFilter>().sharedMesh,pebbles,grit.tris);
             }
         }
     }
@@ -184,7 +183,7 @@ internal sealed partial class Marches
                     bed.Deposit(a,b,w,w*Range(.4f,.94f),yaw+Range(-.74f,.44f),sand,true);
                 }
             }
-            bed.Finish(root,stonework,props.buildings);
+            bed.Finish(root,stonework,props);
         }
         // Exposed shoulders above the deer track and the south face, plus
         // the red sandstone palisade beyond the buried procession.
@@ -215,7 +214,7 @@ internal sealed partial class Marches
                         height*(.32f+.14f*Sin(a)),yaw+.34f*Cos(a),red);
                 }
             }
-            cliff.Finish(root,stonework,props.buildings);
+            cliff.Finish(root,stonework,props);
         }
         state=saved;
     }

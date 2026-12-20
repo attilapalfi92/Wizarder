@@ -209,11 +209,23 @@ float3 LocalSpellLight(float3 p)
     star+=_AbyssTint.rgb*(_AbyssCast.w/(1+bowl*1.4));
     return star+float3(1,.088,.014)*fire+float3(1,.139,.023)*_Ember.w/(1+dot(d,d)*.46)+_Hue.rgb*_Element.w/(1+dot(e,e)*1.5);
 }
+float4 _HearthGlow;
 float3 FireLight(float3 p)
 {
     // The idle view shades a large amount of cutout foliage. Most of
     // the time none of the seven local spell lights is active.
     float3 light=_Thunder*float3(.32,.36,.72);
+    // Amber before kindling, cool afterwards. The signal is independent
+    // of spell lights so casting never extinguishes a nearby flame.
+    [branch] if(_HearthGlow.w!=0 && _WorldSpaceCameraPos.y<800 && _WorldSpaceCameraPos.z<3350)
+    {
+        float3 d=p-_HearthGlow.xyz;
+        float r2=dot(d,d);
+        float rim=saturate(1-r2/64);
+        float falloff=rim*rim*(1-.88*Sunlight(_WorldSpaceCameraPos))/(1+.69*r2);
+        float3 hue=_HearthGlow.w>0?float3(.15,.69,1):float3(1,.345,.093);
+        light+=hue*(2.36*abs(_HearthGlow.w)*falloff);
+    }
     [branch] if(any(float4(_StellarCast.w,_TempestCast.w,_AbyssCast.w,_OrraCast.w)) ||
                 any(float3(_Bonfire.w,_Ember.w,_Element.w)))
         light+=LocalSpellLight(p);

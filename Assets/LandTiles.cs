@@ -76,8 +76,29 @@ internal sealed partial class Marches
         groundTiles.Add(new LandTile(x,z,step,go,low));
     }
     static int[] allFaces;
+    // The core has twice the edge samples of its neighbours. Interpolate
+    // attributes on the long edge at that extra vertex, including after a
+    // crater. Otherwise a row of alternating dark triangles catches light.
+    static void MatchVerge(int x,int z,Vector3[] normals,Color32[] masks=null)
+    {
+        void Midpoints(int start,int stride)
+        {
+            for(int k=1;k<TileSize;k+=2)
+            {
+                int i=start+k*stride;
+                normals[i]=(normals[i-stride]+normals[i+stride])*.5f;
+                if(masks!=null)masks[i]=Color32.Lerp(masks[i-stride],masks[i+stride],.5f);
+            }
+        }
+        if(x==CoreWest)Midpoints(0,Stride);
+        if(x+TileSize==CoreEast)Midpoints(TileSize,Stride);
+        if(z==CoreSouth)Midpoints(0,1);
+    }
     static Vector3 NormalAt(int a,int b,int step)
     {
+        // At every shared support use both sides of the same two-metre
+        // stencil. Boundary heights can change on either side of an impact.
+        if(Max(Abs(a)-CoreEast,CoreSouth-b)==0)step=Pitch;
         return new Vector3(Height(a-step,b)-Height(a+step,b),2*step,
             Height(a,Max((int)South,b-step))-Height(a,Min((int)North,b+step))).normalized;
     }
@@ -107,8 +128,20 @@ internal sealed partial class Marches
                     float s=Frontier.y[b==South?i:i-OuterCount],t=Frontier.y[b==North?i:i+OuterCount];
                     v[k]=new Vector3(a,h,b);
                     n[k]=new Vector3(l-r,4,s-t).normalized;
-                    masks[k]=new Color(Clamp01(Frontier.road[i]/9),PerlinNoise(a*.13f,b*.13f),0,
+                    float verge=Max(Abs(a)-CoreEast,CoreSouth-b);
+                    masks[k]=new Color(Clamp01(Frontier.road[i]/(8+SmoothStep(0,1,verge/16))),PerlinNoise(a*.13f,b*.13f),0,
                         Clamp01(.71f-.22f*(l+r+t+s-4*h)));
+                    if(verge==0)
+                    {
+                        // Same normal and occlusion as the adjoining metre
+                        // grid, including its one-sided boundary stencil.
+                        int j=Index(a,b);
+                        l=Relief.y[a==CoreWest?j:j-1];r=Relief.y[a==CoreEast?j:j+1];
+                        t=Relief.y[b==North?j:j+CoreSamples];s=Relief.y[b==CoreSouth?j:j-CoreSamples];
+                        n[k]=NormalAt(a,b,Pitch);
+                        masks[k]=new Color(Clamp01(Relief.road[j]/8),PerlinNoise(a*.13f,b*.13f),Fen(a,b),
+                            Clamp01(.71f-(l+r+t+s-4*h)*.65f));
+                    }
                     k++;
                 }
                 var mesh=new Mesh{name="Mountain ways",vertices=v,normals=n,colors32=masks,triangles=allFaces};
@@ -129,6 +162,25 @@ internal sealed partial class Marches
     // frame rebuild a tile only once. Save only vertices actually displaced.
     static readonly Dictionary<int,float> originalSoil=new();
     static readonly HashSet<LandTile> excavated=new(),rebuild=new();
+    // The procedural samples survive a scene reload when domain reload is
+    // disabled. Undo the old scene's edits before the first new ground query.
+    // Its Unity objects may already be destroyed, so don't recook them.
+    static void BeginLandscape()
+    {
+        RestoreSoil();
+        rebuild.Clear();
+        excavated.Clear();
+        groundTiles.Clear();
+        groups.Clear();
+        viewpoint=new(-9900,0);
+        allFaces=null;
+    }
+    static void RestoreSoil()
+    {
+        foreach(var record in originalSoil)
+            GroundSample(record.Key%Samples+(int)West,record.Key/Samples+(int)South,record.Value);
+        originalSoil.Clear();
+    }
     static int SoilKey(int x,int z)=>(z-(int)South)*Samples+(x-(int)West);
     static void GroundSample(int x,int z,float h)
     {
@@ -183,9 +235,7 @@ internal sealed partial class Marches
     {
         if(restore)
         {
-            foreach(var record in originalSoil)
-                GroundSample(record.Key%Samples+(int)West,record.Key/Samples+(int)South,record.Value);
-            originalSoil.Clear();
+            RestoreSoil();
             rebuild.UnionWith(excavated);
             excavated.Clear();
         }
@@ -200,6 +250,7 @@ internal sealed partial class Marches
                 newGround[i]=new Vector3(x,Height(x,z),z);
                 newNormals[i++]=NormalAt(x,z,patch.step);
             }
+            if(patch.step==1)MatchVerge(patch.x,patch.z,newNormals);
             void Apply(Mesh mesh)
             {
                 mesh.vertices=newGround;

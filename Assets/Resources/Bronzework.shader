@@ -1,5 +1,10 @@
 Shader "Wizarder/Bronzework"
 {
+ Properties
+ {
+   [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearBurn ("Burn",Float)=0
+ }
  SubShader
  {
   Tags {"RenderPipeline"="UniversalPipeline"}
@@ -16,6 +21,10 @@ Shader "Wizarder/Bronzework"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
    TEXTURE3D(_Eddies);
+   CBUFFER_START(UnityPerMaterial)
+   float4 _WearMark;
+   float _WearBurn;
+   CBUFFER_END
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 local:TEXCOORD2;float4 alloy:COLOR;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
@@ -49,6 +58,7 @@ Shader "Wizarder/Bronzework"
        float oxide=smoothstep(.527,.733,wear*.55+crust*.34+.11*grain+.072);
        float3 base=i.alloy.rgb*(.52+.53*wear+.32*crust+.45*fine);
        base=lerp(base,float3(.025,.093,.073)*(.84+crust),oxide*brass*(1-.88*gilt));
+       base=SpellScoring(base,i.p,_WearMark,_WearBurn);
        float3 bump=cross(ddy(i.p),n)*ddx(crust)+cross(n,ddx(i.p))*ddy(crust);
        n=normalize(n-bump*min(1.e5,.003/max(1.e-8,length(cross(ddx(i.p),ddy(i.p))))));
        float3 r=reflect(-v,n);

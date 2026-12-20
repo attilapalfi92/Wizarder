@@ -38,6 +38,9 @@ public sealed partial class Courtyard
         bool Run(IEnumerator check,int fps=24,bool render=false)
         {
             testing=true;
+            // A failed coroutine otherwise leaves a standalone player
+            // drawing a broken HUD indefinitely. Only test runs opt in.
+            Application.logMessageReceived+=EndFailedTest;
             camera.enabled=render;
             if(fps>0)Application.targetFrameRate=fps;
             StartCoroutine(check);
@@ -78,13 +81,22 @@ public sealed partial class Courtyard
                 case "-eastCheck":return Run(FrontierCheck(1),0);
                 case "-southCheck":return Run(FrontierCheck(2),0);
                 case "-earthCheck":return Run(EarthCheck(),0);
+                case "-coverCheck":return Run(CoverCheck(),60);
+                case "-breakAudit":return Run(BreakAudit(),0);
                 case "-crownCheck":return Run(CrownCheck(),0);
+                case "-abbeyCheck":return Run(AbbeyCheck(),0);
+                case "-postCheck":return Run(PostCheck(),60);
+                case "-hearthCheck":return Run(HearthCheck(),60);
+                case "-dawnCheck":return Run(DawnCheck(),0);
+                case "-legacyCheck":return Run(LegacyCheck(),0);
+                case "-treasureCheck":return Run(TreasureCheck(),60);
                 case "-atlasCheck":
                     Application.runInBackground=true;
                     return Run(AtlasCheck(),60,!Application.isBatchMode);
                 case "-wizardCheck":return Run(WizardCheck(camera));
                 case "-motionCheck":return Run(MotionCheck(camera));
                 case "-packBench":return Run(PackBenchmark(camera),0,true);
+                case "-regionBench":return Run(RegionBench(camera,low),0);
                 case "-veilBench":return Run(Benchmark(camera),0,true);
                 case "-patrolCheck":return Run(PatrolCheck(),45);
                 case "-combatCheck":return Run(CombatCheck());
@@ -107,5 +119,11 @@ public sealed partial class Courtyard
         Debug.LogError("No recognised Wizarder check supplied to the batch player.");
         Application.Quit(2);
         return true;
+    }
+    static void EndFailedTest(string message,string trace,LogType type)
+    {
+        if(type!=LogType.Exception)return;
+        Application.logMessageReceived-=EndFailedTest;
+        Application.Quit(3);
     }
 }

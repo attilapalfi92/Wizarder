@@ -1,7 +1,7 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// On the far side of Starfall two goat tracks descend to an inland lake.
+// On the far side of Starfall three tracks descend to an inland lake.
 // The long route round the foot of the mountains skirts both outer valleys.
 // The shorter spine climbs between them, exposed to the higher level packs.
 internal static partial class FarSouth
@@ -70,40 +70,92 @@ internal static partial class FarSouth
                K(327,-1830,141),K(400,-1792,143) },
         new[]{ K(-389,-1804,151),K(-292,-1839,163),K(-211,-1795,184),K(-111,-1835,199) },
         new[]{ K(-292,-1839,163),K(-357,-1935,184),K(-205,-1961,204),K(-91,-1946,213),K(14,-1910,218) },
-        new[]{ K(327,-1830,141),K(277,-1919,166),K(185,-1970,191),K(119,-1904,209),K(14,-1910,218) }
+        new[]{ K(327,-1830,141),K(277,-1919,166),K(185,-1970,191),K(119,-1904,209),K(14,-1910,218) },
+        // Between the two fins directly behind the Lens. Follow the
+        // descending moraine to meet both valley paths at the lower fork.
+        new[]{ K(-12,-680,74),K(-11,-711,71),K(18,-742,70),K(-21,-776,61),K(-40,-835,57),K(-55,-887,50) }
     };
     // A crystalline divide. Snow in the shaded grooves, jagged rock along
     // exposed crests. The lowest knolls around Glassmere break the surface.
     static readonly Vector4[] Peaks={
-        new(-12,-719,156,129),new(-310,-765,169,126),new(138,-901,86,79),
-        new(-243,-1247,165,105),new(196,-1263,181,119),new(47,-1289,93,123),
-        new(-786,-1569,147,109),new(-930,-1810,196,156),new(-555,-1666,179,158),
+        new(-93,-737,88,96),new(113,-736,124,102),new(-310,-765,169,126),new(138,-901,86,79),
+        new(-173,-1304,152,118),new(186,-1278,163,136),new(78,-1334,101,123),
+        new(-792,-1575,139,109),new(-948,-1870,196,156),new(-504,-1705,185,158),
         new(-368,-1557,127,127),new(-197,-1714,283,143),new(-439,-1936,237,128),
-        new(665,-1444,145,92),new(869,-1650,168,109),new(530,-1617,162,101),
-        new(316,-1720,211,108),new(161,-1814,315,128),new(539,-1983,239,143),
+        new(648,-1409,137,112),new(822,-1677,168,128),new(534,-1631,145,107),
+        new(324,-1704,211,124),new(161,-1814,306,146),new(473,-1991,239,143),
         new(74,-2007,269,91),new(-75,-2020,215,83)
     };
+
+    // Follow a bare track for the first few metres. Above the tree line
+    // a rock buttress might rise sixty metres behind a bend. Blend the
+    // surveyed grade out over its scree slope, with irregular toes and
+    // gullies. At a lake retain the inlet, causeway and surveyed shallows.
+    internal static float RoadBed(float x,float z,float h,float centre,float d)
+    {
+        if(d>=94)return h;
+        float relief=h-centre;
+        float cut=Abs(relief);
+        float grade=centre+.15f*(PerlinNoise(.092f*x,.098f*z)-.5f);
+        if(d<=4.7f)return grade;
+        float fan=PerlinNoise(.021f*x+36,.016f*z+91)-.5f;
+        float reach=Min(94,24+cut*(relief>0?.91f:1.07f)+fan*(9+21*Blend(4,56,cut)));
+        float slope=Blend(4.7f,reach,d);
+        if(slope>=1)return h;
+        // Retain small undulations on the shoulders of a high road.
+        float rock=PerlinNoise(.091f*x+fan,.043f*z-.021f*x)-.5f;
+        float spur=4*slope*(1-slope)*(fan*2.72f+rock)*Blend(5,26,d)*Min(cut*.11f,6.4f);
+        float road=Lerp(grade,h,slope)+spur;
+        if(z< -900 && z> -1220 && Abs(x)<155)
+            road=Lerp(Lerp(grade,h,Blend(6,25,d)),road,Blend(1.09f,1.49f,Lake(x,z)));
+        return road;
+    }
     internal static float Height(float x,float z,float road)
     {
         float warp=PerlinNoise(.0091f*x+714,.0086f*z+18)-.5f;
         float rift=PerlinNoise(.0172f*x+908,.022f*z+10)-.5f;
         float fold=1-Abs(2*PerlinNoise(.033f*x-.012f*z+64,.018f*z)-1);
+        // Broken rock strata trace several differently angled crests.
+        // Offset the headwalls from the centre of their catchments. Faces
+        // on either side of a saddle overlap, leaving a shallower saddle
+        // where snow can collect and sharper ribs high on the horns.
         float ridge=0;
+        float fault=1-Abs(2*PerlinNoise(.011f*x+.023f*z+928,.009f*z+19)-1);
         foreach(var p in Peaks)
         {
-            float dx=x-p.x+warp*37,dz=z-p.y+26*rift;
-            float d2=(dx*dx+dz*dz)/(p.w*p.w);
-            if(d2<1)ridge=Max(ridge,p.z*(1-Sqrt(d2)));
+            float dx=x-p.x+warp*34,dz=z-p.y+21*rift;
+            if(Abs(dx)>p.w*1.53f || Abs(dz)>p.w*1.53f)continue;
+            if(dx*dx+dz*dz>p.w*p.w*2.31f)continue;
+            float tilt=p.x*.118f+.37f*p.w;
+            float co=Cos(tilt),sn=Sin(tilt);
+            float u=(dx*co+sn*dz)/p.w,v=(dz*co-sn*dx)/p.w;
+            // Each massif has an arete, two asymmetric satellite horns
+            // and an inclined hanging glacier. The lobes are deliberately
+            // spaced wider than a coarse terrain triangle on the horizon.
+            float fracture=Sin(p.y*.167f);
+            float line=v-.29f*Abs(u)+.08f*fracture;
+            float left=1-.84f*Abs(u+.14f)-1.07f*Abs(line+.14f*u);
+            float right=.88f+.063f*fracture-.76f*Abs(u-.35f)-1.25f*Abs(line-.16f);
+            float spur=.71f-.81f*Abs(u+.52f)-1.18f*Abs(line-.13f*fracture);
+            float apron=.62f-.47f*Abs(u-.15f)-.68f*Abs(v+.36f);
+            float rise=Max(Max(left,right),Max(spur,apron));
+            if(rise<=0)continue;
+            float extent=Blend(2.3f,1.23f,u*u+v*v);
+            float crest=1-Abs(2*PerlinNoise(36+3.8f*u+2*line+tilt,13+.87f*line)-1);
+            float breakage=2.31f*(fault-.57f)+1.81f*(fold-.51f)+1.39f*(crest-.53f);
+            float flank=p.z*extent*Max(0,.84f*rise+Min(.11f,rise*.24f)*breakage+.14f*warp*rise);
+            float saddle=Max(0,1-Abs(flank-ridge)/17);
+            ridge=Max(flank,ridge)+4.25f*saddle*saddle*Min(1,flank*.11f);
         }
         float floor=Lerp(84,43,Blend(705,960,-z))+31*Blend(1100,1380,-z)+
             109*Blend(1510,1950,-z)+20*Blend(141,804,Abs(x));
         float noise=warp*28+rift*11+Sin(.024f*x+.014f*z)*4;
         float erode=Blend(1.8f,18,road);
-        float h=floor+noise*(.25f+.75f*erode)+ridge*(.68f+.34f*fold+.31f*warp);
+        float h=floor+noise*(.25f+.75f*erode)+ridge;
         float lake=Lake(x,z);
         h=Lerp(h,28.6f+2.6f*fold+rift*1.4f,Blend(1.6f,.76f,lake));
         float detritus=1-Abs(2*PerlinNoise(.128f*x+rift,.128f*z+warp)-1);
-        h+=erode*(.42f+1.27f*Blend(86,171,h))*(detritus-.5f);
+        h+=erode*(.42f+1.27f*Blend(86,171,h)+Min(12,ridge*.137f))*(detritus-.5f);
         return Glassmere.Bed(x,z,h)+Blend(943,1008,Abs(x))*(49+fold*41)+Blend(1965,2024,-z)*(39+fold*52);
     }
     static float Blend(float a,float b,float v)=>SmoothStep(0,1,InverseLerp(a,b,v));

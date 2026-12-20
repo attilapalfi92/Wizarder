@@ -5,12 +5,12 @@ using static CreatureArt;
 // Geometry shared by the telegraph, its moving front and the damage test.
 // A single strike records its pattern, commit point and phase at wind-up.
 // A phase change cannot replace a warning already visible to the player.
-internal struct HuntingArt
+internal partial struct HuntingArt
 {
     internal enum Form
     {
         None, Mortar, Furrow, Breath, Avalanche, Stars, Meridian, Nova, Knell, Fangs,
-        Surge, Iris, Undertide, Crownfall, Snowslide
+        Surge, Iris, Undertide, Crownfall, Snowslide, Refrain, Whirlpool, Arpeggio
     }
     internal const float Commit=.58f;
     internal Form form;
@@ -23,7 +23,7 @@ internal struct HuntingArt
     };
     internal bool Live=>form!=Form.None;
     internal bool Ring=>form is Form.Nova or Form.Avalanche or Form.Knell or Form.Undertide;
-    internal bool Aimed=>form is Form.Mortar or Form.Stars or Form.Crownfall or Form.Iris;
+    internal bool Aimed=>Signature || form is Form.Mortar or Form.Stars or Form.Crownfall or Form.Iris;
     internal float Radius=>form switch {
         Form.Mortar=>harder?2.72f:2.31f,Form.Crownfall=>harder?1.82f:1.52f,
         _=>harder?2.08f:1.79f
@@ -44,6 +44,12 @@ internal struct HuntingArt
 
     internal Form Upcoming(Hunt.Mob m,float distance)
     {
+        if(m.Legacy>=0)
+        {
+            if((sequence&1)==0)return m.Legacy switch {0=>Form.Refrain,1=>Form.Whirlpool,_=>Form.Arpeggio};
+            if(m.Legacy==1)return (sequence&2)==0?Form.Undertide:Form.Iris;
+            if(m.Legacy==2)return (sequence&2)==0?Form.Snowslide:Form.Crownfall;
+        }
         return m.species switch
         {
             Species.Colossus when m.Elite && distance>4.8f=>Form.Knell,
@@ -159,6 +165,7 @@ internal struct HuntingArt
     // front. The caller applies the existing cover and dodge tests once.
     internal bool Contains(float previous,float t,Vector3 player)
     {
+        if(Signature)return Caught(previous,t,player);
         var delta=player-at;
         delta.y=0;
         float d=delta.magnitude;

@@ -5,6 +5,13 @@ using Section=Structures.Section;
 
 internal static partial class Westreach
 {
+    internal static Vector3 OnBridge(float t)
+    {
+        var from=Ground(BridgeFrom.x,BridgeFrom.y,.064f);
+        var to=Ground(BridgeTo.x,BridgeTo.y,.064f);
+        float sag=Sin(t*PI);
+        return Vector3.Lerp(from,to,t)-Vector3.up*(2.37f*sag*sag);
+    }
     sealed partial class Mason
     {
         internal void HighCountry()
@@ -147,17 +154,12 @@ internal static partial class Westreach
             }
             const int count=16;
             var deck=new Section[count];
-            Vector3 Point(float t)
-            {
-                float s=Sin(t*PI);
-                return Vector3.Lerp(a,b,t)-Up*(2.37f*s*s);
-            }
             // Every board is seated in a continuous stringer. A flame can
             // remove one bay, and severing a stone anchor frees that half.
             for(int i=0;i<count;i++)
             {
                 float t0=i/(float)count,t1=(i+1f)/count;
-                var from=Point(t0);var to=Point(t1);
+                var from=OnBridge(t0);var to=OnBridge(t1);
                 var forward=Quaternion.LookRotation(to-from);
                 float length=(to-from).magnitude;
                 var m=new Masonry();

@@ -246,8 +246,12 @@ Shader "Wizarder/Close"
        lighting+=day*(.23+float3(.74,.57,.42)*shade*saturate(dot(n,L)))+FireLight(p);
        fog*=1-_Pressure.z*saturate(1-distance(p.xz,_Slice.xz)*.24);
        base=SpellScoring(base,p,_WearMark,_WearBurn);
-       float3 c=lerp(base*lighting+glow,mist*(.7+.46*drift),fog);
-       c*=lerp(.89,1.1,smoothstep(.016,.21,c.g));
+       // Nearby masonry keeps the drifting mist of the court. A distant
+       // spire must reach the same air colour as the slope behind it.
+       float distant=Exterior(eye)*smoothstep(81,211,dist)*smoothstep(.7,1,fog);
+       float3 air=mist*lerp(.7+.46*drift,1,distant);
+       float3 c=lerp(base*lighting+glow,air,fog);
+       c*=lerp(lerp(.89,1.1,smoothstep(.016,.21,c.g)),1,distant);
        c*=1-_Pressure.y;
        c+=_SlashColor.rgb*.68*_Slice.w*exp(-abs(p.y-_Slice.y)*4)*saturate(1-distance(p.xz,_Slice.xz)*.32);
        return float4(c,1);

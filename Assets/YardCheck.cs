@@ -68,10 +68,15 @@ public sealed partial class Courtyard
         Test(game.Order(cycleOrder)==Book.Length,"all spells");
         yield return pilot.Click(YardTab(1));
         yield return FieldPicture("YardCreatures");
-        yield return pilot.Click(YardEntry(hunt.Count-1),true);
-        Test(archive.Open && archive.Subject?.Title==hunt.ReviewName(hunt.Count-1),"individual creature variant turntable");
-        yield return FieldPicture("YardVariant");
-        yield return pilot.Tap(Key.F8);
+        for(int i=0;i<hunt.Count;i++)
+        {
+            var entry=hunt.At(i);
+            if(entry.Legacy<0 && entry.outfit<0)continue;
+            yield return pilot.Click(YardEntry(i),true);
+            Test(archive.Open && archive.Subject?.Title==hunt.ReviewName(i),"turntable for "+hunt.ReviewName(i));
+            yield return FieldPicture(entry.Legacy>=0?"YardLegacy"+entry.Legacy:"YardKit"+entry.outfit);
+            yield return pilot.Tap(Key.F8);
+        }
         int pilgrim=(int)CreatureArt.Species.Pilgrim;
         yield return pilot.Click(YardEntry(pilgrim));
         Test(!Paused && viewIndex==pilgrim && viewKind==1 && Vector3.Distance(Player,hunt.At(pilgrim).Center)<6,"click to visit an enemy");
@@ -105,6 +110,12 @@ public sealed partial class Courtyard
                     "Ravine footbridge"=>"YardBridge",
                     "Sun Canal"=>"YardCanal",
                     "Mirror pavilion"=>"YardPavilion",
+                    "The vesper organ"=>"YardOrgan",
+                    "The Hanging Abbey"=>"YardVesper",
+                    "The hanging pyx"=>"YardLamp",
+                    "Dry water clock"=>"YardClock",
+                    "Glacial astrolabe"=>"YardTreasure",
+                    "Harp of dawn"=>"YardHarp",
                     _=>null
                 };
                 if(shot==null)continue;

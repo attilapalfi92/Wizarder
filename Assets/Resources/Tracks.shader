@@ -48,6 +48,8 @@ Shader "Wizarder/Sole in snow"
        float3 printCol=lerp(dark,bright,saturate(.088*grime+.24*stamp+(.31+.69*bevel)*lip));
        float sky=.52+.48*Sunlight(_WorldSpaceCameraPos);
        float alpha=(core*(.83-.18*grime)+lip*(.23+.31*bevel))*i.uv.z;
+       // An excavation can take away the surface stamped a moment ago.
+       alpha*=1-smoothstep(.08,.27,GroundScar(i.p));
        return float4(printCol*(sky+FireLight(i.p)),alpha);
    }
    ENDHLSL

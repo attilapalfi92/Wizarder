@@ -93,6 +93,7 @@ internal sealed class Cleave
     void Advance(float distance)
     {
         var load=new SpellLoad(Grimoire.Fracture,SpellDamage.Fracture,power);
+        props.CutGrowth(origin+forward*previous,origin+forward*distance,Breakables.HalfWidth,load,thickness:.09f);
         int hits;
         props.onLaunch=Suspend;
         try{hits=props.Strike(origin,forward,right,point.y,impulse,targets,distance,sliceNormal:normal,load:load);}

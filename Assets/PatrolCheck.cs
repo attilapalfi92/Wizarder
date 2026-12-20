@@ -21,6 +21,7 @@ public sealed partial class Courtyard
         hunt.Wounded=(_,amount)=>wounded+=amount;
         hunt.Slain=_=>slain++;
         hunt.SetCampaign(true,1);
+        PaceCheck(hunt,Check);
         var keeper=hunt.Elites[9];
         bool ordered=hunt.Count>=200 && hunt.Elites.Length==10;
         float hearth=100,spacing=100;
@@ -30,7 +31,8 @@ public sealed partial class Courtyard
         for(int i=0;i<hunt.Count;i++)
         {
             var m=hunt.At(i);
-            ordered &= m.Id==i && m.Alive && m.Elite==(i<10) && m.MaxHP==m.hp;
+            ordered &= m.Id==i && m.Alive && m.Elite==(i<10 || m.Legacy>=0) && m.MaxHP==m.hp;
+            if(m.Legacy>=0)ordered&=hunt.Legacies[m.Legacy]==m && m.regalia;
             if(i<10)ordered&=hunt.Elites[i]==m &&
                 (i==0 || m.Level>hunt.At(i-1).Level && m.MaxHP>hunt.At(i-1).MaxHP);
             foreach(var camp in Marches.Hearths)
@@ -552,7 +554,7 @@ public sealed partial class Courtyard
                 Demonstrate();
                 if(study.species==Kind.Colossus)
                     studies&=study.art.form==Knell && study.Elite && study.Level==5 && study.Title==hunt.Elites[0].Title;
-                if(study.species==Kind.Jackal)studies&=study.art.form==Fangs;
+                if(study.species==Kind.Jackal && study.Elite)studies&=study.art.form==Fangs;
                 if(study.species==Kind.Ram && study.Level==32)
                 {
                     studies&=study.art.form==Breath;
@@ -564,7 +566,8 @@ public sealed partial class Courtyard
             studies&=!study.regalia && !study.Elite && study.Title==study.data.Title;
         }
         ToggleArchive();
-        Check(studies && forms==8 && Time.timeScale==1,$"{forms} Archive variants, attacks and independent equipment");
+        Check(studies && forms==8+Hunt.LegacyCount+Hunt.PatrolNames.Length && Time.timeScale==1,
+            $"{forms} Archive variants, attacks and independent equipment");
         Debug.Log($"Patrol check passed={ok}");
         Application.Quit(ok?0:1);
     }

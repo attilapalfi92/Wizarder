@@ -300,7 +300,7 @@ internal static partial class Westreach
                 screen.Block(new(0,.51f+1.68f*i,.093f),new(2.57f,.144f,.17f),Iron);
             Star(screen,new(0,1.36f,.207f),.42f,timber?Lamp:Ice,6);
             Place(screen,SecretDoors[index],at+rotation*Front*1.54f,rotation,1,frame,
-                timber?Fabric.Wood:Fabric.Glass);
+                timber?Fabric.Wood:Fabric.Iron);
         }
 
         internal void Wheel()

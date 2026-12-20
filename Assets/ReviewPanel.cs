@@ -12,7 +12,8 @@ public sealed partial class Courtyard
     static readonly Rect yardLighting=new(945,23,126,40);
     static readonly Rect showHead=new(966,155,193,32);
     static Rect YardSkill(int col,int row)=>new(32+col*286,220+row*51,276,45);
-    static Rect YardEntry(int local)=>new(32+local%3*381,126+local/3*51,371,45);
+    Rect YardEntry(int local)=>reviewTab==1?new(32+local%4*286,126+local/4*57,277,51):
+        new(32+local%3*381,126+local/3*46,371,41);
     static Rect YardStep(int stat,bool up)=>new(32+stat*382+(up?320:0),101,47,49);
     static Rect YardLevel(int index)=>new(89+index*52,159,46,27);
     static Rect YardToggle(int index)=>new(32+index*286,534,276,45);
@@ -151,10 +152,11 @@ public sealed partial class Courtyard
             Color ink=!visible?Ash:active || hover?Gold:Paper;
             Image(r,Texture2D.whiteTexture,A(ink,hover?.14f:active?.075f:.027f));
             Frame(r,A(ink,active || hover?.82f:.21f));
-            ui.Type(r.x+9,r.y+9,32,(i+1).ToString("00"),14,active?Gold:Muted,MiddleCenter);
+            float textY=r.center.y-13;
+            ui.Type(r.x+5,textY,32,(i+1).ToString("00"),14,active?Gold:Muted,MiddleCenter);
             string badge=!visible?reviewTab==1?"Slain":"Broken":reviewTab==1?"Lv "+props.hunt.At(i).Level:"›";
-            ui.Type(r.x+47,r.y+9,reviewTab==1 || !visible?252:296,ReviewTitle(reviewTab,i),16,ink);
-            ui.Type(r.x+300,r.y+9,55,badge,14,!visible?Ash:reviewTab==1 && props.hunt.At(i).Elite?Gold:Glow,MiddleRight);
+            ui.Type(r.x+41,textY,r.width-(reviewTab==1 || !visible?103:70),ReviewTitle(reviewTab,i),16,ink);
+            ui.Type(r.xMax-61,textY,51,badge,14,!visible?Ash:reviewTab==1 && props.hunt.At(i).Elite?Gold:Glow,MiddleRight);
         }
         if(PageCount>1)
         {

@@ -157,7 +157,7 @@ internal sealed class BeastMotion
             var ground=p;
             ground.y-=sole;
             var world=toWorld.MultiplyPoint3x4(ground);
-            world.y=Marches.Height(world.x,world.z);
+            world.y=Hunt.Sole(m,world);
             p=toLocal.MultiplyPoint3x4(world)+Vector3.up*sole;
             if(support && !l.planted && weight>.47f && !Touchdown)
             {

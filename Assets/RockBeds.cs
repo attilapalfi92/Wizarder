@@ -54,14 +54,21 @@ internal sealed partial class Structures
         return nearest;
     }
 
-    void SplitBed(Section bed,Vector3 at,Vector3 direction,Vector3 edge,float energy,float force)
+    internal void Dislodge(Section bed,Seam rock,Vector3 at)
     {
-        var rock=NearestRock(bed,at,direction);
-        if(rock==null)return;
+        // Drop the exact seam whose footing went away. A face above it
+        // may belong to a neighbouring rock in the same triangle batch.
+        SplitBed(bed,at,Vector3.zero,Vector3.zero,0,1,rock);
+    }
+
+    void SplitBed(Section bed,Vector3 at,Vector3 direction,Vector3 edge,float energy,float force,Seam fallen=null)
+    {
+        var rock=fallen??NearestRock(bed,at,direction);
+        if(rock==null || rock.loose)return;
         float cost=Clamp(55+rock.bounds.size.y*13,59,161);
         rock.wear+=energy;
         int units=FloorToInt(rock.wear/cost);
-        if(units<1)return;
+        if(units<1 && fallen==null)return;
         rock.loose=true;
         bed.damage++;
         var src=bed.original;
@@ -110,7 +117,7 @@ internal sealed partial class Structures
         var block=Register(obj,capacity,material:SpellLoad.Material.Rock);
         block.wear=rock.wear-cost*units;
         detached.Add(block);
-        Damage(block,at,direction,edge,units,force);
+        Damage(block,at,direction,edge,fallen!=null?capacity:units,force);
     }
 
     void RestoreBeds()

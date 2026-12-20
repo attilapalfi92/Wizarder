@@ -185,10 +185,11 @@ internal sealed class WaysideBells
         // and bearing chain. Leave room to ring an opening two-spell pair.
         for(int i=0;i<Count;i++)
         {
-            stands[i]=props.buildings.Register(frames[i].gameObject,6);
-            bells[i]=props.buildings.Register(cups[i].gameObject,4,stands[i]);
+            stands[i]=props.buildings.Register(frames[i].gameObject,6,material:SpellLoad.Material.Stone);
+            bells[i]=props.buildings.Register(cups[i].gameObject,4,stands[i],SpellLoad.Material.Iron);
+            bells[i].kgPerMetre=79;
             targets[i]=bells[i].collider;
-            props.buildings.Register(tongues[i].gameObject,2,bells[i]);
+            props.buildings.Register(tongues[i].gameObject,2,bells[i],SpellLoad.Material.Iron).kgPerMetre=8;
         }
         Hide();
     }

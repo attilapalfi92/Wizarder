@@ -149,8 +149,9 @@ internal static partial class Westreach
         new(-965,-449,106,121),new(-550,-424,138,113),new(-860,-593,103,111),
         new(-472,-666,242,179),new(-951,-778,208,154),new(-701,-765,118,99),
         new(-642,-867,151,113),new(-416,-875,126,117),new(-949,-942,186,118),
-        new(-432,-1156,221,161),new(-644,-1167,155,96),new(-964,-1133,181,116),
-        new(-768,-1336,228,108)
+        new(-432,-1156,221,161),new(-644,-1167,131,96),new(-964,-1133,181,116),
+        // The final court overlooks a V-shaped pass between the two horns.
+        new(-837,-1347,121,62),new(-674,-1343,164,81),new(-806,-1327,37,26)
     };
     static readonly float[] fireHeight={18,58,51,107,112};
     static readonly float[] siteHeight={10,31,59,31,49,100,93,125,104};
@@ -212,7 +213,19 @@ internal static partial class Westreach
             h=Lerp(h,Min(h,lip),Blend(12,5,gap));
         }
         float abbey=Max(Abs(x+778)-92,Abs(z+1199)-89);
-        return Lerp(136,h,Blend(2,24,abbey));
+        if(abbey>76)return h;
+        // A broken shelf rolls out from beneath the nave. Blend over a
+        // longer distance behind the choir, allowing a sightline through
+        // the saddle. Keep the diversion around the western flank intact.
+        float span=34+23*Blend(-1220,-1300,z)+17*warp+12*spine;
+        float apron=Blend(2,span,abbey);
+        if(abbey>8)apron=Lerp(apron,1,Blend(8,17,abbey)*Blend(19,4.5f,road));
+        float y=Lerp(136,h,apron);
+        if(abbey<=3 || road<5)return y;
+        float ribs=PerlinNoise(x*.087f+21,z*.06f+73)-.5f;
+        float step=Sin(y*.25f+x*.081f+z*.054f+spine*3);
+        float rough=Blend(3,27,abbey)*Blend(76,49,abbey)*Blend(5,16,road);
+        return y+rough*(16.3f*ribs+1.48f*step);
     }
     internal static bool Reserved(float x,float z,float radius=0)
     {
@@ -238,7 +251,7 @@ internal static partial class Westreach
         yield return "Stag's Rise";
         int start=parent.childCount;
         timer.Start();
-        GroundCover(parent);
+        GroundCover(parent,props);
         Grass(parent,-1008,-680,672,69,Swept);
         timer.Stop();
         int beds=parent.childCount-start;

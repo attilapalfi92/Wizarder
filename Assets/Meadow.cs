@@ -9,7 +9,6 @@ internal sealed partial class Marches
     const int TileSize=48, MeadowSize=24;
     void LayLand()
     {
-        groundTiles.Clear();
         var saved=state;
         InitState(9226);
         var surface=new Texture2D(CoreSamples,CoreSamples,TextureFormat.RGBAHalf,false,true)
@@ -91,11 +90,13 @@ internal sealed partial class Marches
             float l=Relief.y[a==CoreWest?i:i-1],r=Relief.y[a==CoreEast?i:i+1];
             float t=Relief.y[b==North?i:i+CoreSamples],s=Relief.y[b==CoreSouth?i:i-CoreSamples];
             vertices[n]=new(a,h,b);
-            normals[n]=new Vector3(l-r,2,s-t).normalized;
+            normals[n]=a==CoreWest || a==CoreEast || b==CoreSouth ?
+                NormalAt(a,b,Pitch):new Vector3(l-r,2,s-t).normalized;
             masks[n]=new Color(Clamp01(Relief.road[i]/8),PerlinNoise(a*.13f,b*.13f),Fen(a,b),
                 Clamp01(.71f-(l+r+t+s-4*h)*.65f));
             n++;
         }
+        MatchVerge(x,z,normals,masks);
         var mesh=new Mesh{name="Downland",vertices=vertices,normals=normals,colors32=masks,triangles=indices};
         var tile=new GameObject("Downland");
         AddPatch(x,z,1,tile,mesh);

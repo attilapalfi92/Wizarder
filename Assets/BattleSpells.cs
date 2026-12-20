@@ -201,7 +201,11 @@ internal sealed partial class BattleSpells
             int count=Physics.SphereCastNonAlloc(s.at,1.12f,s.dir,sweep,hit?h.distance:step,1<<12,Ignore);
             for(int i=0;i<count;i++)Slice(s,hunt.Owner(sweep[i].collider));
         }
-        s.distance+=hit?h.distance:step;
+        float travel=hit?h.distance:step;
+        float energy=s.art switch {Lance=>SpellDamage.Lance,Razor=>SpellDamage.Razor,
+            Orbit=>SpellDamage.Orbit,_=>SpellDamage.Spring};
+        props.CutGrowth(s.at,s.at+s.dir*travel,s.art==Razor?.67f:radius,new(s.art,energy,s.power));
+        s.distance+=travel;
         if(hit)StrikeSurface(s,h.collider,h.point,h.normal);
         else
         {

@@ -42,8 +42,8 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 Press **F12**, select **Developer yard** in the pause menu, or launch the player with `-developer`. The yard uses a temporary wizard. Your journey, unlocks, slots and combat record stay separate.
 
 - **Wizard** lets you adjust level, spell power and casting speed. Shift changes five steps at a time. Click a spell to toggle it or right-click to try it alone. You can also enable or disable the entire book. **Inspect portrait** opens a rotating close-up.
-- **Creatures** lists 25 roaming creatures, including variants and guardians. Attacks start off. Press **F11** to enable or stop them.
-- **Objects** lists 75 examples of scenery, props and structures. Large buildings are displayed at reduced scale. Click a name in either directory to visit it, or right-click for a close-up. Mouse movement rotates the model and the wheel zooms. **Esc** returns to the directory.
+- **Creatures** lists one of each of 32 creatures, including local variants and the three dungeon guardians. Attacks start off. Press **F11** to enable or stop them.
+- **Objects** lists over 140 examples of scenery, props and structures, including the dungeon pieces. Large buildings are displayed at reduced scale. Click a name in either directory to visit it, or right-click for a close-up. Mouse movement rotates the model and the wheel zooms. **Esc** returns to the directory.
 - **Page Up** and **Page Down** move between viewing positions. **Home** takes you to the centre. **R** restores creatures and objects with your test build intact. **F9** returns you to your previous mode.
 
 **Bind a combo.** In G, select a learned spell, then press a number or click the slot. Moving a bound spell onto another swaps them. Right-click a slot to clear it. Mark a few occupied slots with **Shift + number** or **Shift + click**. Right-click now loops just those slots from left to right. Other number keys and the wheel still work. **V** toggles between all learned spells and your marked loop, or all assigned slots if none are marked.
@@ -52,7 +52,7 @@ Press **F12**, select **Developer yard** in the pause menu, or launch the player
 
 XP stays with your journey through death and reloading. Press **X** on stable ground outside combat, or **E** beside a lit hearth, to meditate. Aurel sits down, regains health and converts stored XP into levels. Common foes return. Named guardian victories and damage to the landscape persist. Cancel before settling to leave everything unchanged.
 
-Each level earns one point. Spend it in **G** while seated or save points for a deeper branch. **Esc** returns to the seated view, then **X** stands up. The level cap is **75**, enough for every spell and rank. The first level costs 360 XP. Each later threshold rises by 52 XP, then by 74 after level 38. Lower-level foes pay less as you outgrow them. Named guardians pay extra. Relics, new hearths, the western shrine and six wayside bells also grant XP.
+Each level earns one point. Spend it in **G** while seated or save points for a deeper branch. **Esc** returns to the seated view, then **X** stands up. The level cap is **75**, enough for every spell and rank. The first level costs 360 XP. Each later threshold rises by 52 XP, then by 74 after level 38. Lower-level foes pay less as you outgrow them. Named guardians pay extra. Relics, new hearths, the western shrine, six wayside bells and hidden treasures also grant XP.
 
 | Investment | Cost of each successive rank | Effect |
 | --- | --- | --- |
@@ -61,9 +61,9 @@ Each level earns one point. Spend it in **G** while seated or save points for a 
 | Each school | Root 1, two first branches 1 each, two advanced branches 2 each, final spell 3 | Follow either path independently. Both advanced spells are needed for the final spell. Springbolt is free. |
 | Vesper Blade | 2 | Requires the roots of any two schools. Its strikes carry gravity. |
 
-**Return all points** at the starting court or beside a hearth while out of combat. This resets spells, bindings and ranks to the starting build, keeping every earned point. Confirmation is required.
+While meditating at the starting court or a lit hearth, choose **Return all points** in **G** to rebuild your wizard. This resets spells, bindings and ranks to the starting build and keeps every earned point. Confirmation is required.
 
-The three journeys live in `%USERPROFILE%\AppData\LocalLow\Wizarder\Wizarder\Journeys`. Choose **Saved journeys** from Esc to switch wizards or start in an empty slot. The game remembers your last slot. It saves studies, bindings, progress, collected relics, kindled hearths, pins and guardian victories. A backup protects against a damaged primary file. A journey resumes at the last camp. Defeat keeps XP. Rest, recall and loading restore common foes and reset temporary destruction. The first time a hearth is kindled it becomes the return point and heals you.
+The three journeys live in `%USERPROFILE%\AppData\LocalLow\Wizarder\Wizarder\Journeys`. Choose **Saved journeys** from Esc to switch wizards or start in an empty slot. The game remembers your last slot. It saves studies, bindings, progress, collected relics, kindled hearths, hidden finds, pins and guardian victories. A backup protects against a damaged primary file. A journey resumes at the last camp. Defeat keeps XP. Travel, recall and loading restore common foes and rebuild the landscape. Meditation leaves destruction in place. The first time a hearth is kindled it becomes the return point and heals you.
 
 The nine guardians before the Keeper are optional. After aligning the Lens, continue exploring or use **M**, then **V** out of combat to try **ascended hunts**. Enemies return at levels 38–75. This optional second pass shares levels, learned spells, lit hearths, bells and relics. Each hunt has its own guardian victories and return point. Switch back through the same menu.
 
@@ -129,7 +129,7 @@ A third distinct school gives its reaction **43%** extra damage. A fourth gives 
 
 ## Explore the Marches
 
-Beyond the High Court lies a continuous **672 × 672 m** playable landscape. The skyline extends much farther than the traversable ground. The chart follows terrain height and roads, with north at the top. The guardian list suggests an order. No invisible level gate blocks travel. From three levels above you, enemies start taking less damage, resisting control and dealing more damage. Some predict a sprint and commit to a fixed target partway through the warning. A late turn or dodge can save you.
+Beyond the High Court lies a continuous **2,016 × 2,016 m** playable landscape. The skyline extends much farther than the traversable ground. The chart follows terrain height and roads, with north at the top. Use the provincial tabs to inspect the routes and set a destination. The guardian list suggests an order. No invisible level gate blocks travel. From three levels above you, enemies start taking less damage, resisting control and dealing more damage. Some predict a sprint and commit to a fixed target partway through the warning. A late turn or dodge can save you.
 
 | Region | Guardian | Level | Landmark or tactic |
 | --- | --- | ---: | --- |
@@ -144,7 +144,19 @@ Beyond the High Court lies a continuous **672 × 672 m** playable landscape. The
 | Crown Pass | Old Avalanche | 32 | Snow channels lead into the peaks. Follow the pass or visit the two distant signal towers. |
 | Starfall | Keeper of the Lens | 38 | Beneath the aurora, dodge the stars, sweep and expanding wave. The Lens lies farther south. |
 
-Common enemies return on rest. A cleared guardian stays down for the current hunt. The blue line beneath your health refills over 0.94 seconds after a dodge. After about eight seconds without injury you gradually recover. During a windup the amber warning and ground marks show what is coming. A diving drake also announces itself with a bell. Study the 17 species, their variants and their attacks in [The silent choir](Bestiary.md).
+### Beyond Orra
+
+There are 28 hearths plus the starting court. Walk out through the forest, fen or high passes to reach the next province. The road behind the Last Lens descends directly into the southern valleys. Mark a place on **M** and watch the bearing and distance as you travel. Fast travel requires a kindled hearth.
+
+| Province | Legacy dungeon | Guardian | Approach |
+| --- | --- | --- | --- |
+| Westreach | The Hanging Abbey | The Broken Cantor, level 32 | Beyond Riven Gorge, follow the nave into the crypt or climb the galleries. The high bridge spans the choir. Watch for a second set of fire circles. |
+| Eastreach | The Sunken Crown | Lady of the Well, level 34 | Take the bridge over Sun Canal or descend to the canyon floor. Slip through the moving gap in the wave before it closes around you. |
+| High South | Dawnwatch | The Last Harp, level 38 | Round Glassmere and follow the beacon roads up to the mountain amphitheatre. Move into a gap between the rows of ice and watch for the next volley. |
+
+All three dungeons are optional. Some doors and walls hide shorter ways through. Breaking a bridge can leave you with a longer walk. Look for **13 hidden treasures** in the provinces and dungeons, four in the west, four in the east and five in the south. Break through the cover and press **E** near the light. Smashing its vessel leaves the prize available. Each treasure pays XP once in each hunt.
+
+Common enemies return when you meditate. A cleared guardian stays down for the current hunt. The blue line beneath your health refills over 0.94 seconds after a dodge. After about eight seconds without injury you gradually recover. During a windup the amber warning and ground marks show what is coming. A diving drake also announces itself with a bell. Study the 17 species, their variants and their attacks in [The silent choir](Bestiary.md).
 
 **Western reliquary.** Defeat the Sexton or bring down the western tower by striking its base. Heavy masonry can stagger or kill enemies. When the grille sinks, approach the glowing basin to restore your health and gain brief protection. Restoring it also earns XP.
 
@@ -162,17 +174,19 @@ The bundled head and [optional local likeness](LIBRARY.md#local-portrait) both h
 
 ## Structural damage
 
-Reality Fracture, Cinder Halo and Starfall can breach buildings. Hits remove a local volume of masonry and update the collision mesh. Gate and buttress sections take up to three hits. Aqueduct piers and lower tower floors take five. Large facades take nine. Concentrated damage can exhaust a smaller mesh earlier. An upper section falls when its assigned support fails. The courtyard foundation, railings and map limits remain fixed. When its support fails, a tower tips in the direction of the strike and can bring down a neighboring structure. Hard collisions break floors and spires into individual blocks. Up to 144 tower blocks and 38 other structural fragments stay in the world. Resting restores structures. In practice, press **R**.
+A hit carries the power of the spell you cast, even if you switch spells before it lands. Fire is particularly effective against timber. Gravity and resonance work well on masonry. Forked Sky conducts through iron. Light hits accumulate wear. Heavy impacts can open a local breach, remove paving or excavate the ground. The collision surface changes with the visible hole.
 
 Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild the original nine stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
 
 Every standing tree can fall, including the amber trees in the eastern valley. Aim at a trunk with a cutting or blasting spell. The crown falls with the upper trunk and a reset restores both.
 
-Cut the monument, lamps, tree trunks, statues, reliefs, plinths, lanterns, barrels and mossy rock clusters. Sever a plinth to dislodge the statue. Aim at the ground to break paving into rubble. The foundation, perimeter fence and distant scenery are fixed. Loose rubble collides with the world. Most cut pieces use simplified convex surfaces. Very thin cuts are skipped. Cuts have a five-generation limit. At 100 additional prop fragments the game recycles distant loose debris first. If every candidate is close or still moving nearby, cuts wait until there is room. The central stone has a separate 32-piece limit.
+Try cutting the railings, severing a lantern's support or taking out a tower pier. A falling section can strike another structure or crush an enemy. Narrow bridges and floors can fall away under a patrol. Loose rubble collides with the world. Most cut pieces use simplified convex surfaces. Very thin cuts are skipped. Cuts have a five-generation limit. At 100 additional prop fragments the game recycles distant loose debris first. If every candidate is close or still moving nearby, cuts wait until there is room. The central stone has a separate 32-piece limit.
+
+Meditating preserves the damage. Recall to camp, travel to another hearth or reload to restore the roads and buildings. In practice and the yard, press **R**. World boundaries, the safety floor, distant scenery beyond the map and magical quest markers stay in place.
 
 Try walking into the barrel beneath the courtyard lantern or the pails at the first camp. Freestanding barrels, casks, coffers, lanterns, ladders, logs and pails can move before breaking. Heavy objects resist the wizard's push. A hit near an edge turns an object, and a second cut carries its motion into the new pieces. Resetting puts everything back.
 
-Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across against creatures. Its narrower core checks terrain and cover. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Both spells can fell a tree with a direct hit and leave buildings intact.
+Rime Swarm sends 64 fragments spiraling down a single path at 36 m/s for up to 62 m. The spiral expands to 2.08 m across against creatures. Its narrower core checks terrain and cover. A cast deals damage once, then shatters on contact. The suspended ice trail drifts and fades over 3.2 seconds. Forked Sky strikes instantly within 51 m and jumps to up to two other monsters within 8 m of the hit. Cover blocks the jumps. The flanking bolts and ground arcs deal no additional damage. Aim at timber or masonry to try their different impact strengths.
 
 Cinder Halo raises a 1.5 m ring of fire around the caster as a steeply tilted, spinning disc forms below the reticle. On release, the flames draw into the hovering disc over 0.25 s. It tips edge-first before launch and flies straight toward the target at 23 m/s. It rolls continuously left at 9° per metre around its line of flight, keeping the rim forward. Solid cover shields creatures from the blast. Partial exposure reduces damage. A direct hit drives debris forward. A glancing hit sends flame and embers along the surface before the smoke rises. A cast into open sky burns out after 95 m. The disc's spinning rim is visual. Use the crates just outside the gate for a close-range test.
 
@@ -211,6 +225,8 @@ The PC profile starts at native resolution with SMAA. **F1** selects 67% render 
 
 Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and four casts per sample covering shoulder targeting, fracture, fire, lightning, the courtyard, the valley and the basin. A fifth scene stresses the debris pool with seven simultaneous deaths and reports its own frame rate. The overall average includes that scene. The test synchronizes with the GPU every three rendered frames and at each scene boundary, so the final scene is timed independently. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
+Use `-batchmode -regionBench` to sample the field loop at the Court, Graves, fen, forest, wells, lake, three dungeon approaches and developer yard. The test reports the mean FPS, 95th percentile and worst three-frame group, simulation cost, active creature count and allocated memory for each visit. Use `-lowImpact` for 67% scale.
+
 ## Open the project
 
 1. In Unity Hub, add the existing project folder containing `Assets`, `Packages` and `ProjectSettings`.
@@ -237,6 +253,10 @@ From PowerShell at the project root, run the player checks below. The script lau
 ```powershell
 .\Tools\Test-Windows.ps1 -Build
 .\Tools\Test-Windows.ps1 -Checks wizardCheck,controlCheck,journeyCheck,ascendCheck
+.\Tools\Test-Windows.ps1 -Checks yardCheck,headCheck,lotusCheck,meditationCheck
+.\Tools\Test-Windows.ps1 -Checks westCheck,eastCheck,southCheck,atlasCheck
+.\Tools\Test-Windows.ps1 -Checks abbeyCheck,crownCheck,dawnCheck,postCheck,legacyCheck,treasureCheck
+.\Tools\Test-Windows.ps1 -Checks breakAudit,earthCheck,coverCheck,hearthCheck,ruinCheck
 .\Tools\Test-Windows.ps1 -Checks artsCheck,reactionCheck,bellCheck,endCheck
 .\Tools\Test-Windows.ps1 -Checks patrolCheck,realmCheck -Timings
 .\Tools\Test-Windows.ps1 -Checks interfaceCheck,windowRoad

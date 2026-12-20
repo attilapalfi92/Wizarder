@@ -17,6 +17,7 @@ internal sealed partial class Structures
         internal bool Broken=>damage>=capacity;
         internal List<Seam> rocks;
         internal float wear;
+        internal float kgPerMetre;
         internal SpellLoad.Material material;
         internal Mesh[] cells;
         internal float[] mass;
@@ -152,7 +153,12 @@ internal sealed partial class Structures
         var t=parent?parent.transform:s.obj.transform;
         obj.transform.SetPositionAndRotation(t.position,t.rotation);
         obj.transform.localScale=t.lossyScale;
-        obj.transform.SetParent(t.parent,true);
+        // A cup or clapper can be nested beneath the failed stand itself.
+        // Keep its shards outside any disabled bearing, inside the region.
+        var branch=t.parent;
+        for(var ancestor=branch;ancestor;ancestor=ancestor.parent)
+            if(ancestor.TryGetComponent<StructureContact>(out _))branch=ancestor.parent;
+        obj.transform.SetParent(branch,true);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         obj.AddComponent<MeshRenderer>().sharedMaterial=s.obj.GetComponent<MeshRenderer>().sharedMaterial;
         Collider hull;
@@ -172,7 +178,10 @@ internal sealed partial class Structures
         // mostly solid. Only the struck section receives a direct impulse.
         float fill=large?.21f:.62f;
         float density=s.material switch {SpellLoad.Material.Wood=>540,SpellLoad.Material.Iron=>780,_=>Debris.StoneDensity};
-        var body=Debris.Body(hull,mass>0?mass:Debris.Volume(mesh.bounds.size,obj.transform)*density*fill);
+        if(mass<=0)mass=s.kgPerMetre>0
+            ?s.kgPerMetre*Vector3.Scale(mesh.bounds.size,obj.transform.lossyScale).magnitude
+            :Debris.Volume(mesh.bounds.size,obj.transform)*density*fill;
+        var body=Debris.Body(hull,mass);
         Debris.Inherit(body,parent);
         if(hull is BoxCollider)body.collisionDetectionMode=CollisionDetectionMode.Discrete;
         Debris.Strike(body,hull.ClosestPoint(point),wave);
@@ -190,8 +199,20 @@ internal sealed partial class Structures
             // A failed bearing course crushes into rubble, leaving a real
             // gap. Unsupported sections above it shear and fall under gravity.
             var b=mesh.bounds;
-            BurstDust(point,wave,Debris.Volume(b.size,s.obj.transform)*410);
-            if(wave.sqrMagnitude>0 && b.size.y>1.2f)
+            if(s.kgPerMetre<=0)BurstDust(point,wave,Debris.Volume(b.size,s.obj.transform)*410);
+            if(s.kgPerMetre>0)
+            {
+                // A hanging standard or sagging line encloses mostly air.
+                // Cut across the fibres and preserve their full lengths.
+                var axis=b.size.y>b.size.x && b.size.y>b.size.z?Vector3.up:
+                    b.size.z>b.size.x?Vector3.forward:Vector3.right;
+                var p=b.ClosestPoint(s.obj.transform.InverseTransformPoint(point));
+                var plane=new Plane(axis,Vector3.Lerp(b.center,p,.58f));
+                var (first,second)=MeshCut.Divide(mesh,plane);
+                Loose(s,first,point,wave,true);
+                Loose(s,second,point,wave,true);
+            }
+            else if(wave.sqrMagnitude>0 && b.size.y>1.2f)
             {
                 var level=b.min.y+Mathf.Min(b.size.y*.57f,3.2f);
                 var cut=new Plane(new Vector3(.14f,1,.08f).normalized,new Vector3(b.center.x,level,b.center.z));

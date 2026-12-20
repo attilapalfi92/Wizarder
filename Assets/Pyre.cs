@@ -320,7 +320,12 @@ internal sealed class Pyre
         {
             float step=Mathf.Min(95-travel,(now-last)*23);
             last=now;
-            if(step>0 && Physics.SphereCast(position,.17f,direction,out var hit,step,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            RaycastHit hit=default;
+            bool contact=step>0 && Physics.SphereCast(position,.17f,direction,out hit,step,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(step>0)props.CutGrowth(position,position+direction*(contact?hit.distance:step),.38f,
+                new(Grimoire.Halo,SpellDamage.Halo,power));
+            if(contact)
             {
                 position=hit.point+hit.normal*.24f;
                 Explode(hit.normal);

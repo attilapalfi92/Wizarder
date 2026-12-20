@@ -2,11 +2,11 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 using static HuntingArt;
 
-// All members of a species draw into these same three reusable world-space
+// All members of a species draw into these same reusable world-space
 // batches. The strike geometry also sets the boundaries of each warning.
 internal sealed partial class HuntSignals
 {
-    readonly SpellMesh fire,ice,thorn;
+    readonly SpellMesh fire,ice,thorn,veil;
     static readonly Color pollen=new(.87f,.66f,.048f),sap=new(1,.298f,.063f),
         rime=new(.146f,.59f,1.18f),sun=new(1,.48f,.092f),flare=new(1,.86f,.59f);
     static readonly Vector3 up=Vector3.up;
@@ -15,10 +15,11 @@ internal sealed partial class HuntSignals
         fire=new("Arc",eye);
         ice=new("Rime",eye);
         thorn=new("Briar",eye);
+        veil=new("Canticle",eye);
     }
     internal void Flush()
     {
-        fire.Flush();ice.Flush();thorn.Flush();
+        fire.Flush();ice.Flush();thorn.Flush();veil.Flush();
     }
     internal void Lantern(Hunt.Mob m)
     {
@@ -51,7 +52,9 @@ internal sealed partial class HuntSignals
     }
     static Vector3 Land(Vector3 p)
     {
-        p.y=Marches.Height(p.x,p.z)+Marches.WaterDepth(p.x,p.z)+.089f;
+        float ground=Marches.Height(p.x,p.z)+Marches.WaterDepth(p.x,p.z);
+        if(Hunt.LayeredRegion(p))ground=Max(ground,Hunt.Surface(p,p.y));
+        p.y=ground+.089f;
         return p;
     }
     static Vector3 Ray(float degrees)
@@ -124,7 +127,8 @@ internal sealed partial class HuntSignals
             Color c=art.form switch
             {
                 Form.Mortar=>pollen,Form.Furrow=>sap,Form.Surge=>spray,Form.Iris=>iris,Form.Undertide=>salt,
-                Form.Avalanche or Form.Breath or Form.Crownfall or Form.Snowslide=>rime,_=>sun
+                Form.Whirlpool=>spray,Form.Refrain=>amber,
+                Form.Avalanche or Form.Breath or Form.Crownfall or Form.Snowslide or Form.Arpeggio=>rime,_=>sun
             };
             fire.Glow(p,.46f+.58f*charge,c*(.35f+.4f*charge));
         }
@@ -142,6 +146,9 @@ internal sealed partial class HuntSignals
             case Form.Undertide: Undertide(art,t,brightness);break;
             case Form.Crownfall: Crownfall(art,t,brightness);break;
             case Form.Snowslide: Snowslide(art,t,brightness);break;
+            case Form.Refrain: Refrain(art,t,brightness);break;
+            case Form.Whirlpool: Whirlpool(art,t,brightness);break;
+            case Form.Arpeggio: Arpeggio(art,t,brightness);break;
         }
     }
 

@@ -28,15 +28,26 @@ internal sealed partial class Marches
         float inner=Height(Clamp(x,West,East),Clamp(z,South,North));
         // Keep every outlying mountain behind the city foundations.
         float court=Blend(84,33,Abs(x))*Blend(128,70,z)*Blend(-8,20,z);
-        float a=x+83*(PerlinNoise(.0061f*x,.0041f*z)-.5f);
-        float b=z+83*(PerlinNoise(.0052f*z,.0054f*x)-.5f);
+        float a=x+107*(PerlinNoise(.0051f*x,.0038f*z)-.5f);
+        float b=z+88*(PerlinNoise(.0042f*z,.0051f*x)-.5f);
         float h=0;
         foreach(var peak in summits)
         {
             float dx=a-peak.x,dz=b-peak.y;
             float q=(dx*dx+dz*dz)/(peak.w*peak.w);
             if(q>=1)continue;
-            float mass=peak.z*(1-Sqrt(q));
+            // A principal crest, with an offset secondary horn on its
+            // shoulder. Carry that profile down into a concave glacial
+            // apron. Small erosion detail stays below the skyline.
+            float u=dx/peak.w,v=dz/peak.w;
+            float tilt=Sin(.11f*peak.x);
+            float rib=Max(.96f*Abs(u-.39f*tilt*v),Abs(v+.45f*tilt*u));
+            float r=Sqrt(q);
+            float flank=r+.32f*(rib-r)*(1-q);
+            float rise=Max(0,1-flank);
+            float horn=Max(0,.73f-1.08f*Abs(u-.32f*tilt)-.93f*Abs(v+.23f));
+            rise=Max(rise,horn*Blend(1,.43f,r));
+            float mass=peak.z*rise*(.73f+.27f*rise);
             // A soft maximum catches snow in the saddles between peaks.
             float seam=Max(0,1-Abs(mass-h)/32);
             h=Max(mass,h)+8*seam*seam;
@@ -45,10 +56,11 @@ internal sealed partial class Marches
         float crag=Ridge(a*.0101f,b*.0082f);
         float crack=Ridge(a*.022f,z*.016f);
         float detail=Ridge(x*.055f,z*.038f);
-        float grain=crag*.48f+crack*.29f+detail*.23f;
+        float grain=crag*.59f+crack*.29f+detail*.12f;
         float far=Blend(322,960,outward);
-        float rock=(.51f+.49f*grain)*h+43*swell+grain*48-29+
-            (52+235*swell+134*crag)*far+58*Blend(-305,-685,z);
+        float grainScale=Min(109,h*.232f);
+        float rock=.786f*h+grainScale*(grain-.54f)+46*swell+grain*42-24+
+            (73+211*swell+103*crag)*far+58*Blend(-305,-685,z);
         if(z<South)
         {
             float eclipse=Blend(127,35,Abs(x-.24f*(-281-z)));

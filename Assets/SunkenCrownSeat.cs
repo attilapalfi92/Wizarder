@@ -7,7 +7,7 @@ internal static partial class SunkenCrown
 {
     sealed partial class Palace
     {
-        partial void ThroneRoom()
+        internal void Interior()
         {
             Treasury(true);
             Treasury(false);
@@ -134,10 +134,11 @@ internal static partial class SunkenCrown
             var hand=new Masonry();
             Band(hand,Vector3.zero,4.305f,.582f,1.109f,Bronze,32);
             Band(hand,Vector3.zero,4.106f,.182f,.646f,Aqua,32);
-            Iris(hand,Vector3.zero,3.635f,Amber);
+            Iris(hand,Vector3.zero,3.635f,RedGlass);
             hand.Block(U*.8f,new(.517f,10.72f,.694f),Gold,.23f);
             var dial=Place(hand,"Tidal hand",P(0,8.697f,86),4,under:pivot,material:Fabric.Iron);
-            Glow(dial,F*.376f,6.192f,Amber*.434f,LanternGlass.Kind.Lens);
+            Glow(dial,F*.376f,6.192f,RedGlass*.514f);
+            Escapement(dial,pivot);
         }
 
         void Meridian()
@@ -264,7 +265,8 @@ internal sealed partial class ReviewObjects
             "Ibis plinth","Herald of the ebb");
         a.Group("Chamber of rain",-22,132,new Vector2(666,-1175.5f),0,.505f,7,
             "Chamber of rain","Glazed rain vault","Hour lamp","Banner of two currents");
-        a.Group("Dry water clock",-10,132,new Vector2(728,-1198),0,.391f,2,
-            "Empty cistern","Dry water clock","Tidal hand");
+        a.Group("Dry water clock",-10,132,new Vector2(728,-1216),90,.268f,22,
+            "Empty cistern","Dry water clock","Tidal hand","Tide line","Sluice beacon",
+            "Keeper's arch",SunkenCrown.Throne);
     }
 }

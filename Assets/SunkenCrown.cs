@@ -72,11 +72,5 @@ internal static partial class SunkenCrown
         readonly Transform parent;
         readonly Material stone=new(Resources.Load<Shader>("EastreachStone"));
         internal Palace(Breakables props,Transform parent){this.props=props;this.parent=parent;}
-        internal void Walls()=>Enclosure();
-        internal void Galleries()=>Causeways();
-        internal void Interior()=>ThroneRoom();
-        partial void Enclosure();
-        partial void Causeways();
-        partial void ThroneRoom();
     }
 }

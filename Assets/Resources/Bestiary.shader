@@ -124,6 +124,15 @@ Shader "Wizarder/Bestiary"
            c+=lit*glimmer+vein*(.038+.31*seam)*(.39+.61*stain);
        }
        c*=lerp(.08,1,contact);
+       // Cool skylight catches the raised folds and shoulders of dark
+       // road patrols. Keep their cavities dark and let distance take
+       // the light away. The studio and developer yard stay neutral.
+       float dusk=(1-day)*(1-stage)*smoothstep(5,17,-_WorldSpaceCameraPos.z);
+       float moon=dusk*(1-smoothstep(24,56,range))*(1-smoothstep(.105,.28,grey));
+       float facing=saturate(.34+.57*n.y+.28*wrap);
+       float silhouette=1-saturate(abs(dot(base,v)));
+       float glancing=.056*facing+(.25*rim*rim+.75*silhouette*silhouette)*(.44+.56*facing);
+       c+=float3(.069,.105,.167)*moon*glancing*contact*(.69+.55*pat);
        float marked=_Ascended*(1-stage);
        c+=float3(.048,.211,.16)*marked*rim*rim*(.16+.84*wrap)*(.31+.69*pat);
        if(i.tint.r>1.5)c=lerp(i.tint.rgb,float3(.47,3.13,2.35),marked*.86)*(.14+.33*pat);

@@ -201,11 +201,12 @@ internal static partial class Westreach
             tint.Add(shade*.34f);tint.Add(shade*.34f);tint.Add(shade);tint.Add(shade);
             tris.Add(i);tris.Add(i+1);tris.Add(i+2);tris.Add(i);tris.Add(i+2);tris.Add(i+3);
         }
-        internal void Finish(Transform parent,Material material,Vector3 origin)
+        internal void Finish(Transform parent,Material material,Vector3 origin,Breakables props)
         {
             if(v.Count==0)return;
             var mesh=new Mesh{name="Woodland floor"};
             mesh.SetVertices(v);mesh.SetColors(tint);mesh.SetUVs(0,uv);mesh.SetTriangles(tris,0);
+            props.Underbrush(mesh,v,origin,uv);
             mesh.UploadMeshData(true);
             var r=Render(parent,"Ground cover",mesh,material,16,false);
             r.transform.position=origin;
@@ -225,7 +226,7 @@ internal static partial class Westreach
         }
         return false;
     }
-    static void GroundCover(Transform parent)
+    static void GroundCover(Transform parent,Breakables props)
     {
         // Reuse the live herbarium. Brush applies the same spell gusts and
         // burn scars to these clumps as it does to the bank of the old fen.
@@ -255,7 +256,7 @@ internal static partial class Westreach
                     plants.Leaf(page,p-centre,side,p-centre+h*end,rand.Range(.74f,1.26f)*(flower?1.54f:1));
                 }
             }
-            plants.Finish(parent,material,centre);
+            plants.Finish(parent,material,centre,props);
         }
     }
 

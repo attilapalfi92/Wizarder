@@ -5,6 +5,7 @@ using static UnityEngine.Mathf;
 // The high canal and the road in its shadow cross at different elevations.
 // Map the continuous valley floor, then build the canal as a separate set
 // of destructible arches. Both outer rim roads survive the loss of the deck.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal static partial class Eastreach
 {
     internal static readonly Vector2 Gate=new(728,-1112);
@@ -207,6 +208,14 @@ internal static partial class Eastreach
     static readonly Spring[] pools={
         new(839,-291,43,29,19.5f),new(516,-531,34,23,37.5f),new(887,-918,24,18,75)
     };
+    // Dimensionless distance for the ambient sound mix. Shore() returns
+    // three outside a pool's neighbourhood, one at its bank.
+    internal static float ShoreDistance(float x,float z)
+    {
+        float distance=3;
+        foreach(var pool in pools)distance=Min(distance,pool.Shore(x,z));
+        return distance;
+    }
     internal static float WaterDepth(float x,float z)
     {
         foreach(var pool in pools)

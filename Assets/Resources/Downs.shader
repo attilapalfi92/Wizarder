@@ -21,6 +21,7 @@ Shader "Wizarder/Downs"
    #pragma vertex vert
    #pragma fragment frag
    #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+   #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -38,7 +39,8 @@ Shader "Wizarder/Downs"
    // the snow so foot placement and projectiles still use the terrain.
    float3 Meridian(float3 p,float wear,inout float3 rock)
    {
-       float2 q=p.xz-float2(-12,-648);
+       // The instrument sits 2.65 m beyond the summit arrival circle.
+       float2 q=p.xz-float2(-12,-650.65);
        float r=length(q);
        float a=atan2(q.x,q.y+.0001)/6.2831853;
        float vane=abs(frac(a*8+.5)-.5);
@@ -59,40 +61,70 @@ Shader "Wizarder/Downs"
        float3 light=lerp(float3(.72,.221,.054),float3(.084,.812,1.14),_Iris);
        return light*glow*(.47+1.18*_Iris);
    }
-   struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR;};
+   // Match the basin envelopes in Glassmere and Eastreach. Restrict wet
+   // shingle by water level as well as radius. The height follows craters.
+   float ShoreHeight(float3 p)
+   {
+       float4 lake;
+       float level;
+       if(abs(p.x-9)<147 && abs(p.z+1057)<155)
+       {
+           lake=float4(9,-1057,90,98);level=34;
+       }
+       else if(p.x>447 && p.x<936 && p.z< -232 && p.z> -975)
+       {
+           if(p.z> -420){lake=float4(839,-291,43,29);level=19.5;}
+           else if(p.z> -710){lake=float4(516,-531,34,23);level=37.5;}
+           else {lake=float4(887,-918,24,18);level=75;}
+       }
+       else return 3;
+       float2 q=(p.xz-lake.xy)/lake.zw;
+       return min(3,max(p.y-level,(dot(q,q)-1.47)*2.6));
+   }
+   struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; float bank:TEXCOORD2;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
        V o;
        o.pos=TransformObjectToHClip(p);o.p=p;o.n=n;o.c=c;
+       o.bank=ShoreHeight(p);
        return o;
    }
    float4 frag(V i):SV_Target
    {
        float3 eye=_WorldSpaceCameraPos;
        float d=distance(eye,i.p),day=Sunlight(eye);
-       float3 base,soil;float road;
-       float3 n=normalize(i.n);
-       {
-           float2 uv=i.p.xz*.31;
-           float3 grass=_Sod_diff.Sample(sampler_TrilinearRepeat,uv).rgb;
-           float3 path=_Dirt_diff.Sample(sampler_TrilinearRepeat,uv*.87).rgb;
-           soil=path;
-           road=1-smoothstep(.14,.31,i.c.x+.058*i.c.y-grass.g*.32);
-           base=lerp(grass*float3(.85,1.04,.62),path*1.48,road)*(.72+.61*i.c.y);
-           float3 m=lerp(_Sod_nor_gl.Sample(sampler_TrilinearRepeat,uv).xyz,
-                 _Dirt_nor_gl.Sample(sampler_TrilinearRepeat,uv*.87).xyz,road)*2-1;
-           n=normalize(n+float3(m.x,0,m.y)*.85);
-       }
-
+       float3 geometric=normalize(i.n);
+       float slope=saturate(1-geometric.y);
+       float3 n=geometric;
+       // The painted road mask measures metres from the centre. Use the
+       // existing turf, grit and pebble maps to break up its shoulders.
+       float2 uv=i.p.xz*.31;
+       float3 grass=_Sod_diff.Sample(sampler_TrilinearRepeat,uv).rgb;
+       float3 soil=_Dirt_diff.Sample(sampler_TrilinearRepeat,uv*.87).rgb;
+       float2 chalkUV=float2(dot(i.p.xz,float2(.081,.053)),dot(i.p.xz,float2(-.053,.081)));
+       float3 boulder=_Rock_diff.Sample(sampler_TrilinearRepeat,chalkUV).rgb;
+       float chips=saturate(26*boulder.r+.11);
        float basin=BasinLight(i.p);
        float high=Highlands(i.p);
        float woods=Firwood(i.p);
-       float3 slopeN=normalize(cross(ddy(i.p),ddx(i.p)));
-       slopeN*=sign(slopeN.y);
-       float wall=smoothstep(.28,.52,1-slopeN.y);
-       float3 boulder=_Rock_diff.Sample(sampler_TrilinearRepeat,i.p.xz*.2).rgb;
-       float outcrop=smoothstep(.43,.8,1-i.n.y+boulder.r*.86);
-       base*=lerp(float3(1,1,1),float3(.54,.76,.64),woods);
+       float grain=saturate(grass.g*1.48+chips*.59-.16);
+       float track=i.c.x+.183*(i.c.y-.5)+.108*(grain-.45)+.083*(soil.g-.06);
+       float road=1-smoothstep(.139,.421,track);
+       float verge=4*road*(1-road);
+       float3 moss=lerp(float3(.61,1.04,.79),float3(.94,1.02,.61),saturate(i.c.y*1.32-.21*grain));
+       float3 base=grass*moss*lerp(float3(1,1,1),float3(.6,.81,.71),woods);
+       float3 trail=soil*float3(1.39,1.54,1.39)+float3(.023,.018,.011);
+       base=lerp(base,trail,road)*(.71+.48*i.c.y+.17*chips);
+       base*=1-verge*(.077+.071*woods);
+       float2 detail=lerp(_Sod_nor_gl.Sample(sampler_TrilinearRepeat,uv).rg,
+             _Dirt_nor_gl.Sample(sampler_TrilinearRepeat,uv*.87).rg,road)*2-1;
+       n=normalize(n+float3(detail.x,0,detail.y)*.85);
+
+       // The same interpolated normal controls both the projection and
+       // the coverage. A triangle normal here left sawteeth at cliff bases.
+       float2 w=geometric.xz*geometric.xz;
+       w*=w;
+       float side=w.x/max(.0001,w.x+w.y);
        float wet=i.c.z*(1-smoothstep(-1.31,-.53,i.p.y));
        base=lerp(base,lerp(base*float3(.45,.94,.68),boulder*float3(.38,.4,.19),wet),i.c.z);
        if(basin>0)
@@ -110,61 +142,84 @@ Shader "Wizarder/Downs"
            float ripples=sin(wind*5.3)*.046*(1-smoothstep(5,23,d));
            float3 silt=lerp(float3(.408,.131,.036),float3(.837,.325,.075),i.c.y*.5+.18);
            floorColor=lerp(floorColor,silt*(.89+sand.r*.31+ripples)*(.97+.09*road),dune);
+           // Wind concentrates fine, pale sand between outcrops. Expose
+           // the darker, compacted layer along the caravan tracks.
            float reg=sin(.048*p.x-.031*p.y+1.83*sin(.02*p.y));
-           float3 grit=lerp(float3(.38,.169,.067),float3(.73,.464,.228),saturate(.41+.43*i.c.y+.12*reg));
-           float3 intact=grit*(.67+1.44*sand.r+.28*cracks.r+ripples);
-           floorColor=lerp(floorColor,lerp(intact,soil*float3(2.3,1.7,1.36),road*.73),eastern);
-           // Project the exposed beds of a cut dune along its face. Sand
-           // viewed from below the rim otherwise stretches into long streaks.
-           float bed=i.p.y+.21*sin(p.x*.72+p.y*.28);
-           float2 xFace=float2(p.y,bed)*float2(.168,.191);
-           float2 zFace=float2(p.x,bed)*float2(.168,.191);
-           float2 w=lerp(i.n.xz,slopeN.xz,.62);
-           w*=w;w*=w;
-           float side=w.x/max(.0001,w.x+w.y);
+           float gravel=saturate(.19+.67*i.c.y+.157*reg+.36*(grain-.51));
+           float3 grit=lerp(float3(.412,.197,.081),float3(.88,.574,.295),gravel);
+           float3 intact=grit*(.542+1.18*sand.r+.168*cracks.r+ripples);
+           float3 trackBed=soil*float3(2.34,1.94,1.65)+.18*intact;
+           float3 route=lerp(intact,trackBed,road*.70);
+           floorColor=lerp(floorColor,route*(1-.049*verge),eastern);
+           // Follow the warp of the sandstone beds, fading fine strata
+           // into the rock colour before they blur together at a distance.
+           float bed=i.p.y+.24*sin(p.x*.52+p.y*.28)+.29*i.c.y+.025*p.x-.041*p.y;
+           float shear=.167*bed+1.43*reg+.91*sin(.19*bed-.16*p.x+.13*p.y);
+           float2 xFace=float2(p.y+shear,bed)*float2(.168,.191);
+           float2 zFace=float2(p.x-shear,bed)*float2(.168,.191);
            float3 strata=lerp(_Dust.Sample(sampler_TrilinearRepeat,zFace).rgb,
                               _Dust.Sample(sampler_TrilinearRepeat,xFace).rgb,side);
            float2 cutX=_Rock_nor_gl.Sample(sampler_TrilinearRepeat,xFace).rg*2-1;
            float2 cutZ=_Rock_nor_gl.Sample(sampler_TrilinearRepeat,zFace).rg*2-1;
            float3 split=lerp(float3(cutZ,0),float3(0,cutX.y,cutX.x),side);
-           float erosion=.78+.13*sin(bed*2.18+p.x*.41+p.y*.29)+.09*sin(bed*8.88+11*strata.r);
-           float ledge=max(wall,smoothstep(.23,.49,1-i.n.y))*dune*(1-road);
-           float3 cliff=(float3(.29,.079,.034)+strata*float3(1.74,.82,.42))*erosion;
+           float seam=sin(bed*1.73+1.83*reg+4*strata.g);
+           float erosion=.87+.076*seam*(1-.74*smoothstep(88,271,d));
+           erosion+=.074*sin(bed*6.72+17*strata.r)*(1-smoothstep(25,104,d));
+           float ledge=smoothstep(.157,.49,slope+.12*(chips-.45)+.47*(strata.r-.17))*dune*(1-road);
+           float3 cliff=(float3(.267,.082,.033)+strata*float3(1.91,1.03,.65))*erosion;
            floorColor=lerp(floorColor,cliff,ledge);
-           float3 roughFace=normalize(lerp(i.n,slopeN,.32)+split*.83);
+           float3 roughFace=normalize(geometric+split*.83);
            n=normalize(lerp(n,roughFace,ledge*basin));
            base=lerp(base,lerp(floorColor,tiles,max(avenue,plinth)),basin);
        }
-       float snow=0,cornice=0;
+       float snow=0,cornice=0,ridgeRock=chips;
        if(high>.001)
        {
-           float2 strata=float2(dot(i.p.xz,float2(.77,.64)),i.p.y+.39*i.p.x-.24*i.p.z);
-           float2 joints=float2(dot(i.p.xz,float2(-.62,.78)),i.p.y-.27*i.p.x-.19*i.p.z);
-           float stria=saturate(_Lichen.Sample(sampler_TrilinearRepeat,strata*float2(.034,.059)).r*4.6);
-           float flake=saturate(_Lichen.Sample(sampler_TrilinearRepeat,joints*float2(.066,.023)).g*4.9);
-           float2 surface=_Rock_nor_gl.Sample(sampler_TrilinearRepeat,joints*.083).rg*2-1;
-           float2 relief=_Rock_nor_gl.Sample(sampler_TrilinearRepeat,strata*.209).rg*2-1;
-           float fray=saturate(stria*.39+flake*.33+5.3*boulder.g);
-           float steep=1-i.n.y+.31*(1-fray)-.071*i.c.y;
-           float cuts=smoothstep(.23,.48,steep+.14*(1-i.c.a));
-           float outcropWeight=max(max(cuts,outcrop),wall)*high*(1-road);
-           float3 granite=float3(.161,.15,.176)*(.21+1.12*fray);
+           // Use the existing top sample on the snowfield, transitioning
+           // to vertical projections on crags. A single slanted projection
+           // stretches into streaks wherever the hillside runs parallel.
+           float2 xFace=float2(i.p.z,i.p.y+.16*i.p.z)*float2(.061,.086);
+           float2 zFace=float2(i.p.x,i.p.y-.19*i.p.x)*float2(.084,.069);
+           float stria=saturate(_Lichen.Sample(sampler_TrilinearRepeat,xFace).r*4.6);
+           float flake=saturate(_Lichen.Sample(sampler_TrilinearRepeat,zFace).g*4.9);
+           float2 cutX=_Rock_nor_gl.Sample(sampler_TrilinearRepeat,xFace*1.73).rg*2-1;
+           float2 cutZ=_Rock_nor_gl.Sample(sampler_TrilinearRepeat,zFace*2.09).rg*2-1;
+           float facing=smoothstep(.064,.431,slope);
+           float fissures=lerp(flake,stria,side);
+           ridgeRock=lerp(chips,fissures,facing);
+           // Mix finer grains across the long mineral veins under the
+           // snow. Only bare rock should bear the full fracture pattern.
+           float powder=saturate(2.58*soil.g+.779*grass.g);
+           float fray=lerp(.29*chips+.11*grain+.63*powder,fissures,facing);
+           float steep=slope+.18*(.52-fray)+.105*(.5-i.c.y);
+           float cuts=smoothstep(.124,.436,steep+.098*(1-i.c.a));
+           float elevation=Snowpack(i.p)+16*i.c.y+14*fray-7;
+           float alpine=smoothstep(16,47,elevation);
+           float outcropWeight=high*max(cuts,alpine*.94)*(1-road*.84);
+           float3 granite=lerp(float3(.047,.046,.064),float3(.179,.17,.191),fray);
+           granite*=.83+.29*i.c.y+.20*chips;
            base=lerp(base,granite,outcropWeight);
-           snow=high*smoothstep(34,57,Snowpack(i.p)+15*i.c.y+11*stria-6);
-           float lee=.11*i.n.x+.083*i.n.z-.146*road-.16*(1-i.c.a);
-           float settle=1-smoothstep(.21,.51,steep+lee+.56*(.38-fray)+.19*surface.x);
+
+           snow=high*smoothstep(31,59,elevation);
+           float lee=.095*geometric.x+.076*geometric.z-.126*road-.14*(1-i.c.a);
+           float settle=1-smoothstep(.163,.546,steep+lee+.41*(.34-fray));
            cornice=smoothstep(668,681,-i.p.z+1.4*i.c.y+fray)*(1-smoothstep(17,49,abs(i.p.x+12)))*(1-smoothstep(681,711,-i.p.z));
            settle=lerp(settle,1,cornice);
-           float3 drift=float3(.633,.732,.85)*(.68+.21*i.c.y+.31*fray);
-           base=lerp(base,drift*(1-.36*road),snow*settle);
-           float3 rough=lerp(i.n,slopeN,.37);
-           float2 chips=surface*.92+relief*.51;
-           float3 crag=normalize(rough+float3(.69*chips.x,-.46*chips.y,.72*chips.y-.39*chips.x));
-           n=normalize(lerp(lerp(n,i.n,snow*.69),crag,outcropWeight*.89*(1-.79*cornice)));
+           float3 drift=lerp(float3(.41,.539,.728),float3(.742,.809,.896),
+               saturate(.104+.436*i.c.y+.31*fray+.294*powder+.075*grain));
+           base=lerp(base,drift*(1-.31*road),snow*settle);
+           float3 split=lerp(float3(cutZ,0),float3(0,cutX.y,cutX.x),side);
+           float3 crag=normalize(geometric+split*.86);
+           n=normalize(lerp(n,crag,facing*outcropWeight*.91));
+           n=normalize(lerp(n,geometric,snow*settle*.78));
        }
+       float bank=1-smoothstep(.047,.568,i.bank+.29*(grain-.48)+.17*(chips-.42));
+       float3 shingle=soil*float3(.86,1.04,1.19)+chips*float3(.073,.108,.118);
+       base=lerp(base,shingle,bank*(.87-.22*basin));
+       wet=max(wet,bank);
        base*=.61+.52*i.c.a;
        float3 inlay=0;
-       if(i.p.z< -633 && i.p.z> -663 && abs(i.p.x+12)<15)
+       if(i.p.z< -635.65 && i.p.z> -665.65 && abs(i.p.x+12)<15)
            inlay=Meridian(i.p,saturate(.61*i.c.y+8*boulder.r),base);
        float scar=GroundScar(i.p);
        float grit=saturate(2.1*soil.g+1.24*boulder.r);
@@ -175,7 +230,12 @@ Shader "Wizarder/Downs"
        base=lerp(base,lerp(torn,charred,burn),clearing);
        inlay*=1-clearing;
        snow*=1-clearing;
-       float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
+       // Respect the active cascade's fade. Sampling the last shadow
+       // tile past its range left hard wedges behind the summit piers.
+       float shade=1;
+       float shadowFade=GetMainLightShadowFade(i.p);
+       [branch] if(shadowFade<1)
+           shade=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p)),1,shadowFade);
        float3 main=normalize(lerp(float3(.38,.77,1),float3(-.69,.55,.47),high));
        float diffuse=saturate(dot(n,main));
        float3 warm=float3(.24,.24,.25)+float3(1.08,.94,.71)*diffuse*shade;
@@ -190,9 +250,38 @@ Shader "Wizarder/Downs"
        col*=lerp(1,contact,.89);
        col+=base*FireLight(i.p)+inlay;
        if(_EastChime.w+_WestChime.w>0)col+=base*SignalPool(i.p);
-       col*=lerp(.82+.18*sin(i.p.x*.41+sin(i.p.z*.39))*cos(i.p.z*.24),CloudShadow(i.p),high);
+       // Keep lowland dapple on the canopy floor. A top-down pattern
+       // stretches into columns when projected over a steep mesa.
+       float dapple=sin(i.p.x*.41+sin(i.p.z*.39))*cos(i.p.z*.24);
+       col*=lerp(.82+.18*dapple*(1-.93*smoothstep(.072,.34,slope)),CloudShadow(i.p),high);
        float fog=RoadMist(eye,i.p,d,day);
-       return float4(lerp(col,Horizon(eye),fog)*(1-_Pressure.y),1);
+       // Above the mist the summit can still see clear sky. A cool,
+       // grazing light picks out the ribs of the ridge against the stars
+       // while low slopes recede behind trees and fires in the valley.
+       float3 horizon=Horizon(eye);
+       float summit=smoothstep(21,86,i.p.y-eye.y)*smoothstep(72,233,d);
+       float night=summit*(1-day)*(1-FenMist(eye))*(1-.84*Firwood(eye));
+       float moon=saturate(dot(lerp(geometric,n,.38),float3(-.72,.51,.466)));
+       float altitude=smoothstep(70,197,i.p.y-eye.y);
+       float crags=saturate(.39*moon+.42*ridgeRock+.19*i.c.y);
+       // At skyline distances a single triangle spans the height of a
+       // headwall. Follow the tilted strike of the rock there, so the
+       // coarse mesh's long vertical seams don't become columns of light.
+       float wall=smoothstep(125,316,d)*smoothstep(.146,.509,slope);
+       float2 strike=float2(dot(i.p,float3(.011,-.0034,.0077)),
+                            dot(i.p,float3(.0041,.0147,-.0044)));
+       float2 du=ddx(strike),dv=ddy(strike);
+       [branch] if(night*wall>.001)
+       {
+           float vein=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike,du,dv).r;
+           float shelf=saturate(.39+13.2*(vein-.064));
+           crags=lerp(crags,.285*moon+.125*ridgeRock+.59*shelf,wall);
+       }
+       float3 pale=lerp(float3(.022,.036,.056),float3(.088,.134,.189),
+           crags*(.25+.36*snow+.39*altitude));
+       horizon=lerp(horizon,pale,night*.65);
+       fog*=1-.15*summit*Highlands(eye);
+       return float4(lerp(col,horizon,fog)*(1-_Pressure.y),1);
    }
    ENDHLSL
   }
