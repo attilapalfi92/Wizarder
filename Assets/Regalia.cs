@@ -81,31 +81,6 @@ internal sealed partial class Wizard
         // the jaw. The turntable lights these with a wider penumbra.
         var scarf=ocean;
         scarf.a=.21f;
-        // A bias-cut inner wrap rolls in towards the neck. Pull its leading
-        // edge down under the chin so the beard clears it as the head turns.
-        float Roll(float u,float t)
-        {
-            float a=u*Tau;
-            float crest=.872f+.008f*Sin(2*a+.1f)+.004f*Cos(5*a);
-            return Bell((t-crest)*24)*(.58f+.42f*Cos(a));
-        }
-        Vector3 Lining(float u,float t,float extra,bool folded=true)
-        {
-            float a=u*Tau,front=Cos(a);
-            float crease=Sin(4*PI*t+1.26f*Sin(a)+.53f*Cos(3*a));
-            float lip=Smooth((t-.81f)/.19f);
-            // The lower edge of the lining sits inside the outer drape
-            // even across the deep centre fold of the front wrap.
-            float r=.129f-.043f*Smooth(t)-.044f*lip+.0035f*crease+extra;
-            r-=.012f*Max(0,front)*(1-Smooth((t-.25f)/.56f));
-            float neck=.531f-.029f*front+.004f*Sin(a*2);
-            float rise=folded?.0085f*Roll(u,t):0;
-            return new(r*Sin(a),Lerp(.421f,neck,t)-.006f*lip+rise,r*front+.005f);
-        }
-        coat.Surface(72,42,true,(u,t)=>Lining(u,t,0),scarf,
-            (u,t)=>.41f+.27f*Sin(4*PI*t+1.26f*Sin(u*Tau)+.53f*Cos(3*u*Tau))+.14f*t+.31f*Roll(u,t));
-        coat.Seam(u=>Lining(u,.766f,.0013f),96,.0014f,trim,7);
-
         // Three graduated folds of dyed silk roll around the neck, with
         // a higher silhouette at the back and a low V over the sternum.
         Vector3 Wrap(float u,float t,float extra)
@@ -122,12 +97,36 @@ internal sealed partial class Wizard
         }
         coat.Surface(96,48,true,(u,t)=>Wrap(u,t,0),ocean,
             (u,t)=>.69f+.24f*Sin(6*PI*t-.72f*Sin(u*Tau*3))+.127f*Cos(u*54+2*t));
-        // Continue the upper rim into the lining, closing the gap at the nape.
-        coat.Surface(96,12,true,(u,t)=>{
+        // Turn the same cloth all the way from the braid to the neck.
+        // A bias-cut fold dips beneath the rim, climbs over the rolled
+        // seam and falls back down behind the skin. Its crest follows
+        // the base of the throat and rises higher across the nape.
+        float Crest(float a,float t)=>t-.532f-.027f*Sin(2*a-.36f)-.019f*Sin(5*a);
+        Vector3 Lining(float u,float t)
+        {
             var edge=Wrap(u,0,0);
-            var inside=Lining(u,.91f,-.004f,false);
-            return Vector3.Lerp(edge,inside,t)+Vector3.up*(Sin(PI*t)*(.006f-.021f*t));
-        },scarf,(u,t)=>.65f-.49f*t+.09f*Sin(u*46+3*t),true);
+            float a=u*Tau,front=Cos(a);
+            float crest=Crest(a,t);
+            float turn=Smooth(InverseLerp(.035f,.275f,crest));
+            float along=Smooth(InverseLerp(.02f,.59f,t));
+            float height=.518f-.03f*front+.0029f*Sin(2*a)+.0017f*Sin(3*a-.38f);
+            float r=.065f+.0028f*front+.003f*Sin(a*3-.48f)+.0018f*Cos(a*5);
+            float fall=.030f*turn+.013f*Smooth(InverseLerp(.24f,.47f,crest));
+            var roll=new Vector3(Sin(a)*r,height-fall,Cos(a)*r+.005f);
+            float shallow=.54f+.46f*front;
+            var p=Vector3.LerpUnclamped(edge,roll,t/.55f);
+            p.y=Lerp(edge.y,roll.y,along)+.0079f*Bell(crest*11f)
+               -.0084f*Bell((crest+.226f)*8)*(.83f+.17f*front)
+               +.0026f*Sin(t*24f+1.39f*Sin(a*2+.74f)+a)*Sin(PI*t)
+               +.0048f*Sin(Min(1,t*4.69f)*PI)*(1-.5f*shallow);
+            return p;
+        }
+        coat.Surface(96,48,true,Lining,scarf,(u,t)=>{
+            float d=Crest(u*Tau,t);
+            float fold=.21f*Bell(d*13)-.22f*Bell((d+.226f)*11);
+            float grain=.056f*Sin(t*27+u*Tau*3)+.046f*Cos(u*Tau*11-2*t);
+            return (.71f+fold+grain)*(1-.66f*Smooth(InverseLerp(.015f,.194f,d)));
+        },true);
         // Offset along the surface normal. At a nearly level
         // pleat a radial shift runs through the cloth and hides the thread.
         Vector3 Cord(float u,float t,float radius)

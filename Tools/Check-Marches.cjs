@@ -7,12 +7,12 @@ const file=relative=>path.resolve(__dirname,relative)
 const source=fs.readFileSync(file('Marches.html'),'utf8').split('<script>')[1].split('</script>')[0]
 new Function(source)
 const data=new Function(source.split('let currentBed')[0]+
-  ';return {zones,regions,views,sounds,beds,comparisons,path,wrap,relative,regionOf}')()
+  ';return {zones,regions,views,sounds,beds,comparisons,path,wrap,relative,regionOf,sheet}')()
 const {zones,regions,views,sounds,beds,comparisons,wrap,relative,regionOf}=data
 assert.equal(regions.length,4)
 assert.equal(zones.length,sounds.length)
 assert.equal(new Set(views.map(v=>v.id)).size,views.length,'duplicate capture')
-assert.equal(views.filter(v=>v.id.startsWith('Interface/Plan')).length,10)
+assert.equal(views.filter(v=>v.id.startsWith('Interface/Plan')).length,17)
 const sizes=new Map()
 function png(id){
   const names=[false,true].map(small=>file(data.path(id,small)))
@@ -26,6 +26,14 @@ function png(id){
 png('Chart')
 const [width,height]=sizes.get('Chart')
 assert.equal(width,height)
+const relief=fs.readFileSync(file('../Assets/ChartRelief.cs'),'utf8')
+function constant(name){
+  const found=relief.match(new RegExp('\\b'+name+'\\s*=\\s*(-?\\d+)\\b'))
+  assert.ok(found,'unknown chart constant '+name)
+  return Number(found[1])
+}
+assert.equal(width,constant('n'),'regenerate the map with -realmCheck')
+assert.deepEqual(data.sheet,{span:constant('mapSpan'),west:constant('mapWest'),north:constant('mapNorth')})
 for(const [id] of beds)assert.ok(fs.statSync(file('../Assets/Resources/Audio/'+id+'.wav')).size>44,id)
 regions.forEach((region,r)=>{
   assert.equal(regionOf(region.first),r)

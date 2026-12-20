@@ -62,7 +62,7 @@ Run the Windows player with `-batchmode -beastCheck` to measure planted ankle mo
 
 ## Hunting in the Marches
 
-The roads around Orra hold 221 enemies, including ten guardians. Hundreds more patrol the outer provinces. Look for sentries on the upper levels of bridges and galleries. Breaking a support can drop them to the ground. The chart suggests one route through the guardians. You can take the western fen or the eastern forest first, reach the desert by either bank, then follow the mountain road or leave the trail. At the gate, a level-one Bone pilgrim has 59 HP. The Gallows husk farther down the road has 82. Step sideways when the cleaver rises or the husk draws both hands back.
+The roads around Orra hold 221 enemies, including ten regional guardians. Six sentries and the Glassblower guard the nearby Lantern Kilns. Hundreds more patrol the outer provinces. Look for sentries on the upper levels of bridges and galleries. Breaking a support can drop them to the ground. The chart suggests one route through the guardians. You can take the western fen or the eastern forest first, reach the desert by either bank, then follow the mountain road or leave the trail. At the gate, a level-one Bone pilgrim has 59 HP. The Gallows husk farther down the road has 82. Step sideways when the cleaver rises or the husk draws both hands back.
 
 From level three, watch for two kinds of equipment among the undead. A Pilgrim guard can stop part of one frontal blow before its shield breaks loose. Cast from the flank or wait until it lifts the cleaver. A wounded Lantern husk raises its lamp, drawing any exposed pilgrims and husks within 18 m. Watch for the sparks around their heads as they answer. An intact wall blocks the call. Nearby footfalls follow the supporting leg and stir the water in the fen.
 
@@ -78,6 +78,9 @@ From level three, watch for two kinds of equipment among the undead. A Pilgrim g
 | 26 | The White Crown | Saint's Meadow | The crown tips sideways before a row of icicles appears over the snow. Move across the row. At close range step out of the breath cone. |
 | 32 | Old Avalanche | Crown Pass | The low horns push a broad bank of snow down the slope. Leave the channel or dodge through the front. A stamp of the hooves sends ice in every direction. |
 | 38 | Keeper of the Lens | Starfall | Leave the falling star circles, dodge across the sweeping beam, then cross the expanding tide. At half health, watch for the second beam and the inward wave. |
+| 9 | The Glassblower | The Lantern Kilns | A green globe swells at the end of the pipe. Leave the centre and step between the five lines before the globe shatters. At half health, watch for seven lines and a wider pool. |
+| 19 | Stag of the Ninth Ring | The Heartwood Barrow | The stag raises its antlers, then stamps. Leave the centre and stay in the quiet band before the first row of shoots. Three rings become four when wounded. |
+| 23 | The Weigher | The Cistern of Measures | Step off the beam before it strikes, then stay between the falling pans. The blue pan drops first. A wounded Weigher casts a wider beam and heavier weights. |
 | 32 | The Broken Cantor | The Hanging Abbey | Step out of the centre circle. The bells sound around its edge in order. Additional circles leave smaller gaps when the Cantor is wounded. |
 | 34 | Lady of the Well | The Sunken Crown | The wave closes on a marked point. Move through the rotating gap in its crest, dodge across it or outrun the initial ring. Stay away from the centre. |
 | 38 | The Last Harp | Dawnwatch | The strings sound one after another. Cross into a quiet lane before your own row erupts. The second pattern has two extra rows. |
@@ -122,7 +125,7 @@ The Augur has 113 base HP and a pace of 1.41 m/s. As the shell rolls to one side
 
 Run `-batchmode -beastCheck` for 17 turntable studies, ankle and release measurements, and visits to both detail ranges. Look in `Logs` for `Front`, `Rear`, `Detail` and `Wild` followed by the species ID, or open the Creatures tab in the [local viewer](Tools/NightWatch.html). Use `-lowImpact` for smaller images under `Logs/Preview`. Run `-combatCheck` for the committed tongue line and swept rear arc of the tide, and `-nightCheck` for sight, cover, interruption and reset.
 
-Use **F12**, then **Creatures**, to visit a living specimen. Turn attacks on or off with **F11**. The three dungeon guardians also appear here. The standalone checks `-legacyCheck`, `-postCheck` and `-patrolCheck` cover their attacks, elevated patrols, support failure and regional placement.
+Use **F12**, then **Creatures**, to visit a living specimen. Turn attacks on or off with **F11**. The six dungeon guardians also appear here. The standalone checks `-legacyCheck`, `-postCheck` and `-patrolCheck` cover their attacks, elevated patrols, support failure and regional placement.
 
 Run `-batchmode -patrolCheck` to test campaign spawn clearance, road coverage, guardian health ordering, level resistance and the starter attack. The first nine guardians each face sustained fire at 29 m, a timed dodge and an intact wall in both hunts. Inspect `Logs/Guardian*.png` for silhouettes and `Logs/Patrol*.png` for warnings, attacks and terrain contact.
 

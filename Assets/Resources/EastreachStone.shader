@@ -3,7 +3,12 @@ Shader "Wizarder/EastreachStone"
     Properties
     {
         _North ("Slate and bronze",Float)=0
+        _Salts ("Weathered stepwell",Range(0,1))=0
+        [HideInInspector] _Noria ("Timber and beaten copper",Float)=0
         [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
         [HideInInspector] _WearBurn ("Burn",Float)=0
     }
     SubShader
@@ -21,11 +26,14 @@ Shader "Wizarder/EastreachStone"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Marches.hlsl"
+            #include "EastreachRime.hlsl"
             Texture2D _Rock_diff, _Rock_nor_gl, _Road_nor_gl;
             float4 _Pressure;
             CBUFFER_START(UnityPerMaterial)
             float _North;
-            float4 _WearMark;
+            float _Salts;
+            float _Noria;
+            float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
             float _WearBurn;
             CBUFFER_END
             struct V
@@ -100,6 +108,44 @@ Shader "Wizarder/EastreachStone"
                     bump*=.19;
                     base*=.07;
                 }
+                else if(i.tag>.0001)
+                {
+                    // Raw fracture planes expose the same stone under
+                    // the mortar, with coarse aggregate and fine dust.
+                    float grit=sediment(uv*14.73+wear*1.36+grain*.54);
+                    float cut=sediment(uv*5.76+wear*.74);
+                    float pits=smoothstep(.164,.43,pores+grain.x*.31);
+                    base*=.69+.48*grit+.254*cut-.24*pits*scale;
+                    base+=float3(.059,.038,.021)*smoothstep(.63,.88,cut+.29*grit);
+                    bump+=float2(grit-.5,cut-.5)*.91+.57*grain;
+                }
+                else if(_Noria>.5)
+                {
+                    // Grain is cut along the spoke, around the hoop and
+                    // across the buckets. Only the ascending rim drips.
+                    float r=length(i.q.xy);
+                    float upright=TransformObjectToWorldDir(float3(-i.q.y,i.q.x,.0001)).y;
+                    float water=i.p.z< -240 ? smoothstep(6.01,7.31,r)*
+                        (.27+.73*smoothstep(-.41,.69,upright+.23*rust)) : 0;
+                    float enamel=step(i.tint.r*1.3,i.tint.b);
+                    float metal=max(enamel,max(step(.658,i.tint.r)*step(i.tint.b,.177),
+                        step(.374,i.tint.r)*step(i.tint.r,.478)*step(i.tint.b,.099)));
+                    float angle=atan2(i.q.y,i.q.x+.0001);
+                    float span=r<6.95?r:abs(i.q.z)>.991?angle*r:i.q.z;
+                    float across=r<6.95?(sin(9*angle)*r*.111+.73*i.q.z):r+.63*i.q.z*step(.92,abs(i.q.z));
+                    float grainPos=across+.031*rust+.016*grain.x;
+                    float fibre=sediment(float2(39*grainPos,1.68*span)+.34*wear);
+                    float wane=sin(grainPos*136+6.8*fibre+.91*iron)*scale;
+                    float stainLine=smoothstep(.423,.929,iron+.27*fibre+.137*wear.x);
+                    float3 wood=base*float3(1,.817,.694)*(.581+.592*fibre+.128*wane-.169*stainLine);
+                    float patina=smoothstep(.448,.881,weather+.17*pores*scale+.11*rust);
+                    float3 brass=lerp(base*1.22,float3(.041,.163,.121),patina*.618);
+                    base=lerp(wood,brass,metal)*(1-.36*water);
+                    bump*=lerp(.552,.191,metal)*(1-.41*water);
+                    bump.x+=.22*(1-metal)*scale*(fibre-.534);
+                    gloss=lerp(.143,1.089-.573*patina,metal)+water*.739;
+                    hard=lerp(39,117,saturate(metal*.54+water*.81));
+                }
                 else if(i.tag< -5.5)
                 {
                     // Weathering follows the tilted sediment, while pale
@@ -113,6 +159,11 @@ Shader "Wizarder/EastreachStone"
                     base=lerp(base,float3(.569,.351,.173)*(.59+.57*weather),dust*.47);
                     base*=.846+.29*deposit+.071*ripple-.24*crack;
                     bump*=1.17+1.33*crack;
+                    float ridge=GlacierSaddle(i.p);
+                    float rime=smoothstep(.12,.83,normal.y+.29*wear.y+.16*(rust-.51));
+                    float3 rock=lerp(float3(.063,.064,.078),float3(.176,.154,.143),weather);
+                    float3 cold=lerp(rock,float3(.611,.692,.815)*(.69+.47*deposit),rime);
+                    base=lerp(base,cold,ridge);
                 }
                 else if(i.tag< -4.5 && _North>.5)
                 {
@@ -186,6 +237,24 @@ Shader "Wizarder/EastreachStone"
                         base*=.69+.531*weather;
                     }
                 }
+                [branch] if(_Salts>.5 && i.tag<0 && i.tint.r<=1.02)
+                {
+                    // Iron leaches down vertical joints. Pale salts follow
+                    // the former waterline and the worn rims of the brick.
+                    float vein=sediment(float2(uv.x*3.91+.201*wear.x,uv.y*.169+.077*wear.y));
+                    float wet=smoothstep(.54,.924,vein+.17*rust+.114*pores+.079*wear.x);
+                    float streak=(1-axis.y)*wet*(.37+.63*iron);
+                    float tide=1-smoothstep(.54,3.76,abs(i.p.y-31.76+.723*iron+.14*grain.y));
+                    float chalk=smoothstep(.676,.88,weather*.75+.213*vein+.28*pores*scale+.13*fleck);
+                    float salt=tide*smoothstep(.29,.69,iron+.143*grain.x+.226*pores*scale);
+                    float grit=smoothstep(.22,.472,pores+.161*wear.x)*scale;
+                    base*=.721+.396*weather-.266*streak-.271*tide-.264*grit;
+                    base=lerp(base,float3(.27,.109,.043),streak*.243);
+                    base=lerp(base,float3(.673,.541,.341)*(.74+.321*rust),saturate(.43*chalk+.31*salt));
+                    gloss*=.707-.483*streak;
+                    bump.x+=scale*(vein-.5)*.189;
+                    bump+=grain*(.126+.294*grit);
+                }
                 float3 n=TransformObjectToWorldNormal(normal+u*bump.x+v*bump.y);
                 float3 l=normalize(float3(.38,.77,1));
                 float3 ray=reflect(-view,n);
@@ -201,7 +270,7 @@ Shader "Wizarder/EastreachStone"
                 light+=direct*saturate(dot(n,l))*shadow+FireLight(i.p);
                 glow+=gloss*(direct*pow(saturate(dot(ray,l)),hard)*shadow*1.53+
                     (.049+.553*fresnel)*lerp(float3(.17,.073,.036),mist,saturate(.5+ray.y)));
-                base=SpellScoring(base,i.p,_WearMark,_WearBurn);
+                base=SpellScoring(base,i.p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
                 float haze=RoadMist(eye,i.p,distance(eye,i.p),day);
                 return float4(lerp(base*light+glow,mist,haze)*(1-_Pressure.y),1);
             }

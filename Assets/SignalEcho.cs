@@ -24,6 +24,7 @@ internal sealed class SignalEcho : MonoBehaviour
     Vector4 remembered;
     float strength,delay;
     internal float Strength=>strength;
+    internal bool AtBell(Vector3 local)=>(local-Vector3.up*7.32f).sqrMagnitude<.1f;
 
     internal void Mount(Transform viewer,bool east)
     {

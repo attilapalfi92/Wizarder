@@ -8,8 +8,9 @@ internal sealed partial class Structures
     // Pooled tower blocks and newly cut sections share this small index.
     // The second split preserves linear and angular momentum. Chips too
     // small for another reliable convex hull break down into grit instead.
-    readonly Dictionary<Collider,(Section owner,int generation,float wear)> rubble=new();
+    readonly Dictionary<Collider,(Section owner,int generation,float wear,float freeAt,bool storey)> rubble=new();
     internal Collider LastLoose {get;private set;}
+    internal bool TraceTimber;
     int splitFrame,recuts;
     float lastBreak=-1;
 
@@ -20,10 +21,35 @@ internal sealed partial class Structures
         lastBreak=Time.time;
     }
 
-    void Track(Collider col,Section source,int generation)
+    void Track(Collider col,Section source,int generation,bool punched=false,bool storey=false,float inheritedClearance=0)
     {
-        rubble[col]=(source,generation,0);
+        float clearAt=punched?Time.fixedTime+(source.heartwood?1.46f:.93f):inheritedClearance;
+        rubble[col]=(source,generation,0,clearAt,storey);
         LastLoose=col;
+    }
+    // A deep plug can graze its own irregular opening as it falls free.
+    // Keep real collision but don't apply a second fracture for its first
+    // recoil. Adjacent walls and returning rubble still take the impact.
+    internal bool Recoil(Section s,Collider col,float energy)
+    {
+        bool known=rubble.TryGetValue(col,out var r);
+        // The barrow roots are intentionally buried in the first course
+        // of the trunk. A plug starts in contact with both, even if only
+        // the bark was struck. Do not turn solver separation into another
+        // strike on the same tree. Keep the physical response and allow
+        // free timbers and later returning debris to break the roots.
+        // The waterwheel axle passes through both fixed bearing blocks.
+        // A chip cut there is already inside the joint at birth. Limit
+        // the exemption to a direct link in this wheel's support graph.
+        static bool Hub(Section foot,Section wheel)=>foot.above.Contains(wheel) &&
+            wheel.obj.TryGetComponent<NoriaDrive>(out var drive) && drive.rotor==wheel &&
+            foot.obj.name==NoriaDrive.Bearing;
+        bool recoil=known && Time.fixedTime<r.freeAt && (r.owner==s ||
+            s.heartwood && r.owner.heartwood || Hub(s,r.owner) || Hub(r.owner,s));
+        if(TraceTimber && (s.heartwood || r.owner?.heartwood==true))
+            Debug.Log($"Wood impact {col.name} into {s.obj.name}, energy={energy:F0}, "+
+                $"recoil={recoil} remaining={r.freeAt-Time.fixedTime:F2}, target damage={s.damage}");
+        return recoil;
     }
     internal bool IsLoose(Collider col)=>rubble.ContainsKey(col) || tipping.Count>0 && tipping.ContainsKey(col);
 
@@ -57,14 +83,14 @@ internal sealed partial class Structures
         if(shard.generation<1 && fallen.Count<=36 && col.bounds.size.sqrMagnitude>.87f && recuts<3)
         {
             recuts++;
-            var src=col.GetComponent<MeshFilter>().sharedMesh;
+            var src=body.GetComponent<MeshFilter>().sharedMesh;
             var axis=edge.sqrMagnitude>.1f?Vector3.Cross(dir,edge).normalized:
                 (Vector3.up+Vector3.right*.41f+dir*.39f).normalized;
             var local=body.transform.InverseTransformDirection(axis);
             var centre=src.bounds.center;
             var contact=body.transform.InverseTransformPoint(at);
             var plane=new Plane(local,Vector3.Lerp(centre,contact,.18f));
-            var (a,b)=MeshCut.Divide(src,plane);
+            var (a,b)=MeshCut.Divide(src,plane,cutColor:fracture.Core(src,contact,shard.owner));
             if(a && b)
             {
                 float va=Debris.Volume(a.bounds.size,body.transform);
@@ -72,8 +98,15 @@ internal sealed partial class Structures
                 if(Min(va,vb)>.001f)
                 {
                     float low=body.mass*va/(va+vb);
-                    Loose(shard.owner,a,at,(dir-axis*.72f)*packet.Push*4,false,body,low);
-                    Loose(shard.owner,b,at,(dir+axis*.72f)*packet.Push*4,false,body,body.mass-low);
+                    // Keep a collapsed span's contact clearance on recut.
+                    // Rebuilding both halves at full render size wedges a
+                    // falling slab back into the masonry it just cleared.
+                    // A quick second spell can split a plug before it
+                    // clears the shell. Preserve its original deadline.
+                    Loose(shard.owner,a,at,(dir-axis*.72f)*packet.Push*4,shard.storey,body,low,
+                        inheritedClearance:shard.freeAt);
+                    Loose(shard.owner,b,at,(dir+axis*.72f)*packet.Push*4,shard.storey,body,body.mass-low,
+                        inheritedClearance:shard.freeAt);
                 }
                 else {Object.Destroy(a);Object.Destroy(b);}
             }
@@ -86,7 +119,7 @@ internal sealed partial class Structures
         // Shared cell meshes remain owned by their original tower. Other
         // inactive meshes are released by the bounded fallen-piece queue.
         BurstDust(at,dir,body.mass);
-        col.gameObject.SetActive(false);
+        body.gameObject.SetActive(false);
         return true;
     }
 }

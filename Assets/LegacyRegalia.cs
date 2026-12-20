@@ -10,7 +10,7 @@ internal sealed partial class Hunt
         var gear=new Shape();
         Vestment.Dress(gear,id);
         if(gear.VertexCount==0)return null;
-        var socket=id==1?m.head:m.root.Find("Body");
+        var socket=id is 1 or Kiln or Barrow?m.head:m.root.Find("Body");
         var material=socket.GetComponent<Renderer>().sharedMaterial;
         gear.ShadeFolds();
         return gear.Mount(socket,Vector3.zero,material,"Regalia").GetComponent<Renderer>();
@@ -50,6 +50,9 @@ internal sealed partial class Hunt
                 case 0:Cantor(m);break;
                 case 1:Oracle(m);break;
                 case 2:Harp(m);break;
+                case Kiln:Glassblower(m);break;
+                case Barrow:Stag(m);break;
+                case Measures:Weigher(m);break;
             }
         }
     }

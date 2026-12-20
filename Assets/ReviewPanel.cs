@@ -12,7 +12,7 @@ public sealed partial class Courtyard
     static readonly Rect yardLighting=new(945,23,126,40);
     static readonly Rect showHead=new(966,155,193,32);
     static Rect YardSkill(int col,int row)=>new(32+col*286,220+row*51,276,45);
-    Rect YardEntry(int local)=>reviewTab==1?new(32+local%4*286,126+local/4*57,277,51):
+    Rect YardEntry(int local)=>reviewTab==1?new(32+local%4*286,126+local/4*51,277,45):
         new(32+local%3*381,126+local/3*46,371,41);
     static Rect YardStep(int stat,bool up)=>new(32+stat*382+(up?320:0),101,47,49);
     static Rect YardLevel(int index)=>new(89+index*52,159,46,27);
@@ -171,10 +171,12 @@ public sealed partial class Courtyard
     void DrawYardLabel(float w)
     {
         var x=w-392;
-        Image(new(x-11,10,420,129),ui.pen.band,A(Void,.74f));
-        string title=viewIndex<0?"The assay court":ReviewTitle(viewKind,viewIndex);
+        int at=viewIndex<0?AimedExhibit():-1;
+        if(viewIndex<0)yardDirectory?.Mark(at);
+        string title=at>=0?exhibits.Name(at):viewIndex<0?"The assay court":ReviewTitle(viewKind,viewIndex);
         ui.Type(x,18,364,title,20,Paper,MiddleRight,true,true);
-        string line=viewIndex<0?$"{props.hunt.Count} creatures south    ·    {exhibits.Count} objects north":
+        string line=at>=0?$"{at+1:00} / {exhibits.Count}     ·     Page Up / Down    Browse":
+            viewIndex<0?$"{props.hunt.Count} creatures south    ·    {exhibits.Count} objects north":
             Filtering && viewKind==reviewTab && matches.Contains(viewIndex)?
             $"Match {matches.IndexOf(viewIndex)+1} / {ResultCount}     ·     Page Up / Down":
             $"{viewIndex+1} / {ReviewTotal(viewKind)}     ·     Page Up / Down    Browse";

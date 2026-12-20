@@ -115,7 +115,13 @@ internal sealed partial class Marches
             new Vector2[]{new(0,-347),new(0,-367)},
             new Vector2[]{new(4,-562),new(-1,-586),new(-12,-610),new(-12,-648)},
             new Vector2[]{new(132,-469),new(157,-458),new(171,-466),new(196,-482),new(222,-493),Signals[0]},
-            new Vector2[]{new(-193,-432),new(-216,-425),new(-232,-442),new(-238,-461),Signals[1]}
+            new Vector2[]{new(-193,-432),new(-216,-425),new(-232,-442),new(-238,-461),Signals[1]},
+            new Vector2[]{new(-135,-72),new(-145,-57),new(-173,-54),new(-194,-59),new(-205,-62)},
+            new Vector2[]{new(-174,-88),new(-174,-76),new(-187,-65),new(-194,-59),new(-205,-62)},
+            // The undertaker's path skirts the first row of headstones.
+            // Leave a visible route to the first hearth between the crags.
+            new Vector2[]{axis[9],new(-10,-44),new(-15,-45),new(-16,-49),new(-12,-56),
+                new(-11,-66),upper[25],upper[23],CourtHearths[0]}
         };
     }
 }

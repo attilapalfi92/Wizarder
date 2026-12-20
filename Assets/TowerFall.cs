@@ -110,6 +110,13 @@ internal sealed partial class Structures
     {
         effects=new MasonryImpact();
         for(int i=0;i<blocks.Length;i++)blocks[i]=new Block();
+        foreach(var s in sections.Values)
+            if(s.original.vertexCount is >=24 and <=320 && s.original.isReadable &&
+                s.original.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal))
+            {
+                MeshCut.Prime(s.original);
+                break;
+            }
     }
 
     float Release(Section s,int index,Transform pose,Rigidbody parent,Vector3 point,Vector3 wave)
@@ -345,6 +352,7 @@ internal sealed partial class Structures
     internal void Tick()
     {
         frame++;
+        if(clearing.Count!=0)UpdateClearance();
         // Coalesce simultaneous contacts on the same wall. Secondary
         // impacts cannot recursively fracture a whole street in one frame.
         bool processed=false;

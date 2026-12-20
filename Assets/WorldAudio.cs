@@ -13,10 +13,10 @@ internal sealed class WorldAudio
     readonly AudioSource[] sources=new AudioSource[12];
     // Busy volleys should never displace a telegraph or a footfall.
     readonly AudioSource[] reactions=new AudioSource[8];
-    readonly Vector4[] waves=new Vector4[5];
+    internal readonly WaterWake water=new();
     readonly LandscapeAudio air;
     readonly Trackways prints;
-    int wave,stepCount;
+    int stepCount;
     int cursor,chord,foot=-1;
     internal WorldAudio()
     {
@@ -38,27 +38,40 @@ internal sealed class WorldAudio
         Pool(sources,44);
         Pool(reactions,76);
     }
+    internal void StrikeWater(WaterContact hit,SpellLoad load,float radius)
+    {
+        float strength=Mathf.Clamp(Mathf.Sqrt(load.energy*.0162f),.18f,3.55f);
+        if(water.Emit(hit,strength,radius))
+            Voice(Cue.Splash,hit.point,Mathf.Clamp(.21f+.341f*strength,.25f,.97f),
+                Mathf.Clamp(1.15f-.244f*strength,.54f,1.09f));
+    }
     internal void Play(Cue cue,Vector3 at,float gain,float pitch=1)
     {
         if(cue==Cue.Splash)
         {
-            waves[wave++%waves.Length]=new(at.x,at.z,Time.time,gain*.84f);
-            Shader.SetGlobalVectorArray("_ReedStep",waves);
+            // Creature voices may use the splash sample away from water.
+            // They cannot make a wave on a distant pool below them.
+            if(WaterContact.Probe(at,.025f,.26f,out var hit))
+            {
+                if(!water.Emit(hit,gain*.88f,.13f))return;
+                at=hit.point;
+            }
         }
         else if(cue is Cue.StoneBlow or Cue.StepGrass or Cue.Ice or Cue.Scald or Cue.RedStarBurst or Cue.UpheavalLand)
         {
-            // A spell or a blow on the bed of a pool pushes water aside.
-            // A single strike may also cause a reaction at the same point.
-            float depth=Marches.WaterDepth(at.x,at.z);
-            if(depth>.04f && Mathf.Abs(at.y-Marches.Height(at.x,at.z)-depth)<.74f)
+            // Body blows also disturb water. A travelling spell, its
+            // landing and the elemental reaction share a single crest.
+            if(WaterContact.Probe(at,.04f,.19f,out var hit))
             {
-                var previous=waves[(wave+waves.Length-1)%waves.Length];
-                float x=at.x-previous.x,z=at.z-previous.y;
-                if(wave==0 || Time.time-previous.z>.11f || x*x+z*z>.47f)
-                    Play(Cue.Splash,at,gain*(cue==Cue.StepGrass?.85f:.61f),.82f);
+                if(water.Emit(hit,gain*.65f,.23f))
+                    Voice(Cue.Splash,hit.point,gain*(cue==Cue.StepGrass?.85f:.61f),.82f);
                 if(cue==Cue.StepGrass)return;
             }
         }
+        Voice(cue,at,gain,pitch);
+    }
+    void Voice(Cue cue,Vector3 at,float gain,float pitch)
+    {
         var clip=clips[(int)cue];
         if(!clip)return;
         var voice=cue>=Cue.Scald?reactions[chord++%reactions.Length]:sources[cursor++%sources.Length];
@@ -72,11 +85,11 @@ internal sealed class WorldAudio
         if(z>Marches.North || z>-14 && Mathf.Abs(x)<12)return Cue.StepSlate;
         // Use the surface actually under the foot. A deck above a lake
         // stays dry, and the sound changes after that span collapses.
+        if(WaterContact.Probe(position,.025f,.26f,out _))return Cue.Splash;
         if(Physics.Raycast(position+Vector3.up*.414f,Vector3.down,out var floor,.767f,1<<11,
             QueryTriggerInteraction.Ignore) && floor.normal.y>.48f)return Cue.StepSlate;
-        float depth=Marches.WaterDepth(x,z);
-        if(depth>.025f && position.y<Marches.Height(x,z)+depth+.26f)return Cue.Splash;
-        if(x>336 && z>=-1352)return Cue.Sand;
+        if(x>336 && z>=-1352)return Eastreach.GlacierSaddle(x,z,position.y)>.5f &&
+            position.y>SnowLevel(x,z)?Cue.Crunch:Cue.Sand;
         if((z<-410 || x< -336) && position.y>SnowLevel(x,z))return Cue.Crunch;
         if(!Marches.InCourtlands(x,z))
         {
@@ -97,6 +110,7 @@ internal sealed class WorldAudio
     internal void Step(int stance,Vector3 position,bool sprint,Transform shoe=null)
     {
         air.Hear(position);
+        water.Tick();
         if(stance==foot)return;
         foot=stance;
         if(foot<0)return;
@@ -113,9 +127,8 @@ internal sealed class WorldAudio
     {
         air.Clear();
         prints.Clear();
-        foot=-1;stepCount=wave=0;
-        System.Array.Clear(waves,0,waves.Length);
-        Shader.SetGlobalVectorArray("_ReedStep",waves);
+        foot=-1;stepCount=0;
+        water.Clear();
         foreach(var v in sources)if(v)v.Stop();
         foreach(var v in reactions)if(v)v.Stop();
     }

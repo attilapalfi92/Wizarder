@@ -8,12 +8,14 @@ internal sealed partial class Marches
     // Only the renderer changes. Collision, slicing, flying fragments and
     // reset still use the original mesh and the original object hierarchy.
     readonly Dictionary<Mesh,Mesh> distantProps=new();
+    readonly Dictionary<Mesh,Mesh> distantRock=new();
 
     void DistantProp(GameObject obj)
     {
         int cells=obj.name switch
         {
             "Log"=>96, "Stump"=>46, "Sentinel"=>36,
+            "Cask"=>20, "Lantern"=>26, "Ladder"=>72,
             "Crag" or "Shale"=>24, "Pail" or "Coffer" or "Marigold"=>30,
             _=>0
         };
@@ -23,14 +25,25 @@ internal sealed partial class Marches
             distantProps[original]=geometry=MeshCut.RoadsideView(original,cells);
         if(!geometry)return;
         var near=obj.GetComponent<MeshRenderer>();
-        var copy=new GameObject(geometry.name){layer=obj.layer};
-        copy.transform.SetParent(obj.transform,false);
-        var far=RenderPart(copy,geometry,near.sharedMaterial,true);
+        MeshRenderer Detail(Mesh mesh)
+        {
+            var copy=new GameObject(mesh.name){layer=obj.layer};
+            copy.transform.SetParent(obj.transform,false);
+            return RenderPart(copy,mesh,near.sharedMaterial,true);
+        }
+        var far=Detail(geometry);
         var lod=obj.AddComponent<LODGroup>();
-        lod.SetLODs(new[]{
-            new LOD(cells*.0021f,new Renderer[]{near}),
-            new LOD(0,new Renderer[]{far})
-        });
+        var full=new LOD(cells*.0021f,new Renderer[]{near});
+        if(obj.name is "Crag" or "Shale")
+        {
+            // These boulders share the uncapped physics layer. Use a
+            // second silhouette below 15-20 pixels at native resolution.
+            if(!distantRock.TryGetValue(original,out var small))
+                distantRock[original]=small=MeshCut.RoadsideView(original,10);
+            lod.SetLODs(new[]{full,new LOD(.0135f,new Renderer[]{far}),
+                new LOD(.0011f,new Renderer[]{Detail(small)})});
+        }
+        else lod.SetLODs(new[]{full,new LOD(0,new Renderer[]{far})});
         lod.RecalculateBounds();
     }
 }

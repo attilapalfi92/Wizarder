@@ -18,8 +18,9 @@ Shader "Wizarder/GlassmereWater"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Marches.hlsl"
+            #include "WaterWakes.hlsl"
             Texture2D _Road_nor_gl;
-            float4 _ReedStep[5], _Pressure;
+            float4 _Pressure;
             struct Surface
             {
                 float4 pos:SV_POSITION;
@@ -39,12 +40,6 @@ Shader "Wizarder/GlassmereWater"
             float linearDepth(float2 uv)
             {
                 return LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
-            }
-            float2 wave(float2 d,float t,float w)
-            {
-                float r=max(.03,length(d));
-                float front=r-1.74*t;
-                return d/r*w*sin(front*21)*exp(-4.5*abs(front)-1.31*max(0,t));
             }
             // Ray march the opaque depth buffer, then refine the first hit
             // against the silhouette. No reflection camera or second scene.
@@ -106,11 +101,8 @@ Shader "Wizarder/GlassmereWater"
                 float2 drift=_Road_nor_gl.Sample(sampler_TrilinearRepeat,p*.251+t*float2(.023,.013)).rg;
                 drift+=_Road_nor_gl.Sample(sampler_TrilinearRepeat,p.yx*.429+t*float2(-.019,.036)).gr;
                 float2 waves=(drift-1)*.044+.003*sin(float2(.5*p.x+2.2*p.y,1.43*p.x-.6*p.y)+t);
-                [unroll] for(int k=0;k<5;k++)
-                    waves+=wave(p-_ReedStep[k].xy,t-_ReedStep[k].z,_ReedStep[k].w);
-                float2 focus=p-_OrraCast.xz;
-                waves+=.21*saturate(_OrraCast.w*.12)*saturate(1-length(focus)*.163)
-                    *cos(length(focus)*9-t*8)*focus/max(.2,length(focus));
+                float foam;
+                waves+=WaterWakes(i.p,drift-1,foam);
                 float3 normal=normalize(float3(waves.x,1,waves.y));
                 float3 ray=reflect(-view,normal);
                 float3 mist=Horizon(eye);
@@ -136,10 +128,15 @@ Shader "Wizarder/GlassmereWater"
                 float3 water=lerp(floorLight,mirror*float3(.718,.893,.99),.239+.684*rim);
                 float shore=(1-smoothstep(.006,.108,thickness))*smoothstep(.61,1.22,drift.x+drift.y-.71);
                 water+=float3(.123,.183,.211)*shore;
+                float3 froth=float3(.664,.867,1.01)*(.62+.38*shadow)*(.58+.42*day);
+                water=lerp(water,froth,foam*.87*smoothstep(.012,.084,thickness));
                 water+=float3(1.17,1.18,1.27)*pow(saturate(dot(ray,sun)),257)*shadow;
                 water+=FireLight(i.p)*(.54+rim);
                 float haze=RoadMist(eye,i.p,distance(i.p,eye),day);
-                float fade=smoothstep(0,.073,depth);
+                // At a grazing angle a centimetre can span dozens of
+                // pixels. Fade by vertical coverage at the tiny shallows.
+                float reach=.072+.024*(drift.y-.5)+.012*sin(2*p.x+p.y+t*1.14);
+                float fade=smoothstep(0,.073,depth)*smoothstep(-.004,reach,thickness);
                 return float4(lerp(water,mist,haze)*(1-_Pressure.y),fade);
             }
             ENDHLSL

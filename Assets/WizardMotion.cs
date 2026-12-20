@@ -609,6 +609,7 @@ public sealed partial class Courtyard
     {
         bool supported=walker.isGrounded || mage.NearGround;
         var previous=walker.transform.position;
+        velocity=NoriaDrive.SafeStroke(previous,walker,velocity);
         if(walker.SimpleMove(velocity) || !supported)return;
         var moved=walker.transform.position-previous;
         moved.y=0;

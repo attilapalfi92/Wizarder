@@ -46,6 +46,12 @@ Shader "Wizarder/Groom"
        float jaw=step(1,dye.x)*(1-smoothstep(.071,.099,p.y));
        float trim=smoothstep(-.005,.017,p.z+(.039-p.y)*.15);
        diameter*=lerp(1,trim,jaw);
+       // The short hairs at the base of the skull fade out before
+       // the neck turns. Continue the rising cut behind each ear.
+       float back=smoothstep(.038,.071,-p.z);
+       float cut=.063+.025*smoothstep(.009,.074,abs(p.x));
+       float fade=smoothstep(-.015,.026,p.y-cut);
+       diameter*=lerp(1,fade*fade,back);
        float radius=.5*diameter+.74*pixel;
        o.pos=TransformWorldToHClip(o.p+right*side*radius);
        o.coverage=float2(side,saturate(diameter/radius));
@@ -70,9 +76,9 @@ Shader "Wizarder/Groom"
        float3 gloss=lerp(float3(.075,.081,.094),float3(.069,.048,.039),beard);
        float3 c=base*(.32+nl*(.56+.51*day)+FireLight(i.p));
        c+=gloss*sheen*(.26+bias)*shade;
-       c+=float3(.041,.048,.062)*pow(1-saturate(dot(n,v)),3)*(.3+bias);
+       c+=float3(.024,.029,.038)*pow(1-saturate(dot(n,v)),3)*(.3+bias);
        float alpha=i.coverage.y*saturate(1-i.coverage.x*i.coverage.x);
-       alpha*=lerp(.74,.45,beard)*lerp(.42,1,smoothstep(0,.28,i.dye.y));
+       alpha*=lerp(.817,.45,beard)*lerp(.42,1,smoothstep(0,.28,i.dye.y));
        return float4(c*lerp(.63,1,smoothstep(0,.58,i.dye.y)),alpha);
    }
    ENDHLSL

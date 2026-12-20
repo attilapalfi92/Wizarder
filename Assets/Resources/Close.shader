@@ -4,6 +4,9 @@ Shader "Wizarder/Close"
    _Bark ("Bark", Float) = 0
    _Shrine ("Enamel and bronze", Float) = 0
    [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
    [HideInInspector] _WearBurn ("Burn",Float)=0
    _Relic ("Relic albedo", 2D) = "white" {}
  }
@@ -37,7 +40,7 @@ Shader "Wizarder/Close"
    CBUFFER_START(UnityPerMaterial)
    float _Bark;
    float _Shrine;
-   float4 _WearMark;
+   float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
    float _WearBurn;
    CBUFFER_END
    V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 modelUV:TEXCOORD1,float4 c:COLOR)
@@ -245,7 +248,7 @@ Shader "Wizarder/Close"
        fog=lerp(fog,RoadMist(eye,p,dist,day),Exterior(eye));
        lighting+=day*(.23+float3(.74,.57,.42)*shade*saturate(dot(n,L)))+FireLight(p);
        fog*=1-_Pressure.z*saturate(1-distance(p.xz,_Slice.xz)*.24);
-       base=SpellScoring(base,p,_WearMark,_WearBurn);
+       base=SpellScoring(base,p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
        // Nearby masonry keeps the drifting mist of the court. A distant
        // spire must reach the same air colour as the slope behind it.
        float distant=Exterior(eye)*smoothstep(81,211,dist)*smoothstep(.7,1,fog);

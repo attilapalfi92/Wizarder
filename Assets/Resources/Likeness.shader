@@ -64,11 +64,11 @@ Shader "Wizarder/Likeness"
        wet=lerp(wet,float3(.036,.014,.012),lash*.84);
        return lerp(pigment,wet,smoothstep(0,.11,t)*smoothstep(0,.16,span));
    }
-   struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float3 local:TEXCOORD3;float4 joint:TEXCOORD4;};
-   V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD1,float3 rest:TEXCOORD2)
+   struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float3 local:TEXCOORD3;float4 joint:TEXCOORD4;float blend:TEXCOORD5;};
+   V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD1,float3 rest:TEXCOORD2,float2 seam:TEXCOORD3)
    {
        V o;
-       o.local=rest;
+       o.local=rest;o.blend=seam.x;
        if(_Blink>0 && rest.z>.034)
        {
            float2 orbit=Orbit(rest);
@@ -77,19 +77,20 @@ Shader "Wizarder/Likeness"
        }
        o.pos=TransformObjectToHClip(p);o.p=TransformObjectToWorld(p);
        o.n=TransformObjectToWorldNormal(n);o.uv=uv;
-       // The lining rolls in by about 13 mm at the neck. Its seam
-       // slopes towards the breastbone and sits higher on the right.
+       // Match the crest of the rolled lining in the fixed torso frame.
        float3 chest=mul(_CollarFrame,float4(o.p,1)).xyz;
        float2 scarf=normalize(chest.xz-float2(0,.005));
-       float hem=.518-.029*scarf.y+.008*scarf.x*scarf.y+.003*saturate(3*scarf.y-2);
-       hem+=.005*(.58+.42*scarf.y);
+       float sin3=scarf.x*(3-4*scarf.x*scarf.x);
+       float cos3=scarf.y*(4*scarf.y*scarf.y-3);
+       float hem=.525-.030*scarf.y+.0058*scarf.x*scarf.y+.0017*(.929*sin3-.371*cos3);
        o.joint=float4(mul(_JawFrame,float4(o.p,1)).xyz,chest.y-hem);
        return o;
    }
    float4 frag(V i):SV_Target
    {
        float3 base=_Pigment.Sample(sampler_LinearClamp,i.uv).rgb;
-       if(i.uv.y<.185 && i.uv.x<.5)
+       bool pinna=i.uv.y<.184 && i.uv.x<.5;
+       if(pinna)
        {
            float2 k=(i.uv-float2(i.uv.x>.25?.377:.127,.09375))*float2(9.31,11.57);
            base*=1-.22*smoothstep(.94,1.04,length(k));
@@ -111,14 +112,29 @@ Shader "Wizarder/Likeness"
        float split=i.local.x/(abs(i.local.x)+.005);
        neck=normalize(neck+float3(-.18*split*groove,.27*tendon,.59*tendon)
            +float3(.27*voice.x,.33*voice.y,0)*larynx);
-       n=normalize(lerp(n,TransformObjectToWorldNormal(neck),lower));
-       // Use a single pigment field on the two overlapping loops. Their
+       // Keep the fitted muscle normals through the lower neck. They
+       // follow the moving collar, while the jaw stays with the skull.
+       // The ear has its own material chart. Even where the helix
+       // rolls behind the hairline it must retain the original skin.
+       float nape=pinna?0:smoothstep(.042,.077,-i.local.z);
+       float seated=1-smoothstep(-.013,.041,i.local.y);
+       n=normalize(lerp(n,TransformObjectToWorldNormal(neck),lower*(1-.64*seated)));
+       // Use a single pigment field on both sides of the join. Their
        // UV angles do not agree where the narrower neck meets the jaw.
        float join=(1-smoothstep(.059,.084,i.local.y))*(1-smoothstep(-.02,.008,i.local.z));
+       // Fade the clipped hair in an arc below the occiput and turn it
+       // up behind the ears. Keep the same transition at both resolutions.
+       float cut=.063+.024*smoothstep(.009,.074,abs(i.local.x))
+                   +.0018*sin(i.local.x*128+.61)+.0014*sin(i.local.z*187);
+       float growth=i.local.y-cut;
+       join=lerp(join,1-smoothstep(-.011,.022,growth),nape);
+       // Both UV charts meet at the real lower edge of the jaw.
+       // Carry the skin tone and stubble across it in fitted coordinates.
+       join=pinna?0:max(join,i.blend);
        float hollow=.1*groove+.17*side*exp(-abs(ridge+.86)*1.7);
-       float hairline=smoothstep(.031,.081,i.local.y);
+       float hairline=lerp(smoothstep(.031,.081,i.local.y),smoothstep(-.021,.024,growth),nape);
        float muscle=(1-hollow)*(1-.28*hairline);
-       base=lerp(base,float3(.46,.21,.144)*muscle,join);
+       base=lerp(base,float3(.448,.219,.158)*muscle,join);
        float day=Sunlight(_WorldSpaceCameraPos);
        float studio=step(800,_WorldSpaceCameraPos.y);
        float3 l=normalize(lerp(float3(.38,.77,1),float3(.76,.92,.88),studio));
@@ -126,12 +142,14 @@ Shader "Wizarder/Likeness"
        float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        // A shadow-map texel at portrait distance can span much of the
        // throat. Soften it into a contact shadow beneath the beard.
-       float throat=step(.5,i.uv.x)*(1-step(.184,i.uv.y));
-       float detail=max(join,throat);
+       float throat=step(.5,i.uv.x)*(1-step(.184,i.uv.y))*(1-i.blend);
+       float detail=max(join,saturate(throat+i.blend));
        float footprint=length(fwidth(i.local));
        // Soften the regular point pattern on the clipped sides of
        // the scalp. Do not cross the atlas seam into the ear or neck.
-       float clipper=side*smoothstep(.062,.096,i.local.y)*(1-smoothstep(.008,.044,i.local.z));
+       float clipper=max(side,nape)*smoothstep(.062,.096,i.local.y)*(1-smoothstep(.008,.044,i.local.z));
+       // Avoid smoothing ear pigment across the edge of the atlas.
+       clipper*=1-nape*(1-smoothstep(.012,.029,growth));
        clipper*=smoothstep(.191,.215,i.uv.y)*(1-smoothstep(.0012,.0028,footprint));
        if(clipper>.001)
        {
@@ -148,6 +166,7 @@ Shader "Wizarder/Likeness"
        // The photograph's projection converges on the underside. Fade
        // out that chart before its pole and grow the stubble in jaw space.
        float beard=(1-throat)*smoothstep(-.008-.019*side,.016-.014*side,i.local.z);
+       beard*=1-.54*i.blend;
        beard*=1-smoothstep(.084,.096,i.local.z);
        beard*=1-smoothstep(.006,.029,i.local.y-.016*side);
        float beardDepth=smoothstep(.004,.081,i.local.z);
@@ -171,9 +190,25 @@ Shader "Wizarder/Likeness"
            float bristle=PigmentGrain(fibre*float3(1097,583,139));
            base*=1+beard*(.42*grain+.23*pores+.81*bristle*(1-smoothstep(.00064,.0019,footprint)));
        }
+       // The short strands thin to translucent stubble below the
+       // occipital ridge. Attenuate texture contrast at the same rate
+       // as density, then let the photographed crop take over.
+       if(nape>.001 && growth>-.022 && growth<.025 && footprint<.0038)
+       {
+           float3 track=i.local;
+           track.x+=growth*(.22*split+.079*sin(i.local.x*94));
+           float grain=PigmentGrain(track*float3(596,189,634));
+           float wool=PigmentGrain(track*float3(1281,436,1163));
+           float close=1-smoothstep(.00053,.00162,footprint);
+           float trimLevel=growth+.0016*grain+.00095*wool*close;
+           float tint=smoothstep(-.019,.013,trimLevel)*(1-smoothstep(.006,.025,growth));
+           float fibre=.22*grain+.18*wool*close;
+           float cover=nape*tint*(.652+fibre)*(1-smoothstep(.0021,.0038,footprint));
+           base=lerp(base,float3(.048,.029,.023),cover);
+       }
        float chin=smoothstep(-.024,.019,i.local.z)*(1-smoothstep(.021,.066,abs(i.local.x)));
-       float collar=1-smoothstep(.001,.024,i.joint.w);
-       float tuck=1-smoothstep(-.002,.007,i.joint.w);
+       float collar=1-smoothstep(-.002,.031,i.joint.w);
+       float tuck=1-smoothstep(-.006,.009,i.joint.w);
        // Approximate the low return of the fitted skull in its moving
        // frame. The shadow widens as the head tilts away from the neck.
        float jawX=i.joint.x*i.joint.x;
@@ -190,12 +225,15 @@ Shader "Wizarder/Likeness"
        float roll=side*exp(-abs(ridge-.57)*2.1);
        float fold=side*exp(-abs(ridge-1.42)*2.6);
        float hollowAtBase=exp(-abs(voice.y+1.09)*2.5-abs(voice.x)*1.35)*front;
-       float tone=.174*roll-.135*fold+.137*larynx-.164*hollowAtBase;
+       // Shallow paired ridges track the spine from the occipital
+       // shelf into the trapezius. They widen at the base of the neck.
+       float cord=(abs(i.local.x)+.29*i.local.y-.029)*78;
+       float mantle=(.132*exp(-cord*cord)-.093*exp(-.71*(cord-1.34)*(cord-1.34)));
+       float tone=.192*roll-.152*fold+.137*larynx-.164*hollowAtBase;
+       tone+=mantle*nape*(1-hairline)*(1-.64*collar);
        float blocked=.21*collar+.36*tuck+.16*jaw+.22*contact+.16*stubble;
        base*=1+detail*(tone-min(.83,blocked));
-       // At full neck flexion the lower curve of the skull becomes
-       // visible beneath the hair. Give both overlapping loops the same
-       // soft contact term so the edge cannot cut across the nape.
+       // Smooth the contact shadow around the nape and below the jaw.
        float soft=max(.075,1-.45*jaw-.29*contact-.08*chin-.29*collar-.32*tuck);
        shadow=lerp(shadow,soft,detail*studio);
        float3 key=lerp(float3(.48,.56,.71),float3(1.19,1.02,.84),day);

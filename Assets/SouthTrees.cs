@@ -117,6 +117,7 @@ internal static partial class FarSouth
                     fir[random.Pick(fir.Count)].Plant(props,parent,x,z,size,random.Range(0,360));
                 }
             }
+            AlpineTrail(fir);
         }
 
         internal void Margin()

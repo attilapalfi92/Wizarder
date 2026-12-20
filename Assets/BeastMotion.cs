@@ -12,7 +12,8 @@ internal sealed class BeastMotion
     {
         public Transform hinge,end;
         public Vector3 upper,lower,pole,support,correction;
-        public float a,b,phase;
+        public float a,b,phase,load;
+        public Vector3 pad;
         public bool planted;
     }
     readonly Limb[] limbs;
@@ -24,6 +25,17 @@ internal sealed class BeastMotion
     internal bool Touchdown{get;private set;}
     internal Vector3 Contact{get;private set;}
     internal bool Planted(int i)=>limbs[i].planted;
+    internal void ShadeFeet(Underfoot shade,Vector3 f,float size,float fade)
+    {
+        if(fade<=0)return;
+        float width=(crawl?.148f:heavy?.303f:.186f)*size;
+        foreach(var limb in limbs)
+        {
+            if(limb.load<=0)continue;
+            shade.Patch(limb.pad+f*(crawl?0:.035f*size),f,width,width*(crawl?1:1.48f),
+                .12f*size,limb.load*fade*(crawl?.55f:.67f));
+        }
+    }
     internal static float Cadence(Species species)=>Tau/(species switch {
         Species.Colossus=>1.36f, Species.Hart=>1.15f, Species.Tusk=>1.03f,
         Species.Weaver=>1.29f, Species.Scourge=>1.17f, Species.Witness=>1.19f, Species.Maw=>1.03f,
@@ -79,7 +91,7 @@ internal sealed class BeastMotion
             ref var l=ref limbs[i];
             if(!l.hinge)continue;
             l.hinge.localRotation=l.end.localRotation=Quaternion.identity;
-            l.planted=false;
+            l.planted=false;l.load=0;
             l.correction=Vector3.zero;
         }
     }
@@ -152,12 +164,16 @@ internal sealed class BeastMotion
         // release them before mid-swing. A leaping weaver tucks all feet.
         if(terrain)
             p+=l.correction*(1-SmoothStep(0,1,swing*2.35f))*Clamp01(weight*4);
+        float height=m.species==Species.Husk && side>0?.072f:heavy?.12f:crawl?.18f:.152f+.094f*surge;
+        l.load=0;
         if(terrain && !m.distant && leap<=0)
         {
             var ground=p;
             ground.y-=sole;
             var world=toWorld.MultiplyPoint3x4(ground);
             world.y=Hunt.Sole(m,world);
+            l.pad=world;
+            l.load=SmoothStep(1,0,lift*weight*height/.14f);
             p=toLocal.MultiplyPoint3x4(world)+Vector3.up*sole;
             if(support && !l.planted && weight>.47f && !Touchdown)
             {
@@ -167,7 +183,6 @@ internal sealed class BeastMotion
         }
         l.planted=support;
         if(support)l.support=toWorld.MultiplyPoint3x4(p);
-        float height=m.species==Species.Husk && side>0?.072f:heavy?.12f:crawl?.18f:.152f+.094f*surge;
         p.y+=lift*weight*height+.193f*leap;
 
         // Solve in the creature's rotated frame. When travel exceeds the
@@ -327,8 +342,28 @@ internal sealed class BeastMotion
                 roll+=1.8f*breath-2*bank;
                 nod=-6*look-9*warn+9*strike+7*sweep;
                 tilt=17*Sin(clock*.36f)-34*warn+29*sweep+54*nova;
+                if(m.Legacy==Hunt.Measures && m.art.form==HuntingArt.Form.Scales)
+                {
+                    float left=Exp(-Pow((t-m.art.Fall(0))/.118f,2));
+                    float right=Exp(-Pow((t-m.art.Fall(1))/.118f,2));
+                    roll+=12*(left-right);
+                    tilt+=22*warn-17*(left-right);
+                }
                 break;
             case Species.Hart:
+                if(m.Legacy==Hunt.Barrow && m.art.form==HuntingArt.Form.Growth)
+                {
+                    // Raise the rack, fold the forelegs, then stamp in time
+                    // with each successive ring around the chosen ground.
+                    float pulse=0;
+                    for(int j=0;j<m.art.Rings;j++)
+                        pulse+=Exp(-Pow((t-m.art.Bud(j))/.052f,2));
+                    bob+=.077f*warn-.118f*pulse;
+                    pitch+=-13*warn+9*pulse;
+                    nod=11*look-20*warn+28*pulse;
+                    tilt=7*Sin(6*t)-4*warn;
+                    break;
+                }
                 bob-=.044f*warn;
                 pitch+=4*warn+3*surge*Cos(phase);
                 nod=look*(14-22*twitch)+30*warn+20*strike+3*load;
@@ -367,6 +402,18 @@ internal sealed class BeastMotion
                 bob+=.108f*warn-.08f*strike;
                 nod=-9*look-23*warn+16*strike;
                 tilt=7+10*drift-33*twitch;
+                if(m.Legacy==Hunt.Kiln)
+                {
+                    // The blower draws a breath, holds the heavy visor
+                    // level, then pitches forward as the glass leaves.
+                    float inhale=m.windup>0?Sin(PI*m.tell):0;
+                    float puff=attack?Sin(PI*Clamp01(t/.26f)):0;
+                    bob+=.089f*inhale-.057f*puff;
+                    shift+=-.082f*inhale+.136f*puff;
+                    pitch+=-7*inhale+8*puff;
+                    nod=-4-4*look-6*inhale+18*puff+12*strike;
+                    tilt=3*drift*(1-warn)+5*strike;
+                }
                 break;
             case Species.Witness:
                 pivotHeight=1.32f;
@@ -599,6 +646,23 @@ internal sealed class BeastMotion
                         l.hinge.localRotation=Quaternion.Euler(-23-9*side-13*lift-29*warn+23*strike+
                             point*.41f+nova*(23*strike-33*warn),0,side*8*warn);
                         l.end.localRotation=Quaternion.Euler(13*lift-29*warn+23*strike,side*(12+30*nova),side*16*strike);
+                    }
+                    else if(ghost && m.Legacy==Hunt.Kiln)
+                    {
+                        // The palm on the left cups the gather while
+                        // the other marks the stroke. Both fan out in
+                        // the direction of the spreading glass.
+                        float inhale=m.windup>0?Sin(PI*m.tell):0;
+                        float spread=attack?Sin(PI*InverseLerp(.17f,.94f,t)):0;
+                        float cradle=side<0?1:0;
+                        float lift=warn*(52+17*cradle)+16*inhale+39*strike;
+                        float fan=(13+4*drift+9*look)+(49-39*cradle)*warn+61*spread;
+                        var raise=body*Quaternion.Euler(-12+6*trail-lift,-side*(14+21*cradle*warn),side*fan);
+                        joint.SetLocalPositionAndRotation(mount,raise);
+                        l.hinge.localRotation=Quaternion.Euler(-23-10*breath-(31+16*cradle)*warn+24*spread,
+                            -side*18*warn,-side*(13+14*inhale));
+                        l.end.localRotation=Quaternion.Euler(6*breath-28*warn+14*strike,
+                            side*(13+23*warn-11*spread),side*(26*inhale-34*strike));
                     }
                     else if(ghost)
                     {

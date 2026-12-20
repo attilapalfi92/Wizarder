@@ -5,6 +5,7 @@ using UnityEngine;
 internal sealed class StructureContact : MonoBehaviour
 {
     Structures owner;
+    internal Structures Owner=>owner;
     Structures.Section section;
     internal bool cracked;
     internal Vector3 point;
@@ -42,7 +43,7 @@ internal sealed class StructureContact : MonoBehaviour
         }
         if(speed<1.5f)return;
         float energy=.5f*body.mass*speed*speed;
-        if(energy<6500)return;
+        if(energy<6500 || owner.Recoil(section,hit.collider,energy))return;
         if(body.TryGetComponent<StructureContact>(out _))section.struckByTower=true;
         owner.Impact(section,contact.point,contact.normal,Mathf.Clamp(1+(int)(energy/45000),1,section.capacity));
     }

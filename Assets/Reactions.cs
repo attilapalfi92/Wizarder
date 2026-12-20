@@ -132,9 +132,9 @@ internal sealed partial class Reactions
         if(alreadyMarked && (best==null || best.school==school))return;
         int previous=best?.school??-1;
         int mask=best?.schools??0;
-        // Knee-deep water in the fen can stand in for the opening water art.
-        if(previous<0 && school!=Water && Marches.WaterDepth(point.x,point.z)>.13f &&
-            point.y-Marches.Height(point.x,point.z)<1.9f)
+        // A flooded floor can supply the opening water art. A dry deck
+        // or a creature flying above that same floor cannot.
+        if(previous<0 && school!=Water && WaterContact.Soaked(point,mob,area))
         {
             previous=Water;mask=1<<Water;
         }

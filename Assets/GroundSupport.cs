@@ -6,7 +6,8 @@ using Object=UnityEngine.Object;
 internal sealed partial class Breakables
 {
     readonly HashSet<Part> unseated=new();
-    readonly List<(Collider shape,Bounds box,Structures.Seam rock,float height)> footings=new(24);
+    readonly List<(Collider shape,Bounds box,Structures.Seam rock,float height,int first,int end)> footings=new(24);
+    readonly List<Vector3> soles=new(96);
 
     // Only local, ground-bearing objects can lose their footing. A high
     // bridge or suspended relic above a crater still has its own supports.
@@ -23,6 +24,20 @@ internal sealed partial class Breakables
         return highest;
     }
 
+    // Use the same low points before and after excavation, including
+    // earlier cuts and changes in height along a sloping foundation.
+    float BearingHeight(Bounds b,int first,int end)
+    {
+        if(first==end)return BearingHeight(b);
+        float overlap=float.NegativeInfinity;
+        for(int i=first;i<end;i++)
+        {
+            var p=soles[i];
+            overlap=Max(overlap,Marches.Height(p.x,p.z)-p.y);
+        }
+        return b.min.y+overlap;
+    }
+
     float Undermine(Vector3 point,float radius,float force)
     {
         float reach=Marches.ExcavationRadius(radius,force);
@@ -30,7 +45,8 @@ internal sealed partial class Breakables
         int count=Physics.OverlapBoxNonAlloc(point,new(fringe,fringe+5,fringe),
             vicinity,Quaternion.identity,Solids,Ignore);
         footings.Clear();
-        void Remember(Collider col,Bounds b,Structures.Seam seam=null)
+        soles.Clear();
+        void Remember(Collider col,Bounds b,Structures.Section masonry=null,Structures.Seam seam=null)
         {
             var closest=b.ClosestPoint(point);
             closest.y=point.y;
@@ -38,7 +54,17 @@ internal sealed partial class Breakables
             // Repeated craters can remove the final contact of a base
             // that is much wider than any one impact.
             float height=BearingHeight(b);
-            if(b.min.y-height<.12f)footings.Add((col,b,seam,height));
+            if(b.min.y-height>=.12f)return;
+            int first=soles.Count;
+            if(masonry!=null && Max(b.size.x,b.size.z)>1.44f && masonry.collider.sharedMesh &&
+                masonry.collider.sharedMesh.isReadable)
+            {
+                if(seam!=null)buildings.SampleSeam(masonry,seam,height+.12f,soles);
+                else buildings.SampleBases(masonry.collider,height+.12f,soles);
+                if(first==soles.Count)return;
+                height=BearingHeight(b,first,soles.Count);
+            }
+            if(b.min.y-height<.12f)footings.Add((col,b,seam,height,first,soles.Count));
         }
         for(int i=0;i<count;i++)
         {
@@ -51,17 +77,19 @@ internal sealed partial class Breakables
             if(byShape.TryGetValue(col,out var p))
             {
                 if(p.support!=null || p.shape!=col)continue;
+                Remember(col,col.bounds);
+                continue;
             }
-            else if(!buildings.Resolve(col,out var s))continue;
-            else if(s.rocks!=null)
+            if(!buildings.Resolve(col,out var s))continue;
+            if(s.rocks!=null)
             {
                 // Like the terrain, the generated rock beds store points
                 // in world coordinates and share one collider per bank.
                 foreach(var seam in s.rocks)
-                    if(!seam.loose)Remember(col,seam.bounds,seam);
+                    if(!seam.loose)Remember(col,seam.bounds,s,seam);
                 continue;
             }
-            Remember(col,col.bounds);
+            Remember(col,col.bounds,s);
         }
 
         // Height samples change immediately, while the shared tile meshes
@@ -70,10 +98,10 @@ internal sealed partial class Breakables
         onEarthImpact(point,radius,force);
         scars.SurveyCut(point,reach,true);
         unseated.Clear();
-        foreach(var (col,b,rock,before) in footings)
+        foreach(var (col,b,rock,before,first,end) in footings)
         {
             if(!col || !col.gameObject.activeInHierarchy)continue;
-            float after=BearingHeight(b);
+            float after=BearingHeight(b,first,end);
             if(before-after<.001f || b.min.y-after<.09f)continue;
             var foot=new Vector3(b.center.x,b.min.y,b.center.z);
             if(byShape.TryGetValue(col,out var p))Uproot(p,point,foot);
@@ -83,9 +111,11 @@ internal sealed partial class Breakables
                 else buildings.Damage(s,foot,Vector3.down,Vector3.zero,s.capacity);
             }
         }
+        buildings.FlushBeds();
         if(unseated.Count>0)ReleaseSupports(unseated);
         unseated.Clear();
         footings.Clear();
+        soles.Clear();
         return reach*1.16f;
     }
 

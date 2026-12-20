@@ -19,18 +19,25 @@ public sealed partial class Courtyard
             ok&=test;
             Debug.Log($"Post {test} {message}");
         }
-        var numbers=new int[3];
+        var numbers=new int[Hunt.LegacyCount];
         var kits=new int[4];
-        var lowest=new[]{80,80,80};
-        var highest=new int[3];
+        var lowest=System.Array.ConvertAll(numbers,_=>80);
+        var highest=new int[Hunt.LegacyCount];
         int mismatch=0;
         for(int i=hunt.FirstOuter;i<hunt.Count;i++)
         {
             var m=hunt.At(i);
             var a=m.home;
             if(m.outfit>=0)kits[m.outfit]++;
-            int id=ProvinceAt(a)-1;
-            if(id<0 || id>2){Debug.Log("Outside province "+a);mismatch++;continue;}
+            int id=Hunt.GuardianOf(ProvinceAt(a));
+            if(i>=hunt.FirstPost)
+            {
+                if(plans[Hunt.Barrow].Inside(a))id=Hunt.Barrow;
+                if(plans[Hunt.Measures].Inside(a))id=Hunt.Measures;
+                if(!Hunt.LayeredRegion(a))mismatch++;
+            }
+            if(id==Hunt.Kiln && (!Hunt.LayeredRegion(a) || i<hunt.FirstPost))
+            {Debug.Log("Outside province "+a);mismatch++;continue;}
             numbers[id]++;
             highest[id]=Max(highest[id],m.Level);
             lowest[id]=Min(lowest[id],m.Level);
@@ -38,6 +45,12 @@ public sealed partial class Courtyard
             Debug.Log($"Bad footing {m.Title} at {a}, actual {m.footing}");
             mismatch++;
         }
+        Check(numbers[Hunt.Kiln]==LanternKilns.Watch.Length && lowest[Hunt.Kiln]==7 && highest[Hunt.Kiln]==8,
+            "Kiln watch occupies both floors in the fen");
+        Check(numbers[Hunt.Barrow]==HeartwoodBarrow.Watch.Length && lowest[Hunt.Barrow]==16 && highest[Hunt.Barrow]==18,
+            "Heartwood watch from the roots up to the crown");
+        Check(numbers[Hunt.Measures]==Cistern.Watch.Length && lowest[Hunt.Measures]==20 && highest[Hunt.Measures]==22,
+            "Cistern watch from the channel up to the high stepwell");
         for(int k=0;k<3;k++)Check(numbers[k]>80 && highest[k]-lowest[k]>=6,
             $"province {k}: {numbers[k]} guards, level {lowest[k]} to {highest[k]}");
         for(int k=0;k<kits.Length;k++)Check(kits[k]>=3,$"{Hunt.PatrolNames[k]} worn by {kits[k]}");
@@ -100,7 +113,8 @@ public sealed partial class Courtyard
             Check(!m.Alive && game.Victory(Hunt.LegacyBit(m.Legacy)) && game.Valid(),
                 $"{m.Title} grants victory {m.Legacy} without altering the ten");
         }
-        Check(Defeated==0 && !game.finished && game.slain==4,"independent optional victories");
+        Check(Defeated==0 && !game.finished && game.slain==1+Hunt.LegacyCount,
+            $"one watchman and {Hunt.LegacyCount} independent optional victories");
         Travel(0,-6,180);
         combat.Reset();lastCombat=-60;
         using var driver=new FieldInput(this);

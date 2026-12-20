@@ -233,7 +233,8 @@ internal sealed partial class ReviewObjects
     static partial void DungeonAnnex(Annex a)
     {
         a.Group("The Hanging Abbey",9,108,new Vector2(-778,-1150),0,.213f,16,
-            "Stair belfry","Thorn belfry","Cloister spire","Narthex","Vesper rose","Clerestory glass",HangingAbbey.Lattice);
+            "Stair belfry","Thorn belfry","Cloister spire","Narthex","Vesper rose","Clerestory glass",HangingAbbey.Lattice,
+            HangingAbbey.Via,HangingAbbey.Medallion,HangingAbbey.Drift);
         a.Group("The vesper organ",21,108,new Vector2(-778,-1277),0,.314f,14,
             "Cantor's dais","Vesper pipes","The Cantor's halo");
         a.Group("The hanging pyx",31,108,new Vector2(-778,-1196),0,.589f,4,
@@ -254,7 +255,7 @@ internal sealed partial class ReviewObjects
             return new(at.x,at.z);
         }
         a.Group("Porta Vespera",-37,192,Abbey(0,6),0,.172f,13.5f,
-            "Porta Vespera","Processional tower","Thorn belfry","Cloister spire");
+            "Porta Vespera","Processional tower","Thorn belfry","Cloister spire",HangingAbbey.Via,HangingAbbey.Drift);
         a.Group("Abbey curtain and watch",-26.2f,192,Abbey(-79,12),-37,.224f,11.33f,
             "Abbey curtain","Abbey bartizan","Thorn belfry","Cloister spire");
         a.Group("The riven nave",-11.5f,192,Abbey(0,42),0,.168f,10.2f,

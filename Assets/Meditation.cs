@@ -115,7 +115,9 @@ public sealed partial class Courtyard
         Physics.SyncTransforms();
         FindGoal();
         SaveNow();
-        Chime(levels>0?1.51f:.89f);
+        var bell=props.buildings.refugeBell;
+        if(restCamp!=HighPass.Camp || !bell || !bell.Toll(combat.audio,1.18f,true))
+            Chime(levels>0?1.51f:.89f);
         if(studyAfterRest>=0)SetPanel(Overlay.Studies);
     }
 

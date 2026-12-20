@@ -68,10 +68,20 @@ internal static partial class Westreach
         {
             var result=Object.Instantiate(mesh);
             var c=result.colors;
-            var lower=Color.Lerp(new(.038f,.163f,.049f),new(.134f,.193f,.047f),hue);
-            var upper=Color.Lerp(new(.257f,.536f,.204f),new(.625f,.708f,.164f),hue);
-            for(int i=0;i<c.Length;i++)
-                c[i]=Color.Lerp(lower,upper,Clamp01(c[i].r*.51f+c[i].g*.21f));
+            var pos=result.vertices;
+            var lower=Color.Lerp(new(.046f,.179f,.073f),new(.139f,.167f,.033f),hue);
+            var upper=Color.Lerp(new(.315f,.641f,.238f),new(.831f,.781f,.191f),hue);
+            for(int i=0;i<c.Length;i+=4)
+            {
+                // The exposed side turns first. Colour whole sprays so
+                // the gradient survives a change of LOD or a grazing spell.
+                var p=(pos[i]+pos[i+2])*.5f;
+                float light=Blend(result.bounds.min.y,result.bounds.max.y,p.y);
+                float season=Blend(.56f,1,hue)*Blend(.41f,1.19f,.661f*light+.571f*Sin(p.x+p.z*.576f));
+                var tip=Color.Lerp(upper,new(1.149f,.39f,.052f),season);
+                for(int j=i;j<i+4;j++)
+                    c[j]=Color.Lerp(lower,tip,Clamp01(c[j].r*.49f+c[j].g*.219f))*(.746f+.371f*light);
+            }
             result.colors=c;
             return result;
         }
@@ -95,7 +105,7 @@ internal static partial class Westreach
                 indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
                 for(int j=0;j<4;j++)
                 {
-                    uv.Add(new(.5f,.05f));
+                    uv.Add(new(Marches.AshPage*.5f,.05f));
                     tint.Add(new(.173f,.113f,.071f));
                 }
             }
@@ -182,6 +192,7 @@ internal static partial class Westreach
             if(!conifer)height=Min(height,road*.29f);
             plant.Plant(props,parent,x,z,height,rand.Range(0,360));
         }
+        HeartwoodBarrow.Grove(props,parent,ash,fir);
     }
 
     internal sealed class Sprays
@@ -217,6 +228,7 @@ internal static partial class Westreach
     // grow between its pillars and points of rubble, right up to the door.
     static bool Swept(float x,float z)
     {
+        if(HeartwoodBarrow.Swept(x,z))return true;
         float dx=x-Landmarks[2].x,dz=z-Landmarks[2].y;
         if(Abs(.08716f*dx-.99619f*dz)<6.48f && Abs(.99619f*dx+.08716f*dz)<8.71f)return true;
         foreach(var p in Fires)

@@ -133,7 +133,9 @@ internal sealed partial class Archive
                 if(hunt.Legacies[i]?.regalia==item.kit)m.Legacy=i;
         }
         caption.text=m.Title;
-        category=(index+1).ToString("D2")+(m.Elite?"     /     GUARDIAN":"     /     BESTIARY");
+        string number=CreatureIndex<0?(index+1).ToString("D2"):
+            hunt.ReviewName(CreatureIndex)==m.Title?(CreatureIndex+1).ToString("D2"):"OTHER FORM";
+        category=number+(m.Elite?"     /     GUARDIAN":"     /     BESTIARY");
         statistics=m.Elite?"Level "+m.Level+"      /      "+m.data.Title:
             m.data.Health+" base HP      /      "+m.data.Pace.ToString("0.00")+" m/s";
     }
@@ -170,8 +172,8 @@ internal sealed partial class Archive
     public void Browse(Keyboard keys,Mouse mouse)
     {
         if(ObjectOpen){BrowseObjects(keys,mouse);return;}
-        if(keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame)Show(index-1);
-        if(keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame)Show(index+1);
+        if(keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame)NextPage(-1);
+        if(keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame)NextPage(1);
         if(keys.rKey.wasPressedThisFrame)
         {
             int keep=variant;
@@ -243,6 +245,8 @@ internal sealed partial class Archive
             if(species==CreatureArt.Species.Jackal){center=.91f;span=3.11f;}
             if(species==CreatureArt.Species.Ram){center=1.25f;span=3.61f;}
             if(m.Legacy==2){center=1.53f;span=4.08f;}
+            if(m.Legacy==Hunt.Kiln){center=1.59f;span=3.8f;}
+            if(m.Legacy==Hunt.Barrow){center=1.38f;span=3.99f;}
             if(species==CreatureArt.Species.Warden){center=2.46f;span=6.57f;}
             if(fly){center=2.22f;span=4.82f;}
             if(m.Elite){center*=1.09f;span*=1.13f;}
@@ -272,13 +276,16 @@ internal sealed partial class Archive
     public void Draw(float w,float h)
     {
         type??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleLeft,wordWrap=true};
-        var gold=new Color(.87f,.71f,.46f);
+        var gold=new Color(.96f,.826f,.592f);
         var white=new Color(.95f,.923f,.84f);
-        var grey=new Color(.71f,.749f,.756f);
+        var grey=new Color(.817f,.855f,.865f);
         float left=w*.055f, width=Min(296,w*.235f), top=h*.34f;
         void Text(float y,int size,Color tint,string text,float tall=33)
         {
-            type.fontSize=size;GUI.color=tint;
+            type.fontSize=size;type.normal.textColor=Color.white;
+            GUI.color=new Color(.01f,.015f,.02f,.78f);
+            GUI.Label(new Rect(left+1,y+2,width,tall),text,type);
+            GUI.color=tint;
             GUI.Label(new Rect(left,y,width,tall),text,type);
         }
         Text(42,14,gold,"W I Z A R D E R      /      A R C H I V E");
@@ -297,6 +304,9 @@ internal sealed partial class Archive
                 0=>"The brothers carried his bells up the ridge. At dusk the roots began to sing the missing notes.",
                 1=>"Her silver wheel turns with the current. Follow the gap in the wave as the well runs dry.",
                 2=>"The strings on its horns freeze in order, one after another, from the lowest note to the highest.",
+                Hunt.Barrow=>"Roots rise in rings, beginning at the marked centre. Stand on the unbroken ground between the rows of shoots.",
+                Hunt.Measures=>"Leave the crossbar before it strikes. Keep between the two pans as they fall, one after the other.",
+                Hunt.Kiln=>"A drop of molten glass shatters into glowing spokes. Step between them before the shards race outwards.",
                 _=>notes[index]};
         Text(top+109,16,grey,detail,100);
         void Timing(float row,string title,float phase,bool releasing)
@@ -332,7 +342,7 @@ internal sealed partial class Archive
             if(hasVariants)Text(h-209,15,white,"V      Change form");
             Text(h-181,15,white,"RMB      Preview attack");
         }
-        Text(h-153,15,white,"A   /   D      Browse");
+        Text(h-153,15,white,subset==null?"A   /   D      Browse":"A   /   D      Browse matches");
         Text(h-123,15,grey,"Mouse      Rotate and pan");
         Text(h-95,15,grey,"Wheel      Zoom");
         Text(h-67,15,grey,ObjectOpen?"Hold LMB      Auto rotate":index==0?"Hold LMB      Casting pose":"Hold LMB      Movement");

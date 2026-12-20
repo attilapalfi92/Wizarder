@@ -19,13 +19,16 @@ internal sealed partial class Breakables
     }
     sealed class Scree
     {
-        internal readonly Mesh mesh;
+        internal Mesh mesh;
+        internal readonly MeshFilter study;
+        readonly Mesh intact;
         internal readonly List<Pebble> stones;
         internal readonly bool[] removed;
         readonly List<int> original;
-        internal Scree(Mesh mesh,List<Pebble> stones,List<int> indices)
+        internal Scree(Mesh mesh,List<Pebble> stones,List<int> indices,MeshFilter study)
         {
-            this.mesh=mesh;this.stones=stones;original=indices;removed=new bool[stones.Count];
+            this.mesh=intact=mesh;this.stones=stones;original=indices;this.study=study;
+            removed=new bool[stones.Count];
         }
         // Keep vertices and normals shared. Removing whole stones from the
         // index buffer removes their silhouettes from depth and shadows too.
@@ -39,12 +42,22 @@ internal sealed partial class Breakables
                 if(!removed[i])for(int j=start;j<end;j++)live.Add(original[j]);
                 start=end;
             }
+            // The Archive shares this particular original. Clone only if
+            // a spell actually touches the pile on the review floor.
+            if(study && mesh==intact)study.sharedMesh=mesh=Object.Instantiate(intact);
             mesh.SetTriangles(live,0,false);
+            if(study && live.Count==0)study.gameObject.SetActive(false);
         }
         internal void Restore()
         {
             System.Array.Clear(removed,0,removed.Length);
-            mesh.SetTriangles(original,0,false);
+            if(!study)mesh.SetTriangles(original,0,false);
+            else
+            {
+                study.gameObject.SetActive(true);
+                if(mesh!=intact)Object.Destroy(mesh);
+                study.sharedMesh=mesh=intact;
+            }
         }
     }
     readonly struct Tuft
@@ -75,14 +88,33 @@ internal sealed partial class Breakables
         var b=bush.GetComponent<MeshRenderer>().bounds;
         Root(new(new(b.center.x,b.min.y,b.center.z),b.size.y,Max(b.extents.x,b.extents.z),bush));
     }
-    internal void Gravel(Mesh mesh,List<Pebble> stones,List<int> triangles)
+    Scree studyGravel;
+    internal void Gravel(Mesh mesh,List<Pebble> stones,List<int> triangles,MeshFilter study=null)
     {
-        var bed=new Scree(mesh,stones,triangles);
+        var bed=new Scree(mesh,stones,triangles,study);
+        if(study)studyGravel=bed;
         for(int i=0;i<stones.Count;i++)
         {
             var stone=stones[i];
             Root(new(stone.at,stone.height,stone.width,bed,i));
         }
+    }
+
+    bool StudyNear(Vector3 from,Vector3 to,float radius)
+    {
+        if(studyGravel==null || !studyGravel.study.gameObject.activeInHierarchy)return false;
+        var centre=studyGravel.study.transform.position;
+        return centre.x>=Min(from.x,to.x)-radius-2 && centre.x<=Max(from.x,to.x)+radius+2 &&
+               centre.z>=Min(from.z,to.z)-radius-2 && centre.z<=Max(from.z,to.z)+radius+2;
+    }
+
+    bool StudyImpact(Vector3 point,float radius,SpellLoad load)
+    {
+        float height=Abs(point.y);
+        if(height>radius+.24f || !StudyNear(point,point,radius) || AboveDeck(point,0))return false;
+        point.y=0;
+        CutGrowth(point,point,Max(.82f,radius),load.At(height/(radius+.24f)),soil:true);
+        return true;
     }
 
     // A crossed set of leaf cards shares one mask sample even at full
@@ -140,7 +172,15 @@ internal sealed partial class Breakables
 
     internal void CutGrowth(Vector3 from,Vector3 to,float radius,SpellLoad load,bool soil=false,float thickness=-1)
     {
-        if(growth.Count==0 || Min(from.z,to.z)>Marches.North+radius+2)return;
+        if(!soil)
+        {
+            WaterSweep(from,to,radius,load);
+            buildings.Trim(from,to,radius,load,thickness);
+            boughs.Graze(this,from,to,radius,load,thickness);
+            CutStudies(from,to,radius,load,thickness);
+        }
+        bool field=Min(from.z,to.z)<=Marches.North+radius+2;
+        if(growth.Count==0 || !field && !StudyNear(from,to,radius))return;
         if(load.energy<13)
         {
             float foliage=load.Against(SpellLoad.Material.Leaves);
@@ -205,7 +245,7 @@ internal sealed partial class Breakables
                 rustle=true;
             }
         }
-        bool skimmed=!soil && Skim(from,span,radius,thickness,load);
+        bool skimmed=field && !soil && Skim(from,span,radius,thickness,load);
         if(rustle || skimmed)scars?.Upload();
         if(looseBeds.Count==0)return;
         foreach(var bed in looseBeds)
@@ -217,6 +257,11 @@ internal sealed partial class Breakables
     }
     void RestoreGrowth()
     {
+        foreach(var bed in garden)
+        {
+            bed.foliage.Restore();
+            bed.display.gameObject.SetActive(true);
+        }
         foreach(var bed in editedBeds)bed.Restore();
         editedBeds.Clear();
         plantsCut=stonesLost=grassCuts=0;

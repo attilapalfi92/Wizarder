@@ -112,6 +112,15 @@ internal static partial class FarSouth
             works.Build(i);
             watch.Stop();
         }
+        yield return BlueFault.Title;
+        watch.Start();
+        BlueFault.Build(props,parent);
+        watch.Stop();
+        yield return HighPass.Haven;
+        watch.Start();
+        var pass=new HighPass(props,parent);
+        pass.Refuge();
+        watch.Stop();
         Debug.Log($"Southern landmarks built {props.buildings.Count-start} sections in {watch.ElapsedMilliseconds} ms");
     }
 }

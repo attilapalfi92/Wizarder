@@ -28,6 +28,8 @@ internal sealed partial class Marches
     static Vector2 viewpoint=new(-9000,0);
     internal static void GroundView(Vector3 where)
     {
+        daylight?.Flush();
+        Exposure(where);
         var here=new Vector2(where.x,where.z);
         if((here-viewpoint).sqrMagnitude<24*24)return;
         viewpoint=here;
@@ -151,6 +153,7 @@ internal sealed partial class Marches
                 count++;
             }
         }
+        CaravanTracks.Lay();
         viewpoint=new(-9900,0);
         GroundView(Vector3.zero);
         props.onEarthImpact=Excavate;
@@ -167,6 +170,8 @@ internal sealed partial class Marches
     // Its Unity objects may already be destroyed, so don't recook them.
     static void BeginLandscape()
     {
+        daylight?.Release();
+        daylight=null;
         RestoreSoil();
         rebuild.Clear();
         excavated.Clear();

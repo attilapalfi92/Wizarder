@@ -56,12 +56,15 @@ internal sealed partial class Hunt
             int level=source.BaseLevel;
             var kind=source.species;
             bool kit=source.regalia;
-            // Four ranks. Keep the small undead by the entrance and leave
+            // Keep the small undead by the entrance and leave
             // the drake enough clear space to bank at the far corner.
             (int x,int row)=kind switch
             {
+                Hart when source.Legacy==Barrow=>(-10,4),
+                Warden when source.Legacy==Measures=>(10,4),
                 Hart=>(kit?-25:-35,0),Weaver=>(-15,0),Husk=>(kit?25:-5,0),
                 Pilgrim=>(kit?15:5,0),Tusk=>(35,0),
+                Mourner when source.Legacy==Kiln=>(0,4),
                 Mourner when kit=>(5,3),Mourner=>(-35,1),Scourge=>(kit?-15:-25,1),
                 Mire when !kit=>(-5,1),Forester when !kit=>(5,1),Jackal when !kit=>(15,1),
                 Ram when !kit=>(25,1),Colossus when !kit=>(35,1),
@@ -71,7 +74,8 @@ internal sealed partial class Hunt
                 Ram=>(source.Legacy==2?35:level>=32?25:15,3),
                 _=>throw new System.InvalidOperationException("Missing yard station for "+kind)
             };
-            var m=Spawn(kind,x,3489-row*11);
+            var m=Spawn(kind,x,3489-row*10);
+            m.layered=kind!=Drake;
             m.Title=title;
             m.BaseLevel=m.Level=level;
             m.Legacy=source.Legacy;
@@ -115,7 +119,7 @@ internal sealed partial class Hunt
             var m=review[i];
             bool valid=m.Id==i && m.Alive && m.hp==Vitality(m) && m.Level==m.BaseLevel &&
                 !wilds.Contains(m) && !court.Contains(m) && titles.Add(m.Title) &&
-                stations.Add(m.home) && Abs(m.home.x)<=36 && m.home.z>=3456 && m.home.z<=3489 &&
+                stations.Add(m.home) && Abs(m.home.x)<=36 && m.home.z>=3449 && m.home.z<=3489 &&
                 m.hitbox && m.hitbox.enabled && hitboxes.Add(m.hitbox) && Owner(m.hitbox)==m;
             if(m.species is Species.Witness or Scourge)
             {

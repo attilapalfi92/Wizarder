@@ -35,7 +35,7 @@ internal sealed partial class Hunt
         internal bool Reviewing=>hunt!=null && hunt.Reviewing;
         internal bool FieldRules=>hunt!=null && hunt.FieldRules;
         internal bool Ascended=>FieldRules && hunt.Ascended;
-        internal bool RegionalGuardian=>FieldRules && Elite && species!=Species.Warden;
+        internal bool RegionalGuardian=>FieldRules && Elite && (Legacy>=0 || species!=Species.Warden);
         internal bool Committed=>art.Live && (attack>0 || windup>0 && tell>=HuntingArt.Commit);
         internal int Gap=>FieldRules?Max(0,Level-hunt.PlayerLevel-2):0;
         // Large level gaps reduce displacement and the duration of control.
@@ -148,6 +148,7 @@ internal sealed partial class Hunt
     float footGate;
     WorldAudio fieldAudio;
     internal readonly HuntSignals signals;
+    internal readonly Underfoot feet;
     readonly GameObject[] originals=new GameObject[Catalog.Length];
     internal Observer Witness{get;private set;}
     internal Mob GraveKeeper{get;private set;}
@@ -211,7 +212,11 @@ internal sealed partial class Hunt
     public Hunt()
     {
         var camera=Object.FindAnyObjectByType<Camera>();
-        if(camera)signals=new HuntSignals(camera.transform);
+        if(camera)
+        {
+            signals=new HuntSignals(camera.transform);
+            feet=new Underfoot();
+        }
         pack=court;
     }
     internal IEnumerable<string> Gather()=>WorldStages.Run(BuildPack(),Random.state);
@@ -320,7 +325,7 @@ internal sealed partial class Hunt
     }
     public void Reset()
     {
-        Last=null;Kills=0;footGate=0;fieldAudio=null;gore.Reset();signals?.Flush();
+        Last=null;Kills=0;footGate=0;fieldAudio=null;gore.Reset();signals?.Flush();feet?.Clear();
         for(int i=0;i<pack.Count;i++)
         {
             var m=pack[i];
@@ -406,6 +411,7 @@ internal sealed partial class Hunt
             Detail(m,d);
             bool arriving=!m.root.gameObject.activeSelf;
             if(arriving)m.root.gameObject.SetActive(true);
+            feet?.Consider(m,d);
             if(!FieldRules && !stalk && d>62*62)continue;
             // Distant patrols keep walking. Stagger movement and rig
             // updates by identity to spread out the work.
@@ -557,6 +563,7 @@ internal sealed partial class Hunt
             if(m.answer>0 && d<39*39)signals?.Answer(m);
         }
         signals?.Flush();
+        feet?.Flush(player);
     }
 
     // Generate sound only on a supporting foot's first frame. A pack of

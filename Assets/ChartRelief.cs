@@ -6,10 +6,10 @@ using static InkUI;
 // change its UV rectangle. Roads use the coordinates of the walked routes.
 public sealed partial class Courtyard
 {
-    const float mapSpan=2088,mapWest=-1044,mapNorth=28;
+    const float mapSpan=2280,mapWest=-1140,mapNorth=124;
     static Texture2D MakeChart()
     {
-        const int n=1392;
+        const int n=1520;
         const float sample=mapSpan/n;
         var map=new Texture2D(n,n,TextureFormat.RGBA32,true){name="Orra / relief",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
         var pixels=new Color32[n*n];
@@ -47,12 +47,14 @@ public sealed partial class Courtyard
             fields=Color.Lerp(fields,new(.318f,.391f,.452f),snow);
             float core=heart*(1-SmoothStep(0,1,InverseLerp(661,821,-z+woods)));
             float desert=SmoothStep(0,1,InverseLerp(296,423,x+woods))*(1-SmoothStep(0,1,InverseLerp(1302,1451,-z+woods)));
+            float divide=Eastreach.GlacierSaddle(x,z,y);
+            desert*=1-divide;
             float alpine=SmoothStep(0,1,InverseLerp(57,130,y+variance));
             var pines=Color.Lerp(new Color(.132f,.284f,.202f),new(.307f,.361f,.243f),InverseLerp(37,77,y+variance));
             var mountain=Color.Lerp(pines,new(.324f,.424f,.482f),alpine);
             var desertFloor=Color.Lerp(new Color(.405f,.222f,.15f),new(.63f,.473f,.286f),InverseLerp(0,94,y+variance));
             fields=Color.Lerp(Color.Lerp(mountain,desertFloor,desert),fields,core);
-            snow=Lerp(alpine*(1-desert),snow,core);
+            snow=Max(divide,Lerp(alpine*(1-desert),snow,core));
             var stone=Color.Lerp(new Color(.363f,.32f,.28f),new(.59f,.655f,.67f),snow);
             stone=Color.Lerp(stone,new(.52f,.307f,.175f),desert);
             Color top=Color.Lerp(fields,stone,Clamp01((norm-1)*1.7f));
@@ -61,7 +63,10 @@ public sealed partial class Courtyard
             if(depth>.015f)top=Color.Lerp(new Color(.095f,.361f,.381f),new(.06f,.206f,.302f),depth*.71f);
             float contour=Lerp(10,5,core);
             if(FloorToInt(y/contour)!=FloorToInt(north/contour) || FloorToInt(y/contour)!=FloorToInt(east/contour))
-                brightness*=.76f;
+                brightness*=Lerp(.76f,.86f,desert);
+            // A little reflected light in the deep sandstone cuts keeps
+            // adjacent terraces distinct on the reduced world chart.
+            brightness=Lerp(brightness,.214f+.818f*brightness,desert*Clamp01(norm-1));
             // Decorrelate neighbouring rows. Low bits of the raw index
             // repeat in visible vertical bands over level snow and sand.
             uint fleck=unchecked((uint)k*2654435761u);

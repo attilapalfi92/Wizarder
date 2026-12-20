@@ -96,5 +96,30 @@ internal static partial class Westreach
             float yaw=Atan2(dx,dz)*Rad2Deg+dice.Range(-22,22);
             Fan(new(x,h-.71f*scale,z),yaw,scale,banks[dice.Pick(banks.Length)]);
         }
+        // Short exposures of the same columns on the way up from the
+        // hearth. Seat each of the five roots in the local slope and
+        // keep every crest low enough to see the masonry on the skyline.
+        for(int j=0;j<3;j++)
+        for(int k=0;k<6;k++)
+        {
+            float x=-748+j*22.5f+dice.Range(-3.81f,3.82f)+k*.596f;
+            float z=-1101+k*3.43f+dice.Range(-2.17f,2.16f);
+            float scale=dice.Range(1.24f,2.42f);
+            if(Marches.RoadDistance(x,z)<10+2.3f*scale)continue;
+            var mesh=banks[dice.Pick(banks.Length)];
+            float dx=Marches.Height(x-2,z)-Marches.Height(x+2,z);
+            float dz=Marches.Height(x,z-2)-Marches.Height(x,z+2);
+            float yaw=Atan2(dx,dz)*Rad2Deg+dice.Range(-26,26);
+            var facing=Quaternion.Euler(0,yaw,0);
+            float h=Marches.Height(x,z);
+            float y=Min(h-.94f*scale,138.6f-scale*mesh.bounds.max.y);
+            for(int col=0;col<5;col++)
+            {
+                bool front=col>2;
+                var root=facing*new Vector3((front?col-3.5f:col-1)*.85f,0,front?.51f:-.19f)*scale;
+                y=Min(y,Marches.Height(x+root.x,z+root.z)+1.62f*scale);
+            }
+            if(y+mesh.bounds.max.y*scale>h+.24f)Fan(new(x,y,z),yaw,scale,mesh);
+        }
     }
 }

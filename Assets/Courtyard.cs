@@ -323,6 +323,7 @@ public sealed partial class Courtyard : MonoBehaviour
         if(archive.Open)
         {
             if(yardStudy && archive.ObjectOpen)ReviewAt(2,archive.ObjectIndex);
+            if(yardStudy && archive.CreatureIndex>=0)ReviewAt(1,archive.CreatureIndex);
             archive.Leave();
             Time.timeScale=1;
             PositionCamera();

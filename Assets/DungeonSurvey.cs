@@ -4,11 +4,12 @@ using static UnityEngine.Mathf;
 
 // Cut the actual standing masonry at waist height. The chart is redrawn
 // only when a floor opens. No renderer or camera is added to the world.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class DungeonSurvey
 {
     internal sealed class Building
     {
-        internal readonly int province;
+        internal readonly int province,landmark,legacy;
         internal readonly Vector3 centre;
         internal readonly float span;
         internal readonly string title;
@@ -16,10 +17,11 @@ internal sealed class DungeonSurvey
         internal readonly (float y,string room,string clue)[] floors;
         internal readonly int ground;
         internal Vector2 Entrance=>new(paths[0][0].x,paths[0][0].z);
-        internal Building(int province,string title,Vector3 centre,float span,Vector3[][] paths,
+        internal Building(int province,int landmark,int legacy,string title,Vector3 centre,float span,Vector3[][] paths,
             params (float y,string room,string clue)[] floors)
         {
-            this.province=province;this.title=title;this.centre=centre;this.span=span;
+            this.province=province;this.landmark=landmark;this.legacy=legacy;
+            this.title=title;this.centre=centre;this.span=span;
             this.paths=paths;this.floors=floors;
             for(int i=0;i<floors.Length;i++)if(floors[i].y==0)ground=i;
         }
@@ -38,20 +40,30 @@ internal sealed class DungeonSurvey
 
     internal static Building For(int area)
     {
-        if(area==1)return new(1,"The Hanging Abbey",HangingAbbey.P(0,0,81),210,HangingAbbey.Routes,
+        if(area==0)return new(0,0,Hunt.Kiln,"The Lantern Kilns",LanternKilns.P(0,0,42),102,LanternKilns.Routes,
+            (0,"Flooded works","Follow the north towpath to the furnace. On the south side, hit the red ring to raise the shutter or blast through it."),
+            (LanternKilns.Gallery,"Glass gallery","Cross the gallery above the pools to reach the Glassblower. If a hanger fails, the towpath below stays open."));
+        if(area==1)return new(1,0,0,"The Hanging Abbey",HangingAbbey.P(0,0,81),210,HangingAbbey.Routes,
             (-10,"Crypt of thorns","The brass line joins the two stairwells beneath the nave. The west stair returns to the entrance court."),
             (0,"Nave and courts","Turn west for the crypt or east for the loft. The lattice across the nave can be broken."),
             (HangingAbbey.Loft,"Choir loft","The low gallery crosses the nave. Take the west stair for the high processional."),
             (HangingAbbey.Top,"High processional","The long crossing runs east, above the choir. A broken bridge leaves the lower paths open."));
-        if(area==2)return new(2,"The Sunken Crown",SunkenCrown.P(0,0,82),212,SunkenCrown.Routes,
+        if(area==2)return new(2,0,1,"The Sunken Crown",SunkenCrown.P(0,0,82),212,SunkenCrown.Routes,
             (0,"River court","Follow either dry channel towards the throne. Break the clock hand or cut both lines to open the south sluice."),
             (8,"Arcades","The outer walks link the courts. Two pairs of inner stairs climb to the high crossing."),
             (16,"High aqueduct","The upper passage crosses the river from east to west. Descend the south stairs for the throne court."));
-        if(area==3)return new(3,"Dawnwatch",Dawnwatch.P(0,0,39),106,Dawnwatch.Routes,
+        if(area==3)return new(3,0,2,"Dawnwatch",Dawnwatch.P(0,0,39),106,Dawnwatch.Routes,
             (0,"Snow court","The northern opening faces the last hearth. Climb between the tiers of seats to reach the ring."),
             (5.04f,"Gallery","The gallery circles the stage. Beneath the strings a chamber opens behind the chime screen."),
             (10.08f,"Cantabile bridge","The bridge runs between the two high ramps. If it falls, use the curved gallery underneath."));
-        return null;
+        if(area==Hunt.Barrow)return new(1,10,Hunt.Barrow,"The Heartwood Barrow",HeartwoodBarrow.P(0,0,54),132,HeartwoodBarrow.Routes,
+            (0,"Burial court","The low road winds between the ash roots. For a wider path to the stag, follow the tombs along the eastern wall."),
+            (HeartwoodBarrow.Gallery,"Crown of the ash","The western side of the crown lies in the path of the old ash. The eastern walk leads to the same stair."));
+        if(area==Hunt.Measures)return new(2,11,Hunt.Measures,"The Cistern of Measures",Cistern.P(25,0,37),132,Cistern.Routes,
+            (0,"Measuring pool","Break the red glass link to open the sluice and drop the walk above. Break the iron grille to keep both paths."),
+            (Cistern.Gallery,"Measuring walk","Cross the timber span above the sluice. If the planks give way, the north arcade still reaches the court."),
+            (Cistern.Crown,"Upper stepwell","The south road meets the high rim. The western switchbacks descend to the north gate."));
+        throw new System.ArgumentOutOfRangeException(nameof(area));
     }
 
     readonly int N;

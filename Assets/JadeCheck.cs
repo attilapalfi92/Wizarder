@@ -3,6 +3,46 @@ using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
+internal sealed partial class Marches
+{
+    // Measure the actual indexed triangle peaks. Both meshes share the
+    // same vertex buffer layout but only a subset contributes at distance.
+    internal static bool CheckDivide(bool lake)
+    {
+        bool ok=true;
+        string sight=lake?"Glassmere":"Meadow";
+        var summits=lake?new Vector2[]{new(490,-885),new(404,-1071),new(402,-1278)}:
+            new Vector2[]{new(377,-445),new(398,-629),new(415,-784)};
+        foreach(var centre in summits)
+        {
+            Vector3 peak=default,far=default,visible=default;
+            foreach(var tile in groundTiles)
+            {
+                if(tile.step!=Pitch || !tile.Touches(centre.x-39,centre.y-39,centre.x+39,centre.y+39))continue;
+                var vertices=tile.full.vertices;
+                void Scan(Mesh m,ref Vector3 highest)
+                {
+                    foreach(var index in m.triangles)
+                    {
+                        var p=vertices[index];
+                        if(p.y>highest.y && (new Vector2(p.x,p.z)-centre).sqrMagnitude<39*39)highest=p;
+                    }
+                }
+                Scan(tile.full,ref peak);Scan(tile.far,ref far);
+                Scan(tile.filter.sharedMesh,ref visible);
+            }
+            float projectedLine=52+9*Sin(far.x*.021f+far.z*.007f);
+            float t=Max(InverseLerp(312,426,far.x),InverseLerp(694,838,-far.z));
+            float snowline=31+SmoothStep(0,projectedLine,t);
+            float cover=Eastreach.GlacierSaddle(far.x,far.z,far.y);
+            bool cold=far.y>snowline+12 && far.y>=peak.y*.79f && visible.y>=far.y-.01f && cover>.56f;
+            ok&=cold;
+            Debug.Log($"Divide {cold} at {centre} close {peak:F1}, distant {far:F1}, from {sight} {visible:F1}, snow above {snowline:F1} m, alpine factor {cover:F2}");
+        }
+        return ok;
+    }
+}
+
 internal sealed partial class Breakables
 {
     internal Specimen BankSample(bool gravel)
@@ -95,8 +135,68 @@ public sealed partial class Courtyard
         }
         Check(outcrops>0 && boulders>1 && burial>=.09f && !float.IsInfinity(burial),
             $"{outcrops} sandstone outcrops, {boulders} talus stones, minimum footing {burial:F3} m");
+        int tufts=0,flowers=0;
+        float gap=float.NegativeInfinity;
+        bool rooted=true;
+        var blades=new List<Vector3>();
+        var anchors=new List<Vector2>();
+        foreach(var f in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include))
+        {
+            if(f.name!="Dry rye" || f.gameObject.layer!=10 || !f.sharedMesh)continue;
+            f.sharedMesh.GetVertices(blades);
+            f.sharedMesh.GetUVs(1,anchors);
+            if(anchors.Count!=blades.Count || blades.Count%32!=0){rooted=false;continue;}
+            for(int i=0;i<blades.Count;i+=32)
+            {
+                for(int j=i;j<i+32;j++)rooted&=anchors[j]==anchors[i];
+                for(int j=i;j<i+32;j+=4)
+                {
+                    var root=(blades[j]+blades[j+1])*.5f;
+                    gap=Max(gap,root.y-Marches.Height(root.x,root.z));
+                }
+                tufts++;
+            }
+        }
+        Check(tufts>0 && rooted && gap<0,$"{tufts} dry tufts, one anchor per eight shoots, highest root {gap:F3} m");
+        rooted=true;
+        foreach(var p in props.Originals)
+        {
+            if(p.obj.name!="Century flower" || p.obj.transform.position.z>0)continue;
+            var root=p.obj.transform.position;
+            float y=Marches.Height(root.x,root.z);
+            rooted&=p.material==SpellLoad.Material.Leaves && y>=root.y && y-root.y<.13f;
+            flowers++;
+        }
+        Check(flowers>0 && rooted,$"{flowers} rooted, breakable century flowers");
         Travel(792,-342,61);
         pitch=2;PositionCamera();Capture("JadeArrival",tick:false);
+        var noria=props.buildings.Find(NoriaDrive.Wheel)?.obj.GetComponent<NoriaDrive>();
+        if(noria)
+        {
+            int clear=0;
+            var masks=new HashSet<string>();
+            for(int i=-3;i<=3;i++)
+            for(int j=-3;j<=3;j++)
+            {
+                if(i*i+j*j>10)continue;
+                var aim=noria.transform.position+noria.Right*(i*1.98f)+Vector3.up*(j*1.98f);
+                if(!Physics.Linecast(transform.position,aim,out var hit,TourScenery,QueryTriggerInteraction.Ignore)
+                    || hit.collider==noria.rotor.collider || hit.collider.name==NoriaDrive.Bearing)clear++;
+                else masks.Add(hit.collider.name+" "+hit.collider.transform.position.ToString("F1"));
+            }
+            Check(clear>=28,$"noria through the palms from the hearth {clear}/37 clear, masks {string.Join(", ",masks)}");
+            clear=0;masks.Clear();
+            for(int i=-2;i<=2;i++)
+            for(int j=0;j<6;j++)
+            {
+                var aim=Eastreach.LiftPoint(1.71f*i,6+j*4.42f,0);
+                if(!Physics.Linecast(transform.position,aim,out var hit,TourScenery,QueryTriggerInteraction.Ignore) ||
+                    hit.collider.name is "Windcatcher" or "Windcatcher shutters" or NoriaDrive.Flume or
+                        Eastreach.LiftSteps or Eastreach.LiftTurn)clear++;
+                else masks.Add(hit.collider.name+" "+hit.collider.transform.position.ToString("F1"));
+            }
+            Check(clear>=22,$"Windcatcher from the hearth {clear}/30 clear, masks {string.Join(", ",masks)}");
+        }
         void Photo(string title,Vector3 eye,Vector3 target)
         {
             eye.y=Max(eye.y,Marches.Height(eye.x,eye.z)+1.21f);
@@ -109,13 +209,25 @@ public sealed partial class Courtyard
         }
         Photo("West",new(799,23,-308),new(865,26,-298));
         Photo("Shallows",new(839,20.88f,-305),new(807,23,-310));
+        yield return NoriaCheck(Photo,Check);
         Photo("Ridge",new(783,59,-277),new(965,85,-274));
+        Travel(163,-325,140);pitch=-12;PositionCamera();
+        Capture("JadeMeadow",tick:false);
+        Check(Marches.CheckDivide(false),"snow survives the distant terrain detail change");
+        Photo("GlassDivide",new(-103,37,-1017),new(-49,34,-1040));
+        Check(Marches.CheckDivide(true),"southern divide reflected across Glassmere");
+        Photo("Border",new(441,59,-486),new(379,83,-443));
+        Photo("Divide",new(514,79,-590),new(389,113,-639));
         if(talus!=null)
         {
             var sample=talus.rocks[0].bounds;
+            foreach(var candidate in talus.rocks)
+                if(candidate.bounds.size.y>sample.size.y)sample=candidate.bounds;
             var centre=sample.center;
-            var inward=Vector3.ProjectOnPlane(new Vector3(839,0,-291)-centre,Vector3.up).normalized;
-            Photo("Talus",centre+inward*24+Vector3.up*7,centre);
+            var inward=new Vector3(
+                Marches.Height(centre.x-2,centre.z)-Marches.Height(centre.x+2,centre.z),0,
+                Marches.Height(centre.x,centre.z-2)-Marches.Height(centre.x,centre.z+2)).normalized;
+            Photo("Talus",centre+inward*Max(14,sample.size.y*1.62f)+Vector3.up*2,centre);
             var ray=new Ray(centre+Vector3.up*52,Vector3.down);
             bool hit=talus.collider.Raycast(ray,out var impact,66) &&
                 props.Focus(impact.collider,impact.point,ray.direction,new(Grimoire.Meteor,SpellDamage.Meteor,2));
@@ -197,6 +309,8 @@ public sealed partial class Courtyard
             ResetCourt();ClearRoad();
             Check(!specimen.gone() && count==specimen.indices(),"reset "+specimen.name);
         }
+        RockShadowCheck(Check);
+        yield return WindcatcherCheck(Check);
         Debug.Log($"Jade check passed={ok}");
         Application.Quit(ok?0:1);
     }

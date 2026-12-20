@@ -92,6 +92,8 @@ public sealed partial class Courtyard
             Debug.Log($"South shoulder samples {samples}, steep banks {cliffs}, steep crossfalls {steep}, worst dodge rise {steepest:F2} m at {edge}");
             int leg=0;
             foreach(var road in FarSouth.Roads)Walk(System.Array.ConvertAll(road,p=>new Vector2(p.x,p.z))," road "+leg++);
+            Walk(BlueFault.Low," glacier vault");
+            Walk(BlueFault.High," glacier shelf");
             var lake=new[]{OnPath(new(-139,-992)),OnPath(new(-120,-1005)),OnPath(Glassmere.Pier),
                 OnPath(Glassmere.PierEnd),OnPath(new(-33,-1041)),OnPath(Glassmere.Island)};
             lake[2].y=lake[3].y=34.132f;
@@ -111,9 +113,10 @@ public sealed partial class Courtyard
                 new[]{Eastreach.BridgeFrom,Eastreach.BridgeTo}," bridge");
         }
         Debug.Log($"{label} walked {routeMetres:F0} m over {count} two-way routes");
-        void View(string name,Vector3 eye,Vector3 target)
+        void View(string name,Vector3 eye,Vector3 target,float setback=0)
         {
-            Travel(eye.x,eye.z,Quaternion.LookRotation(target-eye).eulerAngles.y);
+            var stand=eye+Vector3.ProjectOnPlane(eye-target,Vector3.up).normalized*setback;
+            Travel(stand.x,stand.z,Quaternion.LookRotation(target-eye).eulerAngles.y);
             transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
             Capture(label+name,tick:false);
         }
@@ -125,24 +128,72 @@ public sealed partial class Courtyard
             {
                 var at=OnPath(sites[i]);
                 var offset=(sector,i) switch{
+                    (0,0)=>new Vector3(24,5,-10),
+                    (0,1)=>new Vector3(13,25,60),
+                    (0,2)=>new Vector3(23,6,8),
+                    (0,3)=>new Vector3(21,14,21),
                     (0,4)=>new Vector3(-40,18,24),
-                    (0,5)=>new Vector3(36,27,-31),
-                    (0,3)=>new Vector3(19,15,17),
-                    (0,1)=>new Vector3(19,18,34),
+                    (0,5)=>new Vector3(48,27,-40),
+                    (0,6)=>new Vector3(-23,5,14),
+                    (0,8)=>new Vector3(9,9,34),
                     (1,2)=>new Vector3(-32,19,28),
                     _=>new Vector3(west?12:-12,9,19)};
                 var eye=at+offset;
                 eye.y=Max(eye.y,Marches.Height(eye.x,eye.z)+3);
-                View("Site"+i,eye,at+Vector3.up*(offset.y>12?offset.y-5:3));
+                float height=(sector,i) switch{
+                    (0,0)=>9.2f,(0,1)=>23.5f,(0,2)=>4.7f,(0,3)=>12.5f,(0,5)=>28f,(0,6)=>6.8f,(0,8)=>13f,
+                    _=>offset.y>12?offset.y-5:3};
+                View("Site"+i,eye,at+Vector3.up*height);
+                if(west)Debug.Log($"WestSite{i} frame {eye:F2}, bearing {transform.eulerAngles.y:F1}");
                 yield return null;
             }
+            if(west)
+                for(int i=0;i<Westreach.Secrets.Length;i++)
+                {
+                    var at=OnPath(Westreach.Secrets[i]);
+                    var front=Quaternion.Euler(0,i==0?85:-59,0)*Vector3.forward;
+                    View(i==0?"LodgeSeal":"ChapelSeal",at+front*7+Vector3.up*1.76f,at+Vector3.up*1.53f,2.96f);
+                }
             if(!west)View("Wells",new(787,36,-340),new(856,27,-296));
             var a=OnPath(west?Westreach.BridgeFrom:Eastreach.BridgeFrom);
             var b=OnPath(west?Westreach.BridgeTo:Eastreach.BridgeTo);
-            View("Crossing",a+Vector3.up*2,b+Vector3.up*1.8f);
+            View("Crossing",a+Vector3.up*2,b+Vector3.up*1.8f,west?2.78f:0);
             View("Span",Vector3.Lerp(a,b,.5f)+new Vector3(-40,16,29),Vector3.Lerp(a,b,.5f)-Vector3.up*12);
             var gate=OnPath(west?Westreach.Gate:Eastreach.Gate);
-            View("Gate",gate+new Vector3(0,24,53),gate+new Vector3(0,13,-37));
+            if(west)View("Gate",gate+new Vector3(-5,33,94),gate+new Vector3(0,29,-28));
+            else View("Gate",gate+new Vector3(0,24,53),gate+new Vector3(0,13,-37));
+            if(west)
+            {
+                var lodge=OnPath(Westreach.Landmarks[2]);
+                var face=Quaternion.Euler(0,85,0);
+                Vector3 P(float x,float h,float z)=>lodge+face*new Vector3(x,h,z);
+                View("Frieze",P(0,7.72f,17.48f),P(0,7.399f,8.1f));
+                View("LodgeInside",P(-1.55f,2.18f,7.98f),P(.62f,1.986f,-4.53f),2.43f);
+                for(int i=0;i<hunt.Count;i++)hunt.At(i).root.gameObject.SetActive(false);
+                Physics.SyncTransforms();
+                var hall=new[]{P(0,0,11.7f),P(3.66f,.077f,6.1f),P(3.66f,.077f,-3.2f),
+                    P(.32f,0,-5.11f),P(-3.66f,0,-5.08f),P(-3.66f,.077f,6.1f),P(0,0,11.7f)};
+                float before=routeMetres;
+                bool pass=WalkRoute("lodge interior",hall) && WalkRoute("lodge interior",hall,true);
+                bool Hit(Structures.Section section,Ray ray,SpellLoad spell)=>
+                    section!=null && Physics.Raycast(ray,out var hit,5,1<<11) && hit.collider==section.collider &&
+                    props.Focus(section.collider,hit.point,ray.direction,spell);
+                var carving=props.buildings.Find(Westreach.Frieze);
+                var floor=props.buildings.Find(Westreach.Floor,P(0,0,2.204f));
+                var beam=new Ray(P(0,6.36f,11.989f),face*Vector3.back);
+                var blow=new SpellLoad(Grimoire.Meteor,SpellDamage.Meteor);
+                bool shot=Hit(carving,beam,new(Grimoire.Spring,SpellDamage.Spring)) &&
+                    carving.wear>0 && !carving.Broken && Hit(carving,beam,blow) && carving.Broken;
+                bool seated=Hit(floor,new(P(1.21f,1.86f,2.204f),Vector3.down),blow) &&
+                    floor.Broken && floor.above.Count==1 && floor.above[0].Broken &&
+                    floor.above[0].obj.name==Westreach.Settle;
+                ResetCourt();
+                bool reset=shot && seated && !floor.Broken && !floor.above[0].Broken &&
+                    !carving.Broken && carving.collider.sharedMesh==carving.original;
+                Debug.Log($"West lodge {routeMetres-before:F1} m around hearth and seal {pass}, " +
+                    $"frieze {shot}, bench dropped {seated}, restored {reset}");
+                ok&=pass && reset;
+            }
         }
         else
         {
@@ -171,6 +222,7 @@ public sealed partial class Courtyard
                 View("Spire"+i,FarSouth.Sight(i),FarSouth.Vista(i));
                 yield return null;
             }
+            yield return LandingChecks(pass=>ok&=pass);
         }
         Debug.Log(label+" check "+(ok?"passed":"FAILED"));
         Application.Quit(ok?0:1);

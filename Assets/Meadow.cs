@@ -19,7 +19,7 @@ internal sealed partial class Marches
         {
             int i=Index(x,z);
             data[i*4]=FloatToHalf(Relief.y[i]);
-            data[i*4+1]=FloatToHalf(Relief.road[i]);
+            data[i*4+1]=FloatToHalf(LanternKilns.Protect(x,z)?0:Relief.road[i]);
             data[i*4+2]=FloatToHalf(PerlinNoise(x*.091f,z*.091f));
             data[i*4+3]=FloatToHalf(Fen(x,z));
         }

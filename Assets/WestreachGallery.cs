@@ -13,7 +13,7 @@ internal sealed partial class ReviewObjects
         a.Sample("Riven basalt",5.17f,60,"Riven basalt",.96f,19);
         a.Group("Hunting lodge",10.5f,60,p[2],85,.394f,
             "Hunting lodge truss","Hunting lodge wall","Lodge shingles","Lodge hearth",
-            "Lodge closet","Lodge shutters");
+            "Lodge closet","Lodge shutters",Westreach.Frieze,Westreach.Floor,Westreach.Settle);
         a.Sample("Abbey guidepost",15.8f,60,"Abbey guidepost",1,11);
         a.Group("The dry millwheel",23,60,p[3],21,.468f,"Mill bearing","The dry millwheel");
         a.Group("White Stair watch",35.9f,60,p[5],98,.212f,"White Stair watch","Stairwatch lantern");

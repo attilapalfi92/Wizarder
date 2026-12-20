@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 // One click, one committed motion. Buffered clicks continue only when the
 // current edge has passed the target. A hold never fabricates another click.
-internal sealed class Vesper
+internal sealed partial class Vesper
 {
     readonly Breakables world;
     readonly Transform eye;
@@ -16,7 +16,6 @@ internal sealed class Vesper
     readonly RaycastHit[] hits=new RaycastHit[48];
     readonly List<Breakables.Part> parts=new();
     readonly List<Collider> rubble=new();
-    readonly List<Breakables.Part> one=new(1);
     readonly Vector3[] ends=new Vector3[36],bases=new Vector3[36];
     readonly float[] times=new float[36];
     int count,buffer,stroke;
@@ -57,14 +56,20 @@ internal sealed class Vesper
     internal void Clear()
     {
         buffer=count=Swings=0;Busy=false;started=breakAt=-30;Kick=0;
-        parts.Clear();one.Clear();rubble.Clear();touched.Clear();sparks.Flush();silk.Flush();
+        parts.Clear();rubble.Clear();touched.Clear();sparks.Flush();silk.Flush();
     }
 
     void Cross(Vector3 grip,Vector3 dir,Vector3 edge,Vector3 normal,float reach)
     {
         int n=Physics.SphereCastNonAlloc(grip,.105f,dir,hits,reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         float wall=reach;
-        for(int k=0;k<n;k++)if(hits[k].collider.gameObject.layer==11)wall=Min(wall,hits[k].distance);
+        for(int k=0;k<n;k++)
+        {
+            var col=hits[k].collider;
+            int layer=col.gameObject.layer;
+            if(layer==11 || layer==0 && col.name is ("Downland" or "Mountain ways"))
+                wall=Min(wall,hits[k].distance);
+        }
         world.CutGrowth(grip,grip+dir*wall,.105f,new(Grimoire.Blade,SpellDamage.Blade(Step),power));
         for(int k=0;k<n;k++)
         {
@@ -101,13 +106,17 @@ internal sealed class Vesper
                     foreach(var part in parts)
                     {
                         if(part.shape!=target && part.crown!=target)continue;
-                        one.Clear();one.Add(part);
+                        if(part.crown)
+                        {
+                            touched.Add(part.shape);
+                            touched.Add(part.crown);
+                        }
                         var load=new SpellLoad(Grimoire.Blade,SpellDamage.Blade(Step),power);
-                        cut=world.Strike(at-dir*.11f,dir,edge,at.y,push*4.5f,one,.45f,sliceNormal:normal,load:load)>0;
+                        cut=world.SlicePart(target,at,dir,edge,normal,push*4.5f,load);
                         break;
                     }
                 }
-                if(!cut && (rubble.Contains(target) || target.name=="Paving" || target.name=="Downland"))
+                if(!cut && (rubble.Contains(target) || target.name is "Paving" or "Downland" or "Mountain ways"))
                     cut=world.Focus(target,at,dir,new(Grimoire.Blade,SpellDamage.Blade(Step),power),edge);
                 if(!cut)continue;
             }

@@ -8,14 +8,16 @@ internal static partial class FarSouth
 {
     internal static readonly Vector2[] Fires={
         new(-164,-874),new(206,-1136),new(-650,-1510),new(674,-1502),
-        new(18,-1458),new(-389,-1804),new(400,-1792),new(14,-1910)
+        new(18,-1458),new(-389,-1804),new(400,-1792),new(14,-1910),HighPass.CampSite
     };
     internal static readonly string[] Names={
         "Cinder Stair","Glassmere","Black Orchard","Ivory Steps",
-        "Windharp Vale","Storm Glacier","The Pale Choir","Dawnwatch"
+        "Windharp Vale","Storm Glacier","The Pale Choir","Dawnwatch",HighPass.Haven
     };
     internal static string Region(float x,float z)
     {
+        if((HighPass.CampSite-new Vector2(x,z)).sqrMagnitude<23*23)return HighPass.Haven;
+        if(BlueFault.Inside(x,z))return BlueFault.Title;
         if(z>-1352)return Names[z>-967+37*Sin(.015f*x)?0:1];
         if(z< -1840+64*Cos(.006f*x) && Abs(x)<255)return Names[7];
         if(z< -1640+32*Sin(.012f*x))return Names[x<0?5:6];
@@ -77,7 +79,7 @@ internal static partial class FarSouth
     };
     // A crystalline divide. Snow in the shaded grooves, jagged rock along
     // exposed crests. The lowest knolls around Glassmere break the surface.
-    static readonly Vector4[] Peaks={
+    internal static readonly Vector4[] Peaks={
         new(-93,-737,88,96),new(113,-736,124,102),new(-310,-765,169,126),new(138,-901,86,79),
         new(-173,-1304,152,118),new(186,-1278,163,136),new(78,-1334,101,123),
         new(-792,-1575,139,109),new(-948,-1870,196,156),new(-504,-1705,185,158),

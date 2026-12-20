@@ -7,20 +7,27 @@ using static InkUI;
 
 public sealed partial class Courtyard
 {
-    static readonly Rect planButton=new(281,111,133,32);
+    static readonly Rect planButton=new(480,97,144,34);
     static readonly Rect planExit=new(654,633,241,47),planGate=new(909,633,245,47);
     static Rect Storey(int i)=>new(658,206+47*i,493,40);
-    readonly DungeonSurvey.Building[] plans={null,DungeonSurvey.For(1),DungeonSurvey.For(2),DungeonSurvey.For(3)};
+    static DungeonSurvey.Building[] LoadPlans()
+    {
+        var list=new DungeonSurvey.Building[Hunt.LegacyCount];
+        for(int i=0;i<list.Length;i++)list[i]=DungeonSurvey.For(i);
+        return list;
+    }
+    readonly DungeonSurvey.Building[] plans=LoadPlans();
     readonly List<(Vector3 at,int to,bool open)> stairwells=new();
     DungeonSurvey survey;
-    readonly DungeonSurvey[] outlines=new DungeonSurvey[4];
-    readonly int[] surveyed={-1,-1,-1,-1};
+    readonly DungeonSurvey[] outlines=new DungeonSurvey[Hunt.LegacyCount];
+    readonly int[] surveyed=System.Array.ConvertAll(new int[Hunt.LegacyCount],_=>-1);
     bool planOpen;
+    DungeonSurvey.Building viewedPlan;
 
     void DrawSites()
     {
         if(Event.current.type!=EventType.Repaint)return;
-        for(int area=1;area<plans.Length;area++)
+        for(int area=0;area<plans.Length;area++)
         {
             var site=plans[area];
             var mid=Plot(site.centre);
@@ -44,7 +51,7 @@ public sealed partial class Courtyard
     {
         if(game.pin!=Journey.Waypoint || game.pinFloor<=0)return null;
         var point=new Vector3(game.pinX,0,game.pinZ);
-        for(int i=1;i<plans.Length;i++)
+        for(int i=0;i<plans.Length;i++)
             if(game.pinFloor<=plans[i].floors.Length && plans[i].Inside(point))return plans[i];
         return null;
     }
@@ -68,13 +75,47 @@ public sealed partial class Courtyard
         }
         return true;
     }
-    void OpenPlan(int level=-1)
+    // Each district may have several entrances. Use the same landmark
+    // numbers as the map and relic ledger. No index depends on level order.
+    DungeonSurvey.Building LandmarkPlan(int area,int marker)
     {
-        var site=plans[province];
-        if(site==null)return;
+        foreach(var s in plans)if(s.province==area && s.landmark==marker)return s;
+        return null;
+    }
+    DungeonSurvey.Building CurrentPlan()
+    {
+        if(planOpen)return survey.site;
+        if(province>0 && chartGuard>=0 && LandmarkPlan(province,chartGuard) is { } chosen)return chosen;
+        if(viewedPlan!=null && viewedPlan.province==province)return viewedPlan;
+        foreach(var s in plans)
+            if(s.province==province && s.Inside(Player))return s;
+        if(PinBuilding() is { } pinned && pinned.province==province)return pinned;
+        foreach(var s in plans)
+            if(s.province==province && TrackedAt(s.Entrance))return s;
+        return plans[province];
+    }
+    int PlanCount()
+    {
+        int n=0;
+        foreach(var s in plans)if(s.province==province)n++;
+        return n;
+    }
+    static Rect PlanTab(int n,int count)
+    {
+        float span=501f/count;
+        return new(658+n*span,147,span-8,41);
+    }
+    void OpenPlan(int level=-1,DungeonSurvey.Building target=null)
+    {
+        var site=target??CurrentPlan();
         if(level<0)level=HereDeck(site);
         if(level<0)level=site.ground;
         planOpen=true;mapHeld=false;
+        viewedPlan=site;
+        if(worldPage)for(int i=0;i<approaches.Length;i++)
+            if(plans[approaches[i].building]==site)routeChoice=i;
+        if(province>0 && chartGuard>=0 && LandmarkPlan(province,chartGuard)!=null)
+            chartGuard=site.landmark;
         var timer=System.Diagnostics.Stopwatch.StartNew();
         survey??=new DungeonSurvey();
         survey.Draw(site,level,props.buildings);
@@ -117,10 +158,15 @@ public sealed partial class Courtyard
     }
     bool PlanInput(Keyboard keys,Vector2 p,bool press,bool right,int change,bool confirm)
     {
-        if(province==0)return false;
+        if(!planOpen && (keys.nKey.wasPressedThisFrame || worldPage && press && planButton.Contains(p)))
+        {
+            hidePlaceNames=!hidePlaceNames;
+            return true;
+        }
         if(keys.lKey.wasPressedThisFrame || press && (planOpen?planExit:planButton).Contains(p))
         {
             if(planOpen)planOpen=false;
+            else if(worldPage)ReadRoute(2);
             else OpenPlan();
             return true;
         }
@@ -130,6 +176,23 @@ public sealed partial class Courtyard
         if(keys.pageUpKey.wasPressedThisFrame || keys.pageDownKey.wasPressedThisFrame)
         {
             Page((province+(keys.pageUpKey.wasPressedThisFrame?3:1))%4);return true;
+        }
+        int count=PlanCount();
+        if(count>1 && (press || keys.qKey.wasPressedThisFrame || keys.eKey.wasPressedThisFrame))
+        {
+            int tab=0,index=0;
+            foreach(var s in plans)if(s.province==province)
+            {
+                if(s==site)index=tab;
+                if(press && PlanTab(tab,count).Contains(p)){OpenPlan(target:s);return true;}
+                tab++;
+            }
+            if(!press)
+            {
+                int to=(index+count+(keys.eKey.wasPressedThisFrame?1:-1))%count;
+                foreach(var s in plans)if(s.province==province && to--==0){OpenPlan(target:s);break;}
+                return true;
+            }
         }
         if(change!=0)
         {
@@ -154,8 +217,8 @@ public sealed partial class Courtyard
         }
         if(confirm || press && planGate.Contains(p))
         {
-            FollowPoint(site.Entrance);planOpen=false;
-            chartGuard=TrackedSite(0)?0:-1;
+            FollowPoint(site.Entrance);planOpen=false;worldPage=false;
+            chartGuard=province!=0 && TrackedSite(site.landmark)?site.landmark:-1;
         }
         return true;
     }
@@ -182,7 +245,7 @@ public sealed partial class Courtyard
     void DrawPlan()
     {
         var site=survey.site;
-        int deck=survey.deck,here=HereDeck(site);
+        int deck=survey.deck,here=HereDeck(site),legacy=site.legacy;
         bool pinned=PinBuilding()==site;
         bool lost=pinned && game.pinFloor-1==deck && !survey.Clear(site.UV(GoalPoint(goalIndex)));
         Image(land,survey.chart,Color.white);
@@ -194,12 +257,12 @@ public sealed partial class Courtyard
         int hover=StairAt(ui.pointer);
         if(deck==site.ground)
         {
-            var guardian=props.hunt.Legacies[province-1];
-            bool won=game.Victory(Hunt.LegacyBit(province-1));
+            var guardian=props.hunt.Legacies[legacy];
+            bool won=game.Victory(Hunt.LegacyBit(legacy));
             var at=OnPlan(guardian.home);
             ui.Badge(at,29,won?Insignia.Key:Insignia.Skull,won?Glow:Rust);
             var entry=OnPlan(site.paths[0][0]);
-            ui.Type(entry.x-66,entry.y-30,132,"Entrance",15,Paper,MiddleCenter,true,true);
+            ui.Type(Clamp(entry.x-66,land.x,land.xMax-132),entry.y-30,132,"Entrance",15,Paper,MiddleCenter,true,true);
             Diamond(entry,10,Gold);Diamond(entry,5,Void);
         }
         for(int i=0;i<stairwells.Count;i++)
@@ -228,8 +291,21 @@ public sealed partial class Courtyard
             !stairwells[hover].open?"The landing has fallen":(stairwells[hover].to>deck?"Up to ":"Down to ")+site.floors[stairwells[hover].to].room;
         if(lost)hint="The floor under your pin has fallen. Right-click elsewhere to move it.";
         ui.Type(33,697,591,hint,14,lost?Rust:Muted,MiddleCenter);
-        ui.Type(654,147,496,site.title,26,Gold,MiddleCenter,true);
-        ui.Rule(new(904,190),410,Copper);
+        int count=PlanCount();
+        if(count==1)
+        {
+            ui.Type(654,147,496,site.title,26,Gold,MiddleCenter,true);
+            ui.Rule(new(904,190),410,Copper);
+        }
+        else
+        {
+            int tab=0;
+            foreach(var s in plans)if(s.province==province)
+            {
+                var r=PlanTab(tab++,count);
+                ui.Button(r,s.title,s==site,true,null,17);
+            }
+        }
         for(int i=0;i<site.floors.Length;i++)
         {
             var r=Storey(site.floors.Length-1-i);
@@ -253,8 +329,9 @@ public sealed partial class Courtyard
         Box(793,544,20,12,Gold);ui.Type(824,537,110,"Masonry",15,Paper);
         Box(950,544,20,12,new(.07f,.12f,.15f));Frame(new(950,544,20,12),Ash);
         ui.Type(981,537,168,"Other heights",15,Paper);
-        int found=treasures.Tally(game,province,0,out int total);
-        string status=game.Victory(Hunt.LegacyBit(province-1))?"Defeated":props.hunt.Legacies[province-1].Title;
+        int found=treasures.Tally(game,province,site.landmark,out int total);
+        var foe=props.hunt.Legacies[legacy];
+        string status=game.Victory(Hunt.LegacyBit(legacy))?"Defeated":foe.Title+"   ·   Lv "+foe.Level;
         ui.Type(653,583,499,status+"     ·     Relics   "+found+" / "+total,17,Glow,MiddleCenter);
         ui.Button(planExit,"L    Back to map");
         bool entrance=TrackedAt(site.Entrance);

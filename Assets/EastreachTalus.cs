@@ -88,12 +88,14 @@ internal static partial class Eastreach
             float radius=site.Range(2.18f,5.24f);
             Vector2 centre=default;
             float best=.36f;
+            float ceiling=Min(Ground(start).y+14,47);
             // Stop where the cliff steepens above the outer road verge.
             // Reject both flat sand and unsupported pieces high on a wall.
             for(float d=8;d<=41;d+=1.35f)
             {
                 var p=start+toward*d;
                 if(!Clear(p.x,p.y,radius*1.54f))continue;
+                if(Ground(p).y>ceiling)break;
                 float fall=Ground(p+toward*2).y-Ground(p-toward*2).y;
                 float score=1-Abs(fall*.25f-.79f);
                 if(score<=best)continue;
@@ -108,10 +110,36 @@ internal static partial class Eastreach
                 Block(centre+offset*radius,toward,size,size*site.Range(.69f,1.54f));
             }
         }
-        void Finish(Transform parent,Breakables props,Material surface)
+        // Exposed sandstone fins lean into the hill, with shorter blocks
+        // broken from their bottom edge. Pick their footing by the grade
+        // of the actual cut, clear of both the ramp and its sign.
+        void QuarryFan(Vector2 start,Vector2 up,float size,float relief=1)
+        {
+            var side=new Vector2(up.y,-up.x);
+            var centre=Vector2.zero;
+            float nearest=1.24f;
+            for(float dist=8;dist<=35;dist+=1.07f)
+            {
+                var p=start+up*dist;
+                if(!Clear(p.x,p.y,size*1.54f))continue;
+                float rise=Ground(p+up*size).y-Ground(p-up*size).y;
+                float score=Abs(rise/(2*size)-.934f)+.005f*dist;
+                if(rise<=.3f*size || score>=nearest)continue;
+                nearest=score;centre=p;
+            }
+            if(centre==Vector2.zero)return;
+            Block(centre,up,size,size*site.Range(2.37f,3.51f)*relief);
+            for(int i=0;i<6;i++)
+            {
+                var p=centre+size*(side*site.Range(-1.35f,1.45f)-up*site.Range(.63f,2.02f));
+                float r=size*(i==0?.727f:site.Range(.171f,.461f));
+                Block(p,up,r,r*site.Range(.73f,i==0?2.59f:1.638f));
+            }
+        }
+        void Finish(Transform parent,Breakables props,Material surface,string name="Jade talus")
         {
             if(seams.Count==0)return;
-            var mesh=new Mesh{name="Jade talus"};
+            var mesh=new Mesh{name=name};
             mesh.SetVertices(points);mesh.SetColors(colours);mesh.SetTriangles(indices,0);
             mesh.RecalculateNormals();
             var bed=Show(parent,"Bedrock",mesh,surface);
@@ -142,6 +170,45 @@ internal static partial class Eastreach
                 if(i==6)Finish(parent,props,surface);
             }
             Finish(parent,props,surface);
+            // Preserve the existing oases' rolls. These outcrops use the
+            // same material, hit shape and individual dislodging seams.
+            for(int i=0;i<6;i++)
+                QuarryFan(new(710,-395-i*5.79f),new Vector2(1,-.14f).normalized,site.Range(2.247f,4.171f));
+            for(int i=0;i<5;i++)
+                QuarryFan(new(753+i*6.83f,-380),new Vector2(-.163f,-1).normalized,site.Range(2.31f,4.71f));
+            Finish(parent,props,surface,"Cistern talus");
+            for(int i=0;i<6;i++)
+                QuarryFan(new(672+i*8.46f,-540),new Vector2(.143f,1).normalized,site.Range(1.93f,4.698f));
+            Finish(parent,props,surface,"Cistern talus");
+            // A low apron beside the salt road and one taller fin at
+            // the mouth of the notch. Keep the signal post in view.
+            foreach(float x in new[]{716,728,733,751,763,771,788,806})
+            {
+                var slope=new Vector2(site.Range(-.26f,.14f),-1).normalized;
+                float rise=x==751?1.04f:site.Range(.417f,.81f);
+                QuarryFan(new(x,-550-.15f*(x-732)),slope,site.Range(2.421f,5.512f),rise);
+            }
+            Finish(parent,props,surface,"Cistern talus");
+            // The far bank seen through the Last Canal fork. Crumbs of
+            // the taller stack collect below it, clear of the overlook.
+            var inward=new Vector2(-.17f,-1).normalized;
+            Block(new(615.8f,-1074.55f),inward,1.87f,3.12f);
+            Block(new(617.56f,-1075.29f),inward,1.31f,2.42f);
+            Block(new(613.32f,-1074.38f),inward,1.83f,2.17f);
+            for(int i=0;i<19;i++)
+            {
+                var foot=new Vector2(site.Range(609,622),site.Range(-1074,-1066));
+                float r=site.Range(.53f,1.58f);
+                Block(foot,inward,r,r*site.Range(.84f,1.77f));
+            }
+            Finish(parent,props,surface,"Crown talus");
+            var uphill=new Vector2(.62f,.784f).normalized;
+            for(int i=0;i<6;i++)
+            {
+                var lane=Vector2.Lerp(new(672,-1044.5f),new(697,-1064),i*.2f);
+                QuarryFan(lane,uphill,site.Range(2.11f,4.67f),i==2?.927f:site.Range(.451f,.76f));
+            }
+            Finish(parent,props,surface,"Crown talus");
         }
     }
 }

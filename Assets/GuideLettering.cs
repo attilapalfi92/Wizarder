@@ -23,7 +23,7 @@ internal sealed class GuideLettering
         for(int row=0;row<unique.Count;row++)Title(unique[row],row);
         Sheet=new Texture2D(Width,height,TextureFormat.R8,true,true){
             name="The surveyor's alphabet",wrapMode=TextureWrapMode.Clamp,
-            filterMode=FilterMode.Trilinear,anisoLevel=4
+            filterMode=FilterMode.Trilinear,anisoLevel=2
         };
         Sheet.SetPixelData(ink,0);
         Sheet.Apply(true,true);

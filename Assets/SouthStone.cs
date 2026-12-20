@@ -52,7 +52,7 @@ internal static partial class FarSouth
                 }
                 float grain=rand.Range(.82f,1.06f);
                 var tint=ice?Color.Lerp(new(.161f,.3f,.479f),Color.white,t)*grain:
-                    pale?new Color(.285f,.263f,.229f)*grain*Lerp(.51f,1,t):
+                    pale?new Color(grain*Lerp(.79f,1,t),0,.047f,.57f+.28f*Clamp01(t)):
                     new Color(grain,0,rounded?.49f:.09f,rounded?.04f:.79f*Blend(.55f,1,t));
                 if(row==0)m.Polygon(ring,at,tint,-2);
                 else
@@ -98,7 +98,7 @@ internal static partial class FarSouth
                     }
                 }
             }
-            return m.Geometry(names[(int)kind]);
+            return WeatherRock(m.Geometry(names[(int)kind]),kind);
         }
         bool Deposit(Stone type,float x,float z,float size,float turn,bool bank=false)
         {
@@ -166,7 +166,7 @@ internal static partial class FarSouth
             go.transform.SetPositionAndRotation(new(x,Marches.Height(x,z)-sink*size,z),rotation);
             go.transform.localScale=Vector3.one*size;
             int strength=type==Stone.Cairn?2:Clamp(RoundToInt(1.72f*size),3,14);
-            props.buildings.Register(go,strength,material:SpellLoad.Material.Rock);
+            props.buildings.Register(go,strength,material:type==Stone.Serac?SpellLoad.Material.Ice:SpellLoad.Material.Rock);
         }
 
         // Three glacial erratics trail off into the water behind the bell.
@@ -207,11 +207,11 @@ internal static partial class FarSouth
         internal void RockFields()
         {
             Material rock=FieldFinish("Bedrock");
-            var ice=Resources.Load<Shader>("GlassmereIce");
+            var ice=Resources.Load<Shader>("Glacier");
             finishes[(int)Stone.Granite]=finishes[(int)Stone.Boulder]=finishes[(int)Stone.Cairn]=rock;
             finishes[(int)Stone.Serac]=new Material(ice?ice:Resources.Load<Shader>("Close")){name="Blue glacial ice"};
-            if(ice)finishes[(int)Stone.Serac].SetFloat("_Fissure",.38f);
-            finishes[(int)Stone.Chalk]=new Material(Resources.Load<Shader>("Close")){name="Veined chalk"};
+            finishes[(int)Stone.Chalk]=new Material(rock){name="Veined chalk"};
+            finishes[(int)Stone.Chalk].SetFloat("_Chalk",1);
             for(int kind=0;kind<5;kind++)
             for(int i=0;i<outcrops.GetLength(1);i++)outcrops[kind,i]=Crag((Stone)kind);
             BellIsle();

@@ -26,11 +26,23 @@ internal static partial class Eastreach
     static readonly float[] fireLevel={18,22,40,72,107};
     static readonly float[] siteLevel={10,30,23,22,40,57,72,21,69,94,92,106};
     static readonly float[] siteSize={12,16,14,15,16,20,0,15,18,14,17,14};
+    static readonly Vector2 WheelPit=Landmarks[2]+new Vector2(Sin(-58*Deg2Rad),Cos(-58*Deg2Rad))*NoriaDrive.Axle;
     static float Blend(float a,float b,float v)=>SmoothStep(0,1,InverseLerp(a,b,v));
+    // Match EastreachRime.hlsl for the chart, stone forms and boot sounds.
+    internal static float GlacierSaddle(float x,float z,float y)
+    {
+        if(x<=321 || x>=581 || z>=-354 || z<=-1461 || y<=37)return 0;
+        float spur=Blend(776,861,-z)*(1-Blend(922,1009,-z));
+        float flank=Blend(321,354,x)*(1-Blend(441+68*spur,524+57*spur,x));
+        float span=Blend(354,416,-z)*(1-Blend(1344,1461,-z));
+        float datum=37+26*Blend(388,702,-z)+11*Blend(695,874,-z)+34*Blend(861,1116,-z);
+        return flank*span*Blend(datum,datum+26,y);
+    }
     static float Palace(float x,float z)=>Max(Abs(x-728)-90,Abs(z+1197)-85);
     internal static string Region(float x,float z)
     {
         if(Palace(x,z)<=2)return "The Sunken Crown";
+        if(Cistern.Protect(x,z) && z<=-432 && z>=-506)return "The Cistern of Measures";
         if(z< -908+31*Cos(x*.022f))return Names[4];
         if(z< -626+23*Sin(x*.018f))return Names[3];
         if(z< -417+37*Sin(x*.015f))return Names[2];
@@ -154,14 +166,17 @@ internal static partial class Eastreach
 
     // Erosion leaves a broad apron, a harder sandstone lip and the narrow
     // flat caps. The same wind field cuts alcoves in both sides of a wash.
+    enum Bed { Alpine, Jade, Fin, Bench, Spurs, Butte }
     readonly struct Mesa
     {
+        readonly Bed form;
         readonly float x,z,rx,rz,rise,lean;
-        internal Mesa(float x,float z,float width,float depth,float height,float lean=0)
+        internal Mesa(Bed form,float x,float z,float width,float depth,float height,float lean)
         {
+            this.form=form;
             this.x=x;this.z=z;rx=1/width;rz=1/depth;rise=height;this.lean=lean;
         }
-        internal float Uplift(float u,float v,float bed)
+        internal float Uplift(float u,float v,float bed,float erosion)
         {
             v-=z;if(Abs(v)*rz>=1)return 0;
             u=(u-x-v*lean)*rx;if(Abs(u)>=1)return 0;
@@ -170,20 +185,101 @@ internal static partial class Eastreach
             if(d>=1)return 0;
             float wall=Blend(.96f,.42f,d)*.22f+Blend(.49f,.30f,d)*.31f
                 +Blend(.33f,.235f,d)*.16f+Blend(.20f,.096f,d)*.31f;
-            return rise*wall*(.972f+.028f*bed);
+            // The glacial divide continues south above Glassmere.
+            // Broad intersecting arêtes hold their profile
+            // in the eight-metre distant triangles as well as up close.
+            if(erosion>0 && form==Bed.Alpine)
+            {
+                float s=Sin(.161f*x),k=.14f+.24f*s;
+                float peak=1.053f-.947f*Abs(u-k*v)-.862f*Abs(v+.32f*u);
+                float east=.87f-1.75f*Abs(u-.278f+.31f*v)-1.09f*Abs(v-.197f);
+                float west=.786f-1.12f*Abs(u+.236f-.27f*v)-1.62f*Abs(v+.248f);
+                float spine=Max(peak,Max(east,west));
+                float split=Abs(2*PerlinNoise(52+u*3.54f+s,47+v*3.29f-k)-1);
+                float ridge=1-Abs(2*PerlinNoise(35+v*5.78f,57+u*6.14f+s)-1);
+                float teeth=.168f*(ridge-.65f)-.186f*split*split+.033f*bed;
+                float crest=Max(spine+teeth,.71f*(1-Sqrt(d))+.24f*teeth)*Blend(1,.553f,d);
+                wall=Lerp(wall,Max(0,crest),erosion);
+            }
+            else if(erosion>0 && form!=Bed.Jade)
+                wall=Lerp(wall,Sandstone(u,v,d,bed),erosion);
+            float striation=form==Bed.Jade?1:1-erosion;
+            return rise*wall*(1-.028f*striation*(1-bed));
+        }
+
+        // A fin has a long resistant seam. Where two seams intersect,
+        // short irregular spurs radiate from the high point. Benches
+        // retain only fragments of their lip above the talus.
+        float Sandstone(float u,float v,float d,float bed)
+        {
+            float shift=.0413f*x+.0171f*z;
+            float gullies=2*PerlinNoise(78+u*2.975f+shift,41+v*2.31f)-1;
+            float joint=Abs(2*PerlinNoise(69+u*5.17f+v*.73f,28+v*3.83f+shift)-1);
+            float q=u+.147f*gullies+.187f*v,s=v+.077f*gullies-.084f*u;
+            float shelf;
+            switch(form)
+            {
+                case Bed.Fin:
+                    float blade=1.02f-1.85f*Abs(q+.119f)-.67f*Abs(s+.126f);
+                    float parallel=.774f-1.93f*Abs(q-.224f+s*.24f)-.86f*Abs(s-.145f);
+                    shelf=Max(blade,parallel);
+                    break;
+                case Bed.Spurs:
+                    float spur=1.03f-.75f*Abs(q+.178f)-1.647f*Abs(s-.22f*q);
+                    float cross=.87f-1.91f*Abs(q-.126f+.34f*s)-.74f*Abs(s+.17f);
+                    float hook=.69f-1.18f*Abs(q+.275f)-1.54f*Abs(s+.423f+.12f*q);
+                    shelf=Max(spur,Max(cross,hook));
+                    break;
+                case Bed.Bench:
+                    float lip=Max(Abs(s+.194f*q),.63f*Abs(q-.14f*s));
+                    shelf=.42f*Blend(.747f,.47f,lip)+.31f*Blend(.49f,.31f,lip);
+                    shelf+=.286f*Blend(.46f,.16f,Abs(q+.173f)+.469f*Abs(s));
+                    shelf-=.29f*Blend(.24f,0,Abs(q+.271f*s-.25f))*Blend(-.34f,.47f,s);
+                    break;
+                default:
+                    float rim=Max(Abs(q+.34f*s)*1.07f,Max(Abs(s-.07f*q),Abs(.51f*q-.93f*s)));
+                    shelf=.19f*Blend(1,.47f,rim)+.48f*Blend(.671f,.411f,rim)+.33f*Blend(.38f,.173f,rim);
+                    break;
+            }
+            float chips=.063f*gullies+.0033f*bed-.116f*joint*joint;
+            float apron=.46f*(1-Sqrt(d))+.34f*chips;
+            return Max(0,Max(shelf+chips,apron))*Blend(1,.389f,d);
         }
     }
     static readonly Mesa[] mesas={
-        new(408,-64,72,79,86,.2f),new(602,-55,131,63,71,-.48f),new(907,-77,110,73,111,.32f),
-        new(407,-214,61,76,63,-.12f),new(553,-136,48,69,52,.29f),new(669,-213,88,62,92,.48f),
-        new(855,-208,90,53,58,-.62f),new(970,-286,69,111,137,.09f),new(530,-293,79,57,69,-.44f),
-        new(377,-445,65,79,74,-.21f),new(631,-356,97,61,82,-.57f),new(818,-469,76,45,59,.28f),
-        new(736,-464,60,95,113,.27f),new(987,-500,67,151,163,-.17f),new(398,-629,84,75,118,.69f),
-        new(662,-655,98,51,68,.38f),new(774,-598,53,56,89,-.68f),new(937,-626,115,61,121,-.27f),
-        new(415,-784,117,123,152,.35f),new(609,-801,65,49,87,-.43f),new(988,-756,53,75,96,.14f),
-        new(840,-859,47,59,81,-.38f),new(490,-885,95,63,112,-.73f),new(738,-997,72,67,144,.19f),
-        new(404,-1071,72,92,121,.08f),new(578,-1137,65,94,87,-.24f),new(976,-1142,91,85,138,.45f),
-        new(402,-1278,113,104,154,.18f),new(609,-1313,71,78,77,.28f),new(837,-1325,98,63,117,-.27f)
+        new(Bed.Bench,408,-64,72,79,86,.2f),
+        new(Bed.Fin,602,-55,131,63,71,-.48f),
+        new(Bed.Spurs,907,-77,110,73,111,.32f),
+        new(Bed.Butte,407,-214,61,76,63,-.12f),
+        new(Bed.Spurs,553,-136,48,69,52,.29f),
+        new(Bed.Fin,669,-213,88,62,92,.48f),
+        new(Bed.Jade,855,-208,90,53,58,-.62f),
+        new(Bed.Jade,970,-286,69,111,137,.09f),
+        new(Bed.Bench,530,-293,79,57,69,-.44f),
+        new(Bed.Alpine,377,-445,65,79,74,-.21f),
+        new(Bed.Spurs,631,-356,97,61,82,-.57f),
+        new(Bed.Fin,818,-469,76,45,59,.28f),
+        // Cross the old mesa through a saddle. Its flanking spurs leave
+        // the gates visible from both roads and catch the two cliff towers.
+        new(Bed.Bench,758,-422,53,35,46,.23f),
+        new(Bed.Spurs,696,-510,43,32,39,-.31f),
+        new(Bed.Spurs,987,-500,67,151,163,-.17f),
+        new(Bed.Alpine,398,-629,84,75,118,.69f),
+        new(Bed.Fin,662,-655,98,51,68,.38f),
+        new(Bed.Butte,774,-598,53,56,89,-.68f),
+        new(Bed.Bench,937,-626,115,61,121,-.27f),
+        new(Bed.Alpine,415,-784,117,123,152,.35f),
+        new(Bed.Spurs,609,-801,65,49,87,-.43f),
+        new(Bed.Fin,988,-756,53,75,96,.14f),
+        new(Bed.Bench,840,-859,47,59,81,-.38f),
+        new(Bed.Alpine,490,-885,95,63,112,-.73f),
+        new(Bed.Fin,738,-997,72,67,144,.19f),
+        new(Bed.Alpine,404,-1071,72,92,121,.08f),
+        new(Bed.Spurs,578,-1137,65,94,87,-.24f),
+        new(Bed.Bench,976,-1142,91,85,138,.45f),
+        new(Bed.Alpine,402,-1278,113,104,154,.18f),
+        new(Bed.Fin,609,-1313,71,78,77,.28f),
+        new(Bed.Butte,837,-1325,98,63,117,-.27f)
     };
     readonly struct Spring
     {
@@ -218,12 +314,14 @@ internal static partial class Eastreach
     }
     internal static float WaterDepth(float x,float z)
     {
+        if(x>690 && x<760)return Cistern.Depth(x,z);
         foreach(var pool in pools)
             if(pool.Shore(x,z)<1.14f)return Max(0,pool.level-Marches.Height(x,z));
         return 0;
     }
     internal static float ExcavationFloor(int x,int z,float start)
     {
+        if(x>690 && x<760)return Cistern.Floor(x,z,start);
         if(x>458 && x<932 && z> -957 && z< -241)
             foreach(var pool in pools)
                 if(pool.Shore(x,z)<1.14f)return Clamp(pool.level-1.28f,start-4.8f,start);
@@ -276,6 +374,86 @@ internal static partial class Eastreach
         float fluting=Blend(.39f,.79f,channel);
         return h+mask*(spine-cleft+17*(bed-.39f)-13*fluting*fluting);
     }
+    // The two remnants of the old mesa expose the same tilted beds. Cut
+    // notches through the skyline and break the broad ramps into ledges.
+    // This is part of the excavatable terrain, underneath the carved courts.
+    static float Quarry(float x,float z,float h,float road)
+    {
+        if(x<646 || x>867 || z< -651 || z> -376 || road<9)return h;
+        float north=Max(Abs(x-756-(z+419)*.24f)/47,Abs(z+419)/35);
+        float south=Max(Abs(x-695+(z+506)*.18f)/39,Abs(z+506)/33);
+        float rim=Max(Abs(x-774+(z+598)*.58f)/58,Abs(z+598)/52);
+        float face=Blend(1,.63f,Min(rim,Min(north,south)))*Blend(9,21,road);
+        if(face<=0)return h;
+        float u=rim<1?z+596:north<south?x-750:z+509;
+        float v=rim<1?x-762+.463f*u:north<south?z+414:x-698;
+        float seam=PerlinNoise(64+u*.049f,60+v*.083f)-.5f;
+        float worn=PerlinNoise(44+v*.133f,47+u*.071f)-.5f;
+        float cross=v-.116f*u+3.171f*seam+1.571f*worn;
+        float gully=Blend(6.2f,.372f,Abs(cross+1.174f))*.85f+
+            Blend(4.177f,.321f,Abs(cross+12.41f-.231f*u))*.579f+
+            Blend(3.96f,.711f,Abs(cross-9.317f+.318f*u))*.67f;
+        // On the far side of the salt road a wider escarpment splits
+        // into two resistant fins. Keep a low saddle between them.
+        if(rim<1)
+        {
+            gully+=.51f*Blend(14,2,Abs(cross-.226f*u-4));
+            gully+=.93f*Blend(8,.76f,Abs(cross+u*.34f-22));
+        }
+        float foot=rim<1?55:north<south?33:48;
+        float exposure=Blend(foot,foot+22,h);
+        float rib=Max(0,1-Abs(cross+6.116f)*.18f);
+        float edge=h+face*exposure*(rim<1?1.45f:1)*(-13.128f*gully+5.76f*rib+8.8f*seam+8.163f*worn);
+        float bed=(edge+.084f*x-.146f*z+1.45f*seam)*.141f;
+        float t=bed-Floor(bed);
+        return edge+face*(.32f+.68f*exposure)*4.19f*(Blend(.23f,.76f,t)-t);
+    }
+    // The narrow west spur crosses the grid obliquely. At its apex the
+    // surviving joint can be narrower than one sample. Round the cap in
+    // the actual height field, so distant and collision faces agree.
+    internal const int CrestX=542,CrestZ=-1192;
+    internal static void ShapeCrest(float[] heights,int first,int stride)
+    {
+        const int width=47;
+        var patch=new float[width*width];
+        for(int i=0;i<width;i++)System.Array.Copy(heights,first+i*stride,patch,i*width,width);
+        int[] weight={1,4,6,4,1};
+        for(int j=2;j<width-2;j++)
+        for(int i=2;i<width-2;i++)
+        {
+            int x=CrestX+i*2,z=CrestZ+j*2;
+            float h=patch[i+width*j];
+            float u=x-588,v=z+1146;
+            float shape=Blend(39,21,Abs(u))*Blend(40,23,Abs(v))*Blend(18,32,Palace(x,z))*Blend(127,149,h);
+            if(shape==0)continue;
+            float mean=0;
+            for(int b=-2;b<=2;b++)
+            for(int a=-2;a<=2;a++)
+                mean+=patch[i+a+(j+b)*width]*weight[a+2]*weight[b+2];
+            // Two notches follow the exposed fault, with a wider shoulder
+            // on the northern end. Neither reaches the gallery or the road.
+            float seam=v-.33f*u;
+            float fault=Blend(24,5,Abs(u+.46f*v));
+            float notch=6.12f*Blend(9,.27f,Abs(seam+8))+3.73f*Blend(7,.13f,Abs(seam-14));
+            heights[first+j*stride+i]=Lerp(h,mean/256+(1.65f-notch)*fault,shape);
+        }
+    }
+    static float CrownCliff(float x,float z,float h,float road)
+    {
+        if(x<644 || x>746 || z< -1072 || z> -970 || road<8 || h<76)return h;
+        float u=(x-695-z-1021)*.707f;
+        float v=(x-695+z+1021)*.707f;
+        float face=Blend(46,19,Abs(u))*Blend(25,7,Abs(v))*Blend(8,16,road)*Blend(76,107,h);
+        if(face<=0)return h;
+        float fold=PerlinNoise(83+x*.079f,97+z*.056f)-.5f;
+        float dip=u+.29f*v+4.8f*fold;
+        float cleft=Blend(8,.64f,Abs(dip+12.56f))+.72f*Blend(6.37f,.74f,Abs(dip-3.49f))
+            +.44f*Blend(4.47f,.95f,Abs(dip-17.51f+.18f*v));
+        float rim=Blend(6.71f,.756f,Abs(dip+4.22f-.23f*v));
+        float edge=5.18f*rim-14.43f*cleft+8*fold;
+        float band=Repeat((h+edge-.17f*u+1.2f*fold)/5.3f,1);
+        return h+face*(edge+4.3f*(Blend(.29f,.71f,band)-band));
+    }
     internal static float Elevation(float x,float z,float road)
     {
         float floor=9+25*Blend(-50,-494,z)+21*Blend(-493,-713,z)+41*Blend(-816,-1130,z);
@@ -284,7 +462,9 @@ internal static partial class Eastreach
         float sand=Sin(.086f*x+.048f*z+wind*3.1f+1.6f*Sin(.019f*z+.013f*x));
         float ribs=1-Abs(Sin(.196f*x-.044f*z+wash*2));
         float shape=0;
-        foreach(var mesa in mesas)shape=Max(shape,mesa.Uplift(x+wind*23+wash*9,z+wash*17,ribs));
+        float erosion=Blend(342,363,x)*Blend(1001,979,x)*Blend(18,31,road)
+            *Blend(-16,-47,z)*Blend(-1349,-1312,z)*Blend(13,35,Palace(x,z));
+        foreach(var mesa in mesas)shape=Max(shape,mesa.Uplift(x+wind*23+wash*9,z+wash*17,ribs,erosion));
         float h=floor+wind*21+wash*8+shape+Blend(4,22,road)*(3.4f*sand+.6f*ribs);
         h+=Blend(-75,-9,z)*(31+19*wind)+Blend(951,1008,x)*(35+23*wash);
         h=JadeCrags(x,z,h,road,wind,wash);
@@ -292,10 +472,19 @@ internal static partial class Eastreach
         float gap=Canal(x,z,out float t);
         float cut=Blend(178,48,gap)*Blend(-.08f,.31f,t)*Blend(1.08f,.68f,t);
         h=Grade(x,z,Lerp(h,19+wind*8+wash*9,cut));
+        h=Quarry(x,z,h,road);
+        h=CrownCliff(x,z,h,road);
         foreach(var pool in pools)h=pool.Bed(x,z,h);
         for(int i=0;i<Landmarks.Length;i++)
             if(siteSize[i]>0)h=Platform(h,x,z,Landmarks[i],siteLevel[i],siteSize[i]);
         for(int i=0;i<Fires.Length;i++)h=Platform(h,x,z,Fires[i],fireLevel[i],6);
+        // Centuries of scouring beneath the noria leave a shallow hollow.
+        // The lowest paddles must pass the built-up bank at both cheeks.
+        if(x>854 && x<870 && z>-314 && z< -298)
+        {
+            float distance=(new Vector2(x,z)-WheelPit).sqrMagnitude;
+            h=Lerp(Min(h,pools[0].level-.617f),h,Blend(13,53,distance));
+        }
         if(gap<13)
         {
             float drop=Blend(0,.23f,t)*Blend(1,.77f,t);
@@ -308,9 +497,11 @@ internal static partial class Eastreach
                 h=Lerp(Min(h,line),h,Blend(81,576,d));
                 h=Platform(h,x,z,Overlooks[i],lookoutLevel[i],7);
             }
-        return Lerp(118,h,Blend(2,25,Palace(x,z)));
+        return Cistern.Bed(x,z,Lerp(118,h,Blend(2,25,Palace(x,z))));
     }
-    internal static bool Reserved(float x,float z,float radius=0)
+    internal static bool Reserved(float x,float z,float radius=0)=>
+        Cistern.Protect(x,z,radius) || NaturalReserve(x,z,radius);
+    static bool NaturalReserve(float x,float z,float radius)
     {
         if(Palace(x,z)<10+radius || Canal(x,z,out _)<8+radius)return true;
         for(int i=0;i<Overlooks.Length;i++)
@@ -342,5 +533,6 @@ internal static partial class Eastreach
         yield return "The Last Canal";
         timer.Start();Works(props,parent);timer.Stop();
         Debug.Log($"Eastreach built {props.Originals.Count-initial} breakables and {props.buildings.Count-count} stone sections in {timer.ElapsedMilliseconds} ms");
+        foreach(var site in Cistern.Populate(props,parent))yield return site;
     }
 }

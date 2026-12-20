@@ -49,9 +49,27 @@ public sealed partial class Courtyard
         }
         void View(string name,Vector3 eye,Vector3 at)
         {
+            Marches.GroundView(eye);
             transform.SetPositionAndRotation(eye,Quaternion.LookRotation(at-eye));
             Capture("Abbey"+name,tick:false);
         }
+        var bends=Westreach.Trails[9];
+        var approach=new[]{OnPath(Westreach.Fires[4]),OnPath(bends[1]),OnPath(bends[2]),OnPath(bends[3]),P(0,0,0)};
+        var up=Vector3.up;
+        View("RivenRoad",approach[0]+up*2.11f,approach[2]+up*5.4f);
+        View("Spires",approach[2]+up*2.04f,P(0,15,6));
+        View("Fork",approach[3]+up*1.85f,P(0,9,8));
+        View("Pilgrim",P(-3.81f,2.07f,-10),P(0,6.84f,27));
+        View("Compass",P(.34f,6.76f,18.72f),P(0,0,26.76f));
+        View("Branches",P(-4,1.66f,26),P(36,.47f,26));
+        View("Teal",P(-57,1.94f,26),P(-57,.73f,61));
+        View("Amber",P(61,1.94f,26),P(54,.87f,16));
+        var goldWalk=new[]{P(0,0,0),P(0,0,26),P(61,0,26),P(61,0,16),P(56,0,16),P(26,Loft,16)};
+        var blueWalk=new[]{P(0,0,0),P(0,0,26),P(-57,0,26),P(-57,0,62),P(-52,0,62),P(-22,-10,62)};
+        bool Both(Vector3[] route,string name)=>WalkRoute(name,route) && WalkRoute(name,route,true);
+        Check(Both(approach,"Riven Gorge"),"walk from hearth to gate and back");
+        Check(Both(goldWalk,"Gold inlay"),"follow gold to the loft and back");
+        Check(Both(blueWalk,"Teal inlay"),"follow teal to the crypt and back");
         View("Approach",P(-9,9,-42),P(0,19,26));
         View("Court",P(-7,2.3f,13),P(1,13,36));
         View("Choice",P(0,2.06f,13),P(0,4,34));
@@ -108,13 +126,57 @@ public sealed partial class Courtyard
         Physics.SyncTransforms();
         Check(shaft && !shaft.gameObject.activeInHierarchy && !Physics.Raycast(ray,7,1<<11),
             "single springbolt opens west lancet and extinguishes its light");
+        bool Strike(string title,Vector3 at,bool fragile)
+        {
+            var part=props.buildings.Find(title,at);
+            if(part==null)return false;
+            var sight=new Ray(part.obj.transform.TransformPoint(.137f,1.7f,.311f),Vector3.down);
+            if(!Physics.Raycast(sight,out var contact,2,1<<11) || contact.collider!=part.collider)return false;
+            bool Hit(int art,float force)=>props.Focus(part.collider,contact.point,sight.direction,new(art,force));
+            if(!Hit(Grimoire.Spring,SpellDamage.Spring))return false;
+            if(fragile)return part.Broken;
+            return part.wear>0 && !part.Broken && Hit(Grimoire.Meteor,SpellDamage.Meteor) && part.Broken;
+        }
+        var fork=P(0,0,26);
+        var way=P(0,0,13);
+        var pilgrim=OnPath(Vector2.MoveTowards(bends[1],bends[2],9.1f));
+        var drift=P(11.94f,0,.468f);
+        Marches.GroundView(approach[2]);
+        Check(Strike(Via,pilgrim,false),"wear then break the first stones above the hearth");
+        Check(Strike(Drift,drift,true),"break the ice crust with one Springbolt");
+        Check(Strike(Medallion,fork,false),"wear then break the inlaid compass");
+        Check(Strike(Via,way,false),"wear then break the approach paving");
+        Check(Both(approach,"Open ridge"),"return to the hearth after losing the stepping stones");
+        Check(Both(blueWalk,"Open forecourt"),"follow the path through damaged paving");
         Check(TestInlay(Boss,ArenaInlay.Rose,true),"break one lancet of the choir floor");
         ResetCourt();
         Physics.SyncTransforms();
         Check(TestInlay(Boss,ArenaInlay.Rose,false),"restore all eight choir stones");
+        Check(props.buildings.Find(Via,pilgrim) is {Broken:false} && props.buildings.Find(Via,way) is {Broken:false}
+            && props.buildings.Find(Medallion,fork) is {Broken:false}
+            && props.buildings.Find(Drift,drift) is {Broken:false},"restore the processional and wind crust");
         Check(shaft && shaft.gameObject.activeInHierarchy && Physics.Raycast(ray,out var restored,7,1<<11)
             && restored.collider==pane,"restore glass and light");
         Check(deck!=null && !deck.Broken && !props.buildings.Find(Lattice).Broken,"restore");
+        // Revisit the choices with living patrols and the player's actual
+        // shoulder boom. Check sightlines past the wizard and his staff.
+        hunt.SetCampaign(true,1);
+        void Shoulder(string frame,Vector3 at,float bearing,float angle)
+        {
+            Travel(at.x,at.z,bearing);
+            walker.Move(Vector3.down*.38f);
+            pitch=angle;
+            PositionCamera();
+            Capture("Abbey"+frame,tick:false);
+        }
+        Shoulder("Trail",approach[1],248,-9);
+        Shoulder("Ridge",approach[2],207,-18);
+        Shoulder("Arrival",P(0,0,-4),180,-7);
+        Shoulder("AtDoor",P(0,0,16),180,6);
+        Shoulder("LowWay",P(-15,0,26),270,1);
+        Shoulder("HighWay",P(11,0,26),90,3);
+        Shoulder("AtCrypt",P(-57,0,46),180,5);
+        Shoulder("AtStair",P(60,0,16),270,-5);
         Debug.Log($"Abbey check passed={ok}, walked {routeMetres:F0} m");
         Application.Quit(ok?0:1);
     }

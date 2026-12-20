@@ -239,10 +239,13 @@ public sealed partial class Courtyard
         var study=new Journey();
         IEnumerator View(string name,float x,float z,float heading,float angle)
         {
-            Travel(x,z,heading);
+            bool ridge=name is "Spur" or "Shoulder";
+            if(ridge)Verify(SafeShoulder(x,z,heading,angle),"clear landing for "+name);
+            else Travel(x,z,heading);
             pitch=-angle;
             walker.Move(Vector3.down*.42f);
             PositionCamera();
+            if(ridge)Verify(TraceShoulder(name+" placement",true),"camera on "+name);
             camps.Tick(walker.transform.position,study);
             if(name=="Pool")combat.audio.Play(WorldAudio.Cue.Splash,walker.transform.position,.68f);
             if(name=="Scald")
@@ -318,6 +321,7 @@ public sealed partial class Courtyard
         yield return View("Spur",166.1f,-494.4f,204,11);
         yield return View("Lookout",-11,-677,2,11);
         yield return View("Shoulder",283,-437,211,15);
+        yield return ShoulderChecks(Verify);
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-realmTiming")>=0)
             yield return RealmTiming(camps,study);
         var observatory=Object.FindAnyObjectByType<Orrery>();

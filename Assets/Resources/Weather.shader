@@ -16,6 +16,7 @@ Shader "Wizarder/Weather"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
    #include "Marches.hlsl"
    Texture2D _DriftNoise;
+   float _WeatherCover;
    struct V { float4 pos:SV_POSITION;float4 uv:TEXCOORD0;float4 tint:COLOR;float eyeZ:TEXCOORD1; };
    V vert(float3 p:POSITION,float4 uv:TEXCOORD0,float4 c:COLOR)
    {
@@ -55,7 +56,34 @@ Shader "Wizarder/Weather"
            pigment=lerp(pigment,float3(1,.47,.134),sand);
            float light=sin(phase+2*t);
            opacity=(.36+.22*light)*activity*(1-smoothstep(.32,.49,edge))*smoothstep(.82,2.4,d);
-           if(eye.y>325)opacity=0;
+           opacity*=1-_WeatherCover;
+           if(eye.y>525 || eye.z>0)opacity=0;
+       }
+       else if(c.a<.92)
+       {
+           // Powder tears off the leeward side of a ridge. Anchor it
+           // in world space so turning the camera never reverses the wind.
+           bool summit=c.a>.72;
+           float d=distance(eye,p);
+           float beat=.5+.5*sin(.29*t+.015*p.x-.009*p.z+.74*sin(.55*t+phase));
+           float gust=smoothstep(.03,.98,beat);
+           float3 wind=float3(.947,0,.321);
+           float head=summit ? 19+gust*14+c.g*7 : .7+3*gust;
+           float width=summit ? 31+18*c.g+14*gust : 6.4+5.1*c.g+2.6*gust;
+           float height=summit ? 5.6+6.9*c.b+3*gust : .69+.73*c.b+.44*gust;
+           float along=head+width*uv.x;
+           world=p+wind*along;
+           world.y+=uv.y*height+(summit ? .17*along-1.1 : .11*sin(.83*t+phase)+.046*along);
+           float side=dot(wind,UNITY_MATRIX_V[0].xyz);
+           // Add depth when sighting directly along the wind.
+           world+=UNITY_MATRIX_V[0].xyz*(height*uv.x*(side<0?-1:1)*(1-abs(side)));
+           if(!summit)world.xz+=SpellGust(p)*.85;
+           size=0;
+           pigment=lerp(Horizon(eye),float3(.88,.923,1),.71+.23*gust);
+           opacity=(.148+.34*gust)*Highlands(eye);
+           opacity*=summit ? smoothstep(36,91,d)*(1-smoothstep(482,779,d))
+                           : smoothstep(4,11,d)*(1-smoothstep(72,119,d));
+           if(opacity<.001)world=p;
        }
        else
        {
@@ -84,13 +112,21 @@ Shader "Wizarder/Weather"
        if(i.uv.w>.5)
        {
            float t=_Time.y;
-           float2 field=p*float2(4.6,1.38)+float2(i.uv.z-.46*t,.097*t);
+           bool powder=i.uv.w<.92;
+           float2 field=powder ? p*float2(4.1,2.21)+float2(i.uv.z-t*(i.uv.w<.72?1.48:.69),.17*t)
+                               : p*float2(4.6,1.38)+float2(i.uv.z-.46*t,.097*t);
            float density=_DriftNoise.SampleLevel(sampler_LinearRepeat,field/256,0).r;
            density+=.46*_DriftNoise.SampleLevel(sampler_LinearRepeat,field*.013,0).r;
            density+=.23*_DriftNoise.SampleLevel(sampler_LinearRepeat,field*.047,0).r;
            float depth=SampleSceneDepth(GetNormalizedScreenSpaceUV(i.pos));
            float surface=LinearEyeDepth(depth,_ZBufferParams);
-           float contact=smoothstep(0,1.17,surface-i.eyeZ);
+           float contact=smoothstep(0,powder?(i.uv.w>.72?4.6:.56):1.17,surface-i.eyeZ);
+           if(powder)
+           {
+               density+=.21*_DriftNoise.SampleLevel(sampler_LinearRepeat,
+                   (field-float2(t*.52,.08*t))*float2(.037,.127),0).r-.041;
+               alpha*=smoothstep(-.93,-.38,p.x);
+           }
            alpha*=alpha*smoothstep(.37,1.44,density)*contact;
        }
        return float4(i.tint.rgb,i.tint.a*alpha);

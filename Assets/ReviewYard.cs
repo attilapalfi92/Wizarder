@@ -17,7 +17,7 @@ public sealed partial class Courtyard
     bool previousFree;
     int previousPower,previousSpeed;
     int reviewTab,reviewPage,viewKind,viewIndex=-1;
-    int BatchSize=>reviewTab==1?32:30;
+    int BatchSize=>reviewTab==1?36:30;
     bool AbsOutsideYard()=>Abs(Player.x)>47 || Player.z<YardZ-57 || Player.z>YardZ+YardNorth+1;
     static readonly int[] yardKeys={Spring,Lance,Razor,Orbit,Jet,Rime,Halo,Fracture,Meteor,Blade};
 
@@ -132,6 +132,7 @@ public sealed partial class Courtyard
         viewKind=kind;
         int count=ReviewTotal(kind);
         viewIndex=(index+count)%count;ReviewAt(kind,viewIndex);
+        yardDirectory.Mark(kind==2?viewIndex:-1);
         Vector3 spot,target;
         if(kind==1)
         {
@@ -155,16 +156,29 @@ public sealed partial class Courtyard
     void YardArrival()
     {
         journal.Tick(new(0,0,YardZ));viewIndex=-1;viewKind=0;
+        yardDirectory.Mark(-1);
         Travel(0,YardZ-2,180);
         props.hunt.PlayerLevel=game.level;
         pitch=4.1f;PositionCamera();
+    }
+    int AimedExhibit()
+    {
+        if(Player.z<YardZ-2 || yardDirectory==null)return -1;
+        var ray=Sightline(Player+Vector3.up*1.6f);
+        bool solid=Physics.Raycast(ray,out var hit,19,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        var soft=props.SoftExhibit(ray,solid?hit.distance:19,hit.collider);
+        if(soft)return yardDirectory.Identify(soft);
+        if(!solid)return -1;
+        int id=yardDirectory.Identify(hit.transform);
+        if(id!=AssayDirectory.Paver)return id;
+        return hit.point.y>-.01f?yardDirectory.AtPlate(new(hit.point.x,hit.point.z-YardZ)):-1;
     }
     void StudyExhibit(int kind,int id)
     {
         SetPanel(Overlay.Field);
         yardStudy=true;
         ToggleArchive();
-        if(kind==1)archive.ReviewCreature(props.hunt.At(id));
+        if(kind==1)archive.ReviewCreature(id,Filtering?matches.ToArray():null);
         else if(kind==2)archive.ReviewObject(objectStudies,id,Filtering?matches.ToArray():null,query.TrimEnd());
         else {archive.Show(0);archive.Inspect(0);}
     }
@@ -184,15 +198,16 @@ public sealed partial class Courtyard
         int step=(keys.pageDownKey.wasPressedThisFrame?1:0)-(keys.pageUpKey.wasPressedThisFrame?1:0);
         if(step!=0)
         {
-            int group=viewKind==0?1:viewKind;
+            int current=viewIndex<0?AimedExhibit():viewIndex;
+            int group=viewKind==0?(current>=0 || Player.z>YardZ+2?2:1):viewKind;
             if(group==reviewTab && Filtering && matches.Count>0)
             {
-                int row=matches.IndexOf(viewIndex);
+                int row=matches.IndexOf(current);
                 if(row<0)row=step>0?-1:0;
                 Visit(group,matches[(row+step+matches.Count)%matches.Count]);
                 return true;
             }
-            Visit(group,viewIndex<0?(step>0?0:ReviewTotal(group)-1):viewIndex+step);
+            Visit(group,current<0?(step>0?0:ReviewTotal(group)-1):current+step);
             return true;
         }
         return false;

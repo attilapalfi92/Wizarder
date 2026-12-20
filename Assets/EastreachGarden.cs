@@ -24,10 +24,39 @@ internal static partial class Eastreach
         if(!shadow)render.shadowCastingMode=ShadowCastingMode.Off;
         return render;
     }
-    static bool Clear(float x,float z,float radius)
+    // A new short approach must not reseed every plant and rock beyond
+    // it. Sample the original caravan routes for the random draws, then
+    // discard placements in the protected works. The geometry, chart and
+    // signs use the full road field including the two approach tracks.
+    static float CaravanDistance(float x,float z)
+    {
+        if(!Cistern.Protect(x,z,24))return Marches.RoadDistance(x,z);
+        float Near(int e,int s)
+        {
+            float best=32*32;
+            var lines=segments[Row(s)*Columns+Col(e)];
+            if(lines!=null)
+                foreach(var (a,d,inv) in lines)
+                {
+                    float dx=e-a.x,dz=s-a.z;
+                    float t=Clamp01((dx*d.x+dz*d.z)*inv);
+                    dx-=d.x*t;dz-=d.z*t;
+                    best=Min(best,dx*dx+dz*dz);
+                }
+            return Sqrt(best);
+        }
+        // Interpolate on the same diagonal as the two-metre outer grid.
+        int a=FloorToInt(x)&~1,b=FloorToInt(z)&~1;
+        float u=(x-a)*.5f,v=(z-b)*.5f;
+        float first=Near(a,b),last=Near(a+2,b+2);
+        return u>=v ? first*(1-u)+Near(a+2,b)*(u-v)+last*v :
+            first*(1-v)+Near(a,b+2)*(v-u)+last*u;
+    }
+    static bool Clear(float x,float z,float radius,bool natural=false)
     {
         if(x<352 || x>996 || z> -32 || z< -1341)return false;
-        return Marches.RoadDistance(x,z)>radius+3.18f && !Reserved(x,z,radius);
+        return (natural?CaravanDistance(x,z):Marches.RoadDistance(x,z))>radius+3.18f &&
+            !(natural?NaturalReserve(x,z,radius):Reserved(x,z,radius));
     }
     // Flexible fronds grow directly from each stem. UV.y is the wind
     // weight consumed by Brush, from zero at the root to one at the tip.
@@ -40,6 +69,7 @@ internal static partial class Eastreach
         List<Vector3> roots;
         Vector3 root;
         internal void Stem(Vector3 p){roots??=new();root=p;}
+        internal int StripCount=>v.Count/4;
         internal void Strip(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color tint,float lo,float hi)
         {
             roots?.Add(root);
@@ -86,7 +116,10 @@ internal static partial class Eastreach
             m.Polygon(new[]{stem,crease-rim,tip},stem-up,tint*.83f,-2);
             m.Rib(stem,tip,.025f,.005f,new(.515f,.614f,.259f),4);
         }
-        m.Rib(up*.54f,up*2.38f,.053f,.018f,new(.295f,.373f,.117f));
+        // The rosette grows around a single stalk rooted beneath the
+        // soil. The upper shaft continues through the flower panicle.
+        m.Rib(-up*.131f,up*.268f,.089f,.069f,new(.202f,.311f,.106f));
+        m.Rib(up*.264f,up*2.38f,.067f,.018f,new(.295f,.373f,.117f));
         for(int i=0;i<9;i++)
         {
             var joint=up*(1.38f+.105f*i);
@@ -95,6 +128,21 @@ internal static partial class Eastreach
             m.Block(flower+up*.075f,new(.16f,.21f,.16f),new(.946f,.275f,.071f),.49f,6);
         }
         return m.Geometry("Century flower");
+    }
+    static void Rye(Leaves tile,Seed rng,Vector3 p,float size,Color tint,bool inPot=false)
+    {
+        // Each blade touches the actual slope. A cutting spell still
+        // clears all eight shoots from their common root.
+        tile.Stem(p);
+        for(int k=0;k<8;k++)
+        {
+            var axis=Radial(k*2.399f);
+            var side=Vector3.Cross(axis,Vector3.up)*.066f*size;
+            var foot=p+axis*size*.167f;
+            var root=inPot?foot:At(foot.x,foot.z,-.052f);
+            var tip=root+size*(axis*rng.Range(.1f,.74f)+Vector3.up*rng.Range(.37f,1.32f));
+            tile.Strip(root-side,root+side,tip+side*.079f,tip-side*.079f,tint,0,.241f);
+        }
     }
     static partial void Plant(Breakables props,Transform parent)
     {
@@ -161,10 +209,17 @@ internal static partial class Eastreach
         for(int i=0;i<730;i++)
         {
             float x=rng.Range(355,994),z=rng.Range(-1330,-43);
-            if(!Clear(x,z,1.5f) || Marches.RoadDistance(x,z)>18.1f)continue;
-            float size=rng.Range(.36f,.94f);
+            if(!Clear(x,z,1.5f,true) || CaravanDistance(x,z)>18.1f)continue;
+            float size=rng.Range(.36f,.94f),yaw=rng.Range(0,360);
+            if(Cistern.Protect(x,z,1.5f))continue;
+            // Reject near-vertical road cuts and snowy scree after
+            // drawing both values to retain the other plants' sites.
+            var p=At(x,z);
+            float dx=Marches.Height(x+.37f,z)-Marches.Height(x-.37f,z);
+            float dz=Marches.Height(x,z+.37f)-Marches.Height(x,z-.37f);
+            if(dx*dx+dz*dz>.363f || GlacierSaddle(x,z,p.y)>.46f)continue;
             var item=Show(parent,"Century flower",flower,log,14,false);
-            item.transform.SetPositionAndRotation(At(x,z,-.08f),Quaternion.Euler(0,rng.Range(0,360),0));
+            item.transform.SetPositionAndRotation(p-Vector3.up*.08f,Quaternion.Euler(0,yaw,0));
             item.transform.localScale=Vector3.one*size;
             props.Add(item.gameObject,material:SpellLoad.Material.Leaves);
         }
@@ -180,20 +235,19 @@ internal static partial class Eastreach
             for(int j=0;j<138;j++)
             {
                 float u=x+64*rng.Value,v=z+64*rng.Value;
-                if(u>997 || v> -29 || Reserved(u,v,.36f))continue;
-                float d=Marches.RoadDistance(u,v);
+                if(u>997 || v> -29 || NaturalReserve(u,v,.36f))continue;
+                float d=CaravanDistance(u,v);
                 if(d<2.31f || d>13.6f)continue;
+                if(Cistern.Protect(u,v,.36f))
+                {
+                    // Keep later tufts at the same locations.
+                    for(int i=0;i<18;i++)_=rng.Value;
+                    continue;
+                }
                 var p=At(u,v,-.052f);
                 float size=rng.Range(.19f,.62f);
                 var tint=Color.Lerp(new(.248f,.203f,.087f),new(.671f,.388f,.104f),rng.Value);
-                for(int k=0;k<8;k++)
-                {
-                    var axis=Radial(k*2.399f);
-                    var side=Vector3.Cross(axis,Vector3.up)*.066f*size;
-                    var root=p+axis*size*.167f;
-                    var tip=root+size*(axis*rng.Range(.1f,.74f)+Vector3.up*rng.Range(.37f,1.32f));
-                    tile.Strip(root-side,root+side,tip+side*.079f,tip-side*.079f,tint,0,.241f);
-                }
+                Rye(tile,rng,p,size,tint);
                 count++;
             }
             if(count>0)Show(parent,"Dry rye",tile.Bake("Dry rye",props),straw,10,false);
@@ -293,13 +347,71 @@ internal static partial class Eastreach
         var stacks=new Mesh[15];
         var feet=new Vector3[stacks.Length][];
         for(int i=0;i<stacks.Length;i++)stacks[i]=Stack(rng,i>=8,out feet[i]);
+        // Retain the original oasis draws. Part the nearest cluster and
+        // frame both the wheel and its tower between two groups of
+        // palms at the rest stop. Keep the same shore and road buffers.
+        var palms=new List<Vector3>();
+        var live=new List<Vector2>();
+        var sight=(WheelPit-Fires[1]).normalized;
+        var left=Vector2.Perpendicular(sight);
+        Vector2 Frame(Vector2 origin,float width,float radius,bool tree)
+        {
+            if(origin.x<796 || origin.x>852 || origin.y< -354 || origin.y> -301)return origin;
+            float d=Vector2.Dot(sight,origin-Fires[1]);
+            float cross=Vector2.Dot(left,origin-Fires[1]);
+            float Margin(float along,int sign)=>(tree && sign<0?.307f:.104f)*along+width+.81f;
+            if(d<7 || d>63 || Abs(cross)>=Margin(d,cross<0?-1:1))return origin;
+            int side=tree && cross<0?-1:1;
+            for(int n=0;n<2;n++,side=-side)
+            for(int j=0;j<7;j++)
+            {
+                float shift=j==0?0:(j%2==0?-1:1)*((j+1)/2)*2.82f;
+                var p=Fires[1]+sight*(d+shift)+left*(side*(Margin(d+shift,side)+.19f*j));
+                if(!Clear(p.x,p.y,radius) || Marches.WaterDepth(p.x,p.y)>0)continue;
+                float clearance=tree?3.64f:Max(1.03f,radius*.84f+.58f);
+                bool free=true;
+                foreach(var root in live)
+                    if(root!=origin && (p-root).sqrMagnitude<clearance*clearance){free=false;break;}
+                if(free)return p;
+            }
+            return origin;
+        }
+        var stems=new List<Transform>();
+        foreach(var part in props.Originals)
+        {
+            if(part.obj.name is not ("Doum palm" or "Date palm"))continue;
+            var t=part.obj.transform;
+            palms.Add(t.position);
+            live.Add(new(t.position.x,t.position.z));
+            stems.Add(t);
+        }
+        for(int i=0;i<stems.Count;i++)
+        {
+            var t=stems[i];
+            var root=Frame(live[i],3.17f*t.localScale.x,.93f,true);
+            if(root==live[i])continue;
+            live[i]=root;
+            t.position=At(root.x,root.y,-.21f);
+            if(Vector2.Dot(left,root-Fires[1])*Vector2.Dot(left,new(t.up.x,t.up.z))<0)
+                t.rotation=Quaternion.Euler(0,180,0)*t.rotation;
+        }
         void Place(float x,float z,float scale,bool pillar)
         {
-            if(!Clear(x,z,scale*1.82f))return;
+            if(!Clear(x,z,scale*1.82f,true))return;
             int variant=pillar?8+rng.Index(7):rng.Index(8);
-            var rock=stacks[variant];var foot=feet[variant];
             var rotation=Quaternion.Euler(0,rng.Range(0,360),0);
-            var origin=At(x,z);
+            if(Cistern.Protect(x,z,scale*1.82f))return;
+            var framed=Frame(new(x,z),1.34f*scale,1.82f*scale,false);
+            var origin=At(framed.x,framed.y);
+            // Frost breaks the slender necks on the divide. Its high
+            // outcrops are slabs, unlike the pillars in the dry basins.
+            if(pillar && GlacierSaddle(x,z,origin.y)>.38f)
+            {
+                pillar=false;
+                variant-=8;
+                scale*=.78f;
+            }
+            var rock=stacks[variant];var foot=feet[variant];
             float sink=.12f*scale;
             void Seat(Vector3 p)=>sink=Max(sink,p.y-Marches.Height(p.x,p.z)+.093f);
             // Check every vertex of the rotated footprint, including
@@ -335,9 +447,6 @@ internal static partial class Eastreach
         }
         // Fallen slabs cluster on the dry shoulders above the three
         // springs. Leave room at the trunks for a direct strike.
-        var palms=new List<Vector3>();
-        foreach(var part in props.Originals)
-            if(part.obj.name is "Doum palm" or "Date palm")palms.Add(part.obj.transform.position);
         foreach(var spring in pools)
         for(int i=0;i<12;i++)
         {

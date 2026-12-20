@@ -22,6 +22,23 @@ internal sealed partial class Wizard
     }
     internal bool StaffVisible { get=>focus.gameObject.activeSelf; set=>focus.gameObject.SetActive(value); }
     internal Vector3 PortraitCenter=>head.TransformPoint(0,.12f,0);
+    // Measure only after positioning the skull, including the low
+    // seated pose. Leave a small overlap so the same stride cannot
+    // repeatedly switch the face and hair at a wall or a doorway.
+    internal bool PortraitDetail {get;private set;}
+    void DressHead(Transform eye,float closed=0)
+    {
+        float threshold=PortraitDetail?1.52f:1.29f;
+        PortraitDetail=eye==null || (eye.position-PortraitCenter).sqrMagnitude<threshold*threshold;
+        if(likeness!=null)likeness.Detail(PortraitDetail,head);
+        else
+        {
+            var desired=PortraitDetail?portraitHair:fieldHair;
+            if(locks.sharedMesh!=desired)locks.sharedMesh=desired;
+        }
+        (likeness?.Skin??stockFace).SetMatrix(collarFrame,torso.worldToLocalMatrix);
+        InspectLids(Lerp(Likeness.BlinkWeight(PortraitDetail),1,closed));
+    }
     readonly MeshFilter locks;
     readonly Mesh fieldHair,portraitHair;
     readonly Material hair;
@@ -143,7 +160,24 @@ internal sealed partial class Wizard
                 for(int j=0;j<3;j++)
                 {
                     float start=.37f-.083f*j;
-                    coat.Seam(u=>A(.06f+u*(.89f+.164f*j),Lerp(start,.605f,u)-.064f*Sin(PI*u),.008f),29,.0022f,j==0?gold:pewter);
+                    // Stitch the three cords to the curved doublet. The
+                    // loop ends pass through a crimp at each edge.
+                    Vector3 Cord(float u,float raise=0)
+                    {
+                        float a=.021f+u*(.941f+.164f*j);
+                        float h=Lerp(start,.605f,u)-.064f*Sin(PI*u);
+                        float lapel=face<0?0:1-Smooth((a-Abs(Edge((h-.101f)/.757f))+.02f)/.065f);
+                        float lift=.00135f+.0039f*lapel;
+                        return A(a,h,lift+raise);
+                    }
+                    var metal=j==0?gold:pewter;
+                    coat.Seam(u=>Cord(u),42,.0023f,metal,7);
+                    foreach(float u in new[]{0f,1f})
+                    {
+                        var centre=Cord(u,.001f);
+                        coat.Ball(centre,new(.0061f,.0054f,.0041f),metal,10);
+                        coat.Ball(Cord(u,.0042f),new(.0032f,.0021f,.0021f),ink,8);
+                    }
                 }
                 coat.Seam(t=>A(.062f+.52f*Sin(t*PI),.525f+.357f*t,.014f),26,.005f,trim);
                 coat.Seam(t=>A(.05f+.389f*Sin(t*PI),.56f+.29f*t,.015f),26,.0027f,pewter);
@@ -221,7 +255,8 @@ internal sealed partial class Wizard
         Vector4[] cut={new(-.321f,.043f,.044f,0),new(-.282f,.048f,.048f,-.004f),
             new(-.247f,.047f,.053f,0),new(-.191f,.055f,.061f,.006f),new(-.149f,.059f,.067f,.006f),
             new(-.083f,.062f,.066f,0),new(-.035f,.067f,.08f,-.003f),new(.008f,.056f,.064f,-.005f),new(.041f,.029f,.043f,-.004f)};
-        sleeve.Surface(38,53,true,(u,t)=>Radial(Shape.Profile(cut,t),Tau*u,.005f*Fold(u*Tau,t,s)),silk,
+        Vector3 Brocade(float u,float t,float bias=0)=>Radial(Shape.Profile(cut,t),Tau*u,.005f*Fold(u*Tau,t,s)+bias);
+        sleeve.Surface(38,53,true,(u,t)=>Brocade(u,t),silk,
             (u,t)=>.79f+.19f*Fold(u*Tau,t,s));
         Vector3 Mantle(float u,float t,float extra=0)
         {
@@ -231,7 +266,19 @@ internal sealed partial class Wizard
             return new((.082f+extra)*Cos(a)*Cos(b)-s*.034f*t,
               -.025f+.098f*Sin(b)-.021f*outer*(1-t),(.099f+extra)*Sin(a)*Cos(b)-.006f);
         }
-        sleeve.Surface(46,21,true,(u,t)=>Mantle(u,t),ivory,(u,t)=>.57f+t*.46f);
+        sleeve.Surface(52,26,true,(u,t)=>Mantle(u,t),ivory,(u,t)=>.57f+t*.46f);
+        // Burnished ribs continue the embroidery towards a central boss.
+        // They are laid on the dome in shoulder space, so even a high cast
+        // keeps the fastenings seated against the ivory.
+        for(int j=0;j<13;j++)
+        {
+            float centre=(j+.5f)/13;
+            sleeve.Seam(t=>Mantle(centre+.01f*Sin(t*PI),.26f+.565f*t,.0008f),12,.00122f,pewter,6);
+            sleeve.Ball(Mantle(centre,.256f,.0017f),Vector3.one*.0033f,gold,7);
+        }
+        sleeve.Seam(u=>Mantle(u,.826f,.0014f),36,.00235f,trim,7);
+        sleeve.Ball(Mantle(0,1),new(.019f,.0072f,.023f),gold,15);
+        sleeve.Ball(Mantle(0,1)+Vector3.up*.004f,new(.013f,.006f,.017f),plate,14);
         for(int k=0;k<3;k++)
             sleeve.Seam(u=>Mantle(u,k*.065f,.002f),46,k==0?.0051f:.0026f,k==1?pewter:trim);
         for(int j=0;j<13;j++)
@@ -250,7 +297,13 @@ internal sealed partial class Wizard
             sleeve.Surface(40,7,true,Lamella,j==0?gold:j==1?ink:plate,(u,t)=>.45f+.55f*t);
             sleeve.Seam(u=>Lamella(u,1),47,.003f,j==0?trim:sun);
         }
-        Piping(sleeve,new(-.157f,.062f,.071f,.006f),.0025f,trim);
+        // The binding conforms to the folds even with both arms raised.
+        sleeve.Surface(48,5,true,(u,t)=>Brocade(u,.45f+.055f*t,.0017f),plate,
+            (u,t)=>.6f+.29f*Sin(t*PI));
+        for(int j=0;j<2;j++)
+            sleeve.Seam(u=>Brocade(u,.45f+.055f*j,.0021f),56,.00185f,j==0?trim:pewter,6);
+        for(int j=0;j<16;j++)sleeve.Ball(Brocade(j/16f,.477f,.0021f),
+            new(.003f,.0041f,.003f),j%4==0?trim:pewter,7);
         sleeve.Ball(new(0,-.303f,0),new(.047f,.048f,.051f),silk,18);
         arms[i]=sleeve.Mount(torso,new(s*.196f,.42f,-.003f),material,"Mantle");
 
@@ -447,13 +500,6 @@ internal sealed partial class Wizard
         }
         root.gameObject.SetActive(visible);
         if(!visible && eye==null){ClearThread();return;}
-        bool near=eye==null || (eye.position-head.position).sqrMagnitude<1.7f;
-        if(likeness==null)
-        {
-            InspectLids(Likeness.BlinkWeight(near));
-            var desiredHair=near?portraitHair:fieldHair;
-            if(locks.sharedMesh!=desiredHair)locks.sharedMesh=desiredHair;
-        }
         float pace=gait.pace,step=gait.Swing,breath=Sin(Time.time*2.57f);
         var cue=Conduct(spell,released,charge,elapsed,pitch,eye!=null || studyTime>=0);
         float attack=Cut<0?0:AttackWeight;
@@ -500,10 +546,6 @@ internal sealed partial class Wizard
         // Rotate around the atlas, between the ears, with the base of the
         // neck still attached to the collar. The chin traces a short arc.
         head.localPosition=headRest+SkullBase-head.localRotation*SkullBase;
-        // The beard moves with the jaw and the scarf with the rib cage.
-        // Evaluate the two contact shadows in their respective frames.
-        if(likeness!=null)likeness.Detail(near,head);
-        (likeness?.Skin??stockFace).SetMatrix(collarFrame,torso.worldToLocalMatrix);
         Drape(settle);
         if(hair)
         {
@@ -612,10 +654,12 @@ internal sealed partial class Wizard
         thumb.localRotation=Quaternion.Euler(19*close-7*point,-21*close,9*close);
         if(Meditation>0)
         {
-            Lotus(near,eye!=null);
+            Lotus(eye!=null);
+            DressHead(eye,Smooth((Clamp01(Meditation)-.43f)/.40f));
             ClearThread();
             return;
         }
+        DressHead(eye);
         Trace(cue,motionStep,visible?eye:null);
     }
 }

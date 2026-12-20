@@ -9,6 +9,7 @@ internal sealed class Orrery : MonoBehaviour
     static readonly int Aligned=Shader.PropertyToID("_LensAligned"),Iris=Shader.PropertyToID("_Iris");
     readonly Transform[] planes=new Transform[4];
     float aperture,precession;
+    bool study;
     static readonly Color Brass=new(.75f,.37f,.093f),Inlay=new(.11f,.19f,.21f),
         Light=new(2.15f,2.15f,2.15f,0),Silver=new(.67f,.74f,.79f);
     static Vector3 Radial(float a)=>new(Cos(a),Sin(a),0);
@@ -84,15 +85,27 @@ internal sealed class Orrery : MonoBehaviour
         lens.Update();
     }
 
+    // A developer model has its own rotating colliders. Its motion
+    // must never read the quest flag or write to the summit sky.
+    internal static void Study(Transform room,Transform[] rings)
+    {
+        if(rings.Length!=4)return;
+        var model=room.gameObject.AddComponent<Orrery>();
+        model.study=true;
+        model.precession=17;
+        rings.CopyTo(model.planes,0);
+        model.Turn(0);
+    }
+
     void Update()=>Turn(Time.deltaTime);
 
     internal void Turn(float elapsed)
     {
-        aperture=MoveTowards(aperture,Clamp01(Shader.GetGlobalFloat(Aligned)),elapsed*.39f);
+        if(!study)aperture=MoveTowards(aperture,Clamp01(Shader.GetGlobalFloat(Aligned)),elapsed*.39f);
         if(aperture==0)precession+=elapsed;
         float t=precession;
         float open=SmoothStep(0,1,aperture);
-        Shader.SetGlobalFloat(Iris,open);
+        if(!study)Shader.SetGlobalFloat(Iris,open);
         for(int k=0;k<planes.Length;k++)
         {
             float direction=k%2==0?1:-1;

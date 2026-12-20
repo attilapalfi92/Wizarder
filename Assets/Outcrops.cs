@@ -7,7 +7,7 @@ internal sealed partial class Marches
 {
     // Split along a bedding plane, then chip the edges independently. The
     // large slabs share a collider per tile. Gravel has per-stone hit volumes.
-    sealed class RockFace
+    sealed partial class RockFace
     {
         readonly Batch rock=new(),grit=new();
         readonly System.Collections.Generic.List<Breakables.Pebble> pebbles=new();
@@ -22,6 +22,11 @@ internal sealed partial class Marches
                 Abs(x-236)<13+radius && Abs(z+397)<16+radius || Abs(x+244)<14+radius && Abs(z+394)<16+radius)return;
             float y=Height(x,z);
             if(y<Waterline-.09f)return;
+            Carve(x,y,z,radius,height,yaw,sand,gravel);
+        }
+
+        void Carve(float x,float y,float z,float radius,float height,float yaw,bool sand,bool gravel)
+        {
             var at=new Vector3(x,y,z);
             float damp=Max(Fen(x,z),Blend(94,158,x)*Blend(-472,-346,z));
             float winter=Min(Blend(-330,-417,z),Blend(27,53,y+.44f*height));
@@ -113,6 +118,15 @@ internal sealed partial class Marches
             var cap=at+tilt+(offset*Cos(phase)+across*Sin(phase))*(radius*reach*.19f);
             Add(cap+Vector3.up*(height*(1.021f+.044f*Sin(x))),1.11f,1);
             for(int j=0;j<count;j++)Triangle(top-count+j,top,top-count+(j+1)%count);
+            // A buried foot can become an exposed underside during a
+            // crater or a fracture. Close it with the existing rim so
+            // collision, clipping and visible rock all have the same sole.
+            if(!gravel)
+            {
+                int bottom=mesh.v.Count;
+                Add(at-Vector3.up*baseDepth,.39f,0);
+                for(int j=0;j<count;j++)Triangle(start+j,start+(j+1)%count,bottom);
+            }
             highest=Max(highest,height);
             if(gravel)pebbles.Add(new(at,radius,height,grit.tris.Count));
             else deposits.Add(new(mesh.v,start,first,mesh.tris.Count));
@@ -124,8 +138,10 @@ internal sealed partial class Marches
             {
                 var ledge=rock.Build("Bedrock",material,highest>5?15:14);
                 ledge.transform.SetParent(root,false);
-                ledge.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.On;
+                var surface=ledge.GetComponent<MeshRenderer>();
+                surface.shadowCastingMode=ShadowCastingMode.On;
                 world?.buildings.RegisterBed(ledge,deposits);
+                if(world!=null)IndexBedrock(surface,highest);
             }
             if(grit.v.Count>0)
             {

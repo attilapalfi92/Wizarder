@@ -10,7 +10,7 @@ internal partial struct HuntingArt
     internal enum Form
     {
         None, Mortar, Furrow, Breath, Avalanche, Stars, Meridian, Nova, Knell, Fangs,
-        Surge, Iris, Undertide, Crownfall, Snowslide, Refrain, Whirlpool, Arpeggio
+        Surge, Iris, Undertide, Crownfall, Snowslide, Refrain, Whirlpool, Arpeggio, Glassburst, Growth, Scales
     }
     internal const float Commit=.58f;
     internal Form form;
@@ -18,6 +18,11 @@ internal partial struct HuntingArt
     internal Vector3 at,aim,launch,heading;
     internal float reach;
     int sequence;
+    bool answered;
+    // The early and mid-game guardians answer a sustained combo once
+    // below half life. Never replace a tell the player has already seen.
+    internal bool WoundedReply(Hunt.Mob m)=>m.Legacy is Hunt.Kiln or Hunt.Barrow or Hunt.Measures &&
+        !answered && 2*m.hp<=m.MaxHP;
     internal string Name=>form switch {
         Form.Avalanche=>"Avalanche",Form.Meridian=>"Meridian sweep",Form.Nova=>"Eclipse tide",_=>null
     };
@@ -28,7 +33,7 @@ internal partial struct HuntingArt
         Form.Mortar=>harder?2.72f:2.31f,Form.Crownfall=>harder?1.82f:1.52f,
         _=>harder?2.08f:1.79f
     };
-    internal float ContactTime=>form switch {Form.Mortar=>.61f,Form.Iris=>.41f,_=>.53f};
+    internal float ContactTime=>form switch {Form.Mortar=>.61f,Form.Iris=>.41f,Form.Glassburst=>BreakTime,Form.Growth=>Bud(0),Form.Scales=>BeamTime,_=>.53f};
     internal int Targets=>assisting?1:form switch {
         Form.Mortar=>harder?3:1,Form.Crownfall=>harder?5:3,Form.Iris=>1,_=>harder?7:4
     };
@@ -46,6 +51,10 @@ internal partial struct HuntingArt
     {
         if(m.Legacy>=0)
         {
+            bool answer=(sequence&1)==0 || WoundedReply(m);
+            if(m.Legacy==Hunt.Kiln)return answer?Form.Glassburst:Form.Fangs;
+            if(m.Legacy==Hunt.Barrow)return answer?Form.Growth:distance>6.7f?Form.Furrow:Form.None;
+            if(m.Legacy==Hunt.Measures)return answer?Form.Scales:Form.Undertide;
             if((sequence&1)==0)return m.Legacy switch {0=>Form.Refrain,1=>Form.Whirlpool,_=>Form.Arpeggio};
             if(m.Legacy==1)return (sequence&2)==0?Form.Undertide:Form.Iris;
             if(m.Legacy==2)return (sequence&2)==0?Form.Snowslide:Form.Crownfall;
@@ -134,8 +143,11 @@ internal partial struct HuntingArt
             Form.Surge=>new Vector3(0,-.18f,.73f),
             Form.Iris=>new Vector3(0,.018f,.794f),
             Form.Breath or Form.Avalanche=>new Vector3(0,-.182f,.465f),
+            Form.Glassburst=>new Vector3(0,-.08f,.69f),
             _=>new Vector3(0,0,.27f)
         });
+        if(form==Form.Glassburst)launch+=m.head.forward*.349f;
+        if(Signature && harder && WoundedReply(m)){answered=true;sequence|=1;}
     }
 
     internal Vector3 Target(int index)

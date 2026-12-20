@@ -7,6 +7,7 @@ using Surface=SpellLoad.Material;
 internal sealed class Spall
 {
     readonly ParticleSystem dust;
+    FallenLeaves leaves;
     float sounded=-1;
     int serial,lastFrame,bursts,boughs;
     internal Spall()
@@ -52,6 +53,7 @@ internal sealed class Spall
         Color colour=surface switch {
             Surface.Leaves=>new(.21f,.28f,.06f), Surface.Glass=>new(.61f,.73f,.8f),
             Surface.Wood=>new(.36f,.205f,.081f), Surface.Iron=>new(2.15f,.75f,.13f),
+            Surface.Ice=>new(.376f,.753f,.976f),
             Surface.Rock=>new(.22f,.21f,.186f), _=>new(.31f,.275f,.24f)
         };
         float amount=Clamp(Sqrt(energy*.01f),.31f,1.64f);
@@ -75,13 +77,13 @@ internal sealed class Spall
         sounded=Time.time;
         var cue=surface switch {
             Surface.Wood=>WorldAudio.Cue.Crunch, Surface.Leaves=>WorldAudio.Cue.Rustle,
-            Surface.Iron=>WorldAudio.Cue.StaffTap, Surface.Glass=>WorldAudio.Cue.Ice,
+            Surface.Iron=>WorldAudio.Cue.StaffTap, Surface.Glass or Surface.Ice=>WorldAudio.Cue.Ice,
             _=>WorldAudio.Cue.StepSlate
         };
         audio.Play(cue,point,.25f*amount,Clamp(1.36f-.38f*amount,.68f,1.34f));
     }
     // Local splinters signal an off-axis hit, away from the failing
-    // trunk. Reuse the same bounded emitter for leaves and twigs.
+    // trunk. Tumble the leaves independently of the heavier splinters.
     internal void Twigs(Vector3 point,Vector3 forward,bool leafy,float energy)
     {
         if(boughs++>=3)return;
@@ -96,16 +98,42 @@ internal sealed class Spall
             var color=leaf?new Color(.36f,.425f,.112f):new Color(.269f,.141f,.077f);
             color*=q+.32f;color.a=.97f;
             float width=leaf?.086f*q:.017f+.022f*q;
+            var speed=(spread+forward*.54f)*((1.72f+2.23f*q)*force);
+            if(leaf)
+            {
+                (leaves??=new FallenLeaves()).Emit(point+spread*.084f,speed,width,color,1.51f+q,a);
+                continue;
+            }
             dust.Emit(new ParticleSystem.EmitParams{
                 position=point+spread*.084f,
-                velocity=(spread+forward*.54f)*((1.72f+2.23f*q)*force),
+                velocity=speed,
                 startColor=color,startLifetime=.54f+.42f*q,rotation=a*137,
-                startSize3D=new Vector3(leaf?width*1.75f:.153f+.29f*q,width,width)
+                startSize3D=new Vector3(.153f+.29f*q,width,width)
             },1);
         }
     }
     internal void Clear()
     {
-        dust.Clear();sounded=-1;bursts=boughs=0;
+        dust.Clear();leaves?.Clear();sounded=-1;bursts=boughs=0;
+    }
+
+    // A spray keeps some sideways speed when it parts from a turning
+    // limb. Hot leaves rise briefly then curl into dark falling flecks.
+    internal void Shed(Vector3 point,Vector3 velocity,float size,bool burning)
+    {
+        float speed=Sqrt(size);
+        for(int i=0;i<11;i++)
+        {
+            float seed=++serial%997;
+            float q=.63f+.36f*Sin(seed*1.62f);
+            var side=new Vector3(Cos(seed*2.4f),.45f+Sin(seed*4.82f),Sin(seed*2.4f));
+            float width=(.064f+.082f*q)*Min(size,1.49f);
+            var motion=velocity*(.12f+.23f*q)+side*((1.1f+q*2.67f)*speed)+
+                Vector3.up*(burning?2.11f*speed:0);
+            var tint=burning?new Color(q,0,1,1):
+                new Color(.58f+q*.42f,.119f+q*.48f,.026f+.03f*q,1);
+            (leaves??=new FallenLeaves()).Emit(point+side*(1.27f*size*q),motion,
+                width,tint,(1.27f+q*1.26f)*speed,seed);
+        }
     }
 }

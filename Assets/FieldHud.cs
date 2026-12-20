@@ -31,6 +31,7 @@ public sealed partial class Courtyard
             if(wheel.Visible)DrawWheel(w,h);
             else DrawAim(w,h);
             DrawWindups(w,h);
+            DrawCorners(w,h);
             DrawVitals();
             if(Reviewing)DrawYardLabel(w);
             else if(!game.practice)DrawRoute(w);
@@ -48,9 +49,24 @@ public sealed partial class Courtyard
         ui.Type(0,h*.46f+50,w,"R     Return to "+destination,20,Gold,MiddleCenter);
         if(!game.practice)ui.Type(0,h*.46f+94,w,"You keep your experience, spells and relics.",15,Muted,MiddleCenter);
     }
+    void DrawCorners(float w,float h)
+    {
+        if(Event.current.type!=EventType.Repaint)return;
+        void Corner(bool right,bool bottom,float width,float height,float alpha)
+        {
+            GUI.color=A(Void,alpha);
+            var rect=new Rect(right?w-width:0,bottom?h-height:0,width,height);
+            GUI.DrawTextureWithTexCoords(rect,ui.pen.shade,new Rect(right?1:0,bottom?1:0,right?-1:1,bottom?-1:1));
+        }
+        bool message=game.practice || game.Potential>game.level || game.Free>0;
+        Corner(false,false,455,message?204:166,.816f);
+        Corner(true,false,Reviewing?498:451,157,.79f);
+        if(wheel.Visible)return;
+        if(game.known!=0)Corner(true,true,390,113,.804f);
+        if(!game.practice && game.level==1 && Since(entered)<59)Corner(false,true,445,161,.79f);
+    }
     void DrawVitals()
     {
-        Image(new(0,14,352,104),ui.pen.shade,A(Void,.8f));
         Vector2 p=new(50,59);
         ui.Disc(p,57,A(Void,.82f));
         ui.Ring(p,57,Gold);ui.Ring(p,62,A(Copper,.68f));
@@ -88,7 +104,7 @@ public sealed partial class Courtyard
     void DrawRoute(float w)
     {
         float mid=w*.5f;
-        Image(new(mid-221,9,442,53),ui.pen.band,A(Void,.52f));
+        Image(new(mid-243,3,486,62),ui.pen.band,A(Void,.73f));
         Box(mid-148,43,296,1,A(Gold,.53f));
         int centre=RoundToInt(yaw/15);
         for(int i=centre-3;i<=centre+3;i++)
@@ -100,26 +116,36 @@ public sealed partial class Courtyard
             Box(mid+dx,38,1,i%3==0?9:5,A(Paper,alpha));
         }
         Diamond(new(mid,43),4.5f,Gold);
+        bool guided=GuideToGate(Player,out var lead,out int leftToWalk,out var destination);
         if(goalIndex>=0)
         {
-            var pos=GoalPoint(goalIndex);
-            float dx=Clamp(Relative(pos)*3.12f,-155,155);
-            ui.Halo(new(mid+dx,43),30,A(Gold,.5f));Diamond(new(mid+dx,43),7,Gold);
-            Diamond(new(mid+dx,43),3,Void);
+            var pos=guided?lead:GoalPoint(goalIndex);
+            float bearing=Relative(pos);
+            float dx=Clamp(bearing*3.12f,-155,155);
+            var ink=guided?Glow:Gold;
+            Vector2 centrePoint=new(mid+dx,43);
+            ui.Halo(centrePoint,30,A(ink,.5f));Diamond(centrePoint,7,ink);
+            Diamond(centrePoint,3,Void);
+            if(guided && Abs(bearing)>49)
+            {
+                var tip=centrePoint+Vector2.right*(Sign(dx)*14);
+                var tail=tip-Vector2.right*(Sign(dx)*5);
+                Line(tip,tail+Vector2.up*5,ink,2);
+                Line(tip,tail-Vector2.up*5,ink,2);
+            }
         }
-        Image(new(w-348,15,337,93),ui.pen.band,A(Void,.48f));
         float left=w-373;
         string objective=graves.Objective(Player);
         ui.Type(left,22,342,region??Marches.Region(Player.x,Player.z),21,Paper,MiddleRight,true,true);
-        string line=GoalName(goalIndex);
-        if(goalIndex>=0)
+        string line=guided?destination+"    ·    "+leftToWalk+" m by road":GoalName(goalIndex);
+        if(!guided && goalIndex>=0)
         {
             int metres=RoundToInt(Vector3.Distance(GoalPoint(goalIndex),Player));
             string level=goalIndex>=Hearthfires.Summit?"":"Lv "+props.hunt.Elites[goalIndex].Level+"    ";
             line=level+line+"     "+metres+" m";
         }
         if(objective!=null && !game.restored && game.pin==0)line=objective;
-        ui.Type(left,55,342,line,15,Gold,MiddleRight,false,true);
+        ui.Type(left,55,342,line,15,guided?Glow:Gold,MiddleRight,false,true);
         ui.Type(left,80,342,(game.ascended?"Ascended    ·    ":"")+"M    Map      ·      Tab    Journal",13,Paper,MiddleRight,false,true);
     }
     void DrawAim(float w,float h)
@@ -308,7 +334,6 @@ public sealed partial class Courtyard
         if(!game.practice && game.level==1 && Since(entered)<59)
         {
             string first=Player.z> -11?"Follow the road south. Click to cast Springbolt.":"Click again during a cast to queue another bolt.";
-            Image(new(0,h-118,370,94),ui.pen.shade,A(Void,.92f));
             ui.Type(26,h-102,368,first,15,Paper,shadow:true);
             ui.Type(26,h-73,337,"WASD    Move      Shift    Sprint      Space    Dodge",14,Gold,shadow:true);
         }
@@ -335,7 +360,7 @@ public sealed partial class Courtyard
             cooling?"Recovering":Charging?(Automatic(active)?"Casting":Charge>=1?"Release":"Charging"):Mode(active);
         string name=Book[active].name;
         if(game.selected!=active)action="Selected    "+Book[game.selected].name;
-        Image(new(x-375,h-132,750,132),ui.pen.band,A(Void,.84f));
+        Image(new(x-398,h-139,796,153),ui.pen.band,A(Void,.851f));
         if(castQueue.Count==0)ui.Type(x-298,h-123,596,name+"     /     "+action,17,Paper,MiddleCenter,true,true);
         else
         {

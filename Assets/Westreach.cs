@@ -26,6 +26,7 @@ internal static partial class Westreach
     internal static string Region(float x,float z)
     {
         if(x>=-870 && x<=-686 && z<=-1110 && z>=-1288)return "The Hanging Abbey";
+        if(x>=-770 && x<=-672 && z<=-399 && z>=-514)return "The Heartwood Barrow";
         if(z< -842+18*Cos(x*.031f))return Names[4];
         if(z< -594+14*Sin(x*.025f))return Names[3];
         if(z< -363+29*Cos(x*.018f))return Names[2];
@@ -77,7 +78,11 @@ internal static partial class Westreach
             // A rescue path on the floor of the ravine. Never project the
             // suspended deck onto this trail or its underlying heightfield.
             new[]{P(-822,-917,46),P(-835,-908,44),P(-873,-891,50),P(-909,-870,61),
-                P(-951,-890,72),P(-960,-942,84),P(-946,-973,96),westBank}
+                P(-951,-890,72),P(-960,-942,84),P(-946,-973,96),westBank},
+            // Both spurs terminate at real gate stones. The ring walks are
+            // separate structures, never embossed on the ground beneath.
+            new[]{P(-708,-375,42),P(-717,-387,41),P(-720,-402,40)},
+            new[]{P(-642,-541,44),P(-661,-533,43),P(-679,-521,40),P(-692,-510,40)}
         };
     }
     internal static readonly Vector2[][] Trails;
@@ -204,6 +209,8 @@ internal static partial class Westreach
             if(siteRadius[i]>0)h=Shelf(x,z,h,Landmarks[i],siteHeight[i],siteRadius[i],i==0?5:11);
         for(int i=0;i<Fires.Length;i++)
             h=Shelf(x,z,h,Fires[i],fireHeight[i],4.9f,10);
+        if(x< -648 && x> -798 && z< -379 && z> -533)
+            h=HeartwoodBarrow.Bed(x,z,h);
         // The stone heads of the suspended bridge sit on real banks. Between
         // them there is open air beneath the planks, down to a playable gorge.
         if(gap<12)
@@ -214,13 +221,27 @@ internal static partial class Westreach
         }
         float abbey=Max(Abs(x+778)-92,Abs(z+1199)-89);
         if(abbey>76)return h;
+        // The north wall sits on an uneven lip of rock. Three long spurs
+        // show through the drift above the bend from Riven Gorge. Restrict
+        // the fluting to the open escarpment, clear of both road shoulders.
+        float cornice=0;
+        if(x> -772 && x< -682 && z> -1110 && z< -1067 && road>7)
+        {
+            float belt=Blend(-772,-756,x)*Blend(-682,-704,x)*Blend(-1110,-1102,z)*
+                Blend(-1067,-1082,z)*Blend(7,17,road);
+            float ridge=.5f+.5f*Cos((x+748)*.277f+(z+1096)*.043f+5.3f*spine);
+            float spur=ridge*ridge;
+            float chips=PerlinNoise(x*.093f+101,z*.086f+318)-.5f;
+            cornice=belt*Blend(-1081,-1097,z)*(2.91f*spur+2.18f*chips-.67f);
+            abbey-=belt*(1.3f+9.71f*spur+2.43f*chips);
+        }
         // A broken shelf rolls out from beneath the nave. Blend over a
         // longer distance behind the choir, allowing a sightline through
         // the saddle. Keep the diversion around the western flank intact.
         float span=34+23*Blend(-1220,-1300,z)+17*warp+12*spine;
         float apron=Blend(2,span,abbey);
         if(abbey>8)apron=Lerp(apron,1,Blend(8,17,abbey)*Blend(19,4.5f,road));
-        float y=Lerp(136,h,apron);
+        float y=Lerp(136+cornice,h,apron);
         if(abbey<=3 || road<5)return y;
         float ribs=PerlinNoise(x*.087f+21,z*.06f+73)-.5f;
         float step=Sin(y*.25f+x*.081f+z*.054f+spine*3);
@@ -229,6 +250,7 @@ internal static partial class Westreach
     }
     internal static bool Reserved(float x,float z,float radius=0)
     {
+        if(HeartwoodBarrow.Protect(x,z,radius))return true;
         if(Abs(x+778)<101+radius && Abs(z+1199)<99+radius)return true;
         if(BridgeGap(x,z,out _)<8+radius)return true;
         var p=new Vector2(x,z);
@@ -266,5 +288,6 @@ internal static partial class Westreach
         timer.Stop();
         Debug.Log($"Westreach built {props.Originals.Count-originalParts} trees, {beds} understory tiles, "+
             $"{outcrops} outcrops and {props.buildings.Count-originalSections-outcrops} landmark sections in {timer.ElapsedMilliseconds} ms");
+        foreach(string stage in HeartwoodBarrow.Populate(props,parent))yield return stage;
     }
 }

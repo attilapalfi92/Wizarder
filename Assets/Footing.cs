@@ -3,16 +3,20 @@ using static UnityEngine.Mathf;
 
 internal sealed partial class Hunt
 {
-    static float Hover(Mob m)=>m.species switch {
+    internal static float Hover(Mob m)=>m.species switch {
         CreatureArt.Species.Mourner=>.34f, CreatureArt.Species.Augur=>.94f,
         CreatureArt.Species.Warden=>.39f, CreatureArt.Species.Drake=>1.96f, _=>0
     };
+
+    internal static bool InYard(Vector3 p)=>p.z>3400;
+    internal const float YardBed=-.14f;
 
     // Cast only as high as a single step. A bridge over a crypt must not
     // snap the guard underneath it onto the gallery, even while lifted.
     internal static float Surface(Vector3 p,float height)
     {
-        float ground=Marches.Height(p.x,p.z);
+        // A missing inlaid tile exposes the shallow bed in the yard.
+        float ground=InYard(p)?YardBed:Marches.Height(p.x,p.z);
         float top=height+.48f;
         if(ground+.001f>=top)return ground;
         p.y=top;
@@ -76,6 +80,10 @@ internal sealed partial class Hunt
         Clamp(Support(p,m.footing),m.footing-.39f,m.footing+.38f):
         Marches.Height(p.x,p.z);
     internal static bool LayeredRegion(Vector3 p)=>
+        (p.x>=-779 && p.x<=-664 && p.z>=-524 && p.z<=-394) ||
+        (p.x>=682 && p.x<=792 && p.z>=-518 && p.z<=-421) ||
+        (p.x>=856 && p.x<=895 && p.z>=-338 && p.z<=-292) ||
+        (p.x>=-295 && p.x<=-200 && p.z>=-92 && p.z<=-31) ||
         (p.z<=-1080 && p.z>=-1315 && (Abs(p.x+778)<115 || Abs(p.x-728)<115)) ||
         (p.z< -1860 && Abs(p.x-14)<88) ||
         (p.z< -699 && p.z> -826 && Abs(p.x-768)<64) ||

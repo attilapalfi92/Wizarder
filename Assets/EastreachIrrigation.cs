@@ -96,8 +96,8 @@ internal static partial class Eastreach
         static Vector3 Quarter(int i)=>i==0?F:i==1?R:i==2?-F:-R;
         void Noria(Vector3 at,Quaternion face,Section tower)
         {
-            const float radius=7.72f;
-            var hub=at+face*F*24.8f+U*4.09f;
+            const float radius=NoriaDrive.Radius;
+            var hub=at+face*F*NoriaDrive.Axle+U*4.09f;
             var bearings=new Section[2];
             for(int side=0;side<2;side++)
             {
@@ -112,8 +112,16 @@ internal static partial class Eastreach
                     Drum(stand,foot+U*.56f,2.42f,2.17f,Clay,.74f,8);
                 }
                 stand.Block(-U*2.62f,new(4.41f,.57f,.81f),Bone);
-                stand.Block(Vector3.zero,new(2.69f,1.14f,1.35f),Brass);
-                bearings[side]=Install(stand,"Noria bearing",hub+face*F*sign*1.87f,face,6);
+                stand.Block(Vector3.zero,new(2.69f,1.14f,1.35f),Copper);
+                stand.Block(U*.52f,new(2.72f,.23f,1.36f),Brass,.897f);
+                foreach(int s in new[]{-1,1})
+                {
+                    var chock=R*(s*.998f)+F*sign*.612f;
+                    stand.Block(chock,new(.346f,1.21f,.276f),Turquoise,.827f);
+                    stand.Rib(chock,chock+F*sign*.263f,.159f,.119f,Brass,6);
+                    Drum(stand,R*(s*.998f)+U*.703f,.221f,.167f,Copper,.867f,6);
+                }
+                bearings[side]=Install(stand,NoriaDrive.Bearing,hub+face*F*sign*1.87f,face,6);
             }
             var wheel=new Masonry();
             foreach(int s in new[]{-1,1})
@@ -122,12 +130,35 @@ internal static partial class Eastreach
                 Ring(wheel,layer,radius-.65f,.26f,.297f,Timber,42);
                 Ring(wheel,layer,radius-.167f,.19f,.22f,Copper,42);
                 Ring(wheel,layer,1.15f,.174f,.42f,Brass);
+                // The deep scarfed hoop carries the lightly tensioned
+                // diagonal stays. Forged shoes clamp each second spoke.
+                Ring(wheel,layer,3.046f,.241f,.334f,Timber,36);
+                Ring(wheel,layer+F*(s*.176f),3.058f,.079f,.047f,Brass,36);
+                Ring(wheel,layer+F*(s*.151f),radius-.629f,.068f,.057f,Brass,42);
+                var outward=F*s;
+                wheel.Rib(outward*2.507f,outward*2.698f,.695f,.745f,Turquoise,18);
+                wheel.Rib(outward*2.667f,outward*2.82f,.745f,.586f,Brass,18);
+                var cap=new Vector3[18];
+                for(int i=0;i<cap.Length;i++)cap[i]=outward*2.824f+Dial(i*Tau/18)*.601f;
+                Prism(wheel,cap,F*.086f,s<0?Copper:Brass);
                 for(int i=0;i<18;i++)
                 {
                     var arm=Dial(i*Tau/18);
                     var brace=Dial((i+.71f)*Tau/18);
                     wheel.Rib(layer+arm*.31f,layer+arm*(radius-.42f),.159f,.103f,Timber,6);
                     wheel.Rib(layer+arm*3.23f,layer+brace*(radius-.32f),.059f,.046f,Brass);
+                    if(i%2!=0)continue;
+                    var pin=layer+arm*3.157f;
+                    var sides=Vector3.Cross(F,arm);
+                    Prism(wheel,new[]{pin-arm*.45f-sides*.118f,pin+arm*.279f-sides*.181f,
+                        pin+arm*.279f+sides*.181f,pin-arm*.45f+sides*.118f},F*.448f,
+                        i==2 || i==8?Copper:Turquoise);
+                    wheel.Rib(pin+outward*.213f,pin+outward*.289f,.137f,.075f,Brass,6);
+                    wheel.Rib(layer+arm*.687f,layer+arm*1.803f,.271f,.119f,Copper,6);
+                    var strap=layer+arm*7.166f;
+                    Prism(wheel,new[]{strap-arm*.295f-sides*.126f,strap+arm*.29f-sides*.245f,
+                        strap+arm*.29f+sides*.245f,strap-arm*.295f+sides*.126f},F*.384f,Brass);
+                    wheel.Rib(strap+outward*.183f,strap+outward*.227f,.102f,.063f,Copper,6);
                 }
             }
             for(int i=0;i<36;i++)
@@ -135,22 +166,53 @@ internal static partial class Eastreach
                 float a=i*Tau/36;
                 var bucket=Dial(a)*(radius-.35f);
                 var basePoint=Dial(a)*(radius-.753f);
-                var edge=Dial(a+.094f)*(radius+.13f);
+                var edge=Dial(a+NoriaDrive.Lip)*(radius+.13f);
                 Prism(wheel,new[]{basePoint,edge,edge+Dial(a-PI*.5f)*.128f,
                     basePoint+Dial(a-PI*.5f)*.182f},F*1.934f,i%3==1?Turquoise:Ochre);
+                // The trailing stave collects the water. A closed cheek
+                // faces the lake, the open lip faces the channel.
+                var heel=Dial(a+.008f)*(radius+.047f);
+                Prism(wheel,new[]{basePoint,heel,heel-Dial(a+PI*.5f)*.096f,
+                    basePoint-Dial(a+PI*.5f)*.117f},F*1.93f,Timber);
+                Prism(wheel,new[]{basePoint+F*.938f,heel+F*.938f,edge+F*.938f},
+                    F*.093f,Turquoise);
+                wheel.Rib(heel-F*.961f,edge-F*.961f,.051f,.046f,Brass,6);
                 wheel.Rib(bucket-F*1.081f,bucket+F*1.081f,.063f,.067f,Copper,5);
             }
             wheel.Rib(-F*2.84f,F*2.84f,.481f,.481f,Timber,12);
             Sun(wheel,F*2.97f,1.32f,Source);
-            var assembly=Install(wheel,"Tide wheel",hub,face,5,bearings[0],Fabric.Wood);
+            var assembly=Install(wheel,NoriaDrive.Wheel,hub,face,5,bearings[0],Fabric.Wood);
+            var oiled=new Material(stone);
+            oiled.SetFloat("_Noria",1);
+            assembly.obj.GetComponent<Renderer>().sharedMaterial=oiled;
             bearings[1].above.Add(assembly);
 
-            // The open flume carries the wheel's discharge into the tower.
+            // A wide lip under the scoops tapers into the flume. The
+            // blue liner loses about 42cm of head on the way to the tower.
             var flume=new Masonry();
-            flume.Block(new(0,0,13.46f),new(2.72f,.81f,19.59f),Clay);
-            flume.Block(new(0,.45f,13.46f),new(1.97f,.163f,19.66f),Turquoise);
-            foreach(int sign in new[]{-1,1})
-                flume.Block(new(sign*1.15f,.65f,13.46f),new(.412f,.648f,19.66f),Bone);
+            Vector3 Bed(float x,float h,float along)=>new(x,h-NoriaDrive.Pitch*(along-NoriaDrive.Inlet),
+                NoriaDrive.Axle-along);
+            void Gutter(float a,float b,float w,float end,bool crossing=false)
+            {
+                void Panel(float h,float thickness,float ea,float eb,Color tint)
+                    =>Prism(flume,new[]{Bed(-ea,h,a),Bed(ea,h,a),Bed(eb,h,b),Bed(-eb,h,b)},U*thickness,tint);
+                Panel(0,.81f,w+.36f,end+.36f,Clay);
+                Panel(.45f,.164f,w+.071f,end+.071f,Turquoise);
+                if(crossing)return;
+                foreach(int sign in new[]{-1,1})
+                {
+                    var x=w*sign;var y=end*sign;
+                    Prism(flume,new[]{Bed(x,.339f,a),Bed(y,.339f,b),Bed(y,.987f,b),Bed(x,.987f,a)},
+                        R*.387f,Bone);
+                    flume.Rib(Bed(x,.989f,a),Bed(y,.989f,b),.069f,.069f,Brass,7);
+                }
+            }
+            Gutter(NoriaDrive.Inlet,3.712f,2.83f,1.143f);
+            const float cross=NoriaDrive.Axle-LiftZ;
+            Gutter(3.712f,cross-1.51f,1.143f,1.143f);
+            Gutter(cross-1.51f,cross+1.51f,1.243f,1.243f,true);
+            Gutter(cross+1.51f,21.17f,1.143f,1.143f);
+            flume.Block(Bed(0,.627f,NoriaDrive.Inlet),new(6,.61f,.213f),Bone);
             for(int i=0;i<3;i++)
             {
                 float z=8.08f+i*6.96f;
@@ -158,7 +220,9 @@ internal static partial class Eastreach
                 foreach(int s in new[]{-1,1})
                     flume.Rib(new(0,-4.03f,z),new(0,-.33f,z+s*3.14f),.69f,.432f,Ochre,8);
             }
-            Install(flume,"Lift channel",at+U*11.03f,face,6,tower);
+            var tray=Install(flume,NoriaDrive.Flume,at+U*10.03f,face,6,tower);
+            NoriaDrive.Fit(assembly,tray,bearings[0],props);
+            KeeperStair(at,face,tray);
         }
 
         void Stepwell()

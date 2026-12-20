@@ -125,33 +125,48 @@ internal sealed class Votive
         light.Glow(at,size*.89f,flame*.32f);
         light.Line(at-dir*.41f*size,at+dir*.3f*size,.049f,flame);
     }
+    void Advance(Moth s,float now,float dt)
+    {
+        float t=now-s.born;
+        if(s.prey!=null && s.prey.Alive)s.goal=s.prey.Center;
+        var d=s.goal-s.at;
+        float speed=Lerp(8.6f,26,SmoothStep(0,1,t/.59f));
+        var turn=(d.normalized+Radial(14*t+s.id)*Min(.24f,d.magnitude*.07f)*Cos(s.id*17)).normalized;
+        s.dir=Vector3.RotateTowards(s.dir,turn,dt*Lerp(.47f,14,SmoothStep(0,1,(t-.09f)/.27f)),0);
+        float travel=Min(speed*dt,d.magnitude);
+        s.path[s.step++%s.path.Length]=s.at;
+        bool contact=Physics.SphereCast(s.at,.073f,s.dir,out var h,travel);
+        props.CutGrowth(s.at,s.at+s.dir*(contact?h.distance:travel),.073f,new(Grimoire.Moths,SpellDamage.Moths,s.power));
+        if(contact)
+        {
+            s.at=h.point;s.hit=now;
+            hunt.Hit(h.collider,RoundToInt(SpellDamage.Moths*s.power),s.dir);
+            reactions.Touch(Grimoire.Moths,s.at+h.normal*.055f,s.power,hunt.Owner(h.collider),cast:s.stroke);
+            if(h.rigidbody && !h.rigidbody.isKinematic)Debris.Strike(h.rigidbody,h.point,s.dir*.92f);
+            if(h.collider.gameObject.layer!=12)props.Focus(h.collider,s.at,s.dir,new(Grimoire.Moths,SpellDamage.Moths,s.power));
+            if(s.id%3==0)audio.Play(WorldAudio.Cue.Chitin,s.at,.45f,1.32f+.05f*s.id);
+        }
+        else if(d.sqrMagnitude<.018f || t>2.34f)s.hit=now;
+        else s.at+=s.dir*travel;
+    }
+
     void Fly(Moth s,float now)
     {
         float t=now-s.born;
         if(t<0){light.Glow(s.at,.19f,flame*.52f);return;}
-        if(s.hit<0)
+        if(s.hit<0 && now>s.previous)
         {
-            if(s.prey!=null && s.prey.Alive)s.goal=s.prey.Center;
-            var d=s.goal-s.at;
-            float dt=Min(.08f,now-s.previous);s.previous=now;
-            float speed=Lerp(8.6f,26,SmoothStep(0,1,t/.59f));
-            var turn=(d.normalized+Radial(14*t+s.id)*Min(.24f,d.magnitude*.07f)*Cos(s.id*17)).normalized;
-            s.dir=Vector3.RotateTowards(s.dir,turn,dt*Lerp(.47f,14,SmoothStep(0,1,(t-.09f)/.27f)),0);
-            float travel=Min(speed*dt,d.magnitude);
-            s.path[s.step++%s.path.Length]=s.at;
-            bool contact=Physics.SphereCast(s.at,.073f,s.dir,out var h,travel);
-            props.CutGrowth(s.at,s.at+s.dir*(contact?h.distance:travel),.073f,new(Grimoire.Moths,SpellDamage.Moths,s.power));
-            if(contact)
-            {
-                s.at=h.point;s.hit=now;
-                hunt.Hit(h.collider,RoundToInt(SpellDamage.Moths*s.power),s.dir);
-                reactions.Touch(Grimoire.Moths,s.at+h.normal*.055f,s.power,hunt.Owner(h.collider),cast:s.stroke);
-                if(h.rigidbody && !h.rigidbody.isKinematic)Debris.Strike(h.rigidbody,h.point,s.dir*.92f);
-                if(h.collider.gameObject.layer!=12)props.Focus(h.collider,s.at,s.dir,new(Grimoire.Moths,SpellDamage.Moths,s.power));
-                if(s.id%3==0)audio.Play(WorldAudio.Cue.Chitin,s.at,.45f,1.32f+.05f*s.id);
-            }
-            else if(d.sqrMagnitude<.018f || t>2.34f)s.hit=now;
-            else s.at+=s.dir*travel;
+            // A frame hitch used to age the spell without advancing
+            // its flight. Sweep the curved path in short intervals,
+            // including on frames where a shader is first compiled.
+            float end=Min(now,s.born+2.34f);
+            float elapsed=end-s.previous;
+            int count=Max(1,CeilToInt(elapsed*45));
+            float dt=elapsed/count;
+            for(int j=1;j<=count && s.hit<0;j++)
+                Advance(s,s.previous+dt*j,dt);
+            s.previous=end;
+            if(t>=2.34f && s.hit<0)s.hit=end;
         }
         float burst=s.hit<0?0:now-s.hit;
         if(burst>.46f){s.live=false;return;}

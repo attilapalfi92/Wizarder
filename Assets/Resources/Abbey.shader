@@ -3,6 +3,9 @@ Shader "Wizarder/Abbey"
  Properties
  {
    [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+   [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
    [HideInInspector] _WearBurn ("Burn",Float)=0
    [HideInInspector] _AbbeyWeather ("Abbey ashlar and glazing",Float)=0
  }
@@ -25,7 +28,7 @@ Shader "Wizarder/Abbey"
    Texture2D _Rock_diff, _Rock_nor_gl, _Wall_diff, _Wall_nor_gl;
    float4 _Pressure;
    CBUFFER_START(UnityPerMaterial)
-     float4 _WearMark;
+     float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
      float _WearBurn;
      float _AbbeyWeather;
    CBUFFER_END
@@ -82,6 +85,21 @@ Shader "Wizarder/Abbey"
                bump*=.37;
                brass=0;metal=0;
            }
+           else if(i.tag < -10.6)
+           {
+               // Pale wind crust settles in the pits of the granite.
+               // Keep the frost in mesh space after a slab breaks free.
+               float ridge=sin(1.49*uv.x+3.91*uv.y+rock.r*7+wall.g*3);
+               float frost=smoothstep(.31,.875,2.72*rock.r+1.74*wall.g+.11*ridge
+                      +.35*sin(1.7*uv.x+4.13*abs(i.tag+11)+uv.y*.84));
+               float snowbank=1-step(.33,abs(i.tag+12));
+               float crust=lerp(frost*saturate(face.y),1,snowbank);
+               float3 slate=i.tint*(.53+2.57*rock.b+.48*wall.g);
+               float3 snowTint=float3(.556,.652,.772)*(.876+.132*frost+.068*ridge);
+               base=lerp(slate,snowTint,crust);
+               bump=lerp(bump*.63,bump*.122,crust);
+               metal=0;brass=0;
+           }
            else if(brass<.1 && metal<.1 && lamp<.1)
            {
                float2 course=uv*float2(.77,1.66)+.042*(rock.rg-.153);
@@ -121,9 +139,12 @@ Shader "Wizarder/Abbey"
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p));
        float day=Sunlight(eye);
        float snow=smoothstep(.46,.94,n.y+.22*stain)*smoothstep(145,157,i.p.y)*(1-metal)*(1-brass);
+       // The Archive stands above the world. Keep the frost baked into
+       // its paving without adding a second snow cap to the whole model.
+       if(eye.y>800)snow=0;
        base=lerp(base,float3(.57,.69,.81)*(.8+.57*stain),snow);
        float soot=.7+.3*smoothstep(-.6,4,i.q.y+1.6*stain);
-       base=SpellScoring(base*soot,i.p,_WearMark,_WearBurn);
+       base=SpellScoring(base*soot,i.p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
        float occlusion=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
        float daylight=.29+.71*day;
        float3 bounce=float3(.243,.334,.477)*(.86+.32*n.y);

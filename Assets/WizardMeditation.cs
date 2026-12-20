@@ -167,7 +167,7 @@ internal sealed partial class Wizard
         wrists[k].localRotation=Quaternion.Slerp(wrists[k].localRotation,Quaternion.Inverse(cuff)*wrist,reach);
     }
 
-    void Lotus(bool near,bool terrain)
+    void Lotus(bool terrain)
     {
         lotusActive=true;
         float p=Clamp01(Meditation);
@@ -209,9 +209,6 @@ internal sealed partial class Wizard
             bank*Quaternion.Euler(24*squat+2-.94f*breath,6*shift,-3*shift),ready);
         head.localRotation=Quaternion.Slerp(head.localRotation,Quaternion.Inverse(bank)*Quaternion.Euler(8-9*squat+.56f*breath,0,0),ready);
         head.localPosition=headRest+SkullBase-head.localRotation*SkullBase;
-        if(likeness!=null)likeness.Detail(near,head);
-        (likeness?.Skin??stockFace).SetMatrix(collarFrame,torso.worldToLocalMatrix);
-        InspectLids(Lerp(Likeness.BlinkWeight(near),1,Smooth((p-.43f)/.40f)));
 
         for(int k=0;k<2;k++)RestArm(k,p,center,floor,grade);
         float uncurl=Smooth((p-.025f)/.205f);

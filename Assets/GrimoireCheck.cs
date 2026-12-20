@@ -100,6 +100,17 @@ public sealed partial class Courtyard
                 yield return Wait(1.03f);
                 Verify(initial-dummy.hp==99,"submersion and release");
             }
+            else if(kind==Grimoire.Moths)
+            {
+                // The last of nine moths takes off 216 ms after the
+                // first. Capture the impact itself, allowing a bounded
+                // turn in flight and verifying real damage within range.
+                float until=SpellClock.Now+1.09f;
+                while(dummy.hp==initial && SpellClock.Now<until)
+                {PositionCamera();yield return null;}
+                Verify(dummy.hp<initial,"brood reaches the target");
+                yield return Wait(.142f);
+            }
             else yield return Wait(.46f);
             Shot(kind+"After");
             Verify(dummy.hp<initial && Ready,spec.name+" damage "+(initial-dummy.hp));

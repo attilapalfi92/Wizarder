@@ -26,10 +26,21 @@ Shader "Wizarder/Downs"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    #include "Marches.hlsl"
+   #include "EastreachRime.hlsl"
    Texture2D _Dust,_Cracks,_Tile,_Rock_diff,_Rock_nor_gl,_Lichen;
    Texture2D _Sod_diff,_Sod_nor_gl,_Dirt_diff,_Dirt_nor_gl;
+   Texture2D _ValleyHorizon,_ValleyCrown;
+   float4 _ValleyGrid;
+   SamplerState sampler_ValleyHorizon;
    float4 _Pressure;
    float _Iris;
+   float Veins(float3 strike,float3 du,float3 dv,float side)
+   {
+       return lerp(_Lichen.SampleGrad(sampler_TrilinearRepeat,strike.xy,du.xy,dv.xy).r,
+                   _Lichen.SampleGrad(sampler_TrilinearRepeat,strike.zy,du.zy,dv.zy).r,side);
+   }
+   #include "AlpineSnow.hlsl"
+   #include "CaravanSand.hlsl"
    float Engrave(float distanceFromLine,float width)
    {
        float pixel=max(.001,fwidth(distanceFromLine));
@@ -65,36 +76,47 @@ Shader "Wizarder/Downs"
    // shingle by water level as well as radius. The height follows craters.
    float ShoreHeight(float3 p)
    {
-       float4 lake;
-       float level;
+       float height=3;
        if(abs(p.x-9)<147 && abs(p.z+1057)<155)
        {
-           lake=float4(9,-1057,90,98);level=34;
+           float2 r=(p.xz-float2(9,-1057))/float2(90,98);
+           height=max(p.y-34,(dot(r,r)-1.47)*2.6);
        }
        else if(p.x>447 && p.x<936 && p.z< -232 && p.z> -975)
        {
-           if(p.z> -420){lake=float4(839,-291,43,29);level=19.5;}
-           else if(p.z> -710){lake=float4(516,-531,34,23);level=37.5;}
-           else {lake=float4(887,-918,24,18);level=75;}
+           if(p.x>=704 && p.x<=748 && p.z>=-488 && p.z<=-450)
+           {
+               // In the Cistern only the cut channel and the two gauges
+               // have damp margins. Keep the paved courts dry above them.
+               float s=abs(p.z+466);
+               float race=max(abs(p.x-730)-14,s-4.7);
+               float pool=max(abs(p.x-732)-6.5,s-12.4);
+               float bank=max(0,min(race,pool));
+               height=p.y-31.71+bank*.78*smoothstep(31.66,31.96,p.y);
+           }
+           else
+           {
+               float4 lake=float4(839,-291,43,29);
+               float level=19.5;
+               if(p.z<=-710){lake=float4(887,-918,24,18);level=75;}
+               else if(p.z<=-420){lake=float4(516,-531,34,23);level=37.5;}
+               float2 q=(p.xz-lake.xy)/lake.zw;
+               // Follow the scallops of the spring bed even on a bank
+               // that has been struck away by a projectile.
+               float bend=q.y+.12*sin(4*q.x+.6)+.045*sin(11*q.x-3*q.y);
+               float edge=length(float2(q.x,bend))+.054*sin(6*q.y+q.x*2);
+               height=max(p.y-level,(edge-1.06)*6.75);
+           }
        }
-       else return 3;
-       float2 q=(p.xz-lake.xy)/lake.zw;
-       if(p.x>447)
-       {
-           // Follow the scallops of the spring bed even on a bank
-           // that has been struck away by a projectile.
-           float bend=q.y+.12*sin(4*q.x+.6)+.045*sin(11*q.x-3*q.y);
-           float edge=length(float2(q.x,bend))+.054*sin(6*q.y+q.x*2);
-           return min(3,max(p.y-level,(edge-1.06)*6.75));
-       }
-       return min(3,max(p.y-level,(dot(q,q)-1.47)*2.6));
+       return min(3,height);
    }
-   struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; float bank:TEXCOORD2;};
+   struct V {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; float bank:TEXCOORD2; float saddle:TEXCOORD3;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
    {
        V o;
        o.pos=TransformObjectToHClip(p);o.p=p;o.n=n;o.c=c;
        o.bank=ShoreHeight(p);
+       o.saddle=GlacierSaddle(p);
        return o;
    }
    float4 frag(V i):SV_Target
@@ -113,7 +135,8 @@ Shader "Wizarder/Downs"
        float3 boulder=_Rock_diff.Sample(sampler_TrilinearRepeat,chalkUV).rgb;
        float chips=saturate(26*boulder.r+.11);
        float basin=BasinLight(i.p);
-       float high=Highlands(i.p);
+       float saddle=i.saddle;
+       float high=max(Highlands(i.p),saddle);
        float woods=Firwood(i.p);
        float grain=saturate(grass.g*1.48+chips*.59-.16);
        float track=i.c.x+.183*(i.c.y-.5)+.108*(grain-.45)+.083*(soil.g-.06);
@@ -135,9 +158,12 @@ Shader "Wizarder/Downs"
        float side=w.x/max(.0001,w.x+w.y);
        float wet=i.c.z*(1-smoothstep(-1.31,-.53,i.p.y));
        float mesa=0;
-       float2 strike=float2(dot(i.p,float3(.011,-.0034,.0077)),
-                            dot(i.p,float3(.0041,.0147,-.0044)));
-       float2 du=ddx(strike),dv=ddy(strike);
+       // Carry both projections through the distant levels of detail.
+       // One tilted plane stretched into stripes along the side of the
+       // cistern when a wall ran parallel to its projection direction.
+       float3 strike=float3(i.p.x+.153*i.p.z,i.p.y+.139*i.p.x-.196*i.p.z,
+                            i.p.z-.123*i.p.x)*.0147;
+       float3 du=ddx(strike),dv=ddy(strike);
        base=lerp(base,lerp(base*float3(.45,.94,.68),boulder*float3(.38,.4,.19),wet),i.c.z);
        if(basin>0)
        {
@@ -182,23 +208,27 @@ Shader "Wizarder/Downs"
            // The tall steps of an eroded mesa expose broad bands of
            // pale sandstone and darker iron-rich stone. Let those carry
            // the contrast once the narrow gullies are lost in the haze.
-           mesa=eastern*ledge*smoothstep(42,159,d);
+           float2 headwall=(p-float2(737,-462))*float2(.0092,.0096);
+           float2 rift=(p-float2(774,-598))*float2(.0125,.0157);
+           float wallDistance=min(dot(headwall,headwall),dot(rift,rift));
+           float quarry=(1-smoothstep(.45,1.21,wallDistance))*smoothstep(34,54,i.p.y);
+           mesa=eastern*ledge*max(smoothstep(42,159,d),quarry*.85)*(1-saddle);
            [branch] if(mesa>.001)
            {
-               float fleck=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike,du,dv).r;
+               float fleck=Veins(strike,du,dv,side);
                float oxide=saturate(.5+10.4*(fleck-.064));
                float band=sin(bed*.516+2*reg+1.71*oxide);
                cliff*=1+mesa*((oxide-.5)*float3(.35,.55,.82)+band*.057);
                // The pale walls immediately above the springs are cut
-               // through older red beds. Sample the same tilted plane at
+               // through older red beds. Sample the same projections at
                // a second scale so the broad rust stains continue across
                // the change in silhouette between distant terrain meshes.
                float2 reach=(p-float2(871,-247))*float2(.0063,.0054);
-               float jade=1-smoothstep(.61,1.19,dot(reach,reach));
+               float jade=max(1-smoothstep(.61,1.19,dot(reach,reach)),quarry);
                [branch] if(jade>.002)
                {
-                   float bloom=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike*.384+
-                        float2(.36,-.17),du*.384,dv*.384).r;
+                   float3 stain=strike*.384+float3(.36,-.17,.82);
+                   float bloom=Veins(stain,du*.384,dv*.384,side);
                    float veins=saturate(.44+9.2*(bloom-.053));
                    float dip=bed*.178+.74*reg+2.23*veins+.39*oxide;
                    float lip=.5+.5*sin(dip+.7*sin(dip*2.3));
@@ -206,6 +236,15 @@ Shader "Wizarder/Downs"
                    float cut=smoothstep(.58,.92,veins)*smoothstep(.24,.79,1-oxide);
                    float3 hematite=lerp(float3(.49,.404,.38),float3(1.21,1.37,1.49),exposure);
                    hematite*=1-.27*cut;
+                   // Broken veins seep across the porous pale courses
+                   // and darken the softer stone under each overhang.
+                   float level=(i.p.y+.084*p.x-.146*p.y+.83*(veins-.5)+.39*reg)*.141;
+                   float banding=cos(6.283185*level);
+                   float crust=smoothstep(.14,.87,banding-.67*cut);
+                   float seamDark=smoothstep(.37,.97,-banding+.74*cut);
+                   float3 quarryTint=lerp(float3(.741,.526,.447),float3(1.36,1.48,1.71),crust);
+                   quarryTint*=1-.27*seamDark;
+                   hematite*=lerp(1,quarryTint,quarry*.74);
                    cliff*=lerp(1,hematite,jade*(.62+.33*mesa));
                }
            }
@@ -222,6 +261,7 @@ Shader "Wizarder/Downs"
                mud*=.561+.815*grain+1.16*soil.g+.19*chips;
                floorColor=lerp(floorColor,mud,tide*(1-.84*road)*eastern);
            }
+           CaravanBed(i.p,d,slope,eastern,ledge,i.bank,i.c.y,grain,road,detail,cracks,floorColor,n);
            float3 roughFace=normalize(geometric+split*.83);
            n=normalize(lerp(n,roughFace,ledge*basin));
            base=lerp(base,lerp(floorColor,tiles,max(avenue,plinth)),basin);
@@ -261,11 +301,16 @@ Shader "Wizarder/Downs"
            settle=lerp(settle,1,cornice);
            float3 drift=lerp(float3(.41,.539,.728),float3(.742,.809,.896),
                saturate(.104+.436*i.c.y+.31*fray+.294*powder+.075*grain));
-           base=lerp(base,drift*(1-.31*road),snow*settle);
            float3 split=lerp(float3(cutZ,0),float3(0,cutX.y,cutX.x),side);
            float3 crag=normalize(geometric+split*.86);
+           float southern=smoothstep(1390,1580,-i.p.z);
+           SnowFaces(i.p,geometric,strike,du,dv,side,facing,elevation,snow*southern,fray,base,crag,settle);
            n=normalize(lerp(n,crag,facing*outcropWeight*.91));
            n=normalize(lerp(n,geometric,snow*settle*.78));
+           float polar=southern*snow*settle*(1-.86*facing);
+           drift*=1-.31*road*(1-polar*(1-smoothstep(67,168,d)));
+           WindCrust(i.p,d,i.c.x,i.c.y,chips,powder,grain,polar,detail,drift,n);
+           base=lerp(base,drift,snow*settle);
        }
        float bank=1-smoothstep(.047,.568,i.bank+.29*(grain-.48)+.17*(chips-.42));
        float3 shingle=soil*float3(.86,1.04,1.19)+chips*float3(.073,.108,.118);
@@ -276,12 +321,29 @@ Shader "Wizarder/Downs"
        if(i.p.z< -635.65 && i.p.z> -665.65 && abs(i.p.x+12)<15)
            inlay=Meridian(i.p,saturate(.61*i.c.y+8*boulder.r),base);
        float scar=GroundScar(i.p);
-       float grit=saturate(2.1*soil.g+1.24*boulder.r);
-       float burn=smoothstep(.61,1,scar);
-       float3 torn=soil*float3(.95,.73,.53)+float3(.022,.013,.008);
-       float3 charred=(.016+.084*grit*grit)*float3(1.07,.93,.86);
-       float clearing=smoothstep(.21,.63,scar+.34*(grit-.42));
-       base=lerp(base,lerp(torn,charred,burn),clearing);
+       float clearing=0;
+       [branch] if(scar>.013)
+       {
+           // Survey cuts and cold spells displace earth. Only the hot
+           // band of the shared field (> .82) bakes it into charcoal.
+           float grit=saturate(2.1*soil.g+1.24*boulder.r);
+           float3 torn=soil*float3(1.17,.89,.67)+float3(.026,.018,.011);
+           torn+=base*lerp(.073,.31,basin)*(.61+.54*chips);
+           clearing=smoothstep(.117,.596,scar+.281*(grit-.27)+.109*(grain-.5));
+           [branch] if(scar>.82)
+           {
+               float chipsOfAsh=_Lichen.SampleGrad(sampler_TrilinearRepeat,
+                   strike.xz*28,du.xz*28,dv.xz*28).g;
+               float carbon=saturate((scar-.821)*5.59);
+               float powder=saturate(3.9*chipsOfAsh+.32*grit+.28*grain+.15*chips);
+               float ash=smoothstep(.29,.97,powder-.13*carbon+.113*i.c.y);
+               float3 charred=lerp(float3(.032,.021,.017),float3(.239,.219,.194),ash);
+               charred*=.59+.61*powder+.478*grit;
+               float burn=smoothstep(.82,.947,scar+.22*(.31-powder)*saturate(3*carbon));
+               torn=lerp(torn,charred,burn);
+           }
+           base=lerp(base,torn,clearing);
+       }
        inlay*=1-clearing;
        snow*=1-clearing;
        // Respect the active cascade's fade. Sampling the last shadow
@@ -290,6 +352,14 @@ Shader "Wizarder/Downs"
        float shadowFade=GetMainLightShadowFade(i.p);
        [branch] if(shadowFade<1)
            shade=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(i.p)),1,shadowFade);
+       // Blend the two ridge horizons separately, keeping the open sky
+       // visible at a pass. A near trunk still casts its own sharp shadow.
+       float2 tile=i.p.xz+_ValleyGrid.xy;
+       float2 heightBand=_ValleyHorizon.SampleLevel(sampler_ValleyHorizon,(tile+1)*_ValleyGrid.z,0).rg;
+       float2 shadeBand=smoothstep(.48,4.7,heightBand-i.p.y);
+       float ridge=lerp(shadeBand.x,shadeBand.y,high);
+       float canopy=_ValleyCrown.SampleLevel(sampler_ValleyHorizon,(tile+16)*_ValleyGrid.w,0).r;
+       if(_ValleyGrid.w>0)shade*=(1-.64*ridge)*(1-.78*canopy*smoothstep(16,32,d));
        float3 main=normalize(lerp(float3(.38,.77,1),float3(-.69,.55,.47),high));
        float diffuse=saturate(dot(n,main));
        diffuse=lerp(diffuse,.43,mesa*.39);
@@ -325,7 +395,7 @@ Shader "Wizarder/Downs"
        float wall=smoothstep(125,316,d)*smoothstep(.146,.509,slope);
        [branch] if(night*wall>.001)
        {
-           float vein=_Lichen.SampleGrad(sampler_TrilinearRepeat,strike,du,dv).r;
+           float vein=Veins(strike,du,dv,side);
            float shelf=saturate(.39+13.2*(vein-.064));
            crags=lerp(crags,.285*moon+.125*ridgeRock+.59*shelf,wall);
        }

@@ -129,8 +129,12 @@ internal sealed class Tempest
             {
                 var load=new SpellLoad(Grimoire.Shear,SpellDamage.Shear,s.power);
                 props.Gather(s.sever,s.at-s.dir*.2f,s.at+s.dir*.52f,Breakables.HalfWidth);
-                bool prop=false;
-                foreach(var p in s.sever)if(p.shape==col || p.crown==col)prop=true;
+                for(int i=s.sever.Count-1;i>=0;i--)
+                {
+                    var p=s.sever[i];
+                    if(p.shape==col || p.crown==col)s.sever.RemoveAt(i);
+                }
+                bool prop=props.SlicePart(col,s.at,s.dir,side,up,side*4+s.dir*4,load);
                 props.Strike(s.at-s.dir*.2f,s.dir,side,s.at.y,side*4+s.dir*4,
                     s.sever,distance:.72f,sliceNormal:up,load:load);
                 if(!prop)props.Focus(col,s.at,s.dir,load,side);

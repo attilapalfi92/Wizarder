@@ -144,6 +144,20 @@ internal sealed partial class Hunt
         foreach(var trail in Eastreach.Trails)Road(trail,1);
         foreach(var trail in FarSouth.Roads)Road(System.Array.ConvertAll(trail,p=>new Vector2(p.x,p.z)),2);
 
+        // The regular interval falls inside the Last Canal hearth clearing.
+        // Keep one lone cairn keeper in sight up the climb, well before
+        // the jackals at the bend. Leave the existing road order intact.
+        var ascent=Eastreach.Trails[16];
+        var lookout=Vector2.Lerp(ascent[2],ascent[3],.87f);
+        RoadPost(lookout,Colossus,RoadLevel(1,lookout),1,0,21,out _);
+
+        // From the east, the icefall offers a choice. The ram can
+        // charge down the lower span. The drake commands the open ledge.
+        RoadPost(new(-189,-1676),Ram,35,2,1,12,out _);
+        RoadPost(new(-244,-1664),Drake,35,2,2,12,out _);
+        RoadPost(new(-233,-1686),Colossus,36,2,3,12,out _);
+        RoadPost(new(-270,-1679),Mourner,35,2,4,12,out _);
+
         FirstPost=wilds.Count;
         void Post(Vector3 p,Species species,int level,int kit=-1)
         {
@@ -166,6 +180,16 @@ internal sealed partial class Hunt
         Post(new(768,72,-762),Jackal,25,0);
         for(int i=0;i<Dawnwatch.Watch.Length;i++)
             Post(Dawnwatch.Watch[i],i<2?Ram:Mourner,36);
+        Species[] furnace={Pilgrim,Husk,Weaver,Husk,Pilgrim,Mourner};
+        for(int i=0;i<LanternKilns.Watch.Length;i++)
+            Post(LanternKilns.Watch[i],furnace[i],i<2?7:8);
+        Species[] grove={Husk,Hart,Weaver,Tusk,Forester,Mourner,Hart,Pilgrim};
+        for(int i=0;i<HeartwoodBarrow.Watch.Length;i++)
+            Post(HeartwoodBarrow.Watch[i],grove[i],i<2?16:i<5?17:18,grove[i]==Hart?2:grove[i]==Mourner?3:-1);
+        Species[] stepwell={Scourge,Jackal,Pilgrim,Mire,Husk,Scourge,Mourner};
+        for(int i=0;i<Cistern.Watch.Length;i++)
+            Post(Cistern.Watch[i],stepwell[i],i<2?20:i<4?21:22,stepwell[i]==Scourge?1:stepwell[i]==Jackal?0:-1);
+        Post(Eastreach.LiftWatch,Scourge,18,1);
         Debug.Log($"Outer provinces / {FirstPost-FirstOuter} road sentries / {wilds.Count-FirstPost} fixed posts / {wilds.Count} total");
     }
 }

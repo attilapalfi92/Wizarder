@@ -3,6 +3,9 @@ Shader "Wizarder/Arena inlay"
  Properties
  {
     [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
     [HideInInspector] _WearBurn ("Burn",Float)=0
     [HideInInspector] _Dial ("Polar dial",Float)=0
     [HideInInspector] _Radius ("Radius",Float)=12
@@ -24,7 +27,7 @@ Shader "Wizarder/Arena inlay"
    #include "Marches.hlsl"
    Texture2D _Rock_diff,_Wall_diff;
    CBUFFER_START(UnityPerMaterial)
-       float4 _WearMark;
+       float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
        float _WearBurn,_Dial,_Radius;
    CBUFFER_END
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 q:TEXCOORD1;};
@@ -113,7 +116,7 @@ Shader "Wizarder/Arena inlay"
        float cover=saturate(.069+drift*.53+.38*smoothstep(10.22,12.23,r));
        base=lerp(base,float3(.486,.575,.663)*(.826+.487*rock.b),cover);
        base=lerp(float3(.096,.119,.139),base,smoothstep(-.026,.012,i.q.y));
-       base=SpellScoring(base,i.p,_WearMark,_WearBurn);
+       base=SpellScoring(base,i.p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
        float3 eye=_WorldSpaceCameraPos;
        float3 dir=normalize(eye-i.p);
        float3 n=TransformObjectToWorldNormal(normalize(float3((rock.g-.24)*.124,1,(grain.b-.224)*.163)));

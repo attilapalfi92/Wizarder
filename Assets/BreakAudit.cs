@@ -26,7 +26,8 @@ internal sealed partial class Breakables
 {
     internal Part YardPart(string title)=>exhibits.Find(p=>p.obj.name==title);
     internal bool AuditExhibit(string title,SpellLoad.Material surface)=>
-        exhibits.Exists(p=>p.obj.name==title && p.material==surface);
+        exhibits.Exists(p=>p.obj.name==title && p.material==surface) ||
+        surface==SpellLoad.Material.Leaves && garden.Exists(bed=>bed.display.name==title && bed.foliage.Count>0);
     internal int AuditRoots(HashSet<Transform> scenery,HashSet<Mesh> gravel,string area)
     {
         int defects=0;
@@ -89,6 +90,10 @@ public sealed partial class Courtyard
         if(r.name is "Cirques" or "Escarpment")return shader is "Wizarder/Ranges" or "Wizarder/Outcrop";
         if(r.name is "Mineral spring" or "Black water" or "Glassmere")
             return shader is "Wizarder/EastreachWater" or "Wizarder/Fen" or "Wizarder/GlassmereWater";
+        if(r.name=="Breaking water")
+            return r.gameObject.layer==10 && shader=="Wizarder/WaterSpray" && !r.GetComponent<Collider>();
+        if(r.name=="Underfoot")
+            return r.gameObject.layer==12 && shader=="Wizarder/Underfoot" && !r.GetComponent<Collider>();
         if(r.name=="Lamplight")
             return shader is "Wizarder/Lantern glass" or "Wizarder/Southern beacons";
         if(TreasureArt.PrizeIndex(r.gameObject)>=0)return shader=="Wizarder/EastreachStone";
@@ -205,6 +210,7 @@ public sealed partial class Courtyard
             Debug.Log($"Audit {result} {name}");
         }
         Physics.SyncTransforms();
+        float fieldGap=CheckWinterPressure(props.Find("Tree"),"campaign",Verify);
         Verify(StrikeBareBranch(),"Ember Lance can fell a bare tree by hitting its outer branches");
         // The stand parents the bronze and clapper. The broken metal must
         // still fall after disabling the parent object, without a reward.
@@ -221,13 +227,19 @@ public sealed partial class Courtyard
         yield return null;
         if(!game.practice || Reviewing)defects++;
         Inspect("practice");
+        yield return DamageClockBeforeCatalogue(Verify);
         yield return input.Tap(Key.F12);
         yield return null;
         if(!Reviewing || !yard.activeInHierarchy)defects++;
         Inspect("yard");
         if(exhibits!=null && yard)defects+=props.AuditYardCoverage(exhibits,yard.transform);
         else Verify(false,"missing developer catalogue");
-        var restored=exhibits!=null && yard?StrikeYardModels(Verify):null;
+        float yardGap=CheckWinterPressure(props.YardPart("Tree"),"exhibit",Verify);
+        Verify(fieldGap>0 && Mathf.Abs(fieldGap-yardGap)<.005f,
+            $"the winter tree preserves local splash distance between field and F12 ({fieldGap:F3}/{yardGap:F3})");
+        System.Func<bool> restored=null;
+        if(exhibits!=null && yard)yield return StrikeYardModels(Verify,check=>restored=check);
+        Verify(InspectYardAsh(out var restoreAsh),"a bolt removes leaves only on the displayed ash");
         Verify(props.AuditExhibit("Alpine flowers",SpellLoad.Material.Leaves) &&
             props.AuditExhibit("The last ember",SpellLoad.Material.Glass) &&
             props.buildings.Find("A pair of swimming floats") is {} floats &&
@@ -265,6 +277,7 @@ public sealed partial class Courtyard
             Verify(mesh && statue.obj.activeSelf && statue.obj.GetComponent<MeshFilter>().sharedMesh==mesh &&
                 props.Find("Sentinel")?.mesh==mesh,"field and yard retain the shared geometry after reset");
             Verify(restored!=null && restored(),"reset restores all miniature structures, wires and vessels");
+            Verify(restoreAsh!=null && restoreAsh(),"the ash study released its cut foliage and shares the intact crown again");
         }
         Debug.Log($"Break audit passed={defects==0}");
         Application.Quit(defects==0?0:1);

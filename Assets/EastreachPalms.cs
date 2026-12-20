@@ -14,6 +14,7 @@ internal static partial class Eastreach
         readonly Seed seed;
         readonly Masonry bark=new();
         readonly Leaves full=new(),reduced=new();
+        readonly System.Collections.Generic.List<(int near,int far,Vector3 anchor)> fronds=new();
         static readonly Vector3 Up=Vector3.up;
         static readonly Color Bark=new(.193f,.106f,.057f),Straw=new(.498f,.294f,.114f);
         internal Palm(int variant,bool fan,float lean)
@@ -147,6 +148,7 @@ internal static partial class Eastreach
                         full.Strip(centre,centre+along*.088f,tip+along*.004f,tip,blade*1.04f,b,b+.035f);
                     }
                 }
+                fronds.Add((full.StripCount,reduced.StripCount,Rib(.67f)));
             }
             int bunches=2+seed.Index(3);
             for(int j=0;j<bunches;j++)
@@ -195,11 +197,13 @@ internal static partial class Eastreach
                         reduced.Strip(Vector3.Lerp(basePoint,left,.015f),Vector3.Lerp(basePoint,right,.015f),
                             Edge(tooth+2,.97f),Edge(tooth,.97f),tint,.16f,1);
                 }
+                fronds.Add((full.StripCount,reduced.StripCount,basePoint+direction*(radius*.68f)));
             }
         }
 
         internal void Place(Breakables props,Transform parent,Vector3 pos,float yaw,float tilt,float size,Material log,Material leaf)
         {
+            props.Fronds(near,far,fronds);
             var body=Show(parent,doum?"Doum palm":"Date palm",trunk,log);
             var t=body.transform;
             t.SetPositionAndRotation(pos,Quaternion.Euler(0,yaw,0)*Quaternion.Euler(tilt,0,0));

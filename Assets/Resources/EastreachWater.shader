@@ -18,8 +18,9 @@ Shader "Wizarder/EastreachWater"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Marches.hlsl"
+            #include "WaterWakes.hlsl"
             Texture2D _Road_nor_gl;
-            float4 _ReedStep[5], _Pressure;
+            float4 _Pressure;
             struct Surface
             {
                 float4 clipPos:SV_POSITION;
@@ -36,12 +37,6 @@ Shader "Wizarder/EastreachWater"
                 o.shore=uv.x;
                 return o;
             }
-            float2 wave(float2 d,float t,float w)
-            {
-                float radius=max(.02,length(d));
-                float front=radius-1.61*t;
-                return d/radius*w*sin(front*28)*exp(-6*abs(front)-1.35*max(t,0));
-            }
             float4 frag(Surface i):SV_Target
             {
                 clip(1.14-i.shore);
@@ -51,12 +46,9 @@ Shader "Wizarder/EastreachWater"
                 float2 p=i.p.xz;
                 float2 shimmer=_Road_nor_gl.Sample(sampler_TrilinearRepeat,p*.31+t*float2(.031,.015)).rg;
                 shimmer+=_Road_nor_gl.Sample(sampler_TrilinearRepeat,p.yx*.52+t*float2(.024,-.023)).gr;
-                shimmer=(shimmer-1)*.113+.012*sin(float2(p.x+4*p.y,3*p.x-p.y)+t*2);
-                [unroll] for(int k=0;k<5;k++)
-                    shimmer+=wave(p-_ReedStep[k].xy,t-_ReedStep[k].z,_ReedStep[k].w);
-                float2 focus=p-_OrraCast.xz;
-                shimmer+=.18*saturate(_OrraCast.w*.12)*saturate(1-length(focus)*.16)
-                    *cos(length(focus)*11-t*9)*focus/max(.2,length(focus));
+                float foam;
+                float2 wake=WaterWakes(i.p,shimmer-1,foam);
+                shimmer=(shimmer-1)*.113+.012*sin(float2(p.x+4*p.y,3*p.x-p.y)+t*2)+wake;
                 float3 normal=normalize(float3(shimmer.x,1,shimmer.y));
                 float3 ray=reflect(-view,normal);
                 float rim=pow(1-saturate(dot(view,normal)),3.2);
@@ -90,6 +82,7 @@ Shader "Wizarder/EastreachWater"
                 pool+=float3(.108,.219,.168)*lace*light*(1-.89*depth);
                 float3 glass=mirror*float3(.64,.92,.97);
                 pool=lerp(pool,glass,.118+.61*rim);
+                pool=lerp(pool,float3(.671,.938,.852)*light,foam*.82*smoothstep(.012,.097,depth));
                 pool+=float3(1.3,1.1,.83)*pow(saturate(dot(ray,normalize(float3(.38,.77,1)))),186)*light;
                 pool+=FireLight(i.p)*(.4+rim);
                 float dist=distance(i.p,eye);

@@ -8,6 +8,21 @@ The campaign starts at level one with Springbolt. Use the four schools, the grow
 
 Keep the Windows courtyard as a resettable proving ground. Test changes to a province with its own player check and the routes at its borders. Keep architecture, signposts, trees and props breakable, including anything added for wayfinding. Show their failure in the scene, collisions and floor plans. Maintain a way out of each dungeon after a major bridge loss.
 
+## Windows field checks • 20 December 2026
+
+The opening run used eight kills to cross the first threshold with Springbolt. Meditation at Western Graves granted level 2, restored the patrols and let the wizard buy Ember Lance. The Keeper took one point of damage from a level 1 shot. A separate trained level 38 wizard defeated it in 13.7 seconds with 45 casts, 44 reactions and three dodges. The pilot uses synthetic inputs and knows the attack timings.
+
+The Direct3D 11 window on Intel Arc reported 1680 × 1050 at full render scale with the HUD and a 60 FPS cap. These short samples exclude menus and loading. Read the Late entries in each log alongside the cast and collection counts.
+
+| Scene | Measured frames | Average FPS | 95th percentile | Slowest | Over 33.34 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Opening road | 2,447 | 59.2 | 19.27 ms | 75.01 ms | 1 |
+| Keeper | 821 | 59.8 | 17.43 ms | 36.57 ms | 1 |
+
+The slowest opening frame coincided with a garbage collection. The measured field step was 2.92 ms and camera submission took 2.10 ms. The outlier in the Keeper fight included a 20.28 ms camera submission. Check several runs before drawing conclusions about a stall.
+
+Use `-regionBench` for separate 1920 × 1200 offscreen samples. Use the individual dungeon checks with `-linkCheck` for the connecting roads. The road check and the level 38 duel are independent. Test the yard after adding new scenery, including a sealed or broken example where appropriate. Check both the registry and the miniature's actual geometry with `-breakAudit`.
+
 ## What the playtests taught us
 
 - Aim for mature, grounded fantasy. The strongest change came from believable silhouettes, scale, weathering and material response. Use detailed models, worn iron, stone reliefs, convincing trees and imperfect surfaces. Check lamps and fencing up close. Keep a common physical language across oppressive Gothic streets and brighter, more colorful countryside.
@@ -57,7 +72,7 @@ Build a compact Gothic courtyard with a two-storey stone house, a timber floor a
 
 ## Destruction design
 
-The long-term goal is to let players cut, breach or collapse buildings, props and terrain anywhere in the playable space. Keep structural destruction as a separate milestone. Courtyard paving and many props can break. Buildings now have individual damageable sections, local mesh removal and assigned supports. Test repeated hits, dependent collapse, fresh collision and reset. Terrain remains static.
+The long-term goal is to let players cut, breach or collapse buildings, props and terrain anywhere in the playable space. Keep structural destruction as a separate milestone. Courtyard paving and many props can break. Buildings now have individual damageable sections, local mesh removal and assigned supports. Test repeated hits, dependent collapse, fresh collision and reset. Ground hits now deform the near terrain and update its collision. Probe the height at both sides of a tile edge and check the scarring, planting and water depth after a strike.
 
 - Prototype chunked volumetric data for local damage and a support graph for structural collapse. Keep intact geometry inexpensive. Rebuild only affected meshes and colliders.
 - Keep damage operations independent of individual spells. Allow for both a localized blast and a broad planar cut. Avoid relying exclusively on predetermined break points.

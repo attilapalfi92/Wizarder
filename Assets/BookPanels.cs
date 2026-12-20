@@ -551,9 +551,9 @@ public sealed partial class Courtyard
         ui.Rule(new(600,339),441,Copper);
         int legacies=0;
         for(int i=0;i<Hunt.LegacyCount;i++)if(game.Victory(Hunt.LegacyBit(i)))legacies++;
-        ui.Type(211,367,778,$"Level {game.level}    ·    {game.slain} slain    ·    {Defeated} / 10 guardians    ·    {legacies} / 3 legacies",20,Gold,MiddleCenter);
+        ui.Type(211,367,778,$"Level {game.level}    ·    {game.slain} slain    ·    {Defeated} / 10 guardians    ·    {legacies} / {Hunt.LegacyCount} legacies",20,Gold,MiddleCenter);
         string progress=Defeated<10?"You can still seek the remaining guardians.":
-            legacies<Hunt.LegacyCount?"Look beyond Orra for the three legacy dungeons.":"All thirteen guardians have fallen.";
+            legacies<Hunt.LegacyCount?"Find legacy dungeons on the map. Open M and press L for floor plans.":$"All {Hearthfires.Summit+Hunt.LegacyCount} guardians have fallen.";
         ui.Say(new(244,426,712,37),progress,18,Paper);
         ui.Say(new(244,473,712,39),game.ascended?"M, then V returns you to the first hunts.":
             "Open M and press V to try the ascended hunts, levels 38–75.",17,Glow);

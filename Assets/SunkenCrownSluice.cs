@@ -7,11 +7,12 @@ using Section=Structures.Section;
 // the sluice. Shooting the regulator itself removes tension on both.
 internal sealed class SunkenCrownSluice : MonoBehaviour
 {
-    readonly List<(int order,Renderer red,Renderer blue)> signals=new();
+    readonly List<(Section fixture,int order,Renderer red,Renderer blue)> signals=new();
     readonly Section[,] line=new Section[2,3];
     Section wheel,door;
     Breakables world;
     Vector3 shut;
+    float drop;
     int lit;
     float elapsed;
 
@@ -21,13 +22,59 @@ internal sealed class SunkenCrownSluice : MonoBehaviour
         wheel=dial;
         door=panel;
         shut=door.obj.transform.position;
+        drop=10.96f*door.obj.transform.lossyScale.y;
+        world.BeforeReset+=Rewind;
+    }
+    void OnDestroy()
+    {
+        if(world!=null)world.BeforeReset-=Rewind;
+    }
+    void Rewind()
+    {
+        // The catalogue is built between ClearDebris and Restore. Park
+        // a previously lowered door before its model is measured there.
+        elapsed=lit=0;
+        door.obj.transform.position=shut;
+        foreach(var (_,_,red,blue) in signals)
+        {
+            red.enabled=true;
+            blue.enabled=false;
+        }
     }
     internal void Link(int side,int segment,Section cable)
         =>line[side<0?0:1,segment]=cable;
-    internal void Signal(int order,Renderer red,Renderer blue)
+    internal void Signal(Section fixture,int order,Renderer red,Renderer blue)
     {
+        red.enabled=true;
         blue.enabled=false;
-        signals.Add((order,red,blue));
+        signals.Add((fixture,order,red,blue));
+    }
+    // The field and miniature use independent sections, lights and
+    // clocks. Only this construction step consults the original gear.
+    internal static void Study(Dictionary<Section,Section> copies)
+    {
+        if(copies==null)return;
+        SunkenCrownSluice source=null;
+        foreach(var item in copies.Keys)
+            if(item.obj.name=="Tidal hand")
+            {
+                source=item.obj.GetComponentInParent<SunkenCrownSluice>(true);
+                break;
+            }
+        if(!source || !copies.TryGetValue(source.door,out var panel))return;
+        foreach(var part in source.line)if(!copies.ContainsKey(part))return;
+        foreach(var (fixture,_,_,_) in source.signals)
+            if(!copies.TryGetValue(fixture,out var part) || part.obj.transform.childCount!=2)return;
+        var model=panel.obj.transform.parent.gameObject.AddComponent<SunkenCrownSluice>();
+        model.Connect(source.world,copies[source.wheel],panel);
+        for(int i=0;i<2;i++)
+        for(int j=0;j<3;j++)model.line[i,j]=copies[source.line[i,j]];
+        foreach(var (fixture,order,_,_) in source.signals)
+        {
+            var part=copies[fixture];
+            var t=part.obj.transform;
+            model.Signal(part,order,t.GetChild(0).GetComponent<Renderer>(),t.GetChild(1).GetComponent<Renderer>());
+        }
     }
     bool Severed(int side)=>line[side,0].Broken || line[side,1].Broken || line[side,2].Broken;
 
@@ -54,7 +101,7 @@ internal sealed class SunkenCrownSluice : MonoBehaviour
         if(next!=lit)
         {
             lit=next;
-            foreach(var (order,red,blue) in signals)
+            foreach(var (_,order,red,blue) in signals)
             {
                 red.enabled=order>lit;
                 blue.enabled=order<=lit;
@@ -64,7 +111,7 @@ internal sealed class SunkenCrownSluice : MonoBehaviour
         // Lower the solid panel into the old shaft, beyond the deepest
         // possible crater. Nothing projects through the upper walkway.
         float t=InverseLerp(.54f,1.68f,elapsed);
-        if(!door.Broken)door.obj.transform.position=shut-Vector3.up*(10.96f*t*t);
+        if(!door.Broken)door.obj.transform.position=shut-Vector3.up*(drop*t*t);
     }
 }
 
@@ -89,7 +136,7 @@ internal static partial class SunkenCrown
                     lamp.Attach(light,t);
                     return t.GetChild(t.childCount-1).GetComponent<MeshRenderer>();
                 }
-                gear.Signal(order,Lights(RedGlass*.791f),Lights(Aqua*.509f));
+                gear.Signal(part,order,Lights(RedGlass*.791f),Lights(Aqua*.509f));
             }
 
             foreach(int s in Sides)

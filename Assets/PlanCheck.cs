@@ -22,14 +22,33 @@ public sealed partial class Courtyard
         }
         yield return player.Tap(Key.M);
         yield return player.Tap(Key.L);
-        Check(!planOpen && panel==Overlay.Chart,"no legacy in Orra");
-        Vector3[] crossing={default,HangingAbbey.P(9,HangingAbbey.Top,106),SunkenCrown.P(0,16,86),
-            Dawnwatch.P(0,10.08f,Dawnwatch.SpanAt)};
-        for(int region=1;region<4;region++)
+        Check(planOpen && panel==Overlay.Chart && survey.site==plans[0],"open the Kilns from Orra");
+        yield return player.Tap(Key.L);
+        yield return player.Frame(at:Plot(plans[0].Entrance),left:true);yield return player.Frame();
+        Check(planOpen && survey.site==plans[0],"open the Kilns from the gate marker");
+        yield return player.Tap(Key.Escape);
+        Vector3[] crossing={LanternKilns.P(0,LanternKilns.Gallery,30.5f),HangingAbbey.P(9,HangingAbbey.Top,106),SunkenCrown.P(0,16,86),
+            Dawnwatch.P(0,10.08f,Dawnwatch.SpanAt),HeartwoodBarrow.Ring(1),Cistern.P(14,Cistern.Crown,50)};
+        // Leave Dawnwatch last to check the saved bridge pin after reload.
+        foreach(int region in new[]{0,1,2,Hunt.Barrow,Hunt.Measures,3})
         {
             var site=plans[region];
-            yield return player.Click(ChartTab(region));
-            yield return player.Click(planButton);
+            yield return player.Click(ChartTab(site.province));
+            if(region>=Hunt.Barrow)
+            {
+                yield return player.Frame(at:Plot(site.Entrance),left:true);
+                yield return player.Frame();
+                Check(planOpen && survey.site==site,"open the second gate from the map");
+                yield return player.Tap(Key.Q);
+                Check(planOpen && survey.site==plans[site.province],"previous dungeon");
+                yield return player.Tap(Key.E);
+                Check(planOpen && survey.site==site,"next dungeon");
+                yield return player.Click(PlanTab(0,2));
+                Check(planOpen && survey.site==plans[site.province],"first tab");
+                yield return player.Click(PlanTab(1,2));
+                Check(planOpen && survey.site==site,"second tab");
+            }
+            else yield return player.Click(planButton);
             Check(planOpen && survey.site==site && survey.deck==site.ground,"open "+site.title);
             if(!planOpen)continue;
             yield return player.Click(planGate);
@@ -82,22 +101,28 @@ public sealed partial class Courtyard
                 game.pinFloor==top+1 && PinName()==site.floors[top].room &&
                 Vector3.Distance(GoalPoint(goalIndex),centre)<.9f,"pin on crossing");
             yield return FieldPicture("PlanPin"+region);
-            if(region==1)
+            if(region==0 || region==1)
             {
                 var intact=survey.Sample(centre);
-                var pier=props.buildings.Find("Sky pier",HangingAbbey.P(10,0,106));
-                var bridgeSpan=props.buildings.Find("Sky bridge",HangingAbbey.P(-1,HangingAbbey.Top,106));
+                bool kiln=region==0;
+                var pier=kiln?props.buildings.Find(LanternKilns.Joint,
+                    LanternKilns.P(3.18f,LanternKilns.Gallery,27.15f)):
+                    props.buildings.Find("Sky pier",HangingAbbey.P(10,0,106));
+                var bridgeSpan=kiln?props.buildings.Find(LanternKilns.Span):
+                    props.buildings.Find("Sky bridge",HangingAbbey.P(-1,HangingAbbey.Top,106));
+                Vector3 strike=kiln?LanternKilns.P(3.18f,LanternKilns.Gallery+1.73f,27.15f):
+                    HangingAbbey.P(10,1.5f,104.96f);
                 if(pier!=null)for(int j=0;j<3 && !pier.Broken;j++)
-                    props.Focus(pier.collider,HangingAbbey.P(10,1.5f,104.96f),
-                        Vector3.back,new(Grimoire.Meteor,SpellDamage.Meteor,3));
+                    props.Focus(pier.collider,strike,kiln?Vector3.forward:Vector3.back,
+                        new(Grimoire.Meteor,SpellDamage.Meteor,3));
                 Physics.SyncTransforms();
-                Check(pier is {Broken:true} && bridgeSpan is {Broken:true},"remove matching sky span");
+                Check(pier is {Broken:true} && bridgeSpan is {Broken:true},"remove matching span at "+site.title);
                 yield return player.Tap(Key.L);
                 yield return player.Tap(Key.L);
                 yield return player.Click(Storey(0));
                 Check(pier is {Broken:true} && !survey.Clear(site.UV(centre)) &&
                     !intact.Equals(survey.Sample(centre)),"collapsed bridge leaves a gap");
-                yield return FieldPicture("PlanCollapse");
+                yield return FieldPicture(kiln?"PlanKilnCollapse":"PlanCollapse");
                 yield return player.Tap(Key.Backspace);
                 yield return player.Frame(at:at,right:true);yield return player.Frame();
                 Check(game.pinFloor==0 && game.pin==0,"cannot pin the void");
@@ -132,7 +157,19 @@ public sealed partial class Courtyard
                 first=StairAt(OnPlan(upper));
                 Check(first>=0 && !stairwells[first].open,"upper run missing at gallery");
             }
-            yield return player.Tap(Key.Escape);
+            if(region>=Hunt.Barrow)
+            {
+                yield return player.Tap(Key.M);
+                MoveTo(new(centre.x,site.Height(site.ground),centre.z));
+                Check(game.pinFloor==top+1 && !ReachedFloor(),"same place under "+site.title);
+                yield return player.Tap(Key.M);yield return player.Tap(Key.L);
+                Check(planOpen && survey.site==site && survey.deck==site.ground,"player floor in second dungeon");
+                yield return player.Tap(Key.M);
+                MoveTo(centre);
+                Check(game.pinFloor==0 && game.pin==0,"arrive in second dungeon");
+                yield return player.Tap(Key.M);
+            }
+            else yield return player.Tap(Key.Escape);
             Check(panel==Overlay.Chart && !planOpen,"return to map");
         }
         yield return player.Tap(Key.M);

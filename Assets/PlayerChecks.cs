@@ -1,5 +1,7 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 // A single entry point for the standalone player's throwaway test sessions.
 // Keep command-line switches and rendering budgets out of the gameplay loop.
@@ -9,24 +11,79 @@ public sealed partial class Courtyard
     // screens are excluded. Keep the same sample method for both fights.
     sealed class FieldFrames
     {
-        readonly System.Collections.Generic.List<float> times=new(2304);
+        readonly System.Collections.Generic.List<float> times=new(4096);
+        readonly System.Collections.Generic.List<(float ms,float when,int frame,int collections,
+            Vector3 at,int releases,int kills,int spell,float field,float camera)> stalls=new(48);
+        readonly Courtyard world;
+        int lastCollection;
+        // One interval runs from the end of the previous step through the
+        // next player input. Capture the intervening frame's camera work
+        // on the main thread. Pacing, GPU and driver waits may overlap it.
+        double cameraBegan;
+        float cameraMs,stepMs;
+        readonly System.Collections.Generic.List<float> fieldTimes=new(4096),cameraTimes=new(4096);
+        void CameraStarts(ScriptableRenderContext context,Camera camera)
+        {
+            if(camera.transform==world.transform)cameraBegan=Time.realtimeSinceStartupAsDouble;
+        }
+        void CameraEnds(ScriptableRenderContext context,Camera camera)
+        {
+            if(cameraBegan==0 || camera.transform!=world.transform)return;
+            cameraMs+=(float)((Time.realtimeSinceStartupAsDouble-cameraBegan)*1000);
+            cameraBegan=0;
+        }
+        internal void Drive(Keyboard keys,Mouse mouse)
+        {
+            double start=Time.realtimeSinceStartupAsDouble;
+            world.HandleInput(keys,mouse);
+            stepMs+=(float)((Time.realtimeSinceStartupAsDouble-start)*1000);
+        }
+        internal FieldFrames(Courtyard owner)
+        {
+            world=owner;
+            RenderPipelineManager.beginCameraRendering+=CameraStarts;
+            RenderPipelineManager.endCameraRendering+=CameraEnds;
+            lastCollection=System.GC.CollectionCount(0);
+        }
         double previous;
         int excluded;
         internal void Tick(bool paused=false)
         {
             double now=Time.realtimeSinceStartupAsDouble;
             if(paused)excluded++;
-            else if(previous>0)times.Add((float)((now-previous)*1000));
+            else if(previous>0)
+            {
+                float ms=(float)((now-previous)*1000);
+                times.Add(ms);fieldTimes.Add(stepMs);cameraTimes.Add(cameraMs);
+                if(ms>33.34f)
+                    stalls.Add((ms,Time.time,Time.frameCount,System.GC.CollectionCount(0)-lastCollection,
+                        world.Player,world.battle.Released,world.game.slain,world.game.selected,stepMs,cameraMs));
+            }
+            lastCollection=System.GC.CollectionCount(0);
+            cameraMs=stepMs=0;
             previous=paused?0:now;
         }
         internal bool Report(int paints)
         {
+            RenderPipelineManager.beginCameraRendering-=CameraStarts;
+            RenderPipelineManager.endCameraRendering-=CameraEnds;
             int n=times.Count,slow=0;
             if(n==0)return false;
             float ms=0;
             foreach(float f in times){ms+=f;if(f>33.34f)slow++;}
             times.Sort();
+            // Defer formatting until after measurement, including when
+            // the first effect of a family is the expensive frame.
+            stalls.Sort((a,b)=>b.ms.CompareTo(a.ms));
+            for(int i=0;i<stalls.Count && i<16;i++)
+            {
+                var s=stalls[i];
+                Debug.Log($"Late {s.ms:F2} ms, t={s.when:F2} f={s.frame} GC={s.collections} at={s.at:F1} spell={s.spell} casts={s.releases} kills={s.kills} step={s.field:F2} camera={s.camera:F2} ms");
+            }
             float Percentile(float p)=>times[Mathf.FloorToInt(n*p)];
+            fieldTimes.Sort();cameraTimes.Sort();
+            int high=Mathf.FloorToInt(n*.95f);
+            Debug.Log($"Main thread step p95={fieldTimes[high]:F2} peak={fieldTimes[^1]:F2} ms, camera submission p95={cameraTimes[high]:F2} peak={cameraTimes[^1]:F2} ms");
             float scale=UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset.renderScale;
             Debug.Log($"Window {Screen.width}x{Screen.height} render={scale:F2}, {SystemInfo.graphicsDeviceType}, capped at {Application.targetFrameRate}, {n} field frames in {ms*.001:F2} s ({excluded} menu frames excluded), {n*1000/ms:F1} fps, mean={ms/n:F2}ms p95={Percentile(.95f):F2}ms p99={Percentile(.99f):F2}ms worst={times[n-1]:F2}ms, over 33ms={slow}, GUI paints={paints}");
             return paints>250 && n>250;
@@ -68,6 +125,9 @@ public sealed partial class Courtyard
                 case "-roadCheck":
                     Application.runInBackground=true;
                     return Run(RoadCheck(),0,!Application.isBatchMode);
+                case "-fenCheck":return Run(TourCheck(kilns:true),60);
+                case "-barrowWalk":return Run(TourCheck(expedition:Hunt.Barrow),60);
+                case "-cisternWalk":return Run(TourCheck(expedition:Hunt.Measures),60);
                 case "-controlCheck":return Run(ControlCheck(),60);
                 case "-yardCheck":
                     Application.runInBackground=true;
@@ -93,14 +153,38 @@ public sealed partial class Courtyard
                 case "-postCheck":return Run(PostCheck(),60);
                 case "-hearthCheck":return Run(HearthCheck(),60);
                 case "-dawnCheck":return Run(DawnCheck(),0);
+                case "-kilnCheck":return Run(KilnCheck(),0);
+                case "-barrowCheck":return Run(BarrowCheck(),0);
+                case "-cisternCheck":return Run(CisternCheck(),0);
+                case "-timberCheck":return Run(TimberCheck(),0);
+                case "-faultCheck":return Run(FaultCheck(),0);
+                case "-refugeCheck":
+                    Application.runInBackground=true;
+                    return Run(RefugeCheck(),60,!Application.isBatchMode);
+                case "-ridgeSurvey":return Run(RidgeSurvey(),0);
+                case "-alpineCheck":return Run(AlpineCheck(),60);
+                case "-caravanCheck":return Run(CaravanCheck(),60);
+                case "-underfootCheck":return Run(UnderfootCheck(),60);
+                case "-lampCheck":return Run(LampCheck(),60);
                 case "-legacyCheck":return Run(LegacyCheck(),0);
                 case "-abbeyDuel":return Run(LegacyDuel(0),60);
                 case "-crownDuel":return Run(LegacyDuel(1),60);
                 case "-dawnDuel":return Run(LegacyDuel(2),60);
+                case "-kilnDuel":return Run(LegacyDuel(Hunt.Kiln),60);
+                case "-barrowDuel":return Run(LegacyDuel(Hunt.Barrow),60);
+                case "-cisternDuel":return Run(LegacyDuel(Hunt.Measures),60);
+                case "-waterCheck":return Run(WaterCheck(),60);
+                case "-weatheringCheck":return Run(WeatheringCheck(),0);
+                case "-bearingCheck":return Run(BearingCheck(),0);
+                case "-terraceCheck":return Run(TerraceCheck(),0);
+                case "-valleyCheck":return Run(ValleyCheck(),0);
                 case "-treasureCheck":return Run(TreasureCheck(),60);
                 case "-planCheck":
                     Application.runInBackground=true;
                     return Run(PlanCheck(),60,!Application.isBatchMode);
+                case "-detourCheck":
+                    Application.runInBackground=true;
+                    return Run(DetourCheck(),60,!Application.isBatchMode);
                 case "-atlasCheck":
                     Application.runInBackground=true;
                     return Run(AtlasCheck(),60,!Application.isBatchMode);

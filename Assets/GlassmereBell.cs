@@ -165,6 +165,7 @@ internal static partial class Glassmere
         star.Add(U*24.14f,4.02f,new(1.37f,.84f,.54f),LanternGlass.Kind.Halo);
         Place(roof,"Bell isle spire",stone,parent,props,origin,facing,7,crown,Fabric.Stone,star);
         Landing(props,parent,stone,origin);
+        Fan(props,parent,stone);
         Jetty(props,parent,stone);
     }
 

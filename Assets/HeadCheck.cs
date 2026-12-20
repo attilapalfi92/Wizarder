@@ -5,6 +5,10 @@ using static UnityEngine.Mathf;
 internal sealed partial class Wizard
 {
     internal bool Fitted=>likeness!=null;
+    internal void InspectCrop(bool visible)
+    {
+        if(likeness!=null)likeness.InspectCrop(visible);
+    }
     // Sample the skinned positions that actually reach the renderer,
     // including a turned head and the ring following the rib cage.
     internal bool MeasureHead(Mesh baked,string pose)
@@ -15,6 +19,20 @@ internal sealed partial class Wizard
         var vertices=baked.vertices;
         var original=face.sharedMesh.vertices;
         var atlas=face.sharedMesh.uv2;
+        var mates=face.sharedMesh.uv4;
+        var normals=baked.normals;
+        int pairs=0;
+        float gap=0,bend=1;
+        for(int i=0;i<mates.Length;i++)
+        {
+            int mate=-RoundToInt(mates[i].y)-1;
+            if(mate<0)continue;
+            if(mate>=vertices.Length || atlas[mate].y<.184f || atlas[i].y>=.184f)return false;
+            pairs++;
+            gap=Max(gap,(vertices[i]-vertices[mate]).magnitude);
+            bend=Min(bend,Vector3.Dot(normals[i].normalized,normals[mate].normalized));
+        }
+        Debug.Log($"Chin {pose} samples={pairs} max gap={gap*1000:F4} mm alignment={bend:F6}");
         float error=0,lip=0,upper=0,lower=0,front=-200,rear=200;
         float peak=-200,chin=200,top=0,temple=0,cheek=0,ears=0,nape=0;
         int count=0;
@@ -71,7 +89,7 @@ internal sealed partial class Wizard
         }
         Debug.Log($"Throat {pose} edges={edges} max span={segment:F2} mm posed lengths={pinched:F2}..{longest:F2}");
         float height=(peak-chin)*mm,depth=(front-rear)*mm;
-        bool ok=count>8000 && upper>0 && lower>0 && edges>1900 && pinched>.1f && segment<12 &&
+        bool ok=pairs>100 && gap<.00002f && bend>.9999f && count>8000 && upper>0 && lower>0 && edges>1900 && pinched>.1f && segment<12 &&
             error<.00035f && lip<.00038f &&
             height>226 && height<274 && depth>192 && depth<238 && height/depth<1.32f &&
             ears>cheek && top>temple*.97f && cheek>nape*1.23f;
@@ -105,12 +123,42 @@ public sealed partial class Courtyard
             var aim=mage.PortraitCenter-new Vector3(0,.038f,0);
             camera.fieldOfView=16;
             transform.SetPositionAndRotation(aim-orbit*Vector3.forward*1.77f,orbit);
-            Capture("Head"+label,native:label=="Front" || label=="ThreeQuarter" || label=="RestProfile",tick:false);
+            Capture("Head"+label,native:label=="Front" || label=="ThreeQuarter" || label=="RestProfile" || label=="RestLeft" || label=="Oblique",tick:false);
             ok &= mage.MeasureHead(baked,label);
         }
         transform.position=stage+Vector3.forward*3;
         mage.Pose(stage,0,0,10,true,0,0,transform);
+        ok&=!mage.PortraitDetail;
         View("Field",0,10);
+        View("FieldProfile",90);
+        View("FieldFront",180);
+        // The last position is farther from the camera than this one.
+        // A one-frame delay would show the low detail crop on arrival.
+        var jump=Vector3.left*38;
+        transform.position=mage.PortraitCenter+jump+Vector3.forward*.91f;
+        mage.Pose(stage+jump,0,0,10,true,0,0,transform);
+        bool stable=mage.PortraitDetail;
+        float[] cycle={1.35f,1.44f,1.37f,1.6f,1.42f,1.34f,1.39f,1.17f};
+        for(int i=0;i<cycle.Length;i++)
+        {
+            transform.position=mage.PortraitCenter+Vector3.forward*cycle[i];
+            mage.Pose(stage+jump,0,0,10,true,0,0,transform);
+            stable&=mage.PortraitDetail==(i<3 || i==7);
+        }
+        Debug.Log($"Head detail {stable} after teleport and eight camera steps");
+        ok&=stable;
+        mage.Pose(stage,0,0,10,true,0,0);
+        View("Groom",0,10);
+        // Check the return of the occiput separately from the short strands
+        // grown across it. Both images use the same pose, focus and light.
+        var hairline=mage.PortraitCenter-Vector3.up*.062f;
+        var rear=Quaternion.Euler(8,0,0);
+        camera.fieldOfView=10;
+        transform.SetPositionAndRotation(hairline-rear*Vector3.forward*1.02f,rear);
+        Capture("HeadNapeDetail",tick:false);
+        mage.InspectCrop(false);
+        Capture("HeadNapeSkin",tick:false);
+        mage.InspectCrop(true);
         View("Front",180);
         mage.InspectLids(.47f);
         View("Blink",180);
@@ -119,6 +167,8 @@ public sealed partial class Courtyard
         mage.InspectLids(0);
         View("RestProfile",90);
         View("RestLeft",-90);
+        View("Oblique",-130,-11);
+        View("Throat",-105,-16);
         View("ThreeQuarter",124,0);
         View("Collar",199,-12);
         View("Nape",-38,11);
@@ -149,6 +199,8 @@ public sealed partial class Courtyard
         }
         View("Meteor",150,1);
         View("Jaw",219,-22);
+        View("Turned",141,-22);
+        View("Raised",132,-14);
         View("Under",180,-48);
         Destroy(baked);
         ToggleArchive();

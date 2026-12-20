@@ -60,6 +60,12 @@ internal sealed partial class Marches
             var arena=Glades[^1];
             Clearing(new(-12,-648),20,datum:y[Index((int)arena.x,(int)arena.y)]);
             OpenPasses(y,road);
+            for(int z=-92;z<=-32;z++)
+            for(int x=-297;x<=-197;x++)
+            {
+                int i=Index(x,z);
+                y[i]=LanternKilns.Bed(x,z,y[i],road[i]);
+            }
         }
         static void Clearing(Vector2 p,float radius,bool offPath=false,float feather=14,float? datum=null)
         {
@@ -93,6 +99,7 @@ internal sealed partial class Marches
     internal static float RoadDistance(float x,float z)=>InCourtlands(x,z)?Read(Relief.road,x,z):FarRead(Frontier.road,x,z);
     static bool Reserved(float x,float z,float radius=0)
     {
+        if(LanternKilns.Protect(x,z,radius))return true;
         var p=new Vector2(x,z);
         foreach(var site in CourtHearths)
             if((site-p).sqrMagnitude<(radius+4)*(radius+4))return true;

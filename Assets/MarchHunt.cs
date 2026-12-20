@@ -80,11 +80,11 @@ internal sealed partial class Hunt
         // against a well timed four-school rotation.
         int tier=m.Ascended?m.BaseLevel:m.Level;
         float minimum=400+46*tier+1.88f*tier*tier;
-        if(m.species==Warden)minimum*=1.72f;
-        // The three dungeon guardians alternate their own motif with an
+        if(m.species==Warden && m.Legacy<0)minimum*=1.72f;
+        // The dungeon guardians alternate their own motif with an
         // ordinary attack. Budget for a full return of the motif below
         // half health during a four-root combo at the local level.
-        else if(m.Legacy>=0)minimum*=1.8f;
+        else if(m.Legacy>=0)minimum*=m.Legacy switch {Kiln=>3.58f,Barrow=>2.78f,Measures=>2.81f,_=>1.8f};
         if(m.Ascended)minimum+=1850+64*tier;
         return RoundToInt(Max(minimum,health*(1.7f+.022f*m.Level)));
     }

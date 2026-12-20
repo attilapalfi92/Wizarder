@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 // Only a complete private pack replaces the bundled character. It shares
 // the head pivot and all locomotion/casting animation with the stock rig.
-internal sealed class Likeness
+internal sealed partial class Likeness
 {
     readonly Material skin;
     readonly int lid=Shader.PropertyToID("_Blink");
@@ -16,6 +16,10 @@ internal sealed class Likeness
     readonly Mesh field,portrait,crop,groom;
     internal Material Skin=>skin;
     internal Material Hair { get; }
+    internal void InspectCrop(bool visible)
+    {
+        if(fibres)fibres.gameObject.SetActive(visible);
+    }
 
     internal static Likeness Mount(Transform joint)
     {
@@ -43,19 +47,22 @@ internal sealed class Likeness
     {
         static float Bump(float x)=>Exp(-x*x);
         float side=Abs(a),front=Cos(a);
-        float baseWidth=SmoothStep(0,1,InverseLerp(.003f,-.09f,y));
+        float baseWidth=SmoothStep(0,1,InverseLerp(.018f,-.096f,y));
         float upper=SmoothStep(0,1,InverseLerp(.009f,.084f,y));
         float width=.0553f+.033f*baseWidth+.0039f*upper-.0015f*Bump(36*(y-.007f));
-        float back=-.093f-.036f*baseWidth-.009f*upper+.0024f*Bump(32*(y-.021f));
+        // The nape starts to turn under the short cut well before
+        // reaching the collar. Blend it into the trapezius on both sides.
+        float sweep=SmoothStep(0,1,InverseLerp(.052f,-.046f,y));
+        float back=-.093f-.027f*baseWidth-.009f*upper-.009f*sweep-.0021f*Bump(31*(y-.034f));
         // Roll forward beneath the beard. The plane from the chin turns
         // into the throat before the larynx, then recedes at the collar.
         float under=SmoothStep(0,1,InverseLerp(-.018f,.034f,y));
         float throat=.0163f+.0018f*Bump((y+.015f)*43)+.005f*baseWidth+.0095f*under;
         float axis=(back+throat)*.5f;
-        float band=side-(1.21f+5.82f*y);
-        float ridge=.0057f*Bump(band/.223f)-.0032f*Bump((band-.302f)/.19f);
+        float band=side-(1.16f+6.79f*y);
+        float ridge=.0049f*Bump(band/.273f)-.00236f*Bump((band-.38f)/.262f);
         float groove=.003f*Bump((PI-side)/.24f);
-        float larynx=.0048f*Bump(side/.28f)*Bump(72*(y+.023f));
+        float larynx=.0044f*Bump(side/.29f)*Bump(61*(y+.023f));
         float hollow=.0026f*Bump(side/.32f)*Bump(62*(y+.055f));
         float r=ridge-groove+larynx-hollow;
         return new(-(width+r)*Sin(a),y,axis+front*((throat-back)*.5f+r));
@@ -133,7 +140,20 @@ internal sealed class Likeness
         var points=mesh.vertices;
         var normals=mesh.normals;
         var uv=mesh.uv2;
-        if(fitted)RefineNeck(mesh,ref points,ref normals,ref uv);
+        if(fitted)
+        {
+            var fittedPoints=(Vector3[])points.Clone();
+            var axes=(Vector3[])normals.Clone();
+            PortraitAnatomy.Face(fittedPoints,axes,uv);
+            if(Stitch(mesh,points,fittedPoints,axes,uv))
+            {
+                mesh.RecalculateBounds();
+                mesh.bindposes=new[]{Matrix4x4.identity,head.parent.worldToLocalMatrix*head.localToWorldMatrix};
+                return mesh;
+            }
+            Debug.LogWarning("Portrait has a nonstandard chin chart. Keeping the independent throat.");
+            RefineNeck(mesh,ref points,ref normals,ref uv);
+        }
         var weights=new BoneWeight[points.Length];
         var pigment=fitted?(Vector3[])points.Clone():null;
         if(fitted)PortraitAnatomy.Face(points,normals,uv);
@@ -240,7 +260,6 @@ internal sealed class Likeness
     internal void Detail(bool near,Transform head)
     {
         skin.SetMatrix(jawFrame,head.worldToLocalMatrix);
-        Blink(BlinkWeight(near));
         Mesh mesh=near?portrait:field;
         if(filter.sharedMesh==mesh)return;
         filter.sharedMesh=mesh;

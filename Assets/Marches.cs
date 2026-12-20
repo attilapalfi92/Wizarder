@@ -46,7 +46,7 @@ internal sealed partial class Marches
         ground.SetTexture("_Cracks",Resources.Load<Texture2D>("Library/mud_cracked_dry_03"));
         ground.SetTexture("_Tile",Resources.Load<Texture2D>("Library/red_sandstone_tiles"));
         ground.SetTexture("_Lichen",Resources.Load<Texture2D>("Library/lichen_rock"));
-        woodFinish=new Material(stone);
+        woodFinish=new Material(Resources.Load<Shader>("TreeBark")){enableInstancing=true};
         woodFinish.SetFloat("_Bark",1);
         woodFinish.SetTexture("_Relic",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
         grass=Spray(false); crown=Spray(true);
@@ -103,7 +103,9 @@ internal sealed partial class Marches
             var plinth=post.Build("Way shrine",stone);
             plinth.transform.position=At(x,z-3.5f);
             var stand=props.Add(plinth);
-            props.Add(place("Lantern",plinth.transform.position+Vector3.up*2.33f,1.3f,29),stand);
+            var lamp=place("Lantern",plinth.transform.position+Vector3.up*2.33f,1.3f,29);
+            props.Add(lamp,stand);
+            DistantProp(lamp);
         }
         Landmarks();
         for(int i=0;i<135;i++)
@@ -153,6 +155,8 @@ internal sealed partial class Marches
         shrines.Summit();
         yield return "Saint's Meadow";
         Understory(glass);
+        var kilns=new GameObject("The Lantern Kilns").transform;
+        foreach(var part in LanternKilns.Populate(props,kilns))yield return part;
         var west=new GameObject("Westreach").transform;
         foreach(var part in Westreach.Populate(props,west))yield return part;
         var abbey=new GameObject("The Hanging Abbey").transform;
@@ -167,7 +171,9 @@ internal sealed partial class Marches
         foreach(var part in Glassmere.Populate(props,mountains))yield return part;
         foreach(var part in Dawnwatch.Populate(props,mountains))yield return part;
         Guideposts();
-        foreach(var root in new[]{west,east,crownCourt,mountains,abbey})IndexScenery(root);
+        yield return "Valley light";
+        daylight=new ValleyLight(props);
+        foreach(var root in new[]{kilns,west,east,crownCourt,mountains,abbey})IndexScenery(root);
         ShowScenery(Vector2.zero);
         Weather();
     }
@@ -269,7 +275,6 @@ internal sealed partial class Marches
     static Material Spray(bool leaves)
     {
         int width=leaves?256:512;
-        var image=new Texture2D(width,width,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
         var pixels=new Color32[width*width];
         void Stroke(Vector2 a,Vector2 b,float radius,float light)
         {
@@ -322,7 +327,13 @@ internal sealed partial class Marches
                 Stroke(at,at+new Vector2((j%2==0?1:-1)*4,h*.04f),2.8f,1);
             }
         }
-        image.SetPixels32(pixels); image.Apply(true,true);
+        Texture2D image;
+        if(leaves)image=SprayAtlas(pixels);
+        else
+        {
+            image=new Texture2D(width,width,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
+            image.SetPixels32(pixels); image.Apply(true,true);
+        }
         var m=new Material(Resources.Load<Shader>(leaves?"Brush":"Meadow"));
         m.SetTexture("_Brush",image);
         return m;
@@ -391,50 +402,64 @@ internal sealed partial class Marches
             var dir=Arm(k*PI*.25f+x+.14f*Cos(z+k));
             var reach=dir*(1.31f+.37f*Sin(z+4.12f*k))*size;
             var toe=At(x+reach.x,z+reach.z,-.14f)-basePoint;
-            var joint=Vector3.Lerp(Vector3.zero,toe,.51f)+up*size*(.47f+.16f*Cos(k*2.41f+z));
-            bark.Rib(Point(.29f+.077f*Sin(k)),joint,.23f*size,.139f*size,wood,7);
-            bark.Rib(joint,toe,.147f*size,.033f*size,wood,6);
+            toe.y=Min(toe.y,-.184f*size);
+            var joint=Vector3.Lerp(Vector3.zero,toe,.51f)+up*size*(.533f+.16f*Cos(k*2.41f+z));
+            Crook(bark,Point(.29f+.077f*Sin(k)),joint,toe,
+                .243f*size,.157f*size,.037f*size,wood,7);
         }
         // Offset the major forks along the trunk. Three smaller branches
         // share each fork. Keep the original seed sequence for every tree.
         var crotch=new Vector3[6];
+        var lightSide=Arm(z*.517f+x*.145f);
+        var lee=Vector3.Cross(up,lightSide);
         for(int k=0;k<crotch.Length;k++)
         {
-            var axis=Arm(k*(PI/3));
-            var origin=Point(.78f+.219f*Sin(k*2.4f+x));
-            var foot=origin+axis*.24f*size;
-            var joint=Vector3.Lerp(foot,fork,.49f)+axis*.39f*size;
-            crotch[k]=fork+(axis*.88f+up*(.13f+.47f*Sin(k*2.8f+z)))*size;
-            bark.Rib(origin,joint,.189f*size,.151f*size,wood,7);
-            bark.Rib(joint,crotch[k],.153f*size,.112f*size,wood,7);
+            var axis=Arm(k*(PI/3)+.182f*Sin(z+3.35f*k));
+            float side=Vector3.Dot(lightSide,axis);
+            var origin=Point(k==0?.975f:.77f+.196f*Sin(k*2.4f+x));
+            var joint=Vector3.Lerp(origin,fork,.491f)+(axis*.319f+lee*(.071f*side))*size;
+            crotch[k]=fork+(axis*(.856f+.112f*side)+up*(.197f+.467f*Sin(k*2.8f+z)+.224f*side))*size;
+            Crook(bark,origin,joint,crotch[k],(k==0?.249f:.193f)*size,.147f*size,.099f*size,wood,7);
         }
+        var sprays=new Vector3[6];
         for(int k=0;k<18;k++)
         {
-            float angle=Repeat(-k*137f,360);
+            float angle=Repeat(-k*137f+6.87f*Sin(k+x),360);
             var dir=Arm(angle*Deg2Rad);
             var root=crotch[RoundToInt(angle/60)%crotch.Length];
-            var elbow=fork+(dir*1.4f+up*Range(.45f,2.6f))*size;
-            var end=elbow+(dir*Range(.3f,2.4f)+up*Range(1.2f,3.8f))*size;
-            bark.Rib(root,elbow,.126f*size,.081f*size,wood,6);
-            bark.Rib(elbow,end,.086f*size,.018f*size,wood,5);
+            // A long, sun-facing tier and a narrower windward side.
+            // Break up the outside edge with gaps between adjacent fans.
+            float exposure=Vector3.Dot(dir,lightSide);
+            float notch=Pow(Max(0,Cos(3*angle*Deg2Rad+z)),4);
+            float spread=.986f+.163f*exposure-.157f*notch;
+            var elbow=fork+(dir*(1.551f*spread)+up*Range(.539f,2.39f)+lee*(.399f*Sin(z+2.11f*k)))*size;
+            var end=elbow+(dir*(Range(.32f,2.21f)*spread)+up*(Range(1.397f,3.71f)-.483f*exposure)
+                +lightSide*.331f)*size;
+            Crook(bark,root,elbow,end,.132f*size,.079f*size,.017f*size,wood);
             for(int t=0;t<6;t++)
             {
-                var tip=end+insideUnitSphere*1.74f*size;
-                if(t<4)bark.Rib(Vector3.Lerp(elbow,end,.6f+.087f*t),tip,.035f*size,.006f*size,wood,4);
+                var seed=insideUnitSphere;
+                sprays[t]=end+new Vector3(seed.x*1.324f,seed.y*.859f,seed.z*1.324f)*size;
+                var origin=t<4?Vector3.Lerp(elbow,end,.6f+.087f*t):end;
+                bark.Rib(origin,sprays[t],.035f*size,.006f*size,wood,4);
             }
             for(int i=0;i<155;i++)
             {
                 var v=insideUnitSphere;
-                var p=end+new Vector3(v.x*2,v.y*1.26f,v.z*2)*size;
-                float warmth=.47f+.38f*v.y+value*.43f+.14f*Sin(x+2.47f*k);
-                var tint=Color.Lerp(new(.32f,.047f,.007f),new(1.48f,.91f,.136f),warmth);
-                var side=onUnitSphere*size;
-                var growth=onUnitSphere*size;
-                if(i%5!=4)leaves.Blade(p,side*.406f,p+growth*.91f,tint);
-                if(i%8==0)distant.Blade(p,side*.94f,p+growth*1.62f,tint);
+                var p=sprays[i%6]+new Vector3(v.x*1.047f,v.y*.718f,v.z*1.047f)*size;
+                float warmth=.291f+.328f*v.y+value*.446f+.132f*Sin(x+2.47f*k)+.126f*exposure;
+                var tint=Color.Lerp(new(.457f,.054f,.013f),new(1.66f,.988f,.131f),warmth);
+                var twist=onUnitSphere;
+                var along=(onUnitSphere+.491f*dir+v*.387f).normalized;
+                var across=Vector3.ProjectOnPlane(twist,along).normalized;
+                float width=size*(.991f+.114f*twist.x-.166f*notch);
+                int page=1+(k*7+i*5)%3;
+                if(i%5!=4)SprayPage(leaves,p,across*(width*.446f),p+along*(width*.982f),tint,page,i%2==0);
+                if(i%8==0)SprayPage(distant,p,across*(width*.914f),p+along*(width*1.637f),tint,page,i%3==0);
             }
         }
         var trunk=bark.Build("Amber ash",woodFinish);
+        bark.LivingStem(trunk.GetComponent<MeshFilter>().sharedMesh);
         trunk.layer=14;
         trunk.transform.position=basePoint;
         var foliage=leaves.Build("Amber canopy",crown,14);

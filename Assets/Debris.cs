@@ -38,7 +38,8 @@ internal static partial class Debris
     // A detailed carving can exceed PhysX's convex polygon limit. Keep
     // surface triangles at the extremes in 26 directions for the contact
     // hull only. The renderer and subsequent cuts retain the original mesh.
-    internal static MeshCollider Hull(GameObject obj,Mesh mesh,bool storey=false,Dictionary<Mesh,Mesh> cache=null)
+    internal static MeshCollider Hull(GameObject obj,Mesh mesh,bool storey=false,Dictionary<Mesh,Mesh> cache=null,
+        float clearance=0)
     {
         var filter=obj.GetComponent<MeshFilter>();
         filter.sharedMesh=null;
@@ -46,7 +47,7 @@ internal static partial class Debris
         shape.convex=true;
         filter.sharedMesh=mesh;
         if(cache!=null && cache.TryGetValue(mesh,out var shared))shape.sharedMesh=shared;
-        else if(mesh.vertexCount<=120 && !storey)shape.sharedMesh=mesh;
+        else if(mesh.vertexCount<=120 && !storey && clearance<=0)shape.sharedMesh=mesh;
         else
         {
             var vertices=mesh.vertices;
@@ -55,6 +56,14 @@ internal static partial class Debris
             var center=mesh.bounds.center;
             // Leave clearance between adjoining architectural modules.
             var scale=storey?new Vector3(.84f,.96f,.84f):Vector3.one;
+            if(clearance>0)
+            {
+                // A newly excised plug otherwise bears on all four
+                // matching edges at once, welding it in its own opening.
+                var extents=Vector3.Scale(mesh.bounds.extents,obj.transform.lossyScale);
+                float Inset(float extent)=>1-Min(.175f,clearance/Max(.001f,Abs(extent)));
+                scale=new(Inset(extents.x),Inset(extents.y),Inset(extents.z));
+            }
             // Indexed meshes reuse vertices heavily. Find both ends of
             // each axis together, then gather just the selected triangles.
             var faces=System.Buffers.ArrayPool<int>.Shared.Rent(vertices.Length);
@@ -105,9 +114,9 @@ internal static partial class Debris
         if(ownsMesh)Object.Destroy(mesh);
     }
 
-    internal static Rigidbody Body(Collider shape,float kg)
+    internal static Rigidbody Body(Collider shape,float kg,GameObject root=null)
     {
-        var body=shape.gameObject.AddComponent<Rigidbody>();
+        var body=(root?root:shape.gameObject).AddComponent<Rigidbody>();
         body.mass=Max(.02f,kg);
         body.interpolation=RigidbodyInterpolation.Interpolate;
         body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;

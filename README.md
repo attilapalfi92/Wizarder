@@ -28,7 +28,8 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 | G | Inspect and equip spells and set hotkeys. Spend points while meditating. Navigate with WASD or arrows, then choose the action or press Enter. |
 | G, then C | See six reactions. Choose a card to track its bell. |
 | M | Track guardians, inspect nearby patrol levels or travel to a lit hearth outside combat. Right-click terrain to pin a destination. Right-click the pin again or use Backspace to clear it. |
-| M, then L | Choose Westreach, Eastreach or High South and open its dungeon floor plans. Select a floor, click a stair or scroll to change levels. Right-click a floor to pin a destination there. |
+| M, then a bridge | Inspect the crossing and alternate roads. Q and E switch routes, B reverses direction and Enter pins the starting fork. |
+| M, then L | Open dungeon plans in the current province. Use **Q / E** or the title tabs to switch dungeons. Select a floor, click a stair or scroll to change floors. Right-click a floor to pin a destination there. |
 | E, Tab | Interact with the nearest object or hearth. Tab opens and closes the journal. Turn pages with A and D or the arrow keys. |
 | R | After death, press to return. While alive, hold for 1.2 seconds to recall to camp. In practice, press to reset the whole field. |
 | Esc | Pause, see the field guide, switch save slots, enter practice or save and quit. Esc also backs out of a panel. |
@@ -43,10 +44,10 @@ An offline, third-person action RPG for Windows. The campaign opens in the High 
 Press **F12**, select **Developer yard** in the pause menu, or launch the player with `-developer`. The yard uses a temporary wizard. Your journey, unlocks, slots and combat record stay separate.
 
 - **Wizard** lets you adjust level, spell power and casting speed. Shift changes five steps at a time. Click a spell to toggle it or right-click to try it alone. You can also enable or disable the entire book. **Inspect portrait** opens a rotating close-up.
-- **Creatures** lists one of each of 32 creatures, including local variants and the three dungeon guardians. Attacks start off. Press **F11** to enable or stop them.
-- **Objects** lists scenery, props and structures, including reduced models of large buildings. Click a name in either directory to visit it or right-click for a close-up. A broken object can still be inspected.
+- **Creatures** lists one of each of 35 creatures, including local variants and the six dungeon guardians. Attacks start off. Press **F11** to enable or stop them.
+- **Objects** lists 230 displays, including reduced models of large buildings. Individual parts and assemblies cover 520 different object types. Follow the turquoise aisle north and match the number on a tile to its entry. Aim at a nearby exhibit to see its name. Click a name in either directory to visit it or right-click for a close-up. A broken object can still be inspected.
 - Press **Ctrl + F** or click the search box. Try *skeleton*, *guardian*, *bedrock*, an object number or a component such as *Harp neck*. **Enter** visits the first match. **Esc** clears an active search.
-- In an object close-up, move the mouse to rotate, hold **Shift** and move it vertically to tilt, or scroll to zoom. **R** resets the camera. Use **A/D** to browse matching exhibits and **↑/↓** to inspect a building's parts. **Space** shows the whole model. **Esc** returns to the directory.
+- In a close-up, **A/D** browses the creatures or objects matching your search. Move the mouse to rotate and pan, scroll to zoom or press **R** to reset the camera. On a creature, right-click to preview its attack. On an object, hold **Shift** and move the mouse vertically to tilt. Use **↑/↓** to inspect a building's parts. **Space** shows the whole model. **Esc** returns to the directory.
 - **Page Up** and **Page Down** move between matching viewing positions. **Home** takes you to the centre. **R** restores creatures and objects with your test build intact. **F9** returns you to your previous mode.
 
 **Bind a combo.** In G, select a learned spell, then press a number or click the slot. Moving a bound spell onto another swaps them. Right-click a slot to clear it. Mark a few occupied slots with **Shift + number** or **Shift + click**. Right-click now loops just those slots from left to right. Other number keys and the wheel still work. **V** toggles between all learned spells and your marked loop, or all assigned slots if none are marked.
@@ -149,19 +150,40 @@ Beyond the High Court lies a continuous **2,016 × 2,016 m** playable landscape.
 
 ### Beyond Orra
 
-There are 28 hearths plus the starting court. Walk out through the forest, fen or high passes to reach the next province. The road behind the Last Lens descends directly into the southern valleys. Mark a place on **M** and watch the bearing and distance as you travel. Fast travel requires a kindled hearth.
+There are 29 hearths plus the starting court. Walk out through the forest, fen or high passes to reach the next province. The road behind the Last Lens descends directly into the southern valleys. Mark a place on **M** and watch the bearing and distance as you travel. Fast travel requires a kindled hearth.
 
-Look for carved signposts at 26 junctions. Each arm points along the first bend of a road. Red enamel marks a dungeon route. Individual boards can be broken off and the post can be felled.
+Look for carved signposts at 39 junctions. Each arm points along the first bend of a road. Red enamel marks a dungeon route. Twin amber spires lead to the Hanging Abbey along roads that stay open if the bridge at Riven Gorge falls. Green enamel marks the **Low Road** beneath Sun Canal. If the bridge falls, follow the green arrows toward the Last Canal or back toward Glasswind Rift. Individual boards can be broken off and the post can be felled.
 
-**Read a dungeon.** Open its region on the map and press **L**. Use **Pin entrance** to find the approach. If you're inside, the plan opens on your current floor. Brass arrows mark the way up and teal arrows point down, matching the plaques in the world. A cross marks a fallen stair. The plan follows the surviving masonry, including holes in a bridge or a broken wall. A pin on a gallery stays on the compass when you pass underneath. If the floor beneath it falls, the plan warns you and lets you move the pin. **Esc** returns to the regional map.
+**Plan a walk.** On **M**, choose **World** to compare the six legacy dungeons. The list shows guardian levels, victories and distances from your position. Select a dungeon to see the suggested starting hearth, directions and the walking distance from that hearth. **Show approach** traces the road in teal. Press **N** to hide or show place names. **Pin entrance** puts the gate on the compass. On the approach, the turquoise diamond leads around the next bend and the distance follows the road. Take your own path and the gold diamond points directly at the entrance. Viewing a route keeps your current pin and leaves your wizard in place. The arrow keys select a dungeon and an action. Press **Enter** to use the selected action.
+
+**Cross the Blue Fault.** From Storm Glacier, follow the snow road northeast and look for blue pinnacles to the east. The lower track shelters you from the snow. Look for a brass sphere in the open shaft. A smaller star marks the ice door across the gallery. Aim at fresh ice after firing through it. To avoid falling ice, climb the exposed shelf from either end. Both paths meet the long climb from Windharp Vale to Dawnwatch.
+
+**Find Snowbell Refuge.** Follow the bronze harps around the bends on the way to Dawnwatch. On the far side of the glacier fork, look up the left bank for a copper bell tower. Press **E** to kindle the hearth in the middle of the open hall. The bell also sounds when you meditate. Breaking a window lets you fire through it. Break a central pier to bring down the belfry. The hearth still works under the open sky.
+
+**Find a way around.** On **M**, select the bridge in Westreach or Eastreach. The map shows damage to the deck. A red cross on the world map also opens a broken crossing. **Q** and **E** compare the length and direction of each route. **B** reverses the arrows. Pin the departure fork when you are ready to leave. The map keeps your existing pin while you explore the choices.
+
+| Crossing | Bypass | Distance between forks | On the ground |
+| --- | --- | ---: | --- |
+| Riven Gorge | Eastern rim | 171 m | Cross the saddle on the east bank. |
+| Riven Gorge | Abbey circuit | 632 m | Watch for the twin spires on the way to the high road. |
+| Sun Canal | Glasswind rim | 732 m | The flood keepers guard the east bank. |
+| Sun Canal | Salt Gardens | 962 m | The inland road passes a hearth. |
+| Sun Canal | Low Road | 990 m | Follow the green signs under the arch. Wait for falling stone to settle. Walk around the blocks or cut a gap in the debris. |
+
+In Eastreach, look for paired wheel tracks in the sand. The northern loop winds past the dunes to **Jade Wells**. Follow the shore to see the wheel lifting water to the stone channel. The keeper’s stairs lead to a flooded walk above the wheel. Look for a seal behind the guard. Break the channel to spill the water, or knock out the bearing to bring the wheel down. The waterwheel in **F12** is a separate working model.
+
+**Read a dungeon.** Click a gold key on the map, or open its province and press **L**. Where there are two dungeons, **Q** and **E** switch between them. Use **Pin entrance** to find the approach. If you're inside, the plan opens on your current floor. Brass arrows mark the way up and teal arrows point down, matching the plaques in the world. A cross marks a fallen stair. The plan follows the surviving masonry, including holes in a bridge or a broken wall. A pin on a gallery stays on the compass when you pass underneath. If the floor beneath it falls, the plan warns you and lets you move the pin. **Esc** returns to the regional map.
 
 | Province | Legacy dungeon | Guardian | Approach |
 | --- | --- | --- | --- |
-| Westreach | The Hanging Abbey | The Broken Cantor, level 32 | Beyond Riven Gorge, follow the nave into the crypt or climb the galleries. The high bridge spans the choir. Watch for a second set of fire circles. |
+| Orra | The Lantern Kilns | The Glassblower, level 9 | At the fork west of the graves, turn towards the chimneys. Follow the north towpath, climb the glass gallery or shoot the red ring to open the southern shutter. When the bubble bursts, stand between the cracks. |
+| Westreach | The Heartwood Barrow | Stag of the Ninth Ring, level 19 | Follow the red arm off the road to Stag’s Rise. Wind through the roots, cross the upper ring or skirt the tombs. A falling ash can destroy the western walk. Find the gap between rows of rising thorns. |
+| Eastreach | The Cistern of Measures | The Weigher, level 23 | Follow the low road west of Jade Wells, or enter on the high rim from the Salt Gardens. Cut the balance to open the sluice at the cost of the crossing. A direct breach leaves the walk intact. Dodge across the beam, then stay between the scales. |
+| Westreach | The Hanging Abbey | The Broken Cantor, level 32 | Beyond Riven Gorge, follow the teal inlays down into the crypt or the amber inlays up to the galleries. The high bridge spans the choir. Watch for a second set of fire circles. |
 | Eastreach | The Sunken Crown | Lady of the Well, level 34 | Take the bridge over Sun Canal or descend to the canyon floor. Slip through the moving gap in the wave before it closes around you. |
 | High South | Dawnwatch | The Last Harp, level 38 | Round Glassmere and follow the beacon roads up to the mountain amphitheatre. Move into a gap between the rows of ice and watch for the next volley. |
 
-All three dungeons are optional. Some doors and walls hide shorter ways through. Breaking a bridge can leave you with a longer walk. Look for **13 hidden treasures** in the provinces and dungeons, four in the west, four in the east and five in the south. Break through the cover and press **E** near the light. Smashing its vessel leaves the prize available. Each treasure pays XP once in each hunt.
+All six dungeons are optional. Some doors and walls hide shorter ways through. Breaking a bridge can leave you with a longer walk. Look for **18 hidden treasures** in the provinces and dungeons. There’s one in the Kilns, five in Westreach and six each in Eastreach and the High South. Break through the cover and press **E** near the light. Smashing its vessel leaves the prize available. Each treasure pays XP once in each hunt.
 
 Common enemies return when you meditate. A cleared guardian stays down for the current hunt. The blue line beneath your health refills over 0.94 seconds after a dodge. After about eight seconds without injury you gradually recover. During a windup the amber warning and ground marks show what is coming. A diving drake also announces itself with a bell. Study the 17 species, their variants and their attacks in [The silent choir](Bestiary.md).
 
@@ -181,11 +203,11 @@ The bundled head and [optional local likeness](LIBRARY.md#local-portrait) both h
 
 ## Structural damage
 
-A hit carries the power of the spell you cast, even if you switch spells before it lands. Fire is particularly effective against timber. Gravity and resonance work well on masonry. Forked Sky conducts through iron. Light hits accumulate wear. Heavy impacts can open a local breach, remove paving or excavate the ground. The collision surface changes with the visible hole.
+A hit carries the power of the spell you cast, even if you switch spells before it lands. Fire is particularly effective against timber and glacial ice. Thunder and resonance can also crack the ice. Rime Swarm leaves shallower marks. Gravity and resonance work well on masonry. Forked Sky conducts through iron. Light hits accumulate wear. Heavy impacts can open a local breach, remove paving or excavate the ground. The collision surface changes with the visible hole.
 
 Reality Fracture cuts a 3.8 m wide path up to 30 m long. The front accelerates over 0.83 seconds, slicing each target as it passes. Hits layer a thunderclap with breaking stone and a 4.5-second rolling decay. Misses play a shorter rumble. Rebuild the original nine stereo WAV files from the recordings in `Tools/Audio` with `node Tools/Render-Veilcleave.cjs`. See [audio credits and licenses](Assets/StreamingAssets/AudioCredits.txt), included with the Windows player.
 
-Every standing tree can fall, including the amber trees in the eastern valley. Aim at a trunk with a cutting or blasting spell. The crown falls with the upper trunk and a reset restores both.
+Aim at leaves to thin the canopy or at wood to fell a tree. Missing leaves change the shade beneath the tree. The crown falls with the upper trunk, keeping any gaps you have already cut. A hit to the old ash in the Barrow can knock out a plug of wood and send splinters through the opening. Repeated hits bring the tree down across the western walk. The stairs on the far side remain accessible from the east.
 
 Try cutting the railings, severing a lantern's support or taking out a tower pier. A falling section can strike another structure or crush an enemy. Narrow bridges and floors can fall away under a patrol. Loose rubble collides with the world. Most cut pieces use simplified convex surfaces. Very thin cuts are skipped. Cuts have a five-generation limit. At 100 additional prop fragments the game recycles distant loose debris first. If every candidate is close or still moving nearby, cuts wait until there is room. The central stone has a separate 32-piece limit.
 
@@ -232,7 +254,7 @@ The PC profile starts at native resolution with SMAA. **F1** selects 67% render 
 
 Launch with `-batchmode -veilBench` to compare the three scales. The player renders a 1920 × 1200 offscreen view with camera movement and four casts per sample covering shoulder targeting, fracture, fire, lightning, the courtyard, the valley and the basin. A fifth scene stresses the debris pool with seven simultaneous deaths and reports its own frame rate. The overall average includes that scene. The test synchronizes with the GPU every three rendered frames and at each scene boundary, so the final scene is timed independently. These short rendering tests exclude window presentation and are not sustained gameplay measurements.
 
-Use `-batchmode -regionBench` to sample the field loop at the Court, Graves, fen, forest, wells, lake, three dungeon approaches and developer yard. The test reports the mean FPS, 95th percentile and worst three-frame group, simulation cost, active creature count and allocated memory for each visit. Use `-lowImpact` for 67% scale.
+Use `-batchmode -regionBench` to sample the field loop at the Court, Graves, fen, forest, wells, lake, six dungeon approaches and developer yard. The test reports the mean FPS, 95th percentile and worst three-frame group, simulation cost, active creature count and allocated memory for each visit. Use `-lowImpact` for 67% scale.
 
 ## Open the project
 
@@ -260,11 +282,14 @@ From PowerShell at the project root, run the player checks below. The script lau
 ```powershell
 .\Tools\Test-Windows.ps1 -Build
 .\Tools\Test-Windows.ps1 -Checks wizardCheck,controlCheck,journeyCheck,ascendCheck
-.\Tools\Test-Windows.ps1 -Checks yardCheck,headCheck,lotusCheck,meditationCheck
+.\Tools\Test-Windows.ps1 -Checks yardCheck,headCheck,lotusCheck,meditationCheck,underfootCheck
 .\Tools\Test-Windows.ps1 -Checks westCheck,eastCheck,southCheck,atlasCheck,planCheck,guideCheck
-.\Tools\Test-Windows.ps1 -Checks linkCheck,jadeCheck,windowPlans
-.\Tools\Test-Windows.ps1 -Checks abbeyCheck,crownCheck,dawnCheck,postCheck,legacyCheck,treasureCheck
-.\Tools\Test-Windows.ps1 -Checks abbeyDuel,crownDuel,dawnDuel
+.\Tools\Test-Windows.ps1 -Checks linkCheck,jadeCheck,alpineCheck,faultCheck,windowPlans
+.\Tools\Test-Windows.ps1 -Checks guideCheck,caravanCheck,windowAtlas,windowDetours
+.\Tools\Test-Windows.ps1 -Checks bearingCheck,timberCheck,weatheringCheck,breakAudit
+.\Tools\Test-Windows.ps1 -Checks kilnCheck,barrowCheck,cisternCheck,abbeyCheck,crownCheck,dawnCheck,postCheck,legacyCheck,treasureCheck
+.\Tools\Test-Windows.ps1 -Checks fenCheck,barrowWalk,cisternWalk,kilnDuel,barrowDuel,cisternDuel,abbeyDuel,crownDuel,dawnDuel
+.\Tools\Test-Windows.ps1 -Checks waterCheck,weatheringCheck,timberCheck,lampCheck,terraceCheck,valleyCheck
 .\Tools\Test-Windows.ps1 -Checks breakAudit,earthCheck,coverCheck,hearthCheck,ruinCheck,supportCheck,aimCheck
 .\Tools\Test-Windows.ps1 -Checks artsCheck,reactionCheck,bellCheck,endCheck
 .\Tools\Test-Windows.ps1 -Checks patrolCheck,realmCheck -Timings
@@ -273,11 +298,17 @@ From PowerShell at the project root, run the player checks below. The script lau
 .\Tools\Test-Windows.ps1 -All
 ```
 
-The default checks cover progression, controls and a live run to the first hearth. **tourCheck** walks the map and fights with synthetic keyboard and mouse events inside Unity. It starts at level 1 and uses no grants, teleports or edits to the actors. **-Mastery** extends the run through the second set of hunts. The pilot knows the map and enemy positions. This measures reachability, combat and saves, not a human's expected clear time.
+The default checks cover progression, controls and a live run to the first hearth. **tourCheck** walks the map and fights with synthetic keyboard and mouse events inside Unity. It starts at level 1 and uses no grants, teleports or edits to the actors. **-Mastery** extends the run through the second set of hunts. The pilot knows the map and enemy positions, so its timing will differ from a first playthrough.
+
+**barrowWalk** and **cisternWalk** test a single expedition. They grant the XP for a level 19 or 23 wizard, spend the points while seated and start at the nearest hearth. From there the pilot follows the road on foot, fights the guardian, leaves by a different gate and meditates at the next hearth. **alpineCheck** crosses between the shoulders of the high roads, tests spell strength against granite and ice, and checks that opening a roof lets in snow. **faultCheck** takes both paths through the glacier, breaks each side of an arch in turn and checks the escape route. **linkCheck** walks the six suggested dungeon approaches in both directions and checks the chart distances and compass bearings.
+
+**windowAtlas** checks the six dungeon approaches and the route traced on the map. **windowDetours** brings down the two crossings in separate tests, waits for the debris to settle, then walks the five bypasses both ways. It checks the visible routes, direction controls and pins. **caravanCheck** compares the wheel tracks to the Eastreach roads and cuts a crater across a terrain seam.
+
+**bearingCheck** tests breaches in supporting columns, remaining passages and the smaller models in the yard. **timberCheck** fires at the ash and measures successive cuts. **weatheringCheck** tests intersecting passages through stone, surface marks, branches and material restoration. **breakAudit** checks object coverage and destruction in the campaign and yard separately.
 
 **-ShowInterface** adds a windowed capture pass and a 1920 × 1200 borderless road test. Both use throwaway saves and close on completion. **-Timings** measures offscreen rendering and adds the pack and courtyard benchmarks. **-LowImpact** reduces the size of supported captures. The windowed road test measures visible field frames with the HUD, excluding menus and initial warmup.
 
-For the [local viewers](Tools/NightWatch.html), use `-All -ShowInterface` and then `-Checks grimoireCheck,beastCheck,nightCheck -LowImpact`. The [regional viewer](Tools/Marches.html) reads native `realmCheck` images. A fresh checkout contains the viewers and generates images locally.
+For the [local viewers](Tools/NightWatch.html), use `-All -ShowInterface` and then `-Checks grimoireCheck,beastCheck,nightCheck -LowImpact`. The [regional viewer](Tools/Marches.html) combines the `realmCheck` relief with the individual route and dungeon captures. Run `node Tools/Check-Marches.cjs` to check the views and marker spacing. A fresh checkout contains the viewers and generates images locally.
 
 For an individual command, use `Builds\Windows\Wizarder.exe -batchmode -force-d3d11 -journeyCheck` and substitute a check name. `-interfaceCheck` needs a visible window. `-stockHead -portraitCheck` exercises the bundled face even on a machine with a local likeness.
 

@@ -3,6 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
+internal sealed partial class Masonry
+{
+    internal Structures.Seam FootingStone(Vector3 ground,float flare)
+    {
+        int start=vertices.Count,first=indices.Count;
+        Block(ground+Vector3.up*1.4f,new(1,3,1),Color.gray,flare);
+        return new Structures.Seam(vertices,start,first,indices.Count);
+    }
+}
+
 // Isolate excavation from direct spell damage. The same force and scar
 // path as a Meteor impact is used, but no radial attack strikes the props.
 public sealed partial class Courtyard
@@ -19,6 +29,7 @@ public sealed partial class Courtyard
             Physics.simulationMode=SimulationMode.Script;
             passed=CheckSupport();
             passed&=CheckUproots(generated,restored);
+            passed&=CheckCanopies(generated);
         }
         finally{Physics.simulationMode=saved;}
         // Deferred Unity destruction runs at the end of the frame.
@@ -42,6 +53,32 @@ public sealed partial class Courtyard
             Debug.Log($"Support {pass} {what}");
             ok&=pass;
         }
+        // A natural deposit may have been completely buried at build
+        // time. Every directed edge must have a mate once it is exposed.
+        int sealedRocks=0,defects=0;
+        var open=new HashSet<ulong>();
+        var triangles=new List<int>();
+        void Edge(int a,int b)
+        {
+            if(!open.Remove((ulong)b<<32 | (uint)a) && !open.Add((ulong)a<<32 | (uint)b))defects++;
+        }
+        foreach(var bed in buildings.Originals)
+        {
+            if(bed.rocks==null || bed.original.name!="Bedrock")continue;
+            bed.original.GetTriangles(triangles,0);
+            foreach(var root in bed.rocks)
+            {
+                open.Clear();
+                for(int i=root.first,end=i+root.length;i<end;i+=3)
+                {
+                    int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+                    Edge(a,b);Edge(b,c);Edge(c,a);
+                }
+                if(open.Count==0)sealedRocks++;
+                defects+=open.Count;
+            }
+        }
+        Verify(sealedRocks>100 && defects==0,$"{sealedRocks} sealed natural deposits, {defects} unmatched edges");
         static Vector3 Floor(Vector3 p)=>new(p.x,Marches.Height(p.x,p.z),p.z);
         void Approach(Vector3 p)
         {
@@ -230,6 +267,66 @@ public sealed partial class Courtyard
             Abs(west.y-Floor(west).y)<.005f;
         foreach(var item in samples)restored&=item!=null && !item.gone();
         Verify(restored,"reset restores rooted plants, rock seams, tower bearings and soil");
+
+        // A road must not hold up an arch. Leave its centre intact while
+        // excavating the two actual piers in separate strikes.
+        var gate=buildings.Find("Gate of twelve drops",SunkenCrown.P(0,0,6));
+        var first=buildings.Find("Caravan arch",SunkenCrown.P(27,0,36));
+        var side=buildings.Find("Caravan arch",SunkenCrown.P(39,0,137));
+        bool Undercut(Structures.Section arch,Structures.Section neighbour,string label)
+        {
+            if(arch==null || neighbour==null || arch.Broken || neighbour.Broken)return false;
+            var p=arch.obj.transform.position;
+            var offset=arch.obj.transform.right*5.65f;
+            Approach(p);
+            bool seated=Dig(p-offset,2.58f,1.82f) && !arch.Broken && !neighbour.Broken;
+            bool dropped=Dig(p+offset,2.58f,1.82f) && arch.Broken && !arch.obj.activeSelf && !neighbour.Broken;
+            float road=p.y-Floor(p).y,left=p.y-Floor(p-offset).y,right=p.y-Floor(p+offset).y;
+            Debug.Log($"Foundations {label} one pier={seated} released={dropped} remaining road delta={road:F3} m, cuts={left:F2}, {right:F2} m");
+            return seated && dropped && Abs(road)<.12f && left>.52f && right>.52f;
+        }
+        var trial=SunkenCrown.P(-8,0,18);
+        var frame=new Masonry();
+        for(int end=-1;end<=1;end+=2)
+            frame.Block(new(5.65f*end,1.49f,0),new(1.31f,3.12f,1.22f),Color.gray);
+        frame.Block(new(0,3.38f,0),new(12.6f,1,1.24f),Color.gray);
+        var pair=frame.Build("Split footing",stone);
+        pair.transform.SetPositionAndRotation(trial,Quaternion.Euler(0,31,0));
+        var test=buildings.Register(pair,4);
+        var ceiling=new Masonry();
+        ceiling.Block(new(0,5.06f,0),new(13,.65f,1.38f),Color.gray);
+        var deck=ceiling.Build("Independent ceiling",stone);
+        deck.transform.SetPositionAndRotation(trial,pair.transform.rotation);
+        var high=buildings.Register(deck,3);
+        Verify(Undercut(test,high,"diagonal lintel"),"a diagonal two-foot lintel falls without taking an independent ceiling");
+        Verify(Undercut(first,side,"Crown outer court"),"the full-size Crown arch loses its actual piers separately");
+        Verify(Undercut(side,gate,"Crown side court"),"the turned Crown arch falls without disturbing the raised entrance");
+        var road=SunkenCrown.P(0,0,6);
+        Approach(road);
+        Verify(gate!=null && Dig(road,2.58f,1.82f) && !gate.Broken && road.y-Floor(road).y>.52f,
+            "digging the road beneath the raised entrance does not disturb the arch");
+        ResetCourt();
+        bool Full(Structures.Section s)=>s!=null && s.obj.activeSelf && !s.Broken && s.collider.sharedMesh==s.original;
+        Verify(Full(test) && Full(first) && Full(side) && Full(gate) && Full(high) && Abs(road.y-Floor(road).y)<.005f,
+            "reset restores both full-size arches, the test lintel and road");
+
+        // Both stones share one collider. The narrow base disappears
+        // while untouched soil remains directly below its wide shoulder.
+        var shelf=new Masonry();
+        var lip=shelf.FootingStone(trial,8.4f);
+        var far=shelf.FootingStone(trial+Vector3.right*9,1);
+        var outcrop=shelf.Build("Footing samples",stone);
+        buildings.RegisterBed(outcrop,new(){lip,far});
+        var batch=buildings.Find("Footing samples");
+        Approach(trial);
+        var corner=trial+new Vector3(4,0,4);
+        float previous=Floor(corner).y;
+        Verify(Dig(trial,1.91f,1) && lip.loose && !far.loose && !batch.Broken &&
+            Abs(Floor(corner).y-previous)<.001f && trial.y-Floor(trial).y>.55f,
+            "off-centre soil cannot suspend a flared rock, the neighbouring seam stays seated");
+        ResetCourt();
+        Verify(!lip.loose && !far.loose && Full(batch),"reset restores the two rock footings and shared hull");
+        outcrop.SetActive(false);
         return ok;
     }
 }

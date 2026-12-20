@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 // can break. Its floating fragment survives, even when a platform falls.
 internal sealed class HiddenTreasures
 {
-    internal const int Count=13;
+    internal const int Count=18;
     internal const int Mask=(1<<Count)-1;
     internal sealed class Site
     {
@@ -31,7 +31,7 @@ internal sealed class HiddenTreasures
         Vector3 Bank(Vector2 p)=>new(p.x,Marches.Height(p.x,p.y),p.y);
         void Add(int index,int region,int landmark,string name,int xp,string door,Vector3 at,Vector3 from)
         {
-            int kind=region-1;
+            int kind=region==0?1:region-1;
             var v=from-at;v.y=0;
             var bearing=Quaternion.LookRotation(v);
             at.y=Hunt.Surface(at,at.y);
@@ -70,6 +70,14 @@ internal sealed class HiddenTreasures
         for(int i=0;i<4;i++)Add(8+i,3,ids[i],south[i],445+i*41,
             FarSouth.SecretDoors[i],FarSouth.Secrets[i],FarSouth.SecretApproaches[i]);
         Add(12,3,0,"The pole star",660,Dawnwatch.SecretDoors[0],Dawnwatch.Secrets[0],Dawnwatch.SecretApproaches[0]);
+        Add(13,0,0,"Ember of the first fire",172,LanternKilns.SecretDoors[0],
+            LanternKilns.Secrets[0],LanternKilns.SecretApproaches[0]);
+        Add(14,1,10,"Thorn of the first ash",310,HeartwoodBarrow.SecretDoors[0],
+            HeartwoodBarrow.Secrets[0],HeartwoodBarrow.SecretApproaches[0]);
+        Add(15,2,11,"Measure of the flood",365,Cistern.SecretDoors[0],
+            Cistern.Secrets[0],Cistern.SecretApproaches[0]);
+        Add(16,3,12,"Star in the ice",494,BlueFault.Seal,BlueFault.Prize,BlueFault.Approach);
+        Add(17,2,3,"Ember of the wheel",275,Eastreach.LiftSeal,Eastreach.LiftPrize,Eastreach.LiftApproach);
     }
 
     // A flying shard of the case may still be passing through the prize

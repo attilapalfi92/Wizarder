@@ -15,6 +15,7 @@ public sealed partial class Courtyard
         readonly Keyboard keys=InputSystem.AddDevice<Keyboard>("Field trial keys");
         readonly Mouse mouse=InputSystem.AddDevice<Mouse>("Field trial pointer");
         internal int Clicks,Dodges;
+        internal FieldFrames timing;
         internal Pilot(Courtyard game){c=game;}
         public void Dispose(){InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(keys);}
         internal IEnumerator Play(Vector3? aim=null,bool click=false,Key key=Key.None,
@@ -41,7 +42,7 @@ public sealed partial class Courtyard
             InputSystem.QueueStateEvent(keys,state);InputSystem.QueueStateEvent(mouse,m);
             yield return null;
             if(c.restoring)yield break;
-            c.HandleInput(keys,mouse);
+            if(timing==null)c.HandleInput(keys,mouse);else timing.Drive(keys,mouse);
             if(key==Key.Space && c.combat.Dodging)Dodges++;
             if(click && !button.HasValue)Clicks++;
         }
@@ -53,7 +54,7 @@ public sealed partial class Courtyard
         {
             yield return Play(click:true,button:at);yield return Play();
         }
-        internal IEnumerator Run(Vector2 target,float stop=2,float limit=12)
+        internal IEnumerator Run(Vector2 target,float stop=2,float limit=12,bool tighten=false)
         {
             float end=Time.unscaledTime+limit;
             while(Time.unscaledTime<end && !c.combat.Dead)
@@ -64,7 +65,10 @@ public sealed partial class Courtyard
                 float heading=Atan2(delta.x,delta.z)*Rad2Deg;
                 bool straight=Abs(DeltaAngle(c.yaw,heading))<6 &&
                     (c.heldMove==Vector3.zero || Abs(DeltaAngle(c.travelYaw,heading))<5);
-                yield return Play(goal,motion:straight?Key.W:Key.None,sprint:straight,steer:true);
+                // Release Shift on the last few paces before hairpins
+                // and narrow gallery landings. W still moves at a walk.
+                bool sprint=straight && (!tighten || delta.sqrMagnitude>2.16f*2.16f);
+                yield return Play(goal,motion:straight?Key.W:Key.None,sprint:sprint,steer:true);
             }
             yield return Play();
         }
@@ -126,7 +130,7 @@ public sealed partial class Courtyard
         // Lead with a meteor, then rotate the four roots. Keep the
         // reticle on the moving target and dodge during the locked tell.
         float start=Time.time;
-        FieldFrames timing=window?new FieldFrames():null;
+        FieldFrames timing=pilot.timing=window?new FieldFrames(this):null;
         int before=painted;
         timing?.Tick();
         do
@@ -167,6 +171,7 @@ public sealed partial class Courtyard
                 Capture("LensDuel",tick:false);
             }
         }
+        pilot.timing=null;
         if(window)Verify(timing.Report(painted-before),"visible HUD measured during the duel");
         int full=(1<<(int)HuntingArt.Form.Stars)|(1<<(int)HuntingArt.Form.Meridian)|(1<<(int)HuntingArt.Form.Nova);
         Verify((patterns&full)==full && pilot.Dodges>0,$"all three attacks released, pattern bits={patterns}");

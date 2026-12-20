@@ -25,16 +25,35 @@ public sealed partial class Courtyard
         Test(Reviewing && game!=wizard && game.practice && combat.Sandbox && hunt.ReviewValid() &&
             Mathf.Abs(Player.z-(YardZ-2))<.3f && hunt.PlayerLevel==12,"enter through F12 with a separate roster");
         yield return FieldPicture("Yard");
+        void View(string name,Vector3 eye,Vector3 aim)
+        {
+            var origin=Vector3.forward*YardZ;
+            transform.SetPositionAndRotation(origin+eye,Quaternion.LookRotation(aim-eye));
+            Capture(name,tick:false);
+            PositionCamera();
+        }
+        View("YardAisle",new(0,6.56f,-8.7f),new(0,.495f,7.43f));
+        View("YardArmillaryDay",new(5.1f,5.55f,-34),new(0,7.37f,-56));
         var start=new Vector3[hunt.Count];
+        var farthest=new float[hunt.Count];
         for(int i=0;i<hunt.Count;i++)start[i]=hunt.At(i).root.position;
-        yield return pilot.For(1.78f);
+        // Each patrol is a figure eight. A moving creature may cross its
+        // starting spot again exactly when the observation period ends.
+        float finish=Time.unscaledTime+1.78f;
+        do
+        {
+            yield return pilot.Frame();
+            for(int i=0;i<hunt.Count;i++)
+                farthest[i]=Mathf.Max(farthest[i],Vector3.Distance(hunt.At(i).root.position,start[i]));
+        }
+        while(Time.unscaledTime<finish);
         int moving=0;
         for(int i=0;i<hunt.Count;i++)
         {
             var m=hunt.At(i);
-            if(m.root.gameObject.activeSelf && Vector3.Distance(m.root.position,start[i])>.06f &&
+            if(m.root.gameObject.activeSelf && farthest[i]>.06f &&
                m.windup<=0 && m.attack<=0)moving++;
-            else Debug.Log($"Yard stationary {m.Title} {m.root.position} from {start[i]}");
+            else Debug.Log($"Yard stationary {m.Title} {m.root.position} from {start[i]}, reached {farthest[i]:F3} m");
         }
         Test(moving==hunt.Count && combat.Health==100,$"{moving}/{hunt.Count} moving with attacks off");
         yield return pilot.Tap(Key.F12);
@@ -71,10 +90,22 @@ public sealed partial class Courtyard
         yield return pilot.Frame(Key.F,also:Key.LeftCtrl);
         yield return pilot.Frame();
         yield return pilot.Text("GUARDIAN");
-        Test(ResultCount==13 && searchKeyboard!=null,$"find all guardians with Ctrl F ({ResultCount})");
+        Test(ResultCount==Hearthfires.Summit+Hunt.LegacyCount && searchKeyboard!=null,$"find all guardians with Ctrl F ({ResultCount})");
         yield return FieldPicture("YardGuardians");
+        yield return pilot.Click(YardEntry(0),true);
+        yield return pilot.Tap(Key.A);
+        int end=ResultId(ResultCount-1);
+        Test(archive.CreatureIndex==end && archive.Subject?.Title==hunt.ReviewName(end),
+            "browse back from first guardian to last");
+        yield return pilot.Tap(Key.R);
+        yield return pilot.Tap(Key.D);
+        Test(archive.CreatureIndex==ResultId(0) && archive.Subject?.Title==hunt.ReviewName(ResultId(0)),
+            "reset and browse filtered guardians forward");
+        yield return pilot.Tap(Key.F8);
+        Test(panel==Overlay.Review && query=="GUARDIAN","retain filtered creature list");
+        yield return pilot.Click(searchBar);
         yield return pilot.Tap(Key.Escape);
-        Test(!Filtering && searchKeyboard==null && ResultCount==32 && panel==Overlay.Review,"clear creature search with Esc");
+        Test(!Filtering && searchKeyboard==null && ResultCount==hunt.Count && panel==Overlay.Review,"clear creature search with Esc");
         for(int i=0;i<hunt.Count;i++)
         {
             var entry=hunt.At(i);
@@ -144,10 +175,23 @@ public sealed partial class Courtyard
                     "Hunting lodge"=>"YardLodge",
                     "Ravine footbridge"=>"YardBridge",
                     "Sun Canal"=>"YardCanal",
+                    "Noria and windcatcher"=>"YardNoria",
+                    "Porta Vespera"=>"YardProcessional",
                     "Date palm"=>"YardDate",
                     "Doum palm"=>"YardDoum",
+                    ReviewObjects.RyeBed=>"YardRye",
+                    ReviewObjects.RushBed=>"YardRushes",
+                    "Barrow · the ancient ash"=>"YardBarrowAsh",
+                    "Barrow · antler gate"=>"YardBarrowGate",
+                    Cistern.Span=>"YardMeasures",
+                    Cistern.Safe=>"YardMeasureRoom",
+                    BlueFault.Armillary=>"YardFaultStar",
+                    BlueFault.Title=>"YardFaultArch",
+                    BlueFault.Seal=>"YardFaultLens",
                     "Mirror pavilion"=>"YardPavilion",
                     "Surveyor's fingerpost"=>"YardGuide",
+                    PassHarp.Title=>"YardPassHarp",
+                    HighPass.Haven=>"YardSnowbell",
                     "Clerestory glass"=>"YardGlass",
                     "Ossuary and processional"=>"YardOssuary",
                     "The vesper organ"=>"YardOrgan",
@@ -174,12 +218,16 @@ public sealed partial class Courtyard
         var names=new HashSet<string>();
         var footprints=new List<(string title,Bounds bounds)>();
         Physics.SyncTransforms();
-        int clear=0;
+        int clear=0,numbered=0;
         for(int i=0;i<exhibits.Count;i++)
         {
             var pos=exhibits.Stand(i);
             var aim=exhibits.Centre(i);
             var size=objectStudies[i].size;
+            var plate=yardDirectory.Plate(i);
+            if(Mathf.Abs(plate.x)<45 && plate.y>0 && plate.y<YardNorth &&
+                yardDirectory.AtPlate(plate)==i && yardDirectory.Identify(exhibits.Pieces(i)[0].transform)==i)numbered++;
+            else Debug.Log($"Yard plaque {i+1} {exhibits.Name(i)} at {plate}");
             bool valid=size.sqrMagnitude>.0001f && size.magnitude<100 && exhibits.Intact(i) && names.Add(exhibits.Name(i)) && Mathf.Abs(pos.x)<46 &&
                 pos.z>=YardZ && pos.z<YardZ+YardNorth && (pos-aim).sqrMagnitude>.25f;
             foreach(var obstruction in Physics.OverlapCapsule(pos+Vector3.up*.35f,pos+Vector3.up*1.5f,
@@ -207,6 +255,8 @@ public sealed partial class Courtyard
             else Debug.Log($"Yard exhibit {i} {exhibits.Name(i)} at {aim} stand {pos} intact={exhibits.Intact(i)}");
         }
         Test(clear==exhibits.Count && clear>30,$"{clear}/{exhibits.Count} distinct objects with viewing spots");
+        Test(numbered==exhibits.Count && yardDirectory.finish.GetTexture("_Stations") &&
+            yardDirectory.finish.GetTexture("_Numerals"),$"{numbered}/{exhibits.Count} unique numbered stations");
         yield return pilot.Click(searchBar);
         yield return pilot.Text("stair");
         Test(ResultCount>1,$"find stairs in multiple exhibits ({ResultCount})");
@@ -230,16 +280,58 @@ public sealed partial class Courtyard
         yield return pilot.Click(YardEntry(0));
         Test(!Paused && viewKind==2 && viewIndex==page*BatchSize,"visit object from directory");
         yield return FieldPicture("YardObject");
+        Test(yardDirectory.Marked==viewIndex,"selected inlay follows the directory");
+        var label=yardDirectory.Plate(viewIndex);
+        View("YardPlate",new(label.x+1.23f,2.99f,label.y-2.185f),new(label.x,0,label.y+.631f));
         yield return pilot.Tap(Key.F12);
         yield return pilot.Click(yardLighting);
         yield return pilot.Click(YardNavigation(3));
+        Test(yardNight && Shader.GetGlobalFloat("_ReviewDusk")==1,"night lighting in the review space");
         yield return FieldPicture("YardNight");
+        View("YardPlateNight",new(label.x+1.23f,2.99f,label.y-2.185f),new(label.x,0,label.y+.631f));
         yield return pilot.Tap(Key.Home);
+        View("YardArmillary",new(5.1f,5.55f,-34),new(0,7.37f,-56));
+        var barrel=exhibits.Stand(2);
+        Travel(barrel.x,barrel.z,0);
+        LookAtTarget(exhibits.Centre(2));bodyYaw=travelYaw=yaw;PositionCamera();
+        yield return pilot.Frame();
+        Test(viewIndex<0 && AimedExhibit()==2,"identify the barrel under the reticle while exploring");
+        yield return FieldPicture("YardIdentify");
+        yield return pilot.Tap(Key.PageDown);
+        Test(viewKind==2 && viewIndex==3 && yardDirectory.Marked==3,"browse north from the nearest named object");
+        yield return pilot.Tap(Key.Home);
+        var arch=props.buildings.Find("Assay court arcade",new Vector3(92f/24,0,YardZ-56));
+        bool intactArch=arch!=null && arch.obj.activeSelf && arch.original.uv2.Length==arch.original.vertexCount;
+        if(intactArch)props.buildings.Damage(arch,new(7.667f,3.966f,YardZ-55.31f),Vector3.back,Vector3.zero,6);
+        Test(intactArch && !arch.obj.activeSelf,"break the illuminated arcade and its attached lamp");
         var tile=props.buildings.Find("Inlaid court paving",new Vector3(0,0,YardZ));
         props.buildings.Damage(tile,new Vector3(0,0,YardZ),Vector3.down,Vector3.zero,4);
         Test(!tile.obj.activeSelf,"destroy paving");
+        Test(ReviewObjects.GardenCheck(props,true),"Lance trims whole shoots from the rye and rushes without breaking the pots");
+        var modelBell=props.buildings.studyBell;
+        var refugeBell=props.buildings.refugeBell;
+        if(modelBell && refugeBell && modelBell.Intact)
+        {
+            var piece=modelBell.shell;
+            var t=piece.obj.transform;
+            var ray=new Ray(t.TransformPoint(0,.81f,-2),t.forward);
+            int notes=refugeBell.Notes;
+            Test(piece.collider.Raycast(ray,out var rim,3) &&
+                props.Focus(piece.collider,rim.point,ray.direction,new(Grimoire.Spring,SpellDamage.Spring)) &&
+                modelBell.Notes>0 && notes==refugeBell.Notes,"the scale bell rings in isolation");
+            props.buildings.Damage(piece,t.position,t.forward,Vector3.zero,3);
+            Test(!modelBell.Intact && modelBell.tongue.Broken && !refugeBell.shell.Broken,
+                "the model bell and tongue fall independently of the real refuge");
+        }
+        else Test(false,"the shelter is missing its bell");
+        yield return WheelApproach(true,Test);
+        Test(YardNoria(true),"the dry model rotates, then a meteor breaks only the model");
         yield return pilot.Tap(Key.R);
-        Test(tile.obj.activeInHierarchy && hunt.ReviewValid() && game.level==MaxLevel-1 &&
+        Test(modelBell && modelBell.Intact && modelBell.Angle==0,"the model bell returns to its cradle");
+        Test(YardNoria(false),"reset restores the demonstration wheel and axle");
+        Test(ReviewObjects.GardenCheck(props,false),"reset restores both eastern herbarium clumps and their supports");
+        Test(tile.obj.activeInHierarchy && arch!=null && arch.obj.activeInHierarchy && yardDirectory.Marked<0 &&
+            hunt.ReviewValid() && game.level==MaxLevel-1 &&
             combat.Sandbox,"reset the collection and keep the developer build");
         yield return pilot.Tap(Key.F9);
         Test(!Reviewing && !yard.activeSelf && hunt.Count>73 && wizard==game && game.Valid() &&

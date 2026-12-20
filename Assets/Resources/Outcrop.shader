@@ -4,7 +4,11 @@ Shader "Wizarder/Outcrop"
  {
     _Sandstone ("Sandstone",2D)="white"{}
     _Lichen ("Lichen",2D)="white"{}
+    _Chalk ("Ivory chalk",Range(0,1))=0
     [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+    [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
     [HideInInspector] _WearBurn ("Burn",Float)=0
  }
  SubShader
@@ -23,8 +27,8 @@ Shader "Wizarder/Outcrop"
    #include "Marches.hlsl"
    Texture2D _Rock_diff,_Rock_nor_gl,_Sandstone,_Lichen;
    CBUFFER_START(UnityPerMaterial)
-   float4 _WearMark;
-   float _WearBurn;
+   float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
+   float _WearBurn,_Chalk;
    CBUFFER_END
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float4 c:COLOR;};
    V vert(float3 p:POSITION,float3 n:NORMAL,float4 c:COLOR)
@@ -84,6 +88,42 @@ Shader "Wizarder/Outcrop"
        base=lerp(base,moss,growth);
        float lee=up-.086*n.x+.113*n.z+.51*(broad-.53)+.24*cleft;
        float snow=i.c.a*smoothstep(.15,.56,lee);
+       // A second, steeper family of joints breaks through the granite
+       // in the southern passes. Use the snow channel as the outer crust
+       // mask so that freshly blasted interiors keep their bare colour.
+       float alpine=smoothstep(1370,1510,-p.z)*smoothstep(58,123,p.y);
+       [branch] if(alpine>.001)
+       {
+           float3 uv=p*float3(.417,.716,.396);
+           uv.y+=.214*uv.z-.497*uv.x;
+           float erode=_Rock_diff.Sample(sampler_TrilinearRepeat,uv.zy).g*w.x
+                      +_Rock_diff.Sample(sampler_TrilinearRepeat,uv.xz).g*w.y
+                      +_Rock_diff.Sample(sampler_TrilinearRepeat,uv.xy).g*w.z;
+           float frost=saturate(.49+(erode-.063)*9.3);
+           float joint=sin(joints.y*5.93+2.57*patina.r+3.78*erode+.66*lichen.g);
+           float flake=saturate(.16+.71*frost+.27*joint+.31*bump.y);
+           float dark=smoothstep(.27,.7,1-flake);
+           float vein=1-smoothstep(.032,.119,abs(joint+.37*(frost-.6)));
+           float3 stone=base*lerp(float3(.62,.72,.93),float3(1.38,1.14,1.02),flake);
+           stone*=1-.42*dark-.24*vein;
+           float settle=up-.24*n.x+.17*n.z+.61*(frost-.47)+.11*joint;
+           float crust=saturate(1.5*i.c.a)*smoothstep(.177,.495,settle);
+           snow=lerp(snow,crust,alpine);
+           base=lerp(base,stone,alpine);
+           bump*=1+.43*alpine;
+       }
+       [branch] if(_Chalk>0)
+       {
+           // The pale eastern flutes expose thin warm marls underneath
+           // the winter crust, with calcite in the deeper running seams.
+           float seam=sin(.88*strata.y+1.18*patina.g+.22*sin(.91*joints.y));
+           float marl=smoothstep(.72,.97,seam+.42*lichen.g);
+           float vein=1-smoothstep(.017,.061,abs(sin(joints.y*3.12+2.1*grain.g)));
+           float3 pale=lerp(float3(.478,.445,.383),float3(.84,.795,.683),broad);
+           pale*=.91+.114*seam+.11*grain.g-.4*cleft;
+           pale=lerp(pale,pale*float3(.63,.534,.451),marl*.72);
+           base=lerp(base,pale+vein*float3(.146,.155,.164),_Chalk);
+       }
        base=lerp(base,float3(.639,.736,.869)*(.73+.31*broad),snow);
        n=normalize(n+bump*(1.12-.71*snow));
        float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(p));
@@ -95,7 +135,7 @@ Shader "Wizarder/Outcrop"
        float3 lit=ambient*(.77+.37*n.y)+direct*diffuse;
        lit+=StarWash(p,eye,day)*(.21+.57*diffuse)+FireLight(p);
        lit+=snow*float3(.034,.118,.225)*(.78-.42*diffuse);
-       base=SpellScoring(base,p,_WearMark,_WearBurn);
+       base=SpellScoring(base,p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
        float3 colour=base*lit*ao*i.c.r*CloudShadow(i.p);
        return float4(lerp(colour,Horizon(eye),RoadMist(eye,p,d,day)),1);
    }

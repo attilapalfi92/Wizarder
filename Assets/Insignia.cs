@@ -53,7 +53,14 @@ internal sealed class Insignia
         glow=Mask("Reflected light",(x,y)=>Pow(Clamp01(1-x*x-y*y),3));
         float Feather(float q,float onset)=>1-SmoothStep(0,1,InverseLerp(onset,1,Abs(q)));
         band=Mask("Soft edge",(x,y)=>Feather(x,.25f)*Feather(y,.62f),192,64);
-        shade=Mask("Edge shadow",(x,y)=>Feather((x+1)*.5f,.15f)*Feather(y,.69f),128,48);
+        // A single reversible vignette anchors the small status lines
+        // to the screen edges. Keep the feather beyond the final digit
+        // of the health and casting values even against a bright sky.
+        shade=Mask("Corner shadow",(x,y)=>
+        {
+            float u=(x+1)*.5f,v=(1-y)*.5f;
+            return Feather(u,.602f)*Feather(v,.594f)*(1-.13f*(u*u+v*v));
+        },144,68);
         back=Mask("Night vellum",(x,y)=>.88f+.12f*PerlinNoise(x*87+100,y*65+100)+.01f*Cos(y*371),384,256);
         for(int id=0;id<glyphs.Length;id++)
         {

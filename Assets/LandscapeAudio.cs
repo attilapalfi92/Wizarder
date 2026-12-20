@@ -74,7 +74,9 @@ internal sealed class LandscapeAudio : MonoBehaviour
         if(live && Time.frameCount>=probe)
         {
             probe=Time.frameCount+13;
-            covered=Physics.Raycast(listener+Vector3.up*1.683f,Vector3.up,14,1<<11,
+            // The ice roof reaches higher than an ordinary ceiling.
+            float span=BlueFault.Inside(listener.x,listener.z)?31:14;
+            covered=Physics.Raycast(listener+Vector3.up*1.683f,Vector3.up,span,1<<11,
                 QueryTriggerInteraction.Ignore);
         }
         var level=live?Beds(listener):Vector4.zero;

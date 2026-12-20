@@ -9,13 +9,12 @@ internal sealed partial class Breakables
     const QueryTriggerInteraction Ignore=QueryTriggerInteraction.Ignore;
     readonly Collider[] vicinity=new Collider[1024];
     readonly HashSet<Part> affected=new();
-    readonly List<(Collider col,Vector3 spot,Vector3 direction,SpellLoad load,float distance)> pulse=new(48);
+    readonly List<(Collider col,Vector3 spot,Vector3 direction,SpellLoad load,float distance,Structures.Seam seam)> pulse=new(48);
+    readonly List<(Structures.Seam seam,Vector3 origin,Vector3 touch)> rocks=new(12);
     readonly Dictionary<Part,int> treeContacts=new();
     readonly List<Part> single=new(1);
     readonly Dictionary<Stone,float> stoneWear=new();
     readonly List<GameObject> removedCover=new();
-    readonly Dictionary<Renderer,bool> marked=new();
-    readonly MaterialPropertyBlock tint=new();
     Spall spall;
     GroundScars scars;
     internal int DamagedPatches=>scars?.Count??0;
@@ -39,19 +38,11 @@ internal sealed partial class Breakables
         }
     }
 
-    void Stress(Vector3 point,Vector3 dir,Surface material,SpellLoad load,GameObject obj=null)
+    internal void Stress(Vector3 point,Vector3 dir,Surface material,SpellLoad load,GameObject obj=null)
     {
         SurfaceHits++;
         (spall??=new Spall()).Emit(point,dir,material,load.energy,reactions?.audio);
-        if(!obj || !obj.TryGetComponent<MeshRenderer>(out var renderer) ||
-            !renderer.sharedMaterial.HasProperty("_WearMark") || material==Surface.Glass)return;
-        var p=obj.transform.InverseTransformPoint(point);
-        if(!marked.ContainsKey(renderer))marked.Add(renderer,renderer.HasPropertyBlock());
-        renderer.GetPropertyBlock(tint);
-        float radius=Clamp(.143f+.026f*Sqrt(load.energy),.21f,.74f);
-        tint.SetVector("_WearMark",new(p.x,p.y,p.z,radius));
-        tint.SetFloat("_WearBurn",load.Burning?1:0);
-        renderer.SetPropertyBlock(tint);
+        Score(obj,point,load,load.Burning && material!=Surface.Glass);
     }
 
     bool Wear(Part part,Vector3 point,Vector3 dir,SpellLoad load)
@@ -59,7 +50,11 @@ internal sealed partial class Breakables
         Stress(point,dir,part.material,load,part.original?part.obj:null);
         if(part.tree && part.crown && part.obj.transform.InverseTransformPoint(point).y>
             (part.ashSize>0?4.05f*part.ashSize:CrownHeight))
-            spall.Twigs(point,dir,part.leaves,load.energy);
+        {
+            var spray=boughs.Clip(part,point,load);
+            spall.Twigs(spray,dir,part.leaves,load.energy);
+            if(part.leaves && load.Burning)spall.Shed(spray,dir*load.Push*4,part.obj.transform.lossyScale.x,true);
+        }
         float resistance=part.material switch {
             Surface.Leaves=>6,Surface.Glass=>16,Surface.Iron=>75,Surface.Wood=>part.tree?68:35,
             Surface.Rock=>121,_=>82
@@ -88,6 +83,33 @@ internal sealed partial class Breakables
         return false;
     }
 
+    // A real blade contact has priority over the neighbouring slice.
+    // Contact at a crown or along a tangent can miss the narrow trunk
+    // entirely. In that case release the joint under the point struck.
+    internal bool SlicePart(Collider target,Vector3 point,Vector3 dir,Vector3 edge,
+                            Vector3 normal,Vector3 impulse,SpellLoad load)
+    {
+        if(!target || !byShape.TryGetValue(target,out var part) ||
+            !part.obj.activeInHierarchy || load.energy<=0)return false;
+        if(target==part.crown)return Focus(target,point,dir,load);
+        if(part.tree && part.ashSize==0 && (!part.ownsMesh || part.hasCanopy))
+        {
+            var t=part.obj.transform;
+            if(Vector3.Dot(normal,t.up)<0)normal=-normal;
+            if(!part.original || Vector3.Dot(normal,t.up)<=.65f ||
+               Vector3.Dot(t.TransformPoint(Vector3.up*CrownHeight)-point,normal)<=0)
+                return Focus(target,point,dir,load);
+        }
+        if(!Wear(part,point,dir,load))return true;
+        single.Clear();single.Add(part);
+        if(Strike(point-dir*.11f,dir,edge,point.y,impulse*load.Push,single,.72f,sliceNormal:normal)==0)
+        {
+            single.Clear();single.Add(part);
+            Strike(point,dir,edge,point.y,impulse*load.Push,single,blast:true,direct:true);
+        }
+        return true;
+    }
+
     // Resolve only actual hit volumes. A fast bolt cannot consume an
     // adjacent pillar. Compound colliders count once in an area pulse.
     internal bool Focus(Collider target,Vector3 point,Vector3 dir,SpellLoad load,
@@ -103,7 +125,6 @@ internal sealed partial class Breakables
         }
         if(buildings.Resolve(target,out var wall))
         {
-            Stress(point,dir,wall.material,load,wall.obj);
             buildings.Wear(wall,point,dir,edge,load);
             return true;
         }
@@ -125,36 +146,30 @@ internal sealed partial class Breakables
     }
 
     // An intact bridge, deck or upper gallery shields the soil below.
-    static bool AboveDeck(Vector3 p,float terrain)=>p.y-terrain>.08f &&
+    internal static bool AboveDeck(Vector3 p,float terrain)=>p.y-terrain>.08f &&
         Physics.Raycast(p+Vector3.up*.036f,Vector3.down,p.y-terrain+.016f,1<<11,Ignore);
+
+    partial void WaterSweep(Vector3 from,Vector3 to,float radius,SpellLoad load);
+    partial void WaterImpact(Vector3 impact,float radius,SpellLoad load);
+    partial void ClearWater();
 
     internal bool GroundImpact(Vector3 center,float radius,SpellLoad load)
     {
-        if(center.z>Marches.North || center.z<Marches.South || center.x<Marches.West || center.x>Marches.East)return false;
+        if(center.z>Marches.North)return StudyImpact(center,radius,load);
+        if(center.z<Marches.South || center.x<Marches.West || center.x>Marches.East)return false;
         float height=Marches.Height(center.x,center.z);
         float clearance=Abs(center.y-height);
         if(clearance>radius+.24f || AboveDeck(center,height))return false;
+        var impact=center;
         center.y=height;
         var atGround=load.At(clearance/(radius+.24f));
         float force=atGround.Against(Surface.Stone);
         if(force>=102 && load.spell!=Grimoire.Crown && onEarthImpact!=null)
             radius=Max(radius,Undermine(center,Clamp(radius,1.27f,4.7f),force));
+        WaterImpact(impact,radius,atGround);
         (scars??=new GroundScars()).Mark(center,radius,atGround);
         CutGrowth(center,center,Max(.82f,radius),atGround,soil:true);
         return true;
-    }
-
-    // Static concave meshes do not implement Collider.ClosestPoint.
-    // Probe a real face first, then fall back to the overlapping bounds.
-    static Vector3 Nearest(Collider col,Vector3 origin,float radius)
-    {
-        if(col is not MeshCollider {convex:false})return col.ClosestPoint(origin);
-        var b=col.bounds;
-        var near=b.ClosestPoint(origin);
-        var inward=(near-origin).normalized;
-        if(inward.sqrMagnitude<.5f)inward=(b.center-origin).normalized;
-        if(col.Raycast(new Ray(origin-inward*.1f,inward),out var hit,radius+.13f))return hit.point;
-        return near;
     }
 
     // A blast snapshots nearby colliders before cutting. It cannot hit its
@@ -164,29 +179,26 @@ internal sealed partial class Breakables
     {
         if(radius<=0 || load.energy<=0)return;
         var top=point+Vector3.up*height;
+        buildings.Trim(point,top,radius,load,area:true,inner:inner,direction:dir,cone:cone);
         int count=height<=0?Physics.OverlapSphereNonAlloc(point,radius,vicinity,Solids,Ignore)
             :Physics.OverlapCapsuleNonAlloc(point,top,radius,vicinity,Solids,Ignore);
         treeContacts.Clear();
         pulse.Clear();
-        for(int i=0;i<count;i++)
+        void Contact(Collider col,Part part,Vector3 origin,Vector3 at,Structures.Seam seam=null)
         {
-            var col=vicinity[i];
-            if(!col || !col.enabled || !col.gameObject.activeInHierarchy)continue;
-            if(!byShape.TryGetValue(col,out var part) && !buildings.Resolve(col,out _) && !buildings.IsLoose(col) &&
-                paving?.Loose(col)!=true && (!splitStones || !col.attachedRigidbody))continue;
-            var origin=point;
-            if(height>0)origin.y=Clamp(col.bounds.center.y,point.y,top.y);
-            var at=Nearest(col,origin,radius);
             var delta=at-origin;
             float distance=delta.magnitude;
-            if(distance>radius || distance<=inner)continue;
-            if(cone>0 && Vector3.Dot(delta.normalized,dir)<cone)continue;
-            if(distance>.19f && Physics.Raycast(origin,delta.normalized,out var block,distance-.05f,Solids,Ignore)
-                && block.collider!=col && (part==null || block.collider!=part.shape && block.collider!=part.crown))continue;
+            if(distance>radius || distance<=inner)return;
+            if(cone>0 && Vector3.Dot(delta.normalized,dir)<cone)return;
+            // The foremost rock can shield another stone in the same
+            // MeshCollider. A trunk and its own crown are one target.
+            if(distance>.19f && Physics.Raycast(origin,delta.normalized,out var block,distance-.05f,Solids,Ignore) &&
+                (seam!=null || block.collider!=col) &&
+                (part==null || block.collider!=part.shape && block.collider!=part.crown))return;
             bool pull=inward || load.spell is Grimoire.Orbit or Grimoire.Hole;
             var force=pull?(-delta.normalized+dir*.14f).normalized:(dir+delta.normalized*.68f).normalized;
             if(force.sqrMagnitude<.1f)force=Vector3.up;
-            var hit=(col,at,force,load.spell==Grimoire.Crown?load:load.At(distance/radius),distance);
+            var hit=(col,at,force,load.spell==Grimoire.Crown?load:load.At(distance/radius),distance,seam);
             // A compound tree has a trunk and a crown. Use its closest
             // exposed surface once, independent of PhysX overlap order.
             if(part!=null && part.crown)
@@ -195,19 +207,59 @@ internal sealed partial class Breakables
                 {
                     float previous=pulse[index].distance;
                     if(distance<previous || distance==previous && col==part.shape)pulse[index]=hit;
-                    continue;
+                    return;
                 }
                 treeContacts.Add(part,pulse.Count);
             }
             pulse.Add(hit);
         }
+        for(int i=0;i<count;i++)
+        {
+            var col=vicinity[i];
+            if(!col || !col.enabled || !col.gameObject.activeInHierarchy)continue;
+            if(!byShape.TryGetValue(col,out var part))
+            {
+                if(buildings.Resolve(col,out var bed))
+                {
+                    if(bed.rocks!=null)
+                    {
+                        buildings.RockContacts(bed,point,height,radius,rocks);
+                        foreach(var rock in rocks)Contact(col,null,rock.origin,rock.touch,rock.seam);
+                        rocks.Clear();
+                        continue;
+                    }
+                    if(buildings.Contact(bed,point,height,radius,out var axis,out var face))
+                        Contact(col,null,axis,face);
+                    continue;
+                }
+                else if(!buildings.IsLoose(col) && paving?.Loose(col)!=true &&
+                    (!splitStones || !col.attachedRigidbody))continue;
+            }
+            if(col is MeshCollider {convex:false} forks)
+            {
+                if(buildings.BranchContact(forks,point,height,radius,out var foot,out var limb))
+                    Contact(col,part,foot,limb);
+                continue;
+            }
+            var origin=point;
+            if(height>0)origin.y=Clamp(col.bounds.center.y,point.y,top.y);
+            Contact(col,part,origin,col.ClosestPoint(origin));
+        }
         // Decide visibility before the first hole opens. PhysX does not
         // guarantee query order, so a wall must shield the same targets
         // even when the blast itself destroys that wall.
+        boughs.Graze(this,point,top,radius,load,area:true,inner:inner,direction:dir,cone:cone);
+        CutStudies(point,top,radius,load,area:true,inner:inner,direction:dir,cone:cone);
         if(ground && point.z<=Marches.North && point.z>=Marches.South &&
             point.x>=Marches.West && point.x<=Marches.East && AboveDeck(point,Marches.Height(point.x,point.z)))
             ground=false;
-        foreach(var hit in pulse)Focus(hit.col,hit.spot,hit.direction,hit.load,area:true);
+        foreach(var hit in pulse)
+        {
+            if(hit.seam==null)Focus(hit.col,hit.spot,hit.direction,hit.load,area:true);
+            else if(buildings.Resolve(hit.col,out var bed))
+                buildings.Wear(bed,hit.spot,hit.direction,default,hit.load,hit.seam);
+        }
+        buildings.FlushBeds();
         treeContacts.Clear();
         pulse.Clear();
         if(!ground)return;
@@ -218,20 +270,13 @@ internal sealed partial class Breakables
 
     void ResetImpacts()
     {
+        ClearWater();
         affected.Clear();treeContacts.Clear();pulse.Clear();single.Clear();stoneWear.Clear();spall?.Clear();SurfaceHits=0;
         if(scars?.Count>0)scars.Clear();
         foreach(var brush in removedCover)if(brush)brush.SetActive(true);
         removedCover.Clear();
         RestoreGrowth();
-        foreach(var (renderer,hadBlock) in marked)
-        {
-            if(!renderer)continue;
-            if(!hadBlock){renderer.SetPropertyBlock(null);continue;}
-            renderer.GetPropertyBlock(tint);
-            tint.SetVector("_WearMark",Vector4.zero);
-            tint.SetFloat("_WearBurn",0);
-            renderer.SetPropertyBlock(tint);
-        }
-        marked.Clear();
+        boughs.Restore();
+        RestoreWear();
     }
 }

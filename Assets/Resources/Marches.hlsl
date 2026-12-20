@@ -17,11 +17,14 @@ float3 SpellScoring(float3 colour,float3 world,float4 mark,float burn)
     [branch] if(mark.w>0)
     {
         float3 x=(world-TransformObjectToWorld(mark.xyz))/max(.01,mark.w);
-        float r=length(x);
-        [branch] if(r<1)
+        float r2=dot(x,x);
+        [branch] if(r2<1)
         {
-            float3 split=sin(23*x.yzx+.73*sin(49*x.zxy));
+            float r=sqrt(r2);
+            float3 seed=frac(mark.xyz*float3(2.13,3.01,1.77))-.5;
+            float3 split=sin(23*x.yzx+.73*sin(49*x.zxy)+seed);
             float d=r+.061*dot(split,float3(.57,.86,.43));
+            x+=.65*cross(x,seed);
             float3 planes=abs(float3(dot(x,float3(.78,-.61,.19)),
                 dot(x,float3(.29,.38,-.87)),dot(x,float3(-.21,.66,.54)))+.039*split);
             float groove=min(planes.x,min(planes.y,planes.z));
@@ -34,6 +37,24 @@ float3 SpellScoring(float3 colour,float3 world,float4 mark,float burn)
         }
     }
     return colour;
+}
+// Keep intact stone on the short path. The sign of each previous
+// radius identifies a burn without a second set of material flags.
+float3 SpellScoring(float3 colour,float3 world,float4 mark,float burn,
+                    float4 second,float4 third,float4 fourth)
+{
+    float3 result=colour;
+    [branch] if(mark.w>0)
+    {
+        result=SpellScoring(result,world,mark,burn);
+        [branch] if(second.w!=0)
+            result=SpellScoring(result,world,float4(second.xyz,abs(second.w)),step(second.w,0));
+        [branch] if(third.w!=0)
+            result=SpellScoring(result,world,float4(third.xyz,abs(third.w)),step(third.w,0));
+        [branch] if(fourth.w!=0)
+            result=SpellScoring(result,world,float4(fourth.xyz,abs(fourth.w)),step(fourth.w,0));
+    }
+    return result;
 }
 float _ReviewDusk;
 float Exterior(float3 eye) { return eye.z>3350 ? 1 : smoothstep(9,38,-eye.z); }
@@ -105,6 +126,11 @@ float RoadMist(float3 eye,float3 p,float d,float day)
     extinction=lerp(extinction,.0033,Highlands(eye));
     extinction=lerp(extinction,.0041,Sunlands(eye));
     extinction=lerp(extinction,.0084,Hartwood(eye));
+    // Clear air above the lake. Keep a denser layer below a high
+    // lookout so ridgelines separate as the valley falls away.
+    float altitudeBand=smoothstep(1430,1610,-eye.z)*smoothstep(84,151,eye.y);
+    float highAir=smoothstep(49,147,p.y);
+    extinction*=1-.316*altitudeBand*highAir;
     float height=1-.6*smoothstep(10,90,p.y-eye.y);
     return 1-exp(-max(0,d-7)*extinction*height);
 }

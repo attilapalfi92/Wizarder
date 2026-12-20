@@ -81,6 +81,53 @@ public sealed partial class Courtyard
         To(fires[9]);Span(o[11]);Span(p[8]);Span(s[^1]);Span(s[1],5);Walk(9,20," via the Last Lens");
         To(fires[12]);Span(w[6],0,11);Span(w[13]);Span(w[14],1,0);Span(w[11],2,0);
         Span(w[6],13);Span(w[9],0,1);Walk(12,14," via Gorge Bridge");
+        To(fires[24]);Span(s[22],0,6);To(HighPass.TrailHead);Walk(24,HighPass.Camp);
+        To(fires[HighPass.Camp]);To(HighPass.TrailHead);Span(s[22],7);Walk(HighPass.Camp,27);
+        for(int i=0;i<approaches.Length;i++)
+        {
+            var row=approaches[i];
+            var site=plans[row.building];
+            var course=RoadTo(i);
+            var track=course.path;
+            var end=new Vector2(track[^1].x,track[^1].z);
+            float start=routeMetres;
+            Pin(site.Entrance);
+            int guided=0,last=course.metres;
+            bool follows=true;
+            float worst=0;
+            for(int k=1;k<track.Length;k++)
+            {
+                var a=track[k-1];var b=track[k];
+                var forward=new Vector2(b.x-a.x,b.z-a.z);
+                int n=Mathf.Max(1,Mathf.CeilToInt(forward.magnitude*.5f));
+                for(int j=0;j<n;j++)
+                {
+                    var sample=Vector3.Lerp(a,b,j/(float)n);
+                    sample.y=Marches.Height(sample.x,sample.z);
+                    if(Vector3.Distance(sample,track[^1])<7)continue;
+                    if(!GuideToGate(sample,out var lead,out int rest,out var name))
+                    { follows=false;continue; }
+                    guided++;
+                    if((lead-sample).sqrMagnitude<1 || rest>last+1 || name!=site.title)follows=false;
+                    if((b-sample).sqrMagnitude>11*11)
+                        worst=Mathf.Max(worst,Vector2.Angle(forward,new(lead.x-sample.x,lead.z-sample.z)));
+                    last=rest;
+                }
+            }
+            Check(follows && guided>20 && last<=10 && worst<1 &&
+                !GuideToGate(track[0]+Vector3.up*30,out _,out _,out _) &&
+                !GuideToGate(track[^1],out _,out _,out _),
+                $"{site.title} compass follows {guided} samples, worst heading {worst:F2} degrees, last {last} m");
+            Track(0);
+            Check(!GuideToGate(track[0],out _,out _,out _),"clearing pin restores free bearing");
+            bool there=WalkRoute(site.title,track);
+            bool back=WalkRoute(site.title,track,true);
+            float length=.5f*(routeMetres-start);
+            Check(there && back && (end-site.Entrance).sqrMagnitude<.25f &&
+                Mathf.Abs(length-course.metres)<Mathf.Max(4,length*.04f),
+                $"walk from {Hearthfires.Name(row.camp)} to {site.title} and return. Chart {course.metres} m, walked {length:F1} m one way");
+            legs++;
+        }
         Check(!dial.Broken && !seat.Broken && dial.obj.activeInHierarchy && seat.obj.activeInHierarchy,
             "crossing leaves the instrument standing");
         float gap=0;

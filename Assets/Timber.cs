@@ -116,16 +116,20 @@ internal sealed partial class Marches
             return section;
         }
         var lower=Ring(-1);
+        float low=-.58f;
         for(int j=0;j<=steps;j++)
         {
             float t=j/(float)steps;
             var upper=Ring(t);
             var mid=(lower[0]+lower[sides/2]+upper[0]+upper[sides/2])*.25f;
+            float high=point(t).y;
             for(int k=0;k<sides;k++)
             {
                 int next=(k+1)%sides;
-                bark.Polygon(new[]{lower[k],lower[next],upper[next],upper[k]},mid,wood,-2);
+                bark.Furrow(lower[k],lower[next],upper[next],upper[k],mid,wood,k,sides,
+                    radius(.26f),low,high);
             }
+            low=high;
             lower=upper;
         }
         bark.Polygon(lower,point(.94f),wood,-2);
@@ -136,7 +140,7 @@ internal sealed partial class Marches
         var bark=new Masonry();
         var hands=new Batch();
         var far=new Batch();
-        var wood=new Color(.16f,.101f,.052f);
+        var wood=wet?new Color(.282f,.143f,.071f,.47f):new Color(.16f,.101f,.052f);
         var leaf=wet?new Color(.158f,.287f,.077f):new Color(.058f,.174f,.11f);
         leaf*=Range(.84f,1.31f);
         Vector3 Radial(float a)=>new(Cos(a),0,Sin(a));
@@ -152,8 +156,9 @@ internal sealed partial class Marches
             var dir=Radial(.68f*j+variant);
             var knee=dir*Range(.38f,.71f)+Vector3.up*(wet?.61f+.17f*Cos(j):.19f+.11f*Sin(j));
             float length=wet?Range(1.16f,2f):Range(.74f,1.12f);
-            bark.Rib(Point(wet?Range(.119f,.218f):Range(.043f,.093f)),knee,wet?.29f:.148f,.098f,wood,7);
-            bark.Rib(knee,dir*length-Vector3.up*.37f,.116f,.031f,wood,6);
+            var start=Point(wet?Range(.119f,.218f):Range(.043f,.093f));
+            Crook(bark,start,knee,dir*length-Vector3.up*.449f,wet?.283f:.156f,
+                wet?.161f:.109f,.031f,wood,7);
             if(wet && j%2==0)
                 bark.Rib(dir*length-Vector3.up*.31f,dir*(length-.24f)+Vector3.up*Range(.61f,1.28f),.17f,.029f,wood);
         }
@@ -213,8 +218,7 @@ internal sealed partial class Marches
                 var tip=root+(dir+side*(.124f*bow))*length+Vector3.up*(.49f*t-drop+Range(-.51f,.054f));
                 if(j%3==0)
                 {
-                    bark.Rib(root,elbow,.076f*(1-.62f*t),.028f,wood);
-                    bark.Rib(elbow,tip,.034f,.008f,wood,4);
+                    Crook(bark,root,elbow,tip,.076f*(1-.62f*t),.031f,.008f,wood,4);
                 }
                 var shade=leaf*Range(.67f,1.27f)*(.68f+.72f*t);
                 var blade=(side+Vector3.up*(.34f*bow))*(.426f*length);
@@ -260,8 +264,7 @@ internal sealed partial class Marches
                 var root=Point(Range(.56f,.96f));
                 var fork=root+dir*Range(.74f,1.77f)+Vector3.up*Range(.66f,1.29f);
                 var bend=Vector3.Lerp(root,fork,.68f)+side*.21f-Vector3.up*(.18f*Cos(j));
-                bark.Rib(root,bend,.156f,.115f,wood,7);
-                bark.Rib(bend,fork,.118f,.084f,wood,7);
+                Crook(bark,root,bend,fork,.156f,.115f,.084f,wood,7);
                 for(int k=0;k<3;k++)
                 {
                     var tip=fork+dir*Range(.68f,1.44f)+side*((k-1)*.88f)+Vector3.up*Range(.25f,1.25f);
@@ -282,7 +285,9 @@ internal sealed partial class Marches
                 }
             }
         }
-        return new Timber{trunk=bark.Geometry(wet?"Fen cypress":"Silver fir"),wet=wet,
+        var trunk=bark.Geometry(wet?"Fen cypress":"Silver fir");
+        bark.LivingStem(trunk);
+        return new Timber{trunk=trunk,wet=wet,
             crown=hands.Geometry("Living boughs"),far=far.Geometry("Distant boughs")};
     }
     static MeshRenderer RenderPart(GameObject obj,Mesh mesh,Material mat,bool shadow)

@@ -267,9 +267,10 @@ internal sealed partial class ReviewObjects
         a.Group("Chamber of rain",-22,132,new Vector2(666,-1175.5f),0,.505f,7,
             "Canal gallery","Fluted aqueduct pier","Chamber of rain","Glazed rain vault",
             "Hour lamp","Banner of two currents");
-        a.Group("Dry water clock",-10,132,new Vector2(728,-1216),90,.268f,22,
+        var clock=a.Group("Dry water clock",-10,132,new Vector2(728,-1216),90,.268f,22,
             "Empty cistern","Dry water clock","Tidal hand","Tide line","Sluice beacon",
             "Keeper's arch",SunkenCrown.Throne);
+        SunkenCrownSluice.Study(clock);
 
         // Preserve each bay and its bearings as a working model. The
         // western break in the canal includes displaced tiles at its feet.

@@ -14,6 +14,24 @@ internal sealed partial class Marches
         internal readonly List<Renderer> pieces=new();
     }
     static readonly Dictionary<Vector3Int,Cluster> groups=new();
+    // RegisterBed puts the collider on layer 11, so it no longer inherits
+    // the camera's rock cull distances. Restore that range for the renderer
+    // only, allowing for the entire tile and the 24 m GroundView interval.
+    static void IndexBedrock(MeshRenderer mesh,float height)
+    {
+        if(height>8)return; // prominent stacks are part of the skyline
+        var b=mesh.bounds;
+        var p=new Vector2(b.center.x,b.center.z);
+        int tier=height>5?5:4;
+        var key=new Vector3Int(FloorToInt(p.x/48),tier,FloorToInt(p.y/48));
+        if(!groups.TryGetValue(key,out var group))
+        {
+            groups.Add(key,group=new Cluster{location=new((key.x+.5f)*48,(key.z+.5f)*48)});
+        }
+        float extra=(p-group.location).magnitude+new Vector2(b.extents.x,b.extents.z).magnitude;
+        group.distance=Max(group.distance,(tier==4?235:620)+24+extra);
+        group.pieces.Add(mesh);
+    }
     static void IndexScenery(Transform root)
     {
         const int cell=80;

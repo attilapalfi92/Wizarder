@@ -9,7 +9,9 @@ internal sealed partial class Breakables
     internal Paving paving;
     internal List<Stone> monuments;
     internal System.Action<Vector3,float,float> onEarthImpact;
-    public readonly Structures buildings=new();
+    internal event System.Action BeforeReset;
+    public readonly Structures buildings;
+    public Breakables(){buildings=new Structures(this);}
     public const float Reach=30, HalfWidth=1.9f;
     internal sealed class Part
     {
@@ -198,6 +200,7 @@ internal sealed partial class Breakables
     // Capture the final pose after level placement, including leaning ladders.
     internal void RememberLayout()
     {
+        boughs.Index(originals);
         foreach(var p in originals)
         {
             if(!p.body)continue;
@@ -231,6 +234,9 @@ internal sealed partial class Breakables
     }
     internal void ClearDebris()
     {
+        // New exhibits can borrow their source pose during this frame,
+        // before the original bodies and colliders are reactivated.
+        BeforeReset?.Invoke();
         ResetImpacts();
         buildings.ClearDebris();
         foreach(var p in parts) if(!p.original) Delete(p);
@@ -239,6 +245,7 @@ internal sealed partial class Breakables
     internal void Restore()
     {
         buildings.Restore();
+        Marches.daylight?.Restore();
         // Survey patrol floors after the original decks are back. Clearing
         // rubble is a separate frame and still has gaps in the galleries.
         Physics.SyncTransforms();
@@ -250,6 +257,7 @@ internal sealed partial class Breakables
             parts.Add(p);
         }
         exhibitCount=0;
+        boughs.IndexYard(exhibits);
         foreach(var p in exhibits)
         {
             p.wear=0;
@@ -289,6 +297,7 @@ internal sealed partial class Breakables
     readonly Dictionary<Collider,Part> byShape=new();
     void Delete(Part p)
     {
+        if(p.original && p.tree)Marches.daylight?.Fell(p);
         p.obj.SetActive(false);
         if(p.original) return;
         byShape.Remove(p.shape);

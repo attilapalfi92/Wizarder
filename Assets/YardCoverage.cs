@@ -62,6 +62,10 @@ internal sealed partial class Breakables
             if(p.support!=null)entry.supports.Add(p.support.obj.name);
         }
         foreach(var p in exhibits)inYard[p.obj]=p.material.ToString();
+        foreach(var bed in garden)
+            if(bed.display.transform.IsChildOf(yard))inYard[bed.display.gameObject]=SpellLoad.Material.Leaves.ToString();
+        if(studyGravel?.study && studyGravel.study.transform.IsChildOf(yard))
+            inYard[studyGravel.study.gameObject]=SpellLoad.Material.Rock.ToString();
         foreach(var s in buildings.Originals)
         {
             if(s.obj.transform.IsChildOf(yard))

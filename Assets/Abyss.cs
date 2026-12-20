@@ -2,16 +2,18 @@ using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// All five casts commit their own paths. The charge preview never touches
+// All five casts commit their own paths. The charge preview cannot alter
 // physics, and pulling a body never changes its gravity or kinematic flags.
 internal sealed partial class Abyss
 {
     sealed class CastState
     {
         public int kind,seed,stage,stroke;
-        public float age,travel,impact,power,height;
+        public float age,travel,impact,power,height,landing;
         public Vector3 origin,at,dir;
         public readonly Vector3[] vents=new Vector3[5];
+        public int activeVents;
+        public TideLane tide;
         public readonly HashSet<Hunt.Mob> struck=new();
         public readonly HashSet<Rigidbody> moved=new();
     }
@@ -45,15 +47,31 @@ internal sealed partial class Abyss
             return hit.point+hit.normal*.07f;
         return ray.GetPoint(range);
     }
-    static Vector3 Preview(Ray ray,bool vent=false)
+    Vector3 Preview(Ray ray,bool vent=false)
     {
         bool touch=Physics.Raycast(ray,out var hit,43,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         var at=touch?hit.point+hit.normal*.07f:ray.GetPoint(43);
         // The canopy sits over the selected object, even if the reticle is
         // pointed at a tall statue or a flying creature instead of its feet.
         var floor=Ground(at);
-        if(!touch || vent && hit.collider.gameObject.layer==12)return floor;
-        at.y=Clamp(at.y,floor.y,floor.y+16);
+        if(!touch)
+        {
+            if(at.y>floor.y+.1f)floor.y=Hunt.Support(at,at.y);
+            return floor;
+        }
+        var mob=hit.collider.gameObject.layer==12?hunt.Owner(hit.collider):null;
+        if(vent && mob!=null)
+        {
+            // Anchor beneath the aimed creature, including when the tip
+            // of its shield or wing reaches over the edge of the span.
+            at=mob.root.position;
+            at.y=Hunt.Support(at,at.y-Hunt.Hover(mob)-mob.altitude);
+            return at;
+        }
+        // Retain the height limit for distant spires but let a guard on
+        // a high bridge be targeted as readily as one on the sand.
+        float baseY=at.y>floor.y+16?Hunt.Support(at,at.y):floor.y;
+        at.y=Clamp(at.y,floor.y,baseY+16);
         return at;
     }
     float Ceiling(Vector3 at)=>at.y-Ground(at).y+Clamp(Vector3.Distance(eye.position,at)*.345f,1.68f,4.72f);
@@ -66,15 +84,11 @@ internal sealed partial class Abyss
             offset=offset.normalized*Max(0,cover.distance-.04f);
         return ray.origin+offset;
     }
-    static Vector3 Vent(Vector3 at,Vector3 dir,int i)
+    Vector3 Facing(Ray ray)
     {
-        // A crooked fissure splits into two branches from the first strike.
-        float branch=(i+1)/2;
-        var point=at+Vector3.Cross(Up,dir)*(2.65f*branch*(i%2==0?1:-1))+dir*(branch*branch*.96f);
-        if(i==0)return point;
-        if(Physics.Raycast(point+Up*2.5f,-Up,out var floor,6.5f,Scenery,QueryTriggerInteraction.Ignore))
-            return floor.point;
-        return Ground(point);
+        var forward=Flat(ray.direction).normalized;
+        if(forward.sqrMagnitude<.1f)forward=Flat(eye.forward).normalized;
+        return forward.sqrMagnitude>.1f?forward:Vector3.forward;
     }
     internal void Cast(int kind,Ray ray,Vector3 feet,Vector3 tip,float power)
     {
@@ -84,8 +98,7 @@ internal sealed partial class Abyss
         s.stroke=props.reactions.Stroke();
         s.struck.Clear();s.moved.Clear();
         s.age=s.travel=0;s.impact=-1;s.stage=0;
-        s.dir=Flat(ray.direction).normalized;
-        if(s.dir.sqrMagnitude<.1f)s.dir=Flat(eye.forward).normalized;
+        s.dir=Facing(ray);
         s.origin=feet;
         switch(kind)
         {
@@ -94,14 +107,21 @@ internal sealed partial class Abyss
                 var delta=Target(ray,47)-s.at;
                 s.dir=Vector3.Dot(delta,ray.direction)>.01f?delta.normalized:ray.direction;
                 break;
-            case 1:s.at=Preview(ray);s.height=Ceiling(s.at);break;
+            case 1:
+                s.at=Preview(ray);
+                s.height=Ceiling(s.at);
+                s.landing=Hunt.Support(s.at,s.at.y);
+                break;
             case 2:s.at=feet;break;
-            case 3:s.at=feet+s.dir*1.5f;break;
+            case 3:
+                (s.tide??=new TideLane()).Trace(feet,s.dir);
+                s.at=s.tide.At(1.5f);
+                break;
             case 4:
                 s.origin=tip;
                 s.at=Preview(ray,true);
                 s.impact=.13f+Vector3.Distance(s.at,tip)*.012f;
-                for(int j=0;j<s.vents.Length;j++)s.vents[j]=Vent(s.at,s.dir,j);
+                s.activeVents=Fissure(s.at,s.dir,s.vents);
                 break;
         }
     }
@@ -172,6 +192,8 @@ internal sealed partial class Abyss
     }
     static bool Covered(Vector3 from,Hunt.Mob m)=>
         Physics.Linecast(from,m.Center,Scenery,QueryTriggerInteraction.Ignore);
+    static bool Sheltered(Vector3 from,Rigidbody b)=>
+        Physics.Linecast(from,b.worldCenterOfMass,1<<11,QueryTriggerInteraction.Ignore);
     void Sound(WorldAudio.Cue cue,Vector3 at,float volume,float rate)=>audio.Play(cue,at,volume,rate);
     void Recoil(float t,float amount)=>Kick=Max(Kick,amount*Exp(-9*t));
 
@@ -205,6 +227,7 @@ internal sealed partial class Abyss
             Bodies(s.at,reach);
             foreach(var b in loose)
             {
+                if(Sheltered(s.at,b))continue;
                 var to=s.at-b.worldCenterOfMass;
                 var spin=Vector3.Cross(Up,to).normalized;
                 // Accelerate toward the orbit, then drain angular momentum.
@@ -279,7 +302,7 @@ internal sealed partial class Abyss
             }
         }
         if(t>=0)Recoil(t,1);
-        Canopy(s.at,1,s.age,s.seed,s.height);
+        Canopy(s.at,1,s.age,s.seed,s.height,s.landing);
         return t>1.21f;
     }
 
@@ -318,7 +341,8 @@ internal sealed partial class Abyss
             foreach(var b in loose)
             {
                 var v=b.worldCenterOfMass-s.at;
-                if(Abs(v.y)>5.6f || !s.moved.Add(b))continue;
+                if(Abs(v.y)>5.6f || s.moved.Contains(b) || Sheltered(s.at+Up*.84f,b))continue;
+                s.moved.Add(b);
                 b.linearVelocity+=Debris.Transfer(b,(Flat(v).normalized*10+Up*5)*s.power);
             }
         }
@@ -330,35 +354,36 @@ internal sealed partial class Abyss
     bool Undertow(CastState s)
     {
         float t=s.age;
-        float front=Min(26,1.5f+t*20);
-        var axis=Vector3.Cross(Up,s.dir);
-        s.at=Ground(s.origin+s.dir*front);
-        if(t<=1.35f)
+        float limit=s.tide.Length;
+        float front=Min(limit,1.5f+t*20);
+        s.at=s.tide.At(front);
+        if(t<=1.35f || s.stage<5)
         {
             props.reactions.Touch(Grimoire.Reverse,s.at+Up*.8f,s.power,area:3.45f,cast:s.stroke);
-            if(front>=4+s.stage*5 && s.stage<5)
+            // Spend each pulse at its actual station even on slow frames.
+            // A parapet receives the final blow, not five superposed hits.
+            while(s.stage<5 && front>=Min(limit,4+s.stage*5))
             {
+                float station=Min(limit,4+s.stage*5);
+                var p=s.tide.At(station);
                 s.stage++;
-                props.Burst(s.at+Up*.4f,Up,3.43f,new(Grimoire.Reverse,SpellDamage.Reverse,s.power));
-                Split(s.at+Up*1.5f,Up*17,2.6f);
-                Sound(WorldAudio.Cue.Chitin,s.at,.37f,.67f+s.stage*.068f);
+                props.Burst(p+Up*.4f,Up,3.43f,new(Grimoire.Reverse,SpellDamage.Reverse,s.power));
+                Split(p+Up*1.5f,Up*17,2.6f);
+                Sound(WorldAudio.Cue.Chitin,p,.37f,.67f+s.stage*.068f);
+                if(station>=limit-1.5f)s.stage=5;
             }
             for(int j=0;j<hunt.Count;j++)
             {
                 var m=hunt.At(j);
                 if(!Live(m) || s.struck.Contains(m))continue;
-                var v=m.Center-s.origin;
-                float depth=Vector3.Dot(v,s.dir);
-                if(depth<0 || depth>front+.5f || Abs(Vector3.Dot(axis,v))>3.42f)continue;
-                if(Abs(m.Center.y-Ground(m.Center).y)>5.6f)continue;
+                if(!s.tide.Reaches(m.Center,front))continue;
                 s.struck.Add(m);
                 Hit(m,Up*9.3f+s.dir*3.8f,SpellDamage.Reverse,s.power);
             }
             Bodies(s.at+Up,5.7f);
             foreach(var b in loose)
             {
-                var d=b.worldCenterOfMass-s.at;
-                if(Vector3.Dot(d,s.dir)>.5f || Abs(Vector3.Dot(axis,d))>3.45f || !s.moved.Add(b))continue;
+                if(!s.tide.Reaches(b.worldCenterOfMass,front) || !s.moved.Add(b))continue;
                 b.linearVelocity=(s.dir*4.8f+Up*9.6f)*Sqrt(s.power);
             }
         }
@@ -382,6 +407,7 @@ internal sealed partial class Abyss
         if(t<0)Fuse(s,t);
         for(int j=0;j<s.vents.Length;j++)
         {
+            if((s.activeVents&(1<<j))==0)continue;
             float age=t-j*.151f;
             var p=s.vents[j];
             if(age>=0 && s.stage<=j)
@@ -403,7 +429,11 @@ internal sealed partial class Abyss
                 }
                 Bodies(p+Up*1.4f,2.64f);
                 foreach(var b in loose)
-                    if(s.moved.Add(b))b.linearVelocity+=Debris.Transfer(b,(Up*12+Flat(b.worldCenterOfMass-p)*2)*s.power);
+                {
+                    if(s.moved.Contains(b) || Sheltered(p+Up*.39f,b))continue;
+                    s.moved.Add(b);
+                    b.linearVelocity+=Debris.Transfer(b,(Up*12+Flat(b.worldCenterOfMass-p)*2)*s.power);
+                }
             }
             if(age>=0)Recoil(age,j==0?.66f:.35f);
             if(age>-.23f && age<2.1f)Erupt(p,age,s.seed+j*73,j==0?1:.77f);

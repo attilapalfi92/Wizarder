@@ -77,10 +77,11 @@ public sealed partial class Courtyard
         return way;
     }
 
-    IEnumerator TourCheck(bool ridge=false)
+    IEnumerator TourCheck(bool ridge=false,bool kilns=false,int expedition=-1)
     {
         yield return null;
-        StartJourney(TestSlot(ridge?"ridge":"tour"),false);
+        bool crossing=expedition>=0;
+        StartJourney(TestSlot(crossing?"cross"+expedition:kilns?"fen":ridge?"ridge":"tour"),false);
         bool mastery=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-mastery")>=0;
         var hunt=props.hunt;
         using var pilot=new Pilot(this);
@@ -88,6 +89,7 @@ public sealed partial class Courtyard
             Lance,Razor,Orbit,Power,Speed,Power,Speed,Sky,Jet,Rime,Brand,Moths,
             Power,Speed,Power,Speed,Reverse,Fracture,Crush,Hole,Meteor,Power,Speed,Power,Power,Speed,Power,
             Halo,Magma,Crown,Shear,Echo,Thunder,Funnel,Wake,Rain,Bell,Blade};
+        if(crossing)purchases=new[]{Lance,Razor,Orbit,Power,Speed,Power,Speed,Power,Speed,Power,Speed,Power,Speed,Sky};
         var recent=new float[hunt.Count];
         int bought=0,deaths=0,turn=0,trials=0;
         float began=Time.time;
@@ -197,7 +199,7 @@ public sealed partial class Courtyard
                 var m=Look(reach,focus);
                 if(m==null)break;
                 yield return Duel(m);
-                if(!combat.Dead)yield return Study();
+                if(!combat.Dead && !kilns && !crossing)yield return Study();
             }
         }
         IEnumerator Reach(Vector2 goal,float stop,int focus=-1,bool optional=false)
@@ -358,6 +360,198 @@ public sealed partial class Courtyard
             Report((ok?"rang ":"missed ")+WaysideBells.Name(index));
             if(ok)yield return Study();
         }
+        IEnumerator Walk(Vector3 point,float slack=1.1f)
+        {
+            if(!ok || combat.Dead){ok=false;yield break;}
+            var to=Plain(point);
+            // On the galleries a patrol can walk into a turn, or a
+            // committed dodge can carry us across the next survey point.
+            // Regain the same landing on foot after dealing with the guard.
+            bool OnLanding()=>!combat.Dead && (Plain(Player)-to).sqrMagnitude<Pow(slack+.32f,2) &&
+                Abs(Player.y-point.y)<1.06f;
+            for(int attempt=0;attempt<(crossing?2:1);attempt++)
+            {
+                float range=Vector2.Distance(to,Plain(Player));
+                float beganRun=Time.unscaledTime;
+                yield return pilot.Run(to,slack,Max(6,range*.23f+2),crossing);
+                var release=Player;
+                for(int k=0;k<36 && !walker.isGrounded && !combat.Dead;k++)yield return pilot.Play();
+                if(OnLanding())yield break;
+                var guard=Look(9);
+                Report($"approach {point:F2} from {range:F2} m, released {release:F2}, ground={walker.isGrounded}, elapsed={Time.unscaledTime-beganRun:F2}, nearby {guard?.Title}");
+                if(combat.Dead || !crossing || attempt>0 || Abs(point.y-Player.y)>2.1f)break;
+                if(guard!=null)yield return HuntNearby(9);
+            }
+            ok=false;
+            Report($"missed {point:F2}");
+            Capture("ExpeditionBlocked",tick:false);
+        }
+        if(crossing)
+        {
+            bool west=expedition==Hunt.Barrow;
+            var boss=hunt.Legacies[expedition];
+            string tag=west?"Barrow":"Cistern";
+            int startFire=west?11:16,finish=startFire+1;
+            var district=plans[expedition];
+            Earn(CostBetween(1,boss.Level));
+            yield return pilot.Play();
+            yield return Study();
+            ok&=game.level==boss.Level && game.Free==0 && game.Roots==4 && game.power==5 &&
+                game.speed==(west?4:5) && !combat.Sandbox && !Meditating && game.Valid();
+            Report("readied for "+boss.Title);
+            var startPoint=Marches.Hearths[startFire];
+            Travel(startPoint.x,startPoint.y+2,180);
+            for(int i=0;i<4;i++)yield return pilot.Play();
+            IEnumerator Light(int fire)
+            {
+                if(journal.Prompt!=null){yield return pilot.Press(Key.E);yield return pilot.Press(Key.Tab);}
+                if(!game.Lit(fire))yield return pilot.Press(Key.E);
+                ok&=game.camp==fire && game.Lit(fire) && !combat.Dead;
+                Report((ok?"lit ":"could not light ")+Hearthfires.Name(fire));
+            }
+            yield return Light(startFire);
+            var road=LegacyRoad(expedition);
+            IEnumerator Hike(Vector3[] path,int first,int end,float slack,float radius)
+            {
+                int step=first>end?-1:1;
+                for(int i=first;ok;i+=step)
+                {
+                    yield return Walk(path[i],slack);
+                    if(!ok)yield break;
+                    yield return HuntNearby(radius);
+                    if(combat.Dead){Report("defeated on the road");ok=false;}
+                    if(i==end)yield break;
+                }
+            }
+            yield return Hike(road.enter,0,road.enter.Length-1,1.14f,18);
+            if(ok)
+            {
+                Report("reached "+district.title);
+                Capture(tag+"ExpeditionGate",tick:false);
+            }
+            var entry=district.paths[0];
+            var leave=district.paths[west?4:1];
+            yield return Hike(entry,1,entry.Length-2,.79f,14);
+            if(ok && boss.Alive)
+            {
+                yield return Walk(boss.home+Vector3.forward*10,.83f);
+                if(ok)yield return Duel(boss);
+            }
+            int flag=Hunt.LegacyBit(expedition);
+            ok&=!boss.Alive && game.Victory(flag) && Defeated==0 &&
+                game.slain>1 && pilot.Dodges>0 && props.reactions.Events>0 && !combat.Dead;
+            if(ok)
+            {
+                Report("defeated "+boss.Title);
+                Capture(tag+"ExpeditionWon",tick:false);
+                yield return Walk(boss.home,1.32f);
+            }
+            yield return Hike(leave,leave.Length-2,0,.81f,15);
+            if(ok)
+            {
+                Report("through the opposite gate");
+                Capture(tag+"ExpeditionRear",tick:false);
+            }
+            yield return Hike(road.exit,0,road.exit.Length-1,1.23f,17);
+            if(ok)
+            {
+                yield return pilot.Run(Marches.Hearths[finish],2.05f,7);
+                for(int k=0;k<790 && InBattle;k++)yield return pilot.Play();
+                yield return Light(finish);
+                Hunt.Mob lost=null;
+                for(int i=hunt.FirstPost;i<hunt.Count;i++)
+                    if(!hunt.At(i).Alive && district.Inside(hunt.At(i).home))lost=hunt.At(i);
+                int age=game.level,ready=game.Potential,slain=game.slain;
+                yield return pilot.Press(Key.X);
+                for(int k=0;k<360 && Meditating && !Seated;k++)yield return pilot.Play();
+                var save=files.Read(files.Slot);
+                ok&=lost is {Alive:true} && !boss.Alive && game.slain==slain && age==boss.Level &&
+                    game.level==ready && game.Valid() && Seated && NearHearth && save!=null &&
+                    save.camp==finish && save.Lit(startFire) && save.Victory(flag);
+                Report($"meditation, expected level {ready}, guard {lost?.Title}, alive {lost?.Alive}");
+                if(ok)Capture(tag+"ExpeditionRest",tick:false);
+            }
+            Debug.Log($"{tag} expedition check passed={ok}");
+            Application.Quit(ok?0:1);
+            yield break;
+        }
+        if(kilns)
+        {
+            // Start with only enough unspent experience for this region.
+            // Use normal controls to settle, make all eight choices and stand.
+            Earn(CostBetween(1,9));
+            yield return pilot.Play();
+            ok&=game.level==1 && game.Free==0 && game.Potential==9;
+            yield return Study();
+            ok&=game.level==9 && game.Free==0 && game.power==2 && game.speed==2 &&
+                game.Roots==4 && game.Knows(Sky) && game.Valid() && !Meditating && !combat.Sandbox;
+            Report("prepared a level nine wizard");
+            var boss=hunt.Legacies[Hunt.Kiln];
+            Hunt.Mob sentry=null;
+            for(int i=hunt.FirstPost;i<hunt.Count;i++)
+                if((hunt.At(i).home-LanternKilns.Watch[4]).sqrMagnitude<.01f)sentry=hunt.At(i);
+            ok&=sentry!=null;
+            // Place the expedition two paces north of the existing fen hearth.
+            // From here on there are no resets, scripted kills or relocations.
+            var camp=Marches.Hearths[2];
+            Travel(camp.x,camp.y+2,0);
+            for(int i=0;i<4;i++)yield return pilot.Play();
+            if(journal.Prompt!=null){yield return pilot.Press(Key.E);yield return pilot.Press(Key.Tab);}
+            if(!game.Lit(2))yield return pilot.Press(Key.E);
+            ok&=game.camp==2 && game.Lit(2);
+            Report("lit the fen hearth");
+            var road=Marches.Trails[15];
+            for(int i=1;i<road.Length && ok;i++)
+            {
+                Vector2 node=road[i];
+                yield return Walk(new(node.x,Marches.Height(node.x,node.y),node.y));
+                yield return HuntNearby(14);
+            }
+            Report("arrived at the gate");
+            if(ok)Capture("FenExpeditionGate",tick:false);
+            var crossed=LanternKilns.Routes[1];
+            for(int i=1;i<crossed.Length-1 && ok;i++)
+            {
+                yield return Walk(crossed[i],i==crossed.Length-2?.44f:1.1f);
+                if(i<crossed.Length-2)yield return HuntNearby(12);
+                if(i==3 && ok)
+                {
+                    Report("crossed the gallery");
+                    Capture("FenExpeditionSpan",tick:false);
+                    ok&=!sentry.Alive;
+                }
+            }
+            if(ok && boss.Alive)yield return Duel(boss);
+            ok&=!combat.Dead && game.Victory(Hunt.LegacyBit(Hunt.Kiln)) && !boss.Alive &&
+                game.slain>1 && Defeated==0 && pilot.Dodges>0 && props.reactions.Events>0;
+            Report(ok?"won the crucible":"expedition stopped before victory");
+            if(ok)Capture("FenExpeditionWin",tick:false);
+            var towpath=LanternKilns.Routes[0];
+            for(int i=towpath.Length-2;i>=0 && ok;i--)
+            {
+                yield return Walk(towpath[i]);
+                yield return HuntNearby(11);
+            }
+            for(int i=road.Length-2;i>0 && ok;i--)
+            {
+                Vector2 node=road[i];
+                yield return Walk(new(node.x,Marches.Height(node.x,node.y),node.y));
+            }
+            if(ok)
+            {
+                yield return pilot.Run(camp,2.12f,6);
+                for(int k=0;k<700 && InBattle;k++)yield return pilot.Play();
+                int before=game.slain;
+                yield return pilot.Press(Key.X);
+                for(int k=0;k<360 && Meditating && !Seated;k++)yield return pilot.Play();
+                ok&=NearHearth && Seated && sentry.Alive && !boss.Alive && game.slain==before && game.Valid() &&
+                    files.Read(files.Slot)?.Victory(Hunt.LegacyBit(Hunt.Kiln))==true;
+                Report("returned by the towpath and meditated");
+            }
+            Debug.Log($"Fen expedition check passed={ok}");
+            Application.Quit(ok?0:1);
+            yield break;
+        }
         if(ridge)
         {
             // Reproduce the unmarked sidetrack that caught a level-65
@@ -365,7 +559,11 @@ public sealed partial class Courtyard
             // ordinary colliders and no incoming damage. The actual tour
             // below receives no teleport, protection or extra levels.
             combat.Toggle();
-            Travel(166.1f,-494.4f,180);
+            if(!SafeShoulder(166.1f,-494.4f,180,0,groundOnly:true))
+            {
+                Debug.LogError("Ridge check could not find ground beside the eastern spur");
+                Application.Quit(1);yield break;
+            }
             yield return pilot.Play();
             Report("starting below the eastern spur");
             int leg=0;

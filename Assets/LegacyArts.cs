@@ -6,7 +6,7 @@ using static HuntingArt.Form;
 // and its damage test. Sweep the interval even at a low frame rate.
 internal partial struct HuntingArt
 {
-    internal bool Signature=>form is Refrain or Whirlpool or Arpeggio;
+    internal bool Signature=>form is Refrain or Whirlpool or Arpeggio or Glassburst or Growth or Scales;
     internal Vector3 Across=>Vector3.Cross(Vector3.up,heading);
     internal int Bells=>harder?7:5;
     internal float BellRadius=>harder?1.98f:1.74f;
@@ -30,6 +30,9 @@ internal partial struct HuntingArt
 
     bool Caught(float a,float b,Vector3 player)
     {
+        if(form==Glassburst)return StruckGlass(a,b,player);
+        if(form==Growth)return Pierced(a,b,player);
+        if(form==Scales)return Weighed(a,b,player);
         var v=player-aim;v.y=0;
         float x=Vector3.Dot(v,Across),z=Vector3.Dot(v,heading);
         if(form==Refrain)
@@ -61,6 +64,37 @@ internal partial struct HuntingArt
 
     internal void Voice(WorldAudio audio,float previous,float phase)
     {
+        if(form==Growth)
+        {
+            for(int i=0;i<Rings;i++)
+            {
+                if(previous>=Bud(i) || phase<Bud(i))continue;
+                audio.Play(WorldAudio.Cue.Crunch,aim,.82f,.97f-.09f*i);
+                audio.Play(WorldAudio.Cue.Rustle,aim,.91f,.68f+.17f*i);
+            }
+            return;
+        }
+        if(form==Scales)
+        {
+            if(previous<BeamTime && phase>=BeamTime)audio.Play(WorldAudio.Cue.StoneBlow,aim,.99f,.81f);
+            for(int i=0;i<2;i++)
+            {
+                if(previous>=Fall(i) || phase<Fall(i))continue;
+                audio.Play(WorldAudio.Cue.ChoirBell,Pan(i),.82f,.78f-.19f*i);
+                audio.Play(WorldAudio.Cue.Sand,Pan(i),.88f,.86f);
+            }
+            return;
+        }
+        if(form==Glassburst)
+        {
+            if(previous<BreakTime && phase>=BreakTime)
+            {
+                audio.Play(WorldAudio.Cue.Ice,aim,.99f,1.23f);
+                audio.Play(WorldAudio.Cue.ChoirBell,aim,.73f,1.39f);
+            }
+            if(previous<.62f && phase>=.62f)audio.Play(WorldAudio.Cue.Crunch,aim,.53f,1.13f);
+            return;
+        }
         if(form==Whirlpool)
         {
             if(previous<.156f && phase>=.156f)audio.Play(WorldAudio.Cue.Splash,aim,.93f,.71f);

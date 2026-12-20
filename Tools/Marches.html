@@ -151,7 +151,9 @@ const beds=[
   ['Pond','Water and reed frogs'],['Scour','Blowing sand']
 ]
 const sounds=[0,0,1,2,1,0,3,3,0,0,0,0,0,0]
-// The relief is a 2,088 m sheet. Crop that same image at every scale.
+// The export includes the dark border around the traversable ground.
+// Each province crops this sheet at its own zoom.
+const sheet={span:2280,west:-1140,north:124}
 const regions=[]
 function province(name,west,north,span){
   regions.push({name,west,north,span,first:regions.length?zones.length:0})
@@ -164,57 +166,152 @@ function view(test,id,label,note,x,z,yaw){
   sources.set(id,'-batchmode -'+test)
   return [id,label,note,x,z,yaw]
 }
+function detour(crossing,n,label,note){
+  const id='Interface/Bridge'+crossing+n
+  sources.set(id,'-detourCheck -screenTest')
+  return [id,label,note]
+}
 function plan(region,level,name){
   const id='Interface/Plan'+region+'Floor'+level
   sources.set(id,'-planCheck -screenTest')
-  return [id,name,'In the game, open M, choose a province and press L. Brass leads up and teal leads down. Right-click a floor to pin a destination.']
+  return [id,name,'In the game, open M, choose a province and press L. Q and E switch dungeons. Brass leads up and teal leads down. Right-click a floor to pin a destination.']
 }
 function landmark(i,name,note){
   return view('southCheck','SouthSpire'+i,name,note)
 }
 province('Orra',-368,28,736)
+site('The Lantern Kilns',-251,-62,2,
+  view('guideCheck','GuideKilns','Fork','West of the burial ground, take the red arm towards the glassworks. The lower road leads to the fen hearth.'),
+  view('kilnCheck','KilnApproach','Chimneys','Find the kilns by their pierced stacks above the water.',-173,-54,258),
+  view('kilnCheck','KilnJunction','Foundry','Pass under the first arch. Turn right for the towpath, climb straight ahead for the gallery or turn left to reach the shutter.',-206,-62.91,274),
+  view('kilnCheck','KilnNorth','Towpath','The northern bank winds around the water. This way stays open even if you lose the gallery.',-210.78,-45,266),
+  view('kilnCheck','KilnCulvert','Culvert','Turn left at the second bend to go under the gallery and come up behind the shutter.',-235.14,-51.39,180),
+  view('kilnCheck','KilnGallery','Glass gallery','Take the upper crossing for a view over the whole works. The hangers can be cut.',-227.32,-62.91,274),
+  view('kilnCheck','KilnShattered','Gallery falls','Drag to see the gallery break apart. The main towpath remains open on the north side.',-227.32,-62.91,274),
+  view('kilnCheck','KilnUnderfall','Blocked passage','Look under the gallery from the north. The fallen beams and hanging lamps block the culvert.',-235.14,-51.39,180),
+  view('kilnCheck','KilnReopened','Cut through','You can cut the fallen pieces again. Drag to see the open passage to the south.',-235.14,-51.39,180),
+  view('kilnCheck','KilnHoist','Shutter','In the south wing, look for the red ring to the left of the hanging gate.',-217.1,-78,268),
+  view('kilnCheck','KilnOpen','Released','Move the divider to see what a spell to the chain does to the gate.',-217.1,-78,268),
+  view('kilnCheck','KilnCrucible','Crucible','Behind the last ramp, the Glassblower guards a circular furnace.',-258.4,-61.29,267),
+  view('kilnDuel','Fight3Wounded','Glassburst','When the globe falls, run out of the pool and between the rays. Below half health the pattern grows from five rays to seven.'),
+  plan(0,0,'Flooded works'),plan(0,1,'Gallery'))
 province('Westreach',-1044,28,1392)
 site('Hartwood',-537,-172,1,
-  view('westCheck','WestSite0','Antler Gate','Leave the fen on the western track. The gate marks the beginning of Hartwood.',-393,-119,212),
-  view('westCheck','WestSite1','Ash circle','Follow the low road beyond the hearth to the stone circle.',-618,-159,209))
+  view('westCheck','WestSite0','Antler Gate','Leave the fen on the western track. The gate marks the beginning of Hartwood.',-381,-148,292.6),
+  view('westCheck','WestSite1','Ash circle','Follow the low road beyond the hearth to the stone circle.',-624,-133,192.2),
+  view('guideCheck','GuideHartwood','At the fork','Take the road into the pines to reach the hunting lodge.'))
 site('Stag’s Rise',-873,-321,1,
-  view('westCheck','WestSite2','Hunting lodge','Inspect the timber shutters at the edge of the clearing. A strong cast can open the lodge.',-885,-299,212))
-site('High Timber',-697,-572,1,
+  view('westCheck','WestSite2','Hunting lodge','Inspect the timber shutters at the edge of the clearing. A strong cast can open the lodge.',-874,-310,250.8),
+  view('westCheck','WestLodgeSeal','Timber seal','Walk up to the doors and look for the seal in the woodwork.'),
+  view('westCheck','WestFrieze','The ivory hunt','Trace the carved hunt across the timber above the entrance.'),
+  view('westCheck','WestLodgeInside','Hearth room','Follow the benches inside to the rear doors.'))
+site('The Heartwood Barrow',-720,-456,1,
+  view('guideCheck','GuideBarrow','Forest road','Look for red enamel between the high trees on the trail to Stag’s Rise.'),
+  view('barrowCheck','BarrowGate','North gate','Beneath the antlers a low arch leads into the burial ground.',-718,-387,188),
+  view('barrowCheck','BarrowChoice','Crossroads','Climb the western stair, press into the roots or circle east in the open air.',-719.38,-406.11,193),
+  view('barrowCheck','BarrowRoots','Under the ash','Wind between the buttresses below the great ash.',-737.19,-447.01,221),
+  view('barrowCheck','BarrowMortuary','Burial hall','The wall in the east wing hides a shorter passage to the outer court.',-710.44,-442.72,98),
+  view('barrowCheck','BarrowRing','High walk','From the north landing, either half of the crown leads to the southern stair.',-732.69,-438.48,211),
+  view('barrowCheck','BarrowBark','Heart of the ash','The old ash bears a glowing knot between its roots.'),
+  view('barrowCheck','BarrowCut','First cut','A single strike breaks through the bark. Aim into the opening to fell the tree.'),
+  view('barrowCheck','BarrowTree','The great ash','Look for the bearer under the western limbs. The ring is eight metres above the lower route.',-732.11,-408.98,184),
+  view('barrowCheck','BarrowDown','After the fall','Drag to see where the crown falls. Take the eastern side if you lose the western bearer.',-732.11,-408.98,184),
+  view('barrowCheck','BarrowCourt','The stag’s court','The old burial court opens behind the roots.',-716.46,-468.37,118),
+  view('barrowDuel','Fight4Wounded','Growth rings','The stag stamps for each ring. Move clear of the centre and wait between the first two rows.'),
+  plan(4,0,'Burial court'),plan(4,1,'Crown'))
+site('High Timber',-697,-590,1,
+  view('linkCheck','LinkAqueduct','At the piers','Look for the watercourse where two roads meet in the pines.',-748,-543,59),
   view('westCheck','WestSite4','Watercourse','Four arches carry the old watercourse above the trees.',-777,-520,121),
-  view('westCheck','WestSite3','Mill','The dry millwheel marks the fork on the eastern side of the forest.',-457,-440,228))
+  view('westCheck','WestSite3','Mill','The dry millwheel marks the fork on the eastern side of the forest.',-455,-436,225))
 site('The White Stair',-744,-729,0,
-  view('westCheck','WestSite5','Watch','The watch overlooks the climb to the ravine.',-833,-723,311),
-  view('westCheck','WestSite6','Chapel','The chapel has a breakable seal. Check the wall behind it.',-513,-787,212))
+  view('westCheck','WestSite5','Watch','The watch overlooks the climb to the ravine.',-821,-732,309.8),
+  view('westCheck','WestSite6','Chapel','The chapel has a breakable seal. Check the wall behind it.',-548,-792,121.3),
+  view('westCheck','WestChapelSeal','Chapel seal','Look for the seal at the end of the path above the trees.'))
 site('Riven Gorge',-806,-868,0,
+  view('guideCheck','GuideWaymark','Abbey road','Look for the gold spires at each bend on the way to the abbey.'),
+  view('guideCheck','GuideRecovery','Return to the road','If the bridge is down, follow the Abbey signs on the long climb past White Stair.'),
   view('westCheck','WestSpan','Gorge','The narrow bridge is the quick route. The longer roads follow the sides of the gorge.',-875,-879,126),
+  detour('Gorge',0,'Eastern rim','The saddle on the east bank links both forks in 171 metres. Select the bridge on M to trace the route.'),
+  detour('Gorge',1,'Abbey circuit','Allow 632 metres for the circuit. Q and E switch between bypasses. B reverses your direction.'),
   view('westCheck','WestCrossing','Crossing','Keep the centre of the deck underfoot. A broken support can take the path down with it.',-806,-868,215))
 site('The Hanging Abbey',-778,-1116,0,
   view('abbeyCheck','AbbeyHigh','Roofline','An open nave, an underground crossing and two levels of galleries share this enclosure.',-680,-1110,228),
+  view('abbeyCheck','AbbeySpires','Twin spires','From Riven Gorge, climb until the spires stand apart against the snow.'),
+  view('abbeyCheck','AbbeyPilgrim','Processional','Take the inlaid road through the gate. The rose window marks the nave.',-781.81,-1106,174.12),
+  view('abbeyCheck','AbbeyBranches','Compass','A turn of the compass separates the two paths. The gold and turquoise arms match the stonework.',-782,-1142,90),
+  view('abbeyCheck','AbbeyAmber','To the choir','Follow the amber inlay east and up the gallery stairs.',-717,-1142,325),
+  view('abbeyCheck','AbbeyTeal','To the crypt','Follow the teal band west to the entrance beneath the abbey.',-835,-1142,180),
   view('abbeyCheck','AbbeyChoice','North gate','Turn west for the crypt or east for the choir loft.',-778,-1129,180),
   view('abbeyCheck','AbbeySunlight','Nave','Strike a stained pane to extinguish the shaft of coloured light below it.',-793,-1172,174),
   view('abbeyCheck','AbbeyOssuary','Ossuary','Follow the lines of brass underneath the church.',-776,-1217,184),
   view('abbeyCheck','AbbeyGable','High bridge','The bridge can fall a span at a time. The underground route stays open.',-727,-1221,270),
   view('abbeyCheck','AbbeyCantor','Choir','The Broken Cantor guards the far end of the abbey. Its refrain rises from five strikes to seven below half health.',-789,-1248,159))
 zones.at(-1).push(
+  view('abbeyCheck','AbbeyMarquetry','Inlay','The lines of the floor radiate from the middle of the choir.'),
+  view('abbeyDuel','Fight0Wounded','Refrain','Keep the first bell behind you and walk between the next two.'),
   plan(1,1,'Nave'),plan(1,0,'Crypt'),plan(1,2,'Loft'),plan(1,3,'Processional'))
 province('Eastreach',-348,28,1392)
 site('Ember Wash',513,-202,3,
   view('eastCheck','EastSite1','Sirocco Window','Search the cliff line above the first desert road.',640,-110,148),
+  view('caravanCheck','CaravanMarket','Market road','Follow the wheel tracks from the caravan market towards the terrace.',505.86,-424.12,101.13),
+  view('caravanCheck','CaravanDunes','Wind and wheels','The old northern road winds around the dunes between Ember Wash and Jade Wells.',719.84,-116.94,119.2),
+  view('caravanCheck','CaravanIntact','Over the crest','The wheel tracks pass over a line where two stretches of the desert meet.'),
+  view('caravanCheck','CaravanCut','Blackened sand','Drag to see the same stretch of road after a meteor hits it.'),
   view('eastCheck','EastSite3','Market','The caravan market sits between the first camp and the Salt Gardens.',433,-382,148))
 site('Jade Wells',792,-342,2,
+  view('guideCheck','GuideJade','At the hearth','The red marker points towards the Cistern. The Windcatcher road bends east off the same fork.'),
+  view('jadeCheck','JadeNoria','The great wheel','Follow the shore east to the waterwheel at the foot of the windcatcher.',850,-285.4,146),
+  view('jadeCheck','JadeLifting','Raised water','Buckets carry water up from the pool to a stone channel above the bank.',869.63,-303.22,244),
+  view('jadeCheck','JadeSpill','Lost water','Break the channel to spill the water before it reaches the aqueduct.',876.81,-300.98,249),
+  view('jadeCheck','JadeGrove','At the bank','The tall dates and forked doum palms follow the water.'),
+  view('jadeCheck','JadeDoum','Doum palm','Look up through the fans where the trunk forks into several crowns.'),
   view('jadeCheck','JadeWest','Oasis','Walk along the edge of the water beneath the date palms.',799,-308,81),
   view('jadeCheck','JadeShallows','Shallows','Look back through the reeds and the rounded stones of the shallows.',839,-305,261),
   view('jadeCheck','JadeRidge','Ridge','The valley narrows under the eastern escarpment.',783,-277,89),
+  view('jadeCheck','JadeKeeperRoad','Wheel house','Follow the water to the stone staircase beneath the tower.'),
+  view('jadeCheck','JadeKeeperClimb','Keeper’s stair','Climb beside the wooden wheel to reach the high channel.'),
+  view('jadeCheck','JadeKeeperWatch','Water guard','The scarab wades in the flume. A fire spell can use that water to make steam.'),
+  view('jadeCheck','JadeKeeperSeal','The sun seal','Cross the walkway above the wheel and break the seal to find the ember.'),
   view('eastCheck','EastSite2','Windcatcher','The windcatcher rises above the eastern edge of the wells.',851,-291,131))
+site('The Cistern of Measures',737,-469,2,
+  view('guideCheck','GuideCistern','Desert road','The road west of Jade Wells splits for the low gate. A second track arrives above the court from the Salt Gardens.'),
+  view('cisternCheck','CisternApproach','Approach','Climb the last five metres between the bronze scales to the low gate.',712,-408,180),
+  view('cisternCheck','CisternFirstWatch','At the threshold','Watch for the scarab’s raised tail through the arch before the dry aisle turns left.',712,-429,180),
+  view('cisternCheck','CisternTurn','First turn','Check the corners before stepping out beside the basin.',712,-443,139),
+  view('cisternCheck','CisternHall','North arcade','The dry arcade runs east around the basin. The galleries overlook a second route through the centre.',714,-442,99),
+  view('cisternCheck','CisternBasin','Measuring pool','Follow the water to find the sealed grille.',714,-467,83),
+  view('cisternCheck','CisternBalance','Counterweight','A load-bearing chain holds the upper walk and the grille below it.',725.72,-470,64),
+  view('cisternCheck','CisternLink','The red link','Choose between sacrificing the upper walk and breaking through the grille with a heavier spell.'),
+  view('cisternCheck','CisternBroken','Fallen span','One bolt through the link releases the gate and brings the span down with it.',716,-465,90),
+  view('cisternCheck','CisternSpill','Pool route','Cut the fallen masonry to take the short way through the water.',716,-465,90),
+  view('cisternCheck','CisternHigh','High court','The survey balcony projects over the lower court.',726,-482,28),
+  view('cisternCheck','CisternRear','South gate','The upper gate opens back onto the road to the Salt Gardens.',733,-524,0),
+  view('cisternDuel','Fight5Wounded','The last measure','Step off the line of the beam and stand between the two falling pans.'),
+  plan(5,0,'Measuring pool'),plan(5,1,'Measuring walk'),plan(5,2,'Upper stepwell'))
 site('The Salt Gardens',590,-569,3,
   view('eastCheck','EastSite4','Spring arches','Find the spring arches west of the hearth.',515,-552,148),
   view('eastCheck','EastSite5','Water calendar','Look east along the salt road for the water calendar.',855,-507,148))
 site('Glasswind Rift',800,-718,3,
   view('eastCheck','EastSpan','Canal','The lower road slips beneath the high canal. Both rim roads remain open after a collapse.',728,-733,126),
+  view('caravanCheck','CaravanRift','In the rift','The road from the springs bends around the buttress above the canal.',841.3,-620.28,238.1),
+  view('guideCheck','GuideCanal','Sun Canal','The old stone waterway crosses the rift. Take the high road while the arches stand.'),
+  view('guideCheck','GuideCanalFalling','Failing arch','An impact can pull down the next span as the stones lose their footing.'),
+  view('guideCheck','GuideCanalBroken','Lost crossing','Drag the divider across the rift. Look for a green arch on the signpost at either end of the broken crossing.'),
+  view('guideCheck','GuideCanalSettled','On the valley floor','Wait for the arch to settle. Pick a gap in the debris or blast a passage. Two higher roads lead around the rift.'),
+  view('guideCheck','GuideRimNorth','North rim','From the Jade Wells side, take the green arm down to the Low Road.'),
+  view('guideCheck','GuideValley','Below the rim','Keep to the green arrows to pass under the canal. The branch for Glasswind Rift climbs back north.'),
+  view('guideCheck','GuideWestSwitch','Western bend','Follow the arm for Last Canal to climb out of the rift. Salt Gardens lies inland.'),
+  view('guideCheck','GuideRimSouth','South rim','The green detour runs 990 metres between the rims. Follow the road south to the Crown.'),
+  detour('Canal',0,'Low Road','The green arms lead beneath the fallen crossing. Be ready to clear the last stretch. Allow 990 metres.'),
+  detour('Canal',1,'Glasswind rim','Follow the 732 metre eastern route above the ruins. Watch for the flood keepers.'),
+  detour('Canal',2,'Salt Gardens','Take the 962 metre road west to the salt springs. You can rest at the hearth before turning back to the rim.'),
   view('eastCheck','EastCrossing','Crossing','The canal carries a trail to the far bank.',800,-718,216),
   view('eastCheck','EastSite7','Archive','The archive stands low in the rift, west of the canal.',680,-709,148))
 site('The Last Canal',665,-1030,3,
+  view('guideCheck','GuideLastCanal','The southern fork','Check the arms of the sign for the way back to the Low Road.'),
+  view('cisternCheck','CrownFork','The climb','Keep left at the sign to pass the lone cairn keeper beneath the twin domes.',660,-1034,131),
   view('eastCheck','EastSite9','Intake','The sluice marks the last climb to the royal court.',565,-998,148),
+  view('caravanCheck','CaravanCrown','Royal road','The domes rise above the last bend in the caravan road.',668.32,-1041.28,131.19),
   view('crownCheck','CrownGate','North gate','Pass through the north gate to enter the dry river courts.',721,-1083,170))
 site('The Sunken Crown',728,-1177,2,
   view('crownCheck','CrownHigh','Palace','Follow the arcades up to the aqueduct or take a dry channel at ground level.',624,-1095,135),
@@ -224,9 +321,11 @@ site('The Sunken Crown',728,-1177,2,
   view('crownCheck','CrownOpenSluice','Open','Move the divider to see the route open after the mechanism breaks.',728,-1219,180),
   view('crownCheck','CrownSeat','Throne','Look for the gap in the turning wave when you face Lady of the Well.',724,-1231,174))
 zones.at(-1).push(
+  view('crownDuel','Fight1Wounded','Whirlpool','Start near the outer edge. Move through the opening as the water draws in.'),
   plan(2,0,'River court'),plan(2,1,'Arcades'),plan(2,2,'Aqueduct'))
 province('High South',-962,-136,1924)
 site('Cinder Stair',-130,-791,0,
+  view('linkCheck','LinkSnow','From the summit','Walk south behind the Lens to find the road descending to the lake.',-12,-688,178),
   view('linkCheck','LinkSummit','Last Lens','Follow the path around the Lens and between the meridian stones to reach the southern descent.',-12,-666,180),
   landmark(0,'Overlook','The overlook stands above the road to Glassmere.'))
 site('Glassmere',9,-1064,2,
@@ -236,10 +335,43 @@ site('Glassmere',9,-1064,2,
   landmark(1,'Observatory','An observatory rises above the eastern shore.'))
 site('Black Orchard',-822,-1596,1,landmark(2,'Orchard','Take the western road beneath the black trees.'))
 site('The Weighhouse',-358,-1517,0,landmark(7,'Weighhouse','The old weighing frame marks the road out of the orchard.'))
-site('Windharp Vale',139,-1500,0,landmark(3,'Windharps','The central track climbs between the windharps.'))
+site('Windharp Vale',139,-1500,0,landmark(3,'Windharps','The central track climbs between the windharps.'),
+  view('guideCheck','GuideAlpine','At the fork','Take the Dawnwatch arm towards the high passes. The eastern fork leads to Ivory Steps.'),
+  view('alpineCheck','AlpineTrees','Tree line','Follow the silver firs into the snow.'),
+  view('alpineCheck','AlpineSaddle','Saddle','The road crosses the saddle before the next long traverse.'),
+  view('guideCheck','GuideHarp','Hammered brass','The golden arrow points along the next leg of the climb to Dawnwatch.'),
+  view('guideCheck','GuideHarpBend','Harp bend','Compare the end of the harp with the road turning across the snow.'),
+  view('guideCheck','GuideHarpSummit','Last harp','The final harp stands above the road to the amphitheatre.'),
+  view('alpineCheck','AlpineBend','Switchbacks','Look for a darker seam of foot traffic in the snow at each bend.'),
+  view('alpineCheck','AlpineRidge','Last ridge','The lanterns above the ice mark the last stretch of the climb.'),
+  view('alpineCheck','AlpineGateway','Gateway','Beyond the ridge, the three approaches meet at the theatre.'))
 site('Ivory Steps',584,-1492,0,landmark(4,'Gate','Follow the eastern road to the ivory gate.'))
-site('Storm Glacier',-495,-1838,0,landmark(5,'Lantern','The lantern marks the snow road west of the high theatre.'))
-site('The Pale Choir',473,-1780,0,landmark(6,'Choir','Follow the line of towers on the far eastern approach.'))
+site('Storm Glacier',-495,-1838,0,landmark(5,'Lantern','The lantern marks the snow road west of the high theatre.'),
+  view('alpineCheck','AlpineGlacier','Western ice','Follow the western road along the foot of the glacier.'),
+  view('alpineCheck','AlpineIce','Serac','A tower of blue ice rises beside the upper road. A first spell can scar it.'),
+  view('alpineCheck','AlpineIceFall','Broken ice','Drag the divider to see the opening left by a stronger spell.'))
+site('The Blue Fault',-292,-1678,0,
+  view('faultCheck','FaultWestern','Western fork','Turn off the Storm Glacier road towards the blue teeth on the shoulder.',-313,-1689,77),
+  view('faultCheck','FaultEntrance','Twin paths','Follow the little suns under the vault or climb the shelf on the left.',-287,-1678,88),
+  view('faultCheck','FaultVerge','High traverse','Stay on the exposed side of the ice to skirt the long gallery.',-263,-1666,102),
+  view('faultCheck','FaultVault','The vault','The lower trail passes under hanging ice. Fire and thunder can break the key between the two arches.',-271,-1679,97),
+  view('faultCheck','FaultShaft','Skylight','Watch for a shaft of sunlight over the old brass rings.',-244,-1682,65),
+  view('faultCheck','FaultSun','Fallen sun','The star sits at the heart of three rings. Look for its twin across the gallery.',-239,-1679,70),
+  view('faultCheck','FaultPortal','Glacial lens','The lens gives way more readily to fire than to a flurry of cold shards.',-236,-1683,161),
+  view('faultCheck','FaultBridge','Keystone','The arch rests on two banks of ice. Remember the way up to the shelf.',-202,-1678,266),
+  view('faultCheck','FaultFallSouth','Broken support','Drag across the arch to see what falls when the southern buttress breaks.',-202,-1678,266),
+  view('faultCheck','FaultEastern','Eastern fork','From the Dawnwatch climb, look west towards the cut in the ice.',-133,-1679,277))
+site('Snowbell Refuge',60,-1672,0,
+  view('refugeCheck','RefugeFirst','From the west','Follow the bronze harps up from the eastern mouth of the Blue Fault. Look for a wooden bell tower on the left.'),
+  view('refugeCheck','RefugeApproach','Both doors','The hearth stands in the gap between the two open ends.'),
+  view('refugeCheck','RefugeHearth','The hearth','Press E to kindle the hearth. Return after resting elsewhere by choosing Snowbell Refuge on the High South map.'),
+  view('refugeCheck','RefugeBell','The bell','The bronze bell sounds when you kindle the hearth or meditate here. Sever the hanging tongue to silence it.'),
+  view('refugeCheck','RefugePass','The way out','Follow the road southeast and turn south at the high bend to continue towards Dawnwatch.'),
+  view('refugeCheck','RefugeFall','The fallen bell','Even if the shelter collapses, you can return to the hearth.'))
+site('The Pale Choir',473,-1780,0,landmark(6,'Choir','Follow the line of towers on the far eastern approach.'),
+  view('alpineCheck','AlpineChoir','Approach','White stone rises from the eastern shoulder of the range.'),
+  view('alpineCheck','AlpineChalk','Ivory flutes','Look for fine bedding lines on the pale stone.'),
+  view('alpineCheck','AlpineChalkFall','After the strike','Drag the divider to see the break in the ridge.'))
 site('Starfall Eyrie',-171,-1870,0,landmark(8,'Eyrie','A high lookout stands above the last western fork.'))
 site('Dawnwatch',14,-1942,0,
   view('dawnCheck','DawnApproach','Approach','Three high roads meet beside the last hearth.',0,-1862,172),
@@ -249,10 +381,23 @@ site('Dawnwatch',14,-1942,0,
   view('dawnCheck','DawnStrings','Strings','Each glowing string can be severed independently.',31,-1917,195),
   view('dawnCheck','DawnAbove','Theatre','Watch the spaces between the rows of ice when the Last Harp plays.',-4,-1891,163))
 zones.at(-1).push(
+  view('dawnCheck','DawnDial','Sundial','From the upper ring, look down at the bronze dial in the court.'),
+  view('dawnDuel','Fight2Wounded','Arpeggio','The nine paths of ice strike in sequence. The empty space stays safe throughout the volley.'),
   plan(3,0,'Snow court'),plan(3,1,'Gallery'),plan(3,2,'Bridge'))
 const views=zones.flatMap(([place,x,z,...photos],zone)=>photos.map(([id,label,note,px,pz,yaw])=>({id,label,note,place,zone,px,pz,yaw})))
 const comparisons=new Map([
   ['Aligned',['Lens','Before','Aligned']],
+  ['KilnOpen',['KilnHoist','Shut','Open']],
+  ['KilnShattered',['KilnGallery','Intact','Broken']],
+  ['KilnReopened',['KilnUnderfall','Blocked','Open']],
+  ['BarrowCut',['BarrowBark','Bark','Cut']],
+  ['GuideCanalBroken',['GuideCanal','Standing','Collapsed']],
+  ['CaravanCut',['CaravanIntact','Track','Crater']],
+  ['AlpineChalkFall',['AlpineChalk','Intact','Fallen']],
+  ['AlpineIceFall',['AlpineIce','Intact','Shattered']],
+  ['FaultFallSouth',['FaultBridge','Vault','Collapse']],
+  ['BarrowDown',['BarrowTree','Standing','Felled']],
+  ['CisternSpill',['CisternBroken','Rubble','Passage']],
   ['CrownOpenSluice',['CrownSluice','Shut','Open']]
 ])
 const wrap=(i,length)=>(i%length+length)%length
@@ -299,9 +444,9 @@ function chart(i){
   provinceIndex=i
   const {west,north,span}=regions[i]
   const relief=$('relief')
-  relief.style.width=2088*100/span+'%'
-  relief.style.left=(-1044-west)*100/span+'%'
-  relief.style.top=(north-28)*100/span+'%'
+  relief.style.width=sheet.span*100/span+'%'
+  relief.style.left=(sheet.west-west)*100/span+'%'
+  relief.style.top=(north-sheet.north)*100/span+'%'
   regionTabs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
   buttons.forEach(([pin,choice],zone)=>{
     pin.hidden=choice.hidden=regionOf(zone)!==i

@@ -7,6 +7,10 @@ internal static partial class Glassmere
     internal const float Level=34;
     internal static readonly Vector2 Island=new(9,-1064);
     internal static readonly Vector2 Pier=new(-98,-1021),PierEnd=new(-61,-1036);
+    // Bell island's landing faces the bend in the submerged causeway.
+    internal static readonly Vector2 Bank=new Vector2(-42,23).normalized;
+    internal const float StartFlight=5.6f,EndFlight=28;
+    static float LandingBed(float distance)=>Level+3.91f-4.063f*Fade(8,27.14f,distance);
     static bool Outside(float x,float z)=>x< -154 || x>152 || z< -1211 || z> -903;
     static float Fade(float low,float high,float v)=>SmoothStep(0,1,InverseLerp(low,high,v));
     static float Distance(Vector2 p,Vector2 a,Vector2 b)
@@ -34,6 +38,16 @@ internal static partial class Glassmere
         var q=p-Island;
         float radius=Sqrt(q.x*q.x+.89f*q.y*q.y)+1.31f*Sin(.33f*x+.078f*z)+.91f*Cos(.45f*z);
         shelf=Lerp(Level+3.91f,shelf,Fade(10.8f,28.3f,radius));
+        // Keep a continuous sloping terrace under the cut stone. A broken
+        // flight exposes a walkable patch of the original moraine.
+        float along=Vector2.Dot(q,Bank);
+        if(along>3 && along<32)
+        {
+            float cross=Abs(q.x*Bank.y-q.y*Bank.x);
+            float socket=Fade(3,StartFlight,along)*(1-Fade(EndFlight,32,along))*(1-Fade(3.94f,8.91f,cross));
+            float curve=Min(1,cross/2.7f);
+            shelf=Lerp(shelf,LandingBed(along+.21f*curve*curve),socket);
+        }
         float bed=Lerp(shelf,h,Fade(1.09f,1.46f,d));
         // Cut a sheltered inlet under the deck. The far end rises to
         // meet its last plank, while the rest lies under open water.

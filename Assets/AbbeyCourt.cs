@@ -126,6 +126,7 @@ internal static partial class HangingAbbey
 
         partial void BuildCurtain()
         {
+            Processional();
             foreach(int k in Sides)
             {
                 Tower(13*k,6,k<0?53:67,4.5f,k+1,"Processional tower");

@@ -104,8 +104,12 @@ internal sealed partial class Archive
     internal bool ObjectOpen=>catalogue!=null;
     float DisplayAngle=>catalogue[objectIndex].name=="Lantern"?-24:156;
     internal int ObjectIndex=>objectIndex;
-    internal void ReviewCreature(Hunt.Mob m)
+    internal int CreatureIndex{get;private set;}=-1;
+    internal void ReviewCreature(int id,int[] results=null)
     {
+        CreatureIndex=id;
+        subset=results;
+        var m=hunt.At(id);
         Show(1+(int)m.species);
         for(int i=0;i<hunt.Variants.Count;i++)
         {
@@ -115,6 +119,14 @@ internal sealed partial class Archive
             Pose(false);
             break;
         }
+    }
+    void NextPage(int amount)
+    {
+        if(CreatureIndex<0){Show(index+amount);return;}
+        int next=(CreatureIndex+amount+hunt.Count)%hunt.Count;
+        if(subset is {Length:>0})
+            next=subset[(System.Array.IndexOf(subset,CreatureIndex)+amount+subset.Length)%subset.Length];
+        ReviewCreature(next,subset);
     }
     internal void ReviewObject(ReviewStudy[] items,int i,int[] results=null,string term=null)
     {
@@ -184,5 +196,6 @@ internal sealed partial class Archive
     {
         if(model){model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}
         model=null;catalogue=null;subset=null;search=null;partIndex=-1;
+        CreatureIndex=-1;
     }
 }

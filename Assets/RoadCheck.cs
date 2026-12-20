@@ -50,7 +50,7 @@ public sealed partial class Courtyard
             InputSystem.QueueStateEvent(keys,keyboard);
             InputSystem.QueueStateEvent(mouse,state);
             yield return null;
-            HandleInput(keys,mouse);
+            if(timing==null)HandleInput(keys,mouse);else timing.Drive(keys,mouse);
             timing?.Tick(Paused || journal.Open);
             if(tap && !button.HasValue)taps++;
         }
@@ -62,7 +62,7 @@ public sealed partial class Courtyard
         {
             for(int i=0;i<n;i++)yield return Frame();
         }
-        IEnumerator Run(float x,float z,float stop=1,int frames=300)
+        IEnumerator Run(float x,float z,float stop=1,int frames=300,bool checkBend=false)
         {
             for(int k=0;k<frames && !combat.Dead;k++)
             {
@@ -74,6 +74,13 @@ public sealed partial class Courtyard
                 yield return Frame(goal,run:sprint,walking:true);
             }
             yield return Frame();
+            var delta=new Vector3(x,Player.y,z)-Player;
+            if(!checkBend || delta.sqrMagnitude<=(stop+.3f)*(stop+.3f))yield break;
+            string blocker="open";
+            if(Physics.CapsuleCast(Player+Vector3.up*.45f,Player+Vector3.up*1.45f,.31f,delta.normalized,
+                out var obstruction,2,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                blocker=obstruction.collider.name+" at "+obstruction.point;
+            Verify(false,$"missed bend to {x:F1}, {z:F1} by {delta.magnitude:F1} m facing {blocker}");
         }
         IEnumerator Fight(Hunt.Mob enemy,bool mix=false)
         {
@@ -89,7 +96,7 @@ public sealed partial class Courtyard
         }
         var guard=hunt.At(10);var husk=hunt.At(11);
         yield return Sit(135);
-        if(window)timing=new FieldFrames();
+        if(window)timing=new FieldFrames(this);
         Verify(Physics.Raycast(transform.position,transform.forward,out var hit,57) && hunt.Owner(hit.collider)==guard,"initial crosshair stays on the guard");
         yield return PressKey(Key.E);
         yield return PressKey(Key.Tab);
@@ -138,10 +145,9 @@ public sealed partial class Courtyard
         yield return Fight(hunt.At(15));
         Verify(!combat.Dead && game.Potential>=2 && game.level==1 && game.Free==0,
             "eight real kills bank the first level without granting it on the road");
-        var camp=Marches.Hearths[0];
-        yield return Run(-12,-56,2);
-        yield return Run(-11,-73,2);
-        yield return Run(camp.x,camp.y,2.3f);
+        var path=Marches.Trails[16];
+        for(int j=3;j<path.Length;j++)
+            yield return Run(path[j].x,path[j].y,j==path.Length-1?2.3f:1.12f,checkBend:true);
         if(journal.Prompt!=null){yield return PressKey(Key.E);yield return PressKey(Key.Tab);}
         yield return PressKey(Key.E);
         Verify(!combat.Dead && game.Lit(0) && game.camp==0,"reach and light the Western Graves hearth");
@@ -158,8 +164,8 @@ public sealed partial class Courtyard
         for(int k=0;k<360 && Meditating;k++)yield return Frame();
         Verify(!Paused && game.Knows(Lance) && game.selected==Lance && game.slots[1]==Lance,
             "spend the first point on fire and stand");
-        yield return Run(-11,-73,2);
-        yield return Run(-12,-56,2);
+        for(int j=path.Length-2;j>=4;j--)
+            yield return Run(path[j].x,path[j].y,1.12f,checkBend:true);
         yield return Run(-16,-49,3);
         yield return Fight(hunt.At(20),true);
         Verify(!hunt.At(20).Alive && (game.reactions&1)!=0,"alternate right and left clicks to scald a returning foe");

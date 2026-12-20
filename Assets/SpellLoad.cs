@@ -5,7 +5,7 @@ using static Grimoire;
 // The spell that landed supplies the power, even after a quickbar change.
 internal readonly struct SpellLoad
 {
-    internal enum Material { Leaves, Glass, Wood, Iron, Stone, Rock }
+    internal enum Material { Leaves, Glass, Wood, Iron, Stone, Rock, Ice }
     internal readonly int spell;
     internal bool Burning=>spell is Halo or Lance or Magma or Meteor or Crown or Brand or Moths;
     internal readonly float energy;
@@ -31,6 +31,19 @@ internal readonly struct SpellLoad
     {
         // Heat readily chars a wooden frame. Focused blades cut along a
         // seam. Gravity and resonance carry deeply through mineral blocks.
+        // A hot spell opens glacial ice quickly. Wind can break its
+        // brittle edge while cold shards leave only shallow scores.
+        if(surface==Material.Ice)
+        {
+            if(Burning)return energy*2.32f;
+            return energy*(spell switch {
+                Echo or Thunder=>2.15f,
+                Rime or Wake=>.65f,
+                Blade or Shear or Fracture or Crush=>1.58f,
+                Hole or Reverse=>1.25f,
+                _=>1
+            });
+        }
         bool fuel=surface is Material.Leaves or Material.Wood;
         bool mineral=surface is Material.Stone or Material.Rock;
         float ratio=spell switch {

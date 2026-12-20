@@ -129,6 +129,15 @@ internal sealed partial class Marches
             foreach(var network in new[]{Westreach.Trails,Eastreach.Trails})
             foreach(var line in network)
                 for(int j=1;j<line.Length;j++)Paint(line[j-1],line[j],0,0,false);
+            // Reserve the two final walks in the same distance field as
+            // the caravan road. The cistern bed supplies their gradients.
+            // These are separate from the routes used by roaming patrols.
+            foreach(var way in Cistern.Approaches)
+                for(int j=1;j<way.Length;j++)
+                {
+                    var a=way[j-1];var b=way[j];
+                    Paint(new(a.x,a.z),new(b.x,b.z),0,0,false);
+                }
             foreach(var way in FarSouth.Roads)
                 for(int j=1;j<way.Length;j++)
                 {
@@ -175,20 +184,26 @@ internal sealed partial class Marches
                     h=Lerp(old,h,t);
                 }
                 if(z<=-762)h=FarSouth.Ledges(x,z,h,lane);
+                if(x>=-331 && x<=-107 && z>=-1724 && z<=-1632)
+                    h=BlueFault.Cut(x,z,h,ref road[id]);
                 if(z< -1850 && Abs(x-14)<65)h=Dawnwatch.Shelf(x,z,h);
                 if(x< -690 && z< -1153)h=HangingAbbey.Bed(x,z,h);
                 y[id]=h;
             }
+            Eastreach.ShapeCrest(y,FarIndex(Eastreach.CrestX,Eastreach.CrestZ),OuterCount);
             foreach(var p in FarSouth.Fires)
             {
                 int cx=(int)p.x&~1,cz=(int)p.y&~1;
-                float baseline=y[FarIndex(cx,cz)];
+                // The mountain hut spans the shoulder. Keep a flat seat
+                // within it without flattening the next switchback.
+                bool refuge=p==HighPass.CampSite;
+                float baseline=refuge?146:y[FarIndex(cx,cz)];
                 for(int z=cz-22;z<=cz+22;z+=Pitch)
                 for(int x=cx-22;x<=cx+22;x+=Pitch)
                 {
                     int id=FarIndex(x,z);
                     float radius=new Vector2(x-p.x,z-p.y).magnitude;
-                    y[id]=Lerp(baseline,y[id],Blend(5.5f,20,radius));
+                    y[id]=Lerp(baseline,y[id],refuge?Blend(6.27f,14.6f,radius):Blend(5.5f,20,radius));
                     road[id]=Min(road[id],radius*.69f);
                 }
             }
@@ -208,7 +223,10 @@ internal sealed partial class Marches
     {
         foreach(var group in new[]{Trails,Passes,Westreach.Trails,Eastreach.Trails})
             foreach(var route in group)yield return route;
-        foreach(var route in FarSouth.Roads)
+        yield return BlueFault.Low;
+        yield return BlueFault.High;
+        foreach(var survey in new[]{FarSouth.Roads,Cistern.Approaches})
+        foreach(var route in survey)
         {
             var points=new Vector2[route.Length];
             for(int i=0;i<route.Length;i++)points[i]=new(route[i].x,route[i].z);

@@ -107,30 +107,33 @@ internal sealed partial class Abyss
                 break;
             case 1:
                 var target=Preview(ray);
-                Canopy(target,q,-1,401,Ceiling(target));
+                Canopy(target,q,-1,401,Ceiling(target),Hunt.Support(target,target.y));
                 break;
             // Keep the sightline above the gathering crown. The released
             // front still erupts through its full height.
             case 2:Ring(feet,1.3f+1.34f*Ease(q),q*.46f,-1,17);break;
             case 3:
-                var dir=Flat(ray.direction).normalized;
-                var center=feet+dir*2.38f+Up*.48f;
+                var dir=Facing(ray);
+                previewTide.Trace(feet,dir,preview:true);
+                float reach=Min(2.38f,previewTide.Length);
+                var center=previewTide.At(reach)+Up*.48f;
                 Lens(center,5.2f*q,1.86f*q,2,q*.71f,time,-.18f);
                 for(int j=0;j<70;j++)
                 {
                     float u=Repeat(time*.6f+Noise(j),1);
-                    var p=center+Vector3.Cross(Up,dir)*(Noise(j+111)-.5f)*3.84f*q+Up*(u*1.42f-.48f);
+                    if(!previewTide.Point(reach,(Noise(j+111)-.5f)*3.84f*q,out var root))continue;
+                    var p=root+Up*(u*1.42f);
                     arcs.Line(p,p+Up*.21f,.027f,Opal*(q*Sin(PI*u)),.1f);
                 }
                 break;
             case 4:
                 var spot=Preview(ray,true);
+                int active=Fissure(spot,Facing(ray),previewVents);
                 for(int j=0;j<5;j++)
                 {
-                    var p=Vent(spot,Flat(ray.direction).normalized,j);
                     float power=Ease(q*2-j*.23f);
-                    if(power<=0)continue;
-                    Seam(p,power,j*73);
+                    if(power<=0 || (active&(1<<j))==0)continue;
+                    Seam(previewVents[j],power,j*73);
                 }
                 Glow(spot+Up*.31f,3.7f*q,Rose);
                 break;
@@ -175,10 +178,14 @@ internal sealed partial class Abyss
         Lens(s.at,size,size,3,Exp(-5.4f*release),release);
         arcs.Glow(s.at,size*.52f,Gold*(Exp(-12*release)*4));
     }
-    void Canopy(Vector3 at,float charge,float age,int seed,float h)
+    void Canopy(Vector3 at,float charge,float age,int seed,float h,float landing)
     {
         float t=age-CrushTime;
         var floor=Ground(at);
+        // The crush still spans the whole column. On an upper landing
+        // the caster also needs to see its warning and impact at their feet.
+        float raised=landing-floor.y;
+        if(raised<.41f)raised=0;
         float drop=Pow(Clamp01((age-.26f)/.32f),2.8f);
         float fade=1-Ease(t/.27f);
         var cap=floor+Up*(h*(1-drop)+.15f);
@@ -198,13 +205,18 @@ internal sealed partial class Abyss
                 var b=Ground(floor+dir*r)+Up*(.075f+.021f*Sin(13*angle));
                 float ripple=.57f+.27f*Sin(Time.time*4+angle*7)+.13f*Sin(angle*17-Time.time*6);
                 arcs.Line(a,b,.147f,Iris*(charge*ripple));
+                if(raised>0)
+                {
+                    float y=floor.y+raised+.078f;
+                    arcs.Line(new(a.x,y,a.z),new(b.x,y,b.z),.131f,Iris*(charge*ripple));
+                }
                 a=b;
             }
         }
         if(t>=0)
         {
-            Lens(floor+Up*.4f,11+t*16,3+t*5,3,Exp(-6*t),t);
-            Glow(floor+Up*.6f,14*Exp(-6*t),Ice,CrushRadius);
+            Lens(floor+Up*(raised+.4f),11+t*16,3+t*5,3,Exp(-6*t),t);
+            Glow(floor+Up*(raised+.6f),14*Exp(-6*t),Ice,CrushRadius);
         }
         for(int j=0;j<155;j++)
         {
@@ -234,7 +246,7 @@ internal sealed partial class Abyss
     }
     void Tide(CastState s)
     {
-        float time=s.age,life=1-Ease((time-1.3f)/.37f);
+        float time=s.age,life=1-Ease((time-Max(.27f,s.tide.Length/20))/.37f);
         var axis=Vector3.Cross(Up,s.dir);
         var center=s.at+Up*2;
         Lens(center,11,8.7f,2,life,time,1);
@@ -250,7 +262,8 @@ internal sealed partial class Abyss
             float launch=6.4f+Noise(key+5)*3.1f;
             float h=t*(launch-4.905f*t);
             if(h<=0)continue;
-            var p=Ground(s.origin+s.dir*d+axis*x)+Up*(.06f+h)
+            if(!s.tide.Point(d,x,out var root))continue;
+            var p=root+Up*(.06f+h)
                 +s.dir*(t*3.24f+release*10)+axis*((Noise(key+4)-.5f)*1.8f*t);
             if(i%3==0)
             {

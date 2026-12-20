@@ -41,6 +41,23 @@ public sealed partial class Courtyard : MonoBehaviour
         RenderTexture.ReleaseTemporary(rt);
     }
 
+    // For same-frame comparisons suppress the changing blue noise in
+    // SSAO. Always put it back before saving an actual gameplay image.
+    Color32[] ReadFrame()
+    {
+        Capture("Sample",delay:true,tick:false);
+        var data=delayedFrame.GetPixels32();
+        Destroy(delayedFrame);delayedFrame=null;
+        return data;
+    }
+    static ScriptableRendererFeature FindOcclusion()
+    {
+        foreach(var data in UniversalRenderPipeline.asset.rendererDataList)
+            if(data)foreach(var feature in data.rendererFeatures)
+                if(feature && feature.name=="ScreenSpaceAmbientOcclusion" && feature.isActive)return feature;
+        return null;
+    }
+
     // Batch players have no swap chain. Limit queued work to three frames and
     // drain at each boundary so a later scene never pays for earlier renders.
     // Independent of the standard benchmark so older results stay comparable.

@@ -14,6 +14,9 @@ internal sealed partial class Structures
         internal float wear;
         internal Bounds bounds;
         internal bool loose;
+        // A promoted boulder can remain standing after its first cut.
+        // Keep ground shade tied to that object until it actually falls.
+        internal Section replacement;
         internal Seam(List<Vector3> points,int start,int index,int end)
         {
             vertex=start;count=points.Count-start;
@@ -23,11 +26,46 @@ internal sealed partial class Structures
         }
     }
     readonly List<Section> detached=new();
+    readonly HashSet<Section> changedBeds=new();
+    // The original batch is immutable. Reuse the buffers for the most
+    // recently touched bank instead of copying a hillside for each stone.
+    readonly List<int> bedFaces=new(),standingFaces=new();
+    readonly List<Vector3> bedPoints=new(),bedNormals=new();
+    readonly List<Color> bedColours=new();
+    Mesh bedSource;
+    internal int BedUpdates{get;private set;}
+    void ReadBed(Section bed,bool surface)
+    {
+        if(bedSource!=bed.original)
+        {
+            bedSource=bed.original;
+            bedSource.GetTriangles(bedFaces,0);
+            bedSource.GetVertices(bedPoints);
+            bedNormals.Clear();bedColours.Clear();
+        }
+        if(!surface || bedNormals.Count!=0)return;
+        bedSource.GetNormals(bedNormals);
+        bedSource.GetColors(bedColours);
+    }
 
     internal void RegisterBed(GameObject go,List<Seam> rocks)
     {
         var bed=Register(go,rocks.Count,material:SpellLoad.Material.Rock);
         bed.rocks=rocks;
+    }
+
+    static float SeamCost(float height)=>Clamp(55+height*13,59,161);
+    static int BlockStrength(float height)=>Clamp(CeilToInt(height/2.7f),1,8);
+
+    // The yard samples a single deposited rock. There is no neighbouring
+    // batch to separate from it, so keep its plate, name and collider
+    // linked while applying the same first fracture as a field seam.
+    internal Section RegisterBoulder(GameObject go)
+    {
+        float height=go.GetComponent<MeshFilter>().sharedMesh.bounds.size.y;
+        var block=Register(go,BlockStrength(height),material:SpellLoad.Material.Rock);
+        block.singleRock=true;
+        return block;
     }
 
     // A ray may contact a high overhang inside another boulder's AABB.
@@ -58,24 +96,21 @@ internal sealed partial class Structures
     {
         // Drop the exact seam whose footing went away. A face above it
         // may belong to a neighbouring rock in the same triangle batch.
-        SplitBed(bed,at,Vector3.zero,Vector3.zero,0,1,rock);
+        SplitBed(bed,at,Vector3.zero,Vector3.zero,0,1,rock,fallen:true);
     }
 
-    void SplitBed(Section bed,Vector3 at,Vector3 direction,Vector3 edge,float energy,float force,Seam fallen=null)
+    void SplitBed(Section bed,Vector3 at,Vector3 direction,Vector3 edge,float energy,float force,
+                  Seam struck=null,bool fallen=false)
     {
-        var rock=fallen??NearestRock(bed,at,direction);
+        var rock=struck??NearestRock(bed,at,direction);
         if(rock==null || rock.loose)return;
-        float cost=Clamp(55+rock.bounds.size.y*13,59,161);
+        float cost=SeamCost(rock.bounds.size.y);
         rock.wear+=energy;
         int units=FloorToInt(rock.wear/cost);
-        if(units<1 && fallen==null)return;
+        if(units<1 && !fallen)return;
         rock.loose=true;
         bed.damage++;
-        var src=bed.original;
-        int[] triangles=src.triangles;
-        var v=src.vertices;
-        var n=src.normals;
-        var c=src.colors;
+        ReadBed(bed,true);
         var center=rock.bounds.center;
         var points=new Vector3[rock.count];
         var normals=new Vector3[rock.count];
@@ -83,28 +118,17 @@ internal sealed partial class Structures
         var tris=new int[rock.length];
         for(int i=0;i<points.Length;i++)
         {
-            points[i]=v[i+rock.vertex]-center;
-            normals[i]=n[i+rock.vertex];
-            colors[i]=c[i+rock.vertex];
+            points[i]=bedPoints[i+rock.vertex]-center;
+            normals[i]=bedNormals[i+rock.vertex];
+            colors[i]=bedColours[i+rock.vertex];
         }
-        for(int i=0;i<tris.Length;i++)tris[i]=triangles[i+rock.first]-rock.vertex;
+        for(int i=0;i<tris.Length;i++)tris[i]=bedFaces[i+rock.first]-rock.vertex;
         var shard=new Mesh{name="Exposed stone",vertices=points,normals=normals,colors=colors,triangles=tris};
 
-        var keep=new List<int>(triangles.Length);
-        foreach(var other in bed.rocks)
-        {
-            if(other.loose)continue;
-            for(int k=0;k<other.length;k++)keep.Add(triangles[other.first+k]);
-        }
-        if(keep.Count==0)bed.obj.SetActive(false);
-        else
-        {
-            var mesh=bed.filter.sharedMesh;
-            if(mesh==src)mesh=Object.Instantiate(src);
-            mesh.SetTriangles(keep,0);
-            bed.filter.sharedMesh=mesh;
-            bed.collider.sharedMesh=mesh;
-        }
+        // Area hits and undermining already know the exact seams. They
+        // finish all affected stones before recooking the bank once.
+        if(struck!=null)changedBeds.Add(bed);
+        else RebuildBed(bed);
 
         var obj=new GameObject("Exposed stone");
         var basePose=bed.obj.transform;
@@ -113,15 +137,39 @@ internal sealed partial class Structures
         obj.transform.localScale=basePose.localScale;
         obj.AddComponent<MeshFilter>().sharedMesh=shard;
         obj.AddComponent<MeshRenderer>().sharedMaterial=bed.obj.GetComponent<MeshRenderer>().sharedMaterial;
-        int capacity=Clamp(CeilToInt(rock.bounds.size.y/2.7f),1,8);
+        int capacity=BlockStrength(rock.bounds.size.y);
         var block=Register(obj,capacity,material:SpellLoad.Material.Rock);
+        rock.replacement=block;
         block.wear=rock.wear-cost*units;
         detached.Add(block);
-        Damage(block,at,direction,edge,fallen!=null?capacity:units,force);
+        Damage(block,at,direction,edge,fallen?capacity:units,force);
+        if(!block.Broken)owner.CarryWear(bed.obj,obj);
+    }
+
+    void RebuildBed(Section bed)
+    {
+        BedUpdates++;
+        if(bed.Broken){bed.obj.SetActive(false);return;}
+        ReadBed(bed,false);
+        standingFaces.Clear();
+        foreach(var rock in bed.rocks)
+            if(!rock.loose)for(int k=0;k<rock.length;k++)standingFaces.Add(bedFaces[rock.first+k]);
+        var mesh=bed.filter.sharedMesh;
+        if(mesh==bed.original)mesh=Object.Instantiate(bed.original);
+        mesh.SetTriangles(standingFaces,0,false);
+        bed.filter.sharedMesh=mesh;
+        bed.collider.sharedMesh=mesh;
+    }
+    internal void FlushBeds()
+    {
+        if(changedBeds.Count==0)return;
+        foreach(var bed in changedBeds)RebuildBed(bed);
+        changedBeds.Clear();
     }
 
     void RestoreBeds()
     {
+        BedUpdates=0;changedBeds.Clear();
         foreach(var block in detached)
         {
             sections.Remove(block.collider);

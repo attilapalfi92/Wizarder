@@ -50,6 +50,9 @@ internal sealed class Combat
             case HuntingArt.Form.Refrain:return new("Briar refrain",response,1.19f,1.68f,0,0,21,1.12f,WorldAudio.Cue.Lament);
             case HuntingArt.Form.Whirlpool:return new("The turning well",response,1.13f,1.82f,0,0,22,1.28f,WorldAudio.Cue.Splash);
             case HuntingArt.Form.Arpeggio:return new("Glacial arpeggio",response,1.17f,1.58f,0,0,22,1.21f,WorldAudio.Cue.Ice);
+            case HuntingArt.Form.Growth:return new("Rings of the ash",response,1.24f,1.99f,0,0,21,1.19f,WorldAudio.Cue.Throat);
+            case HuntingArt.Form.Scales:return new("The last measure",response,1.19f,2.08f,0,0,22,1.34f,WorldAudio.Cue.ChoirBell);
+            case HuntingArt.Form.Glassburst:return new("Glass burst",response,1.26f,1.73f,0,0,16,1.13f,WorldAudio.Cue.WingAir);
         }
         if(m.RegionalGuardian)
         {
@@ -203,6 +206,7 @@ internal sealed class Combat
         bool committed=m.RegionalGuardian && m.Committed;
         float step=dt*(m.ice>0 && !committed?1-.56f*m.ControlFactor:1);
         m.cooldown=Max(0,m.cooldown-step);
+        if(m.art.WoundedReply(m))m.cooldown=Min(.19f,m.cooldown);
         if(m.stun>0 && !committed)return;
         if(m.attack>0)
         {

@@ -15,11 +15,14 @@ internal sealed partial class ReviewObjects
     static partial void WestAnnex(Annex a);
     static partial void EastAnnex(Annex a);
     static partial void DungeonAnnex(Annex a);
+    static partial void KilnAnnex(Annex a);
     static partial void DawnAnnex(Annex a);
     static partial void SunkenAnnex(Annex a);
     static partial void HearthAnnex(Annex a);
     static partial void SouthAnnex(Annex a);
     static partial void LakeAnnex(Annex a);
+    static partial void BarrowAnnex(Annex a);
+    static partial void CisternAnnex(Annex a);
     // Assemble a scaled study of a complete site using its original modules,
     // including their rotation, strength, materials and support graph.
     internal sealed class Annex
@@ -38,7 +41,8 @@ internal sealed partial class ReviewObjects
         {
             Group(title,x,z,origin,yaw,scale,80,names);
         }
-        internal void Group(string title,float x,float z,Vector2 origin,float yaw,float scale,float radius,params string[] names)
+        internal Dictionary<Section,Section> Group(string title,float x,float z,Vector2 origin,float yaw,float scale,
+            float radius,params string[] names)
         {
             var chosen=new List<Section>();
             foreach(var section in sections)
@@ -47,6 +51,15 @@ internal sealed partial class ReviewObjects
                 Vector3 p=section.obj.transform.position;
                 if((origin-new Vector2(p.x,p.z)).sqrMagnitude<=radius*radius)chosen.Add(section);
             }
+            return chosen.Count>0?Mount(title,x,z,scale,180-yaw,chosen,null,true):null;
+        }
+        // Isolate one bay even when its span is wider than the distance
+        // between the centres of two successive bays.
+        internal void Span(string title,float x,float z,float west,float east,
+            float yaw,float scale,params string[] names)
+        {
+            var chosen=sections.FindAll(s=>s.obj.transform.position.x>west &&
+                s.obj.transform.position.x<east && System.Array.IndexOf(names,s.obj.name)>=0);
             if(chosen.Count>0)Mount(title,x,z,scale,180-yaw,chosen,null,true);
         }
         internal void Sample(string title,float x,float z,string source,float scale=1,float yaw=0)
@@ -56,7 +69,8 @@ internal sealed partial class ReviewObjects
             foreach(var s in sections)
                 if(s.obj.name==source){Mount(title,x,z,scale,yaw,new(){s},null);return;}
         }
-        void Mount(string title,float x,float z,float scale,float yaw,List<Section> chosen,Part prop,bool assembly=false)
+        Dictionary<Section,Section> Mount(string title,float x,float z,float scale,float yaw,
+            List<Section> chosen,Part prop,bool assembly=false)
         {
             var show=new Exhibit{label=title};
             var view=Quaternion.Euler(0,yaw,0);
@@ -104,8 +118,11 @@ internal sealed partial class ReviewObjects
                     var s=chosen[i];
                     map[s]=props.buildings.Register(go,s.capacity,material:s.material);
                     map[s].kgPerMetre=s.kgPerMetre;
-                    var glow=s.obj.transform.Find("Lamplight");
-                    if(glow)CopyLights(glow,t,fit*scale);
+                    if(s.timber)supported.Add(map[s]);
+                    // The water clock has paired lamps with distinct
+                    // meshes. Preserve their order for its local controls.
+                    foreach(Transform child in s.obj.transform)
+                        if(child.name=="Lamplight")CopyLights(child,t,fit*scale);
                 }
             }
             foreach(var pair in map)
@@ -134,12 +151,14 @@ internal sealed partial class ReviewObjects
             if(count==1)show.target=show.pieces[0].GetComponent<MeshRenderer>();
             gallery.collection.Add(show);
             gallery.ExtraBays=Max(gallery.ExtraBays,CeilToInt((z+extent.z*fit*.5f+1-56)/8));
+            return map;
         }
-        static void CopyLights(Transform source,Transform owner,float scale)
+        internal static void CopyLights(Transform source,Transform owner,float scale)
         {
             // LanternGlass stores each halo's world radius in its UV data.
             // Scale a private copy without touching the lamp in the field.
             var copy=Object.Instantiate(source.gameObject,owner,false);
+            copy.name="Lamplight";
             var filter=copy.GetComponent<MeshFilter>();
             var mesh=Object.Instantiate(filter.sharedMesh);
             mesh.name="Lamplight";
@@ -236,9 +255,15 @@ internal sealed partial class ReviewObjects
             "Clapper",
             "The eclipsed star","Marigold","Shale","Ground cover","Bentgrass","Bedrock"
         };
+        Material rye=null,rushes=null;
         foreach(var f in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include))
         {
             string id=f.name;
+            if(id=="Dry rye")
+            {
+                if(f.gameObject.layer==10)rye??=f.GetComponent<MeshRenderer>().sharedMaterial;
+                if(f.gameObject.layer==9)rushes??=f.GetComponent<MeshRenderer>().sharedMaterial;
+            }
             if(!wanted.Contains(id) || !f.sharedMesh)continue;
             // Stone fragments can survive until the end of the reset frame.
             // Each cut adds a time-stamped face to the otherwise uncut mesh.
@@ -259,13 +284,14 @@ internal sealed partial class ReviewObjects
         grass.SetTexture("_Brush",models["Bentgrass"].finish.GetTexture("_Brush"));
         models["Cobbles"]=new(null,Masonry.YardPaving(),stone,2);
         var rock=models["Bedrock"].finish;
+        var gravel=new List<Breakables.Pebble>();
         var saved=Random.state;
         try
         {
             Random.InitState(3727);
-            models["Granite"]=new(null,Marches.YardRock(rock,false,false),rock,3);
-            models["Sandstone"]=new(null,Marches.YardRock(rock,true,false),rock,3);
-            models["Scree"]=new(null,Marches.YardRock(rock,false,true),rock);
+            models["Granite"]=new(null,Marches.YardRock(false),rock);
+            models["Sandstone"]=new(null,Marches.YardRock(true),rock);
+            models["Scree"]=new(null,Marches.YardRock(false,gravel),rock);
         }
         finally{Random.state=saved;}
 
@@ -297,7 +323,7 @@ internal sealed partial class ReviewObjects
                 // Keep visual attachments such as the censer's moving flame.
                 // The signal roof's audio and global sky channel stay in Orra.
                 var light=model.original.transform.Find("Lamplight");
-                if(light)Object.Instantiate(light.gameObject,t,false);
+                if(light)Annex.CopyLights(light,t,scale);
             }
             current.pieces.Add(item);
             if(!current.target)
@@ -311,8 +337,8 @@ internal sealed partial class ReviewObjects
         {
             var go=Copy(id,x,z,size,yaw,y,centre);
             var model=models[id];
-            var surface=id=="Scree"?SpellLoad.Material.Rock:model.Surface;
-            var piece=props.buildings.Register(go,Max(1,model.strength),below,surface);
+            if(id is "Granite" or "Sandstone")return props.buildings.RegisterBoulder(go);
+            var piece=props.buildings.Register(go,Max(1,model.strength),below,model.Surface);
             if(model.section!=null)piece.kgPerMetre=model.section.kgPerMetre;
             return piece;
         }
@@ -387,15 +413,17 @@ internal sealed partial class ReviewObjects
         void Bed(string label,float x,float height,params int[] pages)
         {
             Start(label,x,12.65f,2.44f);
-            models[label]=new(null,Marches.YardBed(label,height,pages),pages.Length==0?grass:flora);
+            models[label]=new(null,Marches.YardBed(label,height,pages,out var tips),pages.Length==0?grass:flora);
             var soil=label switch
             {
                 "Water lilies"=>new Color(.045f,.19f,.21f),
                 "Desert thorn"=>new Color(.53f,.31f,.14f),
                 _=>new Color(.122f,.083f,.051f)
             };
-            var pot=Support(Masonry.YardPlanter(soil),"Planting bed",x,12.65f);
-            Display(label,x,12.65f,y:.249f,below:pot,surface:SpellLoad.Material.Leaves);
+            var pot=Masonry.YardPlanter(soil).Build("Planting bed",stone);
+            pot.transform.SetParent(parent,false);
+            pot.transform.position=Site(x,12.65f);
+            props.Plant(Copy(label,x,12.65f,y:.249f),pot,tips);
         }
         Bed("Bentgrass",-5.2f,.56f);
         Bed("Wood ferns",-11.5f,.83f,0,1,2);
@@ -418,8 +446,8 @@ internal sealed partial class ReviewObjects
             Hearthfires.LensPlinth,Hearthfires.LensRim);
         Start("Wayside bell",9,17.9f);
         var bell=Place("Scald bell",9,17.9f);
-        Place("Resonant bronze",9,17.9f,y:2.26f,below:bell);
-        Place("Clapper",9,17.9f,y:2.26f,below:bell);
+        var bronze=Place("Resonant bronze",9,17.9f,y:2.26f,below:bell);
+        Place("Clapper",9,17.9f,y:2.26f,below:bronze);
         Start("West reliquary",21.5f,17.9f,6.1f);
         var shrine=Place("West reliquary",21.5f,17.9f,.81f,180);
         Start("Choir grille",21.5f,17.9f);
@@ -438,7 +466,16 @@ internal sealed partial class ReviewObjects
         }
         Course("Granite",-5.2f,1,0,4,-1);
         Course("Sandstone",-9.7f,1,0,4,-1);
-        Course("Scree",-13.7f,1,0,3,-.06f);
+        // Like the road gravel, these are independent nonblocking stones.
+        // Spells graze them and continue on to a solid surface.
+        Start("Scree",-13.7f,27.6f,3);
+        var grit=Copy("Scree",-13.7f,27.6f).GetComponent<MeshFilter>();
+        for(int i=0;i<gravel.Count;i++)
+        {
+            var p=gravel[i];
+            gravel[i]=new(grit.transform.TransformPoint(p.at),p.width,p.height,p.end);
+        }
+        props.Gravel(grit.sharedMesh,gravel,new(grit.sharedMesh.triangles),grit);
         Course("Cobbles",-17.5f,1,0,3);
         Course("Watchtower",-22.1f,.73f,0,6.3f);
         Course("Buttress",-27.3f,.84f,180,5.1f);
@@ -515,12 +552,14 @@ internal sealed partial class ReviewObjects
         Place("Sighting fork",-15.3f,back,.57f,below:pier);
         Start("Suspended orrery",-24.5f,back,7);
         var pupil=Place("The eclipsed star",-24.5f,back,.4f,y:5);
+        pupil.obj.transform.localRotation=Quaternion.Euler(18,0,0);
+        var planes=new Transform[rings.Count];
         for(int i=0;i<rings.Count;i++)
         {
             models["Sighting rings"]=rings[i];
-            var rim=Place("Sighting rings",-24.5f,back,.4f,y:5,below:pupil);
-            rim.obj.transform.localRotation=Quaternion.Euler(17,12*Sin(i*2.4f),i*45);
+            planes[i]=Place("Sighting rings",-24.5f,back,.4f,y:5).obj.transform;
         }
+        Orrery.Study(parent,planes);
         void Signal(string id,float x,float size,float height)
         {
             Start(id,x,back,6.85f);
@@ -553,6 +592,7 @@ internal sealed partial class ReviewObjects
         WestAnnex(annex);
         EastAnnex(annex);
         DungeonAnnex(annex);
+        KilnAnnex(annex);
         DawnAnnex(annex);
         SunkenAnnex(annex);
         HearthAnnex(annex);
@@ -560,6 +600,15 @@ internal sealed partial class ReviewObjects
         LakeAnnex(annex);
         GuideAnnex(annex);
         DisplayTreasures(props,parent);
+        GardenAnnex(props,parent,stone,rye,rushes);
+        BarrowAnnex(annex);
+        CisternAnnex(annex);
+        FaultAnnex(annex);
+        PassHarpAnnex(annex);
+        if(props.buildings.refugeBell)props.buildings.refugeBell.Still();
+        var shelter=annex.Group(HighPass.Haven,-35,312,HighPass.CampSite,
+            HighPass.TurnFromNorth+180,.54f,9,HighPass.RefugeParts);
+        props.buildings.studyBell=SnowbellChime.Copy(shelter);
     }
 
     // One full panel from a two-sided screen, excluding any foundation
@@ -620,12 +669,13 @@ internal sealed partial class Marches
 {
     // Terrain foliage batches have already released their CPU vertices.
     // Reuse their atlas on hand-sized clumps made with the same blade builder.
-    internal static Mesh YardBed(string label,float height,int[] pages)
+    internal static Mesh YardBed(string label,float height,int[] pages,out int[] tips)
     {
         var cards=new Batch();
         bool pool=pages.Length>0 && pages[0]==11;
         bool outer=label=="Fescue";
         int count=pool?5:outer?7:pages.Length==0?11:pages.Length;
+        tips=new int[count];
         for(int i=0;i<count;i++)
         {
             int page=pool?pages[i==2?1:0]:pages.Length==0?-1:pages[i];
@@ -663,45 +713,38 @@ internal sealed partial class Marches
                 for(int k=cards.uv.Count-4;k<cards.uv.Count;k++)
                     cards.uv[k]=.25f*(new Vector2(page%4,page/4)+.98f*cards.uv[k]+Vector2.one*.01f);
             }
+            tips[i]=cards.v.Count/4;
         }
         return cards.Geometry(label);
     }
 
-    // Sample a compact, connected outcrop through the same terrain
-    // generator. Retain CPU geometry for the yard's real fracture planes.
-    internal static Mesh YardRock(Material finish,bool sand,bool chips)
+    internal static Mesh YardRock(bool sand,List<Breakables.Pebble> stones=null)=>
+        new RockFace().Study(sand,stones);
+
+    sealed partial class RockFace
     {
-        var source=new GameObject("Outcrop study");
-        source.SetActive(false);
-        try
+        // Use the same carving and vertex colours without depending on
+        // whether procedural placement still allows a particular site.
+        internal Mesh Study(bool sand,List<Breakables.Pebble> stones)
         {
-            for(int offset=0;offset<24;offset++)
+            float x=sand?-296:251,z=sand?-293:-388,y=Height(x,z);
+            if(stones==null)
             {
-                float x=(sand?-296:251)+offset*1.6f,z=sand?-293:-388;
-                var pieces=new CombineInstance[chips?11:1];
-                for(int j=0;j<pieces.Length;j++)
-                {
-                    // Generate all chips on the same patch, then seat each on
-                    // the level court. The parent hillside can be very steep.
-                    var bed=new RockFace();
-                    float r=chips?.17f:1.26f;
-                    bed.Deposit(x,z,r,chips?.17f:2.25f,j*.71f+.425f,sand);
-                    bed.Finish(source.transform,finish);
-                    if(source.transform.childCount==0)break;
-                    var chip=source.transform.GetChild(j).GetComponent<MeshFilter>().sharedMesh;
-                    var at=new Vector3(Cos(j*2.4f)*j*.103f,0,Sin(j*2.4f)*j*.067f);
-                    at.y=chips?.31f-chip.bounds.max.y:-chip.bounds.center.y;
-                    at.x-=chip.bounds.center.x;at.z-=chip.bounds.center.z;
-                    pieces[j]=new CombineInstance{mesh=chip,transform=Matrix4x4.Translate(at)};
-                }
-                if(!pieces[0].mesh)continue;
-                var mesh=new Mesh{name=chips?"Scree":"Bedrock"};
-                mesh.CombineMeshes(pieces);
-                foreach(var piece in pieces)Object.Destroy(piece.mesh);
-                return mesh;
+                Carve(x,y,z,1.26f,2.25f,.425f,sand,false);
+                var centre=deposits[0].bounds.center;
+                for(int i=0;i<rock.v.Count;i++)rock.v[i]-=centre;
+                return rock.Geometry("Bedrock");
             }
-            return Resources.Load<Mesh>("Relics/Crag");
+            for(int j=0;j<11;j++)
+            {
+                int start=grit.v.Count;
+                Carve(x,y,z,.17f,.17f,j*.71f+.425f,false,true);
+                var p=pebbles[j];
+                var at=new Vector3(Cos(j*2.4f)*j*.103f,0,Sin(j*2.4f)*j*.067f);
+                for(int i=start;i<grit.v.Count;i++)grit.v[i]+=at-p.at;
+                stones.Add(new(at,p.width,p.height,p.end));
+            }
+            return grit.Geometry("Scree");
         }
-        finally{Object.Destroy(source);}
     }
 }

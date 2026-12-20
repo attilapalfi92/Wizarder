@@ -17,7 +17,79 @@ internal static partial class Westreach
         builder.Wheel();
         builder.Aqueduct();
         builder.HighCountry();
-        builder.Signs();
+    }
+
+    internal static Dictionary<Vector2,Vector2> AbbeyRoute(out HashSet<Vector2> forks)
+    {
+        // Distances from the abbey over the permanent trails. A marker
+        // at a switchback can point away from the abbey as the crow flies.
+        var links=new Dictionary<Vector2,List<Vector2>>();
+        void Link(Vector2 a,Vector2 b)
+        {
+            if(!links.TryGetValue(a,out var exits))links[a]=exits=new();
+            exits.Add(b);
+        }
+        foreach(var path in Trails)
+        for(int i=1;i<path.Length;i++)
+        {
+            Link(path[i-1],path[i]);
+            Link(path[i],path[i-1]);
+        }
+        var distance=new Dictionary<Vector2,float>{{Gate,0}};
+        var towards=new Dictionary<Vector2,Vector2>();
+        var pending=new HashSet<Vector2>{Gate};
+        while(pending.Count>0)
+        {
+            Vector2 from=default;
+            float cost=float.PositiveInfinity;
+            foreach(var p in pending)if(distance[p]<cost){from=p;cost=distance[p];}
+            pending.Remove(from);
+            foreach(var p in links[from])
+            {
+                float step=cost+Vector2.Distance(from,p);
+                if(distance.TryGetValue(p,out float known) && known<=step)continue;
+                distance[p]=step;towards[p]=from;
+                pending.Add(p);
+            }
+        }
+
+        forks=new();
+        foreach(var pair in links)if(pair.Value.Count>=3)forks.Add(pair.Key);
+        return towards;
+    }
+
+    internal static void AbbeyArrows(GuideCarver carver,Dictionary<Vector2,Vector2> towards,
+        HashSet<Vector2> forks,HashSet<Vector2> indicated)
+    {
+        var mesh=Mason.Arrow();
+        // Treat the shared enamel fingers as waymarks in their own
+        // right. A second plank there would obscure the inscription.
+        var placed=new List<Vector2>(indicated);
+        const int layers=Physics.DefaultRaycastLayers & ~(1<<12);
+        for(int pass=0;pass<2;pass++)
+        foreach(var item in towards)
+        {
+            var p=item.Key;
+            if(indicated.Contains(p))continue;
+            bool fork=forks.Contains(p);
+            if(fork!=(pass==0) || p.x> -350 || p.y< -1338)continue;
+            if(!fork && placed.Exists(q=>(q-p).sqrMagnitude<87*87))continue;
+            var dir=(item.Value-p).normalized;
+            var bearing=Quaternion.LookRotation(new(-dir.y,0,dir.x));
+            for(int trial=0;trial<12;trial++)
+            {
+                float turn=trial*2.4f+1.57f;
+                var at=p+(dir*Cos(turn)+Vector2.Perpendicular(dir)*Sin(turn))*5.64f;
+                if(Marches.RoadDistance(at.x,at.y)<3.76f || Reserved(at.x,at.y))continue;
+                var foot=Ground(at.x,at.y);
+                var eye=foot+Vector3.up*1.91f;
+                var axis=bearing*Vector3.right;
+                if(Physics.CheckCapsule(foot+Vector3.up*.43f,foot+Vector3.up*2.65f,.244f,layers,QueryTriggerInteraction.Ignore) ||
+                    Physics.CheckCapsule(eye-axis*.76f,eye+axis*1.2f,.28f,layers,QueryTriggerInteraction.Ignore))continue;
+                carver.Mark(mesh,foot,bearing);
+                placed.Add(at);break;
+            }
+        }
     }
 
     sealed partial class Mason
@@ -38,18 +110,17 @@ internal static partial class Westreach
             buildings=props.buildings;
             stone=new Material(Resources.Load<Shader>("Close"));
             stone.SetFloat("_Shrine",1);
-            wood=new Material(stone);
-            wood.SetFloat("_Bark",1);
-            wood.SetTexture("_Relic",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
+            wood=new Material(Resources.Load<Shader>("WestreachLodge"));
+            wood.SetTexture("_Ash",Resources.Load<Texture2D>("Stonework/ash_bark_2k"));
             glass=new Material(Resources.Load<Shader>("LanternGlass"));
         }
         static Vector3 Site(int id)=>Ground(Landmarks[id].x,Landmarks[id].y);
         static Vector3 Arc(float a)=>new(Cos(a),Sin(a),0);
         static Quaternion Turn(float angle)=>Quaternion.Euler(0,angle,0);
         Section Place(Masonry m,string name,Vector3 at,Quaternion turn,int strength,
-            Section below=null,Fabric material=Fabric.Stone,LanternGlass glow=null,bool bark=false)
+            Section below=null,Fabric material=Fabric.Stone,LanternGlass glow=null,bool lodge=false)
         {
-            var go=m.Build(name,bark?wood:stone);
+            var go=m.Build(name,lodge?wood:stone);
             go.transform.SetParent(parent,false);
             go.transform.SetPositionAndRotation(at,turn);
             glow?.Attach(glass,go.transform);
@@ -203,6 +274,7 @@ internal static partial class Westreach
         {
             var site=Site(2);
             var face=Turn(85);
+            LodgeFloor(site,face);
             var truss=new Section[4];
             for(int i=0;i<truss.Length;i++)
             {
@@ -214,7 +286,7 @@ internal static partial class Westreach
                     frame.Block(new(x,2.42f,0),new(.48f,5.46f,.48f),Oak);
                     Beam(frame,new(x,2.88f,0),new(x-side*2.23f,4.82f,0),.29f,.36f,Oak);
                     Beam(frame,new(x*1.18f,4.26f,0),Up*9.61f,.44f,.51f,Oak);
-                    if(i==0 || i==3)
+                    if(i==0)
                     {
                         for(int k=0;k<5;k++)
                         {
@@ -224,10 +296,12 @@ internal static partial class Westreach
                         }
                     }
                 }
-                frame.Block(Up*4.86f,new(14.86f,.43f,.48f),Oak);
+                frame.Block(Up*4.86f,new(14.86f,.43f,.48f),Sawn(i,.79f));
                 frame.Block(Up*7.17f,new(.31f,4.75f,.31f),Oak);
-                truss[i]=Place(frame,"Hunting lodge truss",site+face*Front*(-8.1f+i*5.4f),face,4,
-                    material:Fabric.Wood,bark:true);
+                var at=site+face*Front*(-8.1f+i*5.4f);
+                truss[i]=Place(frame,"Hunting lodge truss",at,face,4,
+                    material:Fabric.Wood,glow:i==3?Porch(frame):null,lodge:true);
+                if(i==3)LodgeGable(truss[i],at,face);
             }
             for(int i=0;i<3;i++)
             foreach(int side in new[]{-1,1})
@@ -235,29 +309,54 @@ internal static partial class Westreach
                 var centre=site+face*Front*(-5.4f+i*5.4f);
                 var wall=new Masonry();
                 for(int k=0;k<7;k++)
-                    wall.Block(Up*(k*.278f+.11f),new(.46f,.251f,5.41f),Oak);
-                wall.Block(Up*3.8f,new(.41f,1.74f,5.41f),Oak);
-                for(int j=-2;j<=2;j++)wall.Block(new(0,2.47f,j*.95f),new(.17f,1.17f,.13f),Oak);
+                    wall.Block(Up*(k*.278f+.11f),new(.46f,.269f,5.41f),Sawn(k+7*i,.61f));
+                for(int j=0;j<5;j++)
+                    wall.Block(Up*(3.112f+j*.346f),new(.41f,.334f,5.41f),Sawn(j+5*i,.61f,.73f));
+                for(int j=-2;j<=2;j++)
+                {
+                    var bar=new Vector3(0,2.47f,j*.95f);
+                    wall.Block(bar,new(.17f,1.17f,.13f),Oak);
+                    Drum(wall,bar+Up*.253f,.242f,.081f,Gold,.722f);
+                    Drum(wall,bar-Up*.257f,.242f,.081f,Gold,1.14f);
+                }
+                wall.Block(Up*1.959f,new(.64f,.119f,5.41f),Sawn(7,.61f));
+                wall.Block(Up*2.978f,new(.58f,.124f,5.41f),Sawn(5,.61f));
                 Place(wall,"Hunting lodge wall",centre+face*Right*(side*6.41f),face,3,
-                    truss[i],Fabric.Wood,bark:true);
+                    truss[i],Fabric.Wood,lodge:true);
                 if(i==1 && side<0)continue;
                 var roof=new Masonry();
                 for(int k=0;k<12;k++)
                 {
                     float x=k*.781f-4.29f;
-                    roof.Block(new(x,(k%2)*.061f,0),new(.821f,.21f,5.5f),k%2==0?Slate:Verdigris);
+                    roof.Block(new(x,0,0),new(.793f,.146f,5.49f),Sawn(k,.61f,.63f));
+                    for(int j=-3;j<=3;j++)
+                    {
+                        var tint=(k%5==0?Verdigris:Slate)*(.93f+.214f*Sin(k*7.19f+j*3.58f));
+                        tint.a=.118f;
+                        float y=.126f+(k%2)*.019f+.012f*Cos(j*6.3f+k*3.8f);
+                        roof.Block(new(x,y,j*.787f),new(.817f,.119f,.776f),tint,.923f);
+                    }
                 }
                 var turn=face*Quaternion.Euler(0,0,-side*35.25f);
                 var section=Place(roof,"Lodge shingles",centre+face*new Vector3(3.75f*side,7.17f,0),
-                    turn,3,truss[i],Fabric.Wood);
+                    turn,3,truss[i],Fabric.Wood,lodge:true);
                 truss[i+1].above.Add(section);
             }
             var flue=new Masonry();
             flue.Block(new(0,5.77f,-.92f),new(2.74f,12.06f,1.82f),Slate,.73f);
             flue.Block(new(0,11.9f,-.92f),new(2.48f,.52f,1.84f),Limestone,.95f);
+            for(int k=0;k<3;k++)
+                flue.Block(new(0,11.54f-k*.271f,-.92f),new(2.23f,.112f,1.53f),Iron);
             foreach(int sign in new[]{-1,1})
+            {
                 flue.Block(new(sign*1.18f,.96f,.72f),new(.59f,2.2f,1.73f),Ashlar,.85f);
+                for(int k=0;k<3;k++)flue.Block(new(sign*1.18f,.32f+.61f*k,.72f),new(.643f,.092f,1.746f),Slate);
+                flue.Rib(new(-sign*.95f,2.21f,.145f),new(sign*.811f,4.021f,.145f),.043f,.038f,Gold);
+                flue.Rib(new(sign*.811f,4.021f,.145f),new(sign*1.139f,4.371f,.145f),.098f,.005f,Limestone,4);
+            }
             flue.Block(new(0,2.07f,.7f),new(3.34f,.41f,1.82f),Limestone);
+            flue.Block(new(0,2.244f,.717f),new(3.44f,.083f,1.924f),Iron);
+            Star(flue,new(0,3.154f,.236f),.518f,Lamp,9);
             var embers=new LanternGlass();
             for(int j=0;j<12;j++)
             {
@@ -284,7 +383,7 @@ internal static partial class Westreach
             walls.Block(new(0,1.43f,-1.67f),new(2.82f,2.98f,.18f),timber?Oak:Slate);
             walls.Block(Up*2.93f,new(3.08f,.31f,3.61f),timber?Oak:Limestone,.93f);
             var frame=Place(walls,timber?"Lodge closet":"Chapel niche",at,rotation,4,
-                material:timber?Fabric.Wood:Fabric.Stone,bark:timber);
+                material:timber?Fabric.Wood:Fabric.Stone,lodge:timber);
             var screen=new Masonry();
             for(int i=-3;i<=3;i++)
             {
@@ -300,7 +399,7 @@ internal static partial class Westreach
                 screen.Block(new(0,.51f+1.68f*i,.093f),new(2.57f,.144f,.17f),Iron);
             Star(screen,new(0,1.36f,.207f),.42f,timber?Lamp:Ice,6);
             Place(screen,SecretDoors[index],at+rotation*Front*1.54f,rotation,1,frame,
-                timber?Fabric.Wood:Fabric.Iron);
+                timber?Fabric.Wood:Fabric.Iron,lodge:timber);
         }
 
         internal void Wheel()
@@ -432,40 +531,8 @@ internal static partial class Westreach
             }
         }
 
-        internal void Signs()
+        internal static Mesh Arrow()
         {
-            // Distances from the abbey over the permanent trails. A marker
-            // at a switchback can point away from the abbey as the crow flies.
-            var links=new Dictionary<Vector2,List<Vector2>>();
-            void Link(Vector2 a,Vector2 b)
-            {
-                if(!links.TryGetValue(a,out var exits))links[a]=exits=new();
-                exits.Add(b);
-            }
-            foreach(var path in Trails)
-            for(int i=1;i<path.Length;i++)
-            {
-                Link(path[i-1],path[i]);
-                Link(path[i],path[i-1]);
-            }
-            var distance=new Dictionary<Vector2,float>{{Gate,0}};
-            var towards=new Dictionary<Vector2,Vector2>();
-            var pending=new HashSet<Vector2>{Gate};
-            while(pending.Count>0)
-            {
-                Vector2 from=default;
-                float cost=float.PositiveInfinity;
-                foreach(var p in pending)if(distance[p]<cost){from=p;cost=distance[p];}
-                pending.Remove(from);
-                foreach(var p in links[from])
-                {
-                    float step=cost+Vector2.Distance(from,p);
-                    if(distance.TryGetValue(p,out float known) && known<=step)continue;
-                    distance[p]=step;towards[p]=from;
-                    pending.Add(p);
-                }
-            }
-
             var shape=new Masonry();
             Drum(shape,Up*.96f,.218f,2.78f,Oak,.68f);
             Drum(shape,Up*.12f,.42f,1.11f,Slate,.67f);
@@ -474,33 +541,13 @@ internal static partial class Westreach
             shape.Block(new(.22f,1.91f,0),new(1.97f,.493f,.19f),Slate,.961f);
             foreach(int side in new[]{-1,1})
             {
+                GuideCarver.TwinSpires(shape,new(-.555f,1.91f,.117f*side));
                 var point=new Vector3(.95f,1.91f,.109f*side);
-                Beam(shape,point-Right*1.43f,point,.063f,.047f,Lamp);
+                Beam(shape,point-Right*1.287f,point,.063f,.047f,Lamp);
                 for(int j=-1;j<=1;j+=2)
                     Beam(shape,point,point+new Vector3(-.31f,.144f*j,0),.076f,.048f,Lamp);
             }
-            var mesh=shape.Geometry("Abbey guidepost");
-            var placed=new List<Vector2>();
-            for(int pass=0;pass<2;pass++)
-            foreach(var item in towards)
-            {
-                var p=item.Key;
-                bool fork=links[p].Count>=3;
-                if(fork!=(pass==0) || p.x> -350 || p.y< -1338)continue;
-                if(!fork && placed.Exists(q=>(q-p).sqrMagnitude<87*87))continue;
-                var dir=(item.Value-p).normalized;
-                var bearing=Quaternion.LookRotation(new(-dir.y,0,dir.x));
-                for(int trial=0;trial<12;trial++)
-                {
-                    float turn=trial*2.4f+1.57f;
-                    var at=p+(dir*Cos(turn)+Vector2.Perpendicular(dir)*Sin(turn))*5.64f;
-                    if(Marches.RoadDistance(at.x,at.y)<3.76f || Reserved(at.x,at.y))continue;
-                    var marker=Render(parent,mesh.name,mesh,stone,14,true).gameObject;
-                    marker.transform.SetPositionAndRotation(Ground(at.x,at.y),bearing);
-                    buildings.Register(marker,2,material:Fabric.Wood);
-                    placed.Add(at);break;
-                }
-            }
+            return shape.Geometry(GuideCarver.Abbey);
         }
     }
 }

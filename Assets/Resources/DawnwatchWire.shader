@@ -3,6 +3,9 @@ Shader "Wizarder/Dawnwatch strings"
  Properties
  {
   [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+  [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+  [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+  [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
   [HideInInspector] _WearBurn ("Burn",Float)=0
  }
  SubShader
@@ -18,7 +21,7 @@ Shader "Wizarder/Dawnwatch strings"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Marches.hlsl"
    CBUFFER_START(UnityPerMaterial)
-     float4 _WearMark;
+     float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
      float _WearBurn;
    CBUFFER_END
    struct V { float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float3 c:COLOR; float seed:TEXCOORD2; };
@@ -50,7 +53,7 @@ Shader "Wizarder/Dawnwatch strings"
       float rim=1-abs(dot(normalize(i.n),normalize(eye-i.p)));
       float3 glow=i.c*(.091+.072*note+.133*rim+.59*strike);
       glow+=float3(.97,.79,.53)*strike;
-      float3 base=SpellScoring(glow,i.p,_WearMark,_WearBurn);
+      float3 base=SpellScoring(glow,i.p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
       float fog=RoadMist(eye,i.p,d,day);
       return float4(lerp(base,Horizon(eye),fog*(.73+.27*smoothstep(134,390,d))),1);
    }

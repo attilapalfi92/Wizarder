@@ -3,6 +3,9 @@ Shader "Wizarder/CrownBanner"
     Properties
     {
         [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
         [HideInInspector] _WearBurn ("Burn",Float)=0
     }
     SubShader
@@ -14,7 +17,7 @@ Shader "Wizarder/CrownBanner"
         #include "Marches.hlsl"
         float4 _Pressure;
         CBUFFER_START(UnityPerMaterial)
-        float4 _WearMark;
+        float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
         float _WearBurn;
         CBUFFER_END
         struct V
@@ -110,7 +113,7 @@ Shader "Wizarder/CrownBanner"
                 light+=float3(1.32,1.168,.931)*abs(dot(n,key))*shadow*(.343+.657*day);
                 light+=FireLight(i.p);
                 float gloss=pow(saturate(dot(reflect(normalize(i.p-eye),n),key)),25);
-                dye=SpellScoring(dye,i.p,_WearMark,_WearBurn);
+                dye=SpellScoring(dye,i.p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
                 float3 colour=dye*light+float3(1,.633,.295)*gilding*gloss*.577*shadow;
                 return float4(lerp(colour,Horizon(eye),RoadMist(eye,i.p,distance(eye,i.p),day))*(1-_Pressure.y),1);
             }

@@ -199,7 +199,7 @@ public sealed partial class Courtyard
     void Wounded(Hunt.Mob m,int amount)
     {
         if(!playing)return;
-        if(m.Elite && !game.practice && m.species!=CreatureArt.Species.Warden)combat.EngageGuardian();
+        if(m.Elite && !game.practice && (m.Legacy>=0 || m.species!=CreatureArt.Species.Warden))combat.EngageGuardian();
         lastCombat=Time.time;
         lastDamage=amount+(target==m && Since(hitAt)<.27f?lastDamage:0);
         target=m;hitAt=Time.time;
@@ -321,7 +321,9 @@ public sealed partial class Courtyard
             game.camp=spot;
             Earn(55);
             SaveNow();
-            combat.Bless();Chime(1.26f);
+            combat.Bless();
+            var bell=props.buildings.refugeBell;
+            if(spot!=HighPass.Camp || !bell || !bell.Toll(combat.audio,1.41f,false))Chime(1.26f);
             Tell(Hearthfires.Name(spot)+" kindled     /     Progress saved");
         }
         else BeginMeditation(spot);

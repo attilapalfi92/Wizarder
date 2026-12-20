@@ -6,7 +6,7 @@ using static HuntingArt;
 // batches. The strike geometry also sets the boundaries of each warning.
 internal sealed partial class HuntSignals
 {
-    readonly SpellMesh fire,ice,thorn,veil;
+    readonly SpellMesh fire,ice,thorn,veil,glass;
     static readonly Color pollen=new(.87f,.66f,.048f),sap=new(1,.298f,.063f),
         rime=new(.146f,.59f,1.18f),sun=new(1,.48f,.092f),flare=new(1,.86f,.59f);
     static readonly Vector3 up=Vector3.up;
@@ -16,10 +16,11 @@ internal sealed partial class HuntSignals
         ice=new("Rime",eye);
         thorn=new("Briar",eye);
         veil=new("Canticle",eye);
+        glass=new("BlownGlass",eye);
     }
     internal void Flush()
     {
-        fire.Flush();ice.Flush();thorn.Flush();veil.Flush();
+        fire.Flush();ice.Flush();thorn.Flush();veil.Flush();glass.Flush();
     }
     internal void Lantern(Hunt.Mob m)
     {
@@ -53,7 +54,8 @@ internal sealed partial class HuntSignals
     static Vector3 Land(Vector3 p)
     {
         float ground=Marches.Height(p.x,p.z)+Marches.WaterDepth(p.x,p.z);
-        if(Hunt.LayeredRegion(p))ground=Max(ground,Hunt.Surface(p,p.y));
+        if(Hunt.InYard(p))ground=Hunt.Surface(p,p.y);
+        else if(Hunt.LayeredRegion(p))ground=Max(ground,Hunt.Surface(p,p.y));
         p.y=ground+.089f;
         return p;
     }
@@ -127,7 +129,8 @@ internal sealed partial class HuntSignals
             Color c=art.form switch
             {
                 Form.Mortar=>pollen,Form.Furrow=>sap,Form.Surge=>spray,Form.Iris=>iris,Form.Undertide=>salt,
-                Form.Whirlpool=>spray,Form.Refrain=>amber,
+                Form.Whirlpool=>spray,Form.Refrain=>amber,Form.Glassburst=>Celadon,
+                Form.Growth=>seed,Form.Scales=>citrine,
                 Form.Avalanche or Form.Breath or Form.Crownfall or Form.Snowslide or Form.Arpeggio=>rime,_=>sun
             };
             fire.Glow(p,.46f+.58f*charge,c*(.35f+.4f*charge));
@@ -149,6 +152,9 @@ internal sealed partial class HuntSignals
             case Form.Refrain: Refrain(art,t,brightness);break;
             case Form.Whirlpool: Whirlpool(art,t,brightness);break;
             case Form.Arpeggio: Arpeggio(art,t,brightness);break;
+            case Form.Glassburst: Glassburst(m,t,brightness,charge);break;
+            case Form.Growth: RaiseAsh(art,t,brightness,charge);break;
+            case Form.Scales: Balance(art,t,brightness,charge);break;
         }
     }
 

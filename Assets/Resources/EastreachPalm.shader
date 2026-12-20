@@ -3,10 +3,14 @@ Shader "Wizarder/EastreachPalm"
     Properties
     {
         _Needles ("Wind / shoreline grass",Float)=0
+        [HideInInspector] _Planter ("Movable study",Float)=0
         _Brush ("Leaf spray",2D)="white"{}
         _Fiber ("Palm fibre",2D)="white"{}
         _Crown ("Fronds",Float)=0
         [HideInInspector] _WearMark ("Impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearSecond ("Previous impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearThird ("Third impact",Vector)=(0,0,0,0)
+        [HideInInspector] _WearFourth ("Fourth impact",Vector)=(0,0,0,0)
         [HideInInspector] _WearBurn ("Burn",Float)=0
     }
     SubShader
@@ -29,8 +33,8 @@ Shader "Wizarder/EastreachPalm"
             Texture2D _Fiber;
             float4 _Pressure;
             CBUFFER_START(UnityPerMaterial)
-            float _Crown,_Needles;
-            float4 _WearMark;
+            float _Crown,_Needles,_Planter;
+            float4 _WearMark,_WearSecond,_WearThird,_WearFourth;
             float _WearBurn;
             CBUFFER_END
             struct V
@@ -58,7 +62,7 @@ Shader "Wizarder/EastreachPalm"
                 float3 p=TransformObjectToWorld(i.p);
                 o.p=BendLeaves(p,i.uv,_Needles);
                 bool removed=false;
-                [branch] if(_Needles>1.5)
+                [branch] if(_Needles>1.5 && _Planter<.5)
                 {
                     // Recede gradually into the opposite bank. Use the
                     // same footprint as the CPU's curved blade hit test.
@@ -131,7 +135,7 @@ Shader "Wizarder/EastreachPalm"
                 {
                     base*=clamp(.433+1.97*fiber,.35,1.77);
                     base*=.72+.28*smoothstep(.07,1.04,p.y);
-                    base=SpellScoring(base,i.p,_WearMark,_WearBurn);
+                    base=SpellScoring(base,i.p,_WearMark,_WearBurn,_WearSecond,_WearThird,_WearFourth);
                 }
                 float3 c=base*(sky*(.74+.33*n.y)+light*diffuse*shade+FireLight(i.p))+gloss;
                 float haze=RoadMist(eye,i.p,length(diff),day);

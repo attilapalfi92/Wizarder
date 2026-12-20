@@ -26,29 +26,42 @@ public sealed partial class Courtyard
         Earn(Studies.CostBetween(1,level));
         game.Meditate();
         bool build=game.Learn(Lance) && game.Learn(Razor) && game.Learn(Orbit);
-        for(int i=0;i<6;i++)build&=game.Learn(Studies.Power);
-        for(int i=0;i<5;i++)build&=game.Learn(Studies.Speed);
+        int power=index switch {Hunt.Kiln=>2,Hunt.Barrow or Hunt.Measures=>5,_=>6};
+        int speed=index switch {Hunt.Kiln=>2,Hunt.Barrow=>4,_=>5};
+        for(int i=0;i<power;i++)build&=game.Learn(Studies.Power);
+        for(int i=0;i<speed;i++)build&=game.Learn(Studies.Speed);
         for(int i=0;i<4;i++)build&=game.MarkSlot(i);
         Check(build && game.Valid() && game.level==level && SaveNow(),"equip four roots");
         BeginReset();yield return null;yield return null;
         var spawn=index switch {
             0=>HangingAbbey.P(-18,0,145),
             1=>SunkenCrown.P(16,0,137),
+            Hunt.Kiln=>LanternKilns.P(0,0,54),
+            Hunt.Barrow=>HeartwoodBarrow.P(14,0,61),
+            Hunt.Measures=>Cistern.P(48,0,23),
             _=>Dawnwatch.P(0,0,19)};
-        Travel(spawn.x,spawn.z,index==0?90:index==1?247:180);
+        Travel(spawn.x,spawn.z,index==0?90:index==1?247:index==Hunt.Kiln?-90:180);
         LookAtTarget(boss.Center);
         using var pilot=new Pilot(this);
         yield return pilot.Play(boss.Center,key:Key.Digit1);
         for(int i=0;i<4;i++)yield return pilot.Play(boss.Center);
         Check(!combat.Sandbox && boss.Alive && boss.root.gameObject.activeInHierarchy &&
             boss.hp==boss.MaxHP && !combat.Dead,"arrive in arena");
-        var special=index==0?Refrain:index==1?Whirlpool:Arpeggio;
+        var special=index switch {0=>Refrain,1=>Whirlpool,Hunt.Kiln=>Glassburst,
+            Hunt.Barrow=>Growth,Hunt.Measures=>Scales,_=>Arpeggio};
         bool sign=false,wounded=false,previous=false;
         float start=Time.time,clickAt=Time.time,report=start+6;
         int shots=0,eluded=0;
+        int turn=0;
         Capture("Fight"+index+"Entry",tick:false);
         while(!combat.Dead && boss.Alive && Time.time<start+44)
         {
+            int phase=boss.windup>0?1:boss.attack>0?2:0;
+            if(turn!=phase)
+            {
+                turn=phase;
+                Debug.Log($"Duel {boss.Title} {Time.time-start:F2}s {boss.art.form} phase={phase}, wounded={boss.art.harder}, HP {boss.hp}, cooldown {boss.cooldown:F2}");
+            }
             if(!sign && boss.art.form==special && boss.attack>0 && !boss.art.harder)
             {
                 sign=true;

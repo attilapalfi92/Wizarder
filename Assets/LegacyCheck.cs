@@ -20,11 +20,12 @@ public sealed partial class Courtyard
         foreach(var m in hunt.Legacies)
         {
             int i=m.Legacy;
-            Vector3 mark=m.home+Vector3.forward*7.02f;
-            Travel(mark.x,mark.z,180);
+            Vector3 toward=i==Hunt.Kiln?Vector3.right:Vector3.forward;
+            Vector3 mark=m.home+toward*7.02f;
+            Travel(mark.x,mark.z,i==Hunt.Kiln?-90:180);
             for(int j=0;j<hunt.Count;j++)
                 hunt.At(j).root.gameObject.SetActive(j==m.Id);
-            m.root.SetPositionAndRotation(m.home+Vector3.up*(i==1?.94f:0),Quaternion.identity);
+            m.root.SetPositionAndRotation(m.home+Vector3.up*Hunt.Hover(m),Quaternion.LookRotation(toward));
             m.footing=m.home.y;
             Physics.SyncTransforms();
 
@@ -36,7 +37,8 @@ public sealed partial class Courtyard
                 m.attack=m.windup=m.ice=m.cooldown=m.stun=m.tell=m.strikePhase=0;
                 m.art=default;
                 combat.Prepare(m,mark,true,dt);
-                var form=i==0?Refrain:i==1?Whirlpool:Arpeggio;
+                var form=i switch {0=>Refrain,1=>Whirlpool,Hunt.Kiln=>Glassburst,
+                    Hunt.Barrow=>Growth,Hunt.Measures=>Scales,_=>Arpeggio};
                 bool pass=combat.Threat==m && m.art.form==form && m.art.harder==hard && m.windup>.7f;
                 int cap=0;
                 while(m.windup>0 && cap++<200)
@@ -51,10 +53,45 @@ public sealed partial class Courtyard
                 // the respective gaps, including each wounded variation.
                 Vector3 step=i switch {
                     0=>Quaternion.AngleAxis(hard?30:45,Vector3.up)*art.heading*(hard?2.43f:2.57f),
-                    1=>art.Breakwater(.641f)*art.Flood(.641f),_=>art.Across*(art.Pitch*.5f)};
+                    1=>art.Breakwater(.641f)*art.Flood(.641f),
+                    Hunt.Kiln=>Quaternion.AngleAxis(180f/art.Spokes,Vector3.up)*art.heading*2.52f,
+                    Hunt.Barrow=>art.Across*((art.Outer(0)+art.Inner(1))*.5f),
+                    Hunt.Measures=>art.heading*(art.BeamWidth+.73f),
+                    _=>art.Across*(art.Pitch*.5f)};
+                if(i==Hunt.Barrow)
+                {
+                    pass&=!art.Contains(0,1,mark+step);
+                    for(int k=0;k<art.Rings;k++)
+                    {
+                        var wood=mark+art.Across*art.Bark(k);
+                        var safe=mark+art.Across*(art.Outer(k)+.065f);
+                        pass&=art.Contains(0,1,wood) && !art.Contains(0,art.Bud(k)-.003f,wood)
+                            && !art.Contains(art.Bud(k)+.003f,1,wood) && !art.Contains(0,1,safe);
+                    }
+                }
+                if(i==Hunt.Measures)
+                {
+                    pass&=!art.Contains(0,1,mark+step);
+                    for(int k=0;k<2;k++)
+                    {
+                        var disk=art.Pan(k)+art.heading*(art.PanRadius-.076f);
+                        pass&=art.Contains(0,1,disk) && !art.Contains(0,art.Fall(k)-.002f,disk)
+                            && !art.Contains(art.Fall(k)+.002f,1,disk) && !art.Contains(0,1,disk+art.heading*.13f);
+                    }
+                }
+                if(i==Hunt.Kiln)
+                {
+                    pass&=!art.Contains(0,1,mark+step);
+                    for(int k=0;k<art.Spokes;k++)
+                    {
+                        Vector3 lane=mark+art.Spoke(k)*5.8f;
+                        pass&=art.Contains(0,1,lane) && !art.Contains(0,HuntingArt.BreakTime,lane)
+                            && !art.Contains(.94f,1,lane);
+                    }
+                }
                 Vector3 end=evade==1?mark+step:mark;
                 bool rolled=false;
-                float when=i==0?art.Toll(0):i==1?.817f:art.Pluck(art.Strings/2);
+                float when=i==0?art.Toll(0):i==1?.817f:i==2?art.Pluck(art.Strings/2):art.ContactTime;
                 while(m.attack>0 && cap++<420)
                 {
                     combat.Step(dt);
@@ -75,10 +112,10 @@ public sealed partial class Courtyard
             combat.Reset();combat.Step(2);
             m.art=default;m.windup=m.cooldown=m.attack=m.stun=0;
             combat.Prepare(m,mark,true,.01f);
-            m.course=Vector3.forward;
+            m.course=toward;
             m.tell=.86f;
             m.art.Trace(m,mark);
-            foreach(float phase in new[]{0,i==0?.527f:i==1?.418f:.541f})
+            foreach(float phase in new[]{0,i==0?.527f:i==1?.418f:i==Hunt.Barrow?.523f:i==Hunt.Measures?.493f:.541f})
             {
                 if(phase>0)
                 {
@@ -88,8 +125,8 @@ public sealed partial class Courtyard
                     m.strikePhase=phase;
                 }
                 hunt.Animate(m,false,true);
-                var eye=mark+new Vector3(i==2?5.03f:4.49f,9.4f,9.8f);
-                transform.SetPositionAndRotation(eye,Quaternion.LookRotation(mark+Vector3.back*2.42f-eye));
+                var eye=mark+Quaternion.LookRotation(toward)*new Vector3(i==2?5.03f:4.49f,9.4f,9.8f);
+                transform.SetPositionAndRotation(eye,Quaternion.LookRotation(mark-toward*2.42f-eye));
                 hunt.signals.Draw(m);hunt.signals.Flush();
                 Capture("Legacy"+i+(phase==0?"Tell":"Impact"),tick:false);
                 pitch=13;

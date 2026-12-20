@@ -86,9 +86,12 @@ internal sealed class GroundScars
     internal void Mark(Vector3 p,float radius,SpellLoad load,bool defer=false)
     {
         if(load.energy<13 || radius<=0)return;
-        float level=load.Burning?1:.56f+.255f*Clamp01(load.energy/140);
+        bool burning=load.Burning;
+        float level=burning?1:.56f+.255f*Clamp01(load.energy/140);
         float u=(p.x-West)*Ticks-.5f,v=(p.z-South)*Ticks-.5f;
         float r=Max(1.72f,radius*Ticks);
+        float lobes=InverseLerp(2.7f,6.28f,r);
+        float turn=Sin(p.x*.711f-p.z*.937f)*PI;
         int x0=Max(0,FloorToInt(u-r)),x1=Min(Side-1,CeilToInt(u+r));
         int y0=Max(0,FloorToInt(v-r)),y1=Min(Side-1,CeilToInt(v+r));
         if(x0>x1 || y0>y1)return;
@@ -105,8 +108,22 @@ internal sealed class GroundScars
                 float dx=(a-u)/r,dz=(b-v)/r;
                 float d=dx*dx+dz*dz;
                 if(d>=1)continue;
-                float fringe=.53f+.48f*PerlinNoise(a*.313f,b*.313f)+.071f*Sin(a*24.8f+b*13.76f);
-                byte density=(byte)(255*level*SmoothStep(0,1,InverseLerp(fringe,.34f,d)));
+                float grain=PerlinNoise(a*.313f,b*.313f);
+                float fringe=.53f+.48f*grain+.071f*Sin(a*24.8f+b*13.76f);
+                float core=.34f,intensity=level;
+                if(lobes>0)
+                {
+                    // Break the circular outline into short radial jets.
+                    // Preserve the full centre of narrow projectile cuts.
+                    float angle=Atan2(dz,dx)+turn;
+                    float streak=.113f*Sin(angle*7+grain*3)+.078f*Sin(angle*13+turn);
+                    fringe=Clamp(fringe+lobes*streak,.41f,1);
+                    core=Lerp(core,.094f+.16f*grain+streak*.28f,lobes);
+                    // Reserve the upper range for scorched soil. The
+                    // terrain shader reads the same field as clipped roots.
+                    if(burning)intensity=1-.145f*lobes*Clamp01(1.39f-grain*1.81f+streak);
+                }
+                byte density=(byte)(255*intensity*SmoothStep(0,1,InverseLerp(fringe,core,d)));
                 int k=a-x+(b-y)*Block;
                 if(density<=pixels[k])continue;
                 pixels[k]=density;
